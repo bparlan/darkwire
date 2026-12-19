@@ -24,7 +24,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
-import os
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -41,7 +40,11 @@ from autonomedia.apis import (
     check,
     metrics_row,
 )
+from autonomedia.apis.token_store import chunked, read_private_json, write_private_json
 from autonomedia.core.config import settings
+
+#: Posts per stats request; Lens takes the page size as the word "FIFTY".
+STATS_PAGE = 50
 
 API = "https://api.lens.xyz/graphql"
 GROVE = "https://api.grove.storage"
@@ -193,27 +196,22 @@ query Notifications($request: NotificationRequest!) {{
 
 # --- the session tokens ---------------------------------------------------------
 def store_path() -> Path:
+    """Where the Lens session tokens are kept (beside the database)."""
     return settings.db_path.parent / "api_tokens" / "lens.json"
 
 
 def read_store() -> dict[str, Any]:
-    try:
-        data = json.loads(store_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    """The stored Lens session record; empty when there is none."""
+    return read_private_json(store_path())
 
 
 def write_store(data: dict[str, Any]) -> None:
-    path = store_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    os.chmod(tmp, 0o600)
-    tmp.replace(path)
+    """Replace the stored Lens session record with ``data``."""
+    write_private_json(store_path(), data)
 
 
 def app_address() -> str:
+    """The Lens app to sign in to: ``LENS_APP_ADDRESS`` or Lens's public app."""
     return settings.lens_app_address or PUBLIC_APP
 
 
@@ -277,6 +275,15 @@ async def gql(
 
 
 async def refresh(client: httpx.AsyncClient, store: dict[str, Any]) -> dict[str, Any]:
+    """Renew the session with the stored refresh token and store the new pair.
+
+    Returns:
+        The updated session record.
+
+    Raises:
+        AuthError: the refresh token was refused or has expired.
+        ApiError: any other error answer.
+    """
     data = await gql(
         client,
         Q_REFRESH,
@@ -306,11 +313,13 @@ async def access_token(client: httpx.AsyncClient) -> str:
 
 # --- posts -----------------------------------------------------------------------
 def handle(username: Any) -> str:
+    """``@localName`` from a Lens ``username`` object; empty when there is none."""
     local = str((username or {}).get("localName") or "")
     return f"@{local}" if local else ""
 
 
 def post_url(slug: str) -> str:
+    """The post's page on hey.xyz."""
     return f"{WEB}/posts/{slug}"
 
 
@@ -354,6 +363,15 @@ async def upload(client: httpx.AsyncClient, document: dict[str, Any]) -> str:
 async def read_post(
     client: httpx.AsyncClient, request: dict[str, Any], token: str | None = None
 ) -> dict[str, Any] | None:
+    """Read one post with the ``post`` query (``request`` names it by id or tx hash).
+
+    Returns:
+        The post's fields, or ``None`` when the answer is not a ``Post``.
+
+    Raises:
+        AuthError: the token was refused.
+        ApiError: any other error answer.
+    """
     data = await gql(client, Q_READ, {"request": request}, "Lens read-back", token)
     post = data.get("post")
     if not isinstance(post, dict) or post.get("__typename") != "Post":
@@ -362,6 +380,7 @@ async def read_post(
 
 
 def content(post: dict[str, Any]) -> str:
+    """The post's metadata content (its text); empty when there is none."""
     return str((post.get("metadata") or {}).get("content") or "")
 
 
@@ -389,12 +408,25 @@ async def wait_for(client: httpx.AsyncClient, tx_hash: str, token: str) -> None:
 
 
 class LensClient:
+    """Lens GraphQL client posting in signless mode with the stored session."""
+
     def missing(self) -> str | None:
+        """``None`` when a Lens session is stored, else how to sign in."""
         if not read_store().get("refresh_token"):
             return f"Lens is not signed in: {LOGIN_HINT}"
         return None
 
     async def verify(self, client: httpx.AsyncClient) -> str:
+        """Check the session with the ``me`` query and store the account's handle.
+
+        Returns:
+            The account handle (``@localName``), or its address when it has none.
+
+        Raises:
+            AuthError: not signed in, the session was refused, or the account is
+                not signless or not sponsored (posting would need a wallet).
+            ApiError: any other error answer.
+        """
         token = await access_token(client)
         data = await gql(client, Q_ME, None, "Lens session", token)
         me = data.get("me") or {}
@@ -414,6 +446,26 @@ class LensClient:
         return name
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
+        """Upload ``text`` to Grove, then publish it with the ``post`` mutation.
+
+        Waits for the transaction to be indexed and reads the post back by its
+        transaction hash, polling up to ``WAIT_TRIES`` times each.
+
+        Args:
+            client: the HTTP client to send the requests with.
+            text: the post text, at most ``LIMIT`` characters.
+            key: seeds the metadata id, so a retried upload is the same document.
+
+        Returns:
+            The post, with its Lens post id as ``post_id`` and ``external_id``.
+
+        Raises:
+            AuthError: not signed in or the session was refused, or the post
+                would need a wallet signature (nothing sent).
+            ApiError: the text is too long, the upload or post was refused, or the
+                transaction failed (422); or the post was sent but is not indexed
+                or readable yet (status ``None``).
+        """
         if len(text) > LIMIT:
             raise ApiError(
                 f"Lens post: {len(text)} characters, the limit is {LIMIT}", 422
@@ -461,6 +513,11 @@ class LensClient:
         )
 
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str:
+        """Read the post's text back by post id (no session needed).
+
+        Raises:
+            ApiError: the post was not found (404), or any other error answer.
+        """
         post = await read_post(client, {"post": post_id})
         if not post:
             raise ApiError(f"Lens read-back: post {post_id} not found", 404)
@@ -469,9 +526,23 @@ class LensClient:
     async def metrics(
         self, client: httpx.AsyncClient, external_ids: list[str]
     ) -> dict[str, Metrics]:
+        """Counts per post from the ``posts`` query, ``STATS_PAGE`` ids per request.
+
+        Likes are upvote reactions, reposts ``reposts``, replies ``comments``,
+        quotes ``quotes``; views are ``None``. No session is needed.
+
+        Args:
+            client: the HTTP client to send the requests with.
+            external_ids: the Lens post ids to read.
+
+        Returns:
+            Metrics keyed by post id.
+
+        Raises:
+            ApiError: an error answer.
+        """
         found: dict[str, Metrics] = {}
-        for start in range(0, len(external_ids), 50):
-            chunk = external_ids[start : start + 50]
+        for chunk in chunked(external_ids, STATS_PAGE):
             data = await gql(
                 client,
                 Q_STATS,

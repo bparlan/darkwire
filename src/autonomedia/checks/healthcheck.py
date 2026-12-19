@@ -4,12 +4,13 @@ Every section is probed in-process: no browser, no network. A probe that
 raises degrades that section to ``unknown`` instead of failing the request.
 """
 
+import asyncio
 import json
 import re
 
 from autonomedia import __version__
 from autonomedia.core.config import PROJECT_ROOT
-from autonomedia.core.database import get_pool
+from autonomedia.core.database import _db_lock, get_pool
 from autonomedia.core.status import FAILED, MISSING, OK, UNKNOWN
 
 LEDGER_PATH = PROJECT_ROOT / ".omp" / "work_ledger.json"
@@ -17,8 +18,13 @@ _INC_PATTERN = re.compile(r"INC-(\d+)")
 
 
 def _quick_check() -> str:
-    """SQLite's fast structural check: ``ok`` or the first problem found."""
-    return str(get_pool().execute("PRAGMA quick_check").fetchone()[0])
+    """SQLite's fast structural check: ``ok`` or the first problem found.
+
+    Holds the database lock: health runs in worker threads, and two checks on
+    the one shared connection would otherwise read each other's cursor.
+    """
+    with _db_lock:
+        return str(get_pool().execute("PRAGMA quick_check").fetchone()[0])
 
 
 def _db() -> str:
@@ -61,10 +67,19 @@ def get_status_data() -> dict[str, str]:
     }
 
 
-async def get_health_status() -> dict[str, str]:
-    """Async wrapper used by the API route."""
+def _health_status() -> dict[str, str]:
     payload = {"version": __version__, "increment": current_increment()}
     return {**payload, **get_status_data()}
+
+
+async def get_health_status() -> dict[str, str]:
+    """The health payload, computed in a worker thread for the API route.
+
+    ``PRAGMA quick_check`` reads the whole database and the ledger is a file
+    read; the dashboard polls this every 60 s, so neither may run on the
+    event loop the scheduler shares.
+    """
+    return await asyncio.to_thread(_health_status)
 
 
 __all__ = ["current_increment", "get_health_status", "get_status_data"]

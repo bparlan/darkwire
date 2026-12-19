@@ -32,9 +32,7 @@ def _hashtag(entry: dict[str, object]) -> str:
     )
 
 
-def _resolve(
-    text: str, platform: str
-) -> tuple[str, list[Warning], list[str]]:
+def _resolve(text: str, platform: str) -> tuple[str, list[Warning], list[str]]:
     """Resolve tokens, returning the body, warnings, and fallback hashtags."""
     if not text:
         return text, [], []
@@ -48,9 +46,7 @@ def _resolve(
         key = match.group(1).strip()
         entry = index.get(key.casefold())
         if entry is None:
-            warnings.setdefault(
-                raw, {"token": raw, "key": key, "reason": "unknown"}
-            )
+            warnings.setdefault(raw, {"token": raw, "key": key, "reason": "unknown"})
             return f"{UNRESOLVED_MARKER}{key}{UNRESOLVED_CLOSE}"
         username = entry["handles"].get(platform)
         if not username:

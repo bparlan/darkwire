@@ -143,9 +143,7 @@ async def test_pauses_occur_only_between_words(text, tmp_path, rhythm):
 
 
 @pytest.mark.parametrize("text", ["solo", "draft words here"])
-async def test_random_draws_stay_inside_the_documented_bands(
-    text, tmp_path, rhythm
-):
+async def test_random_draws_stay_inside_the_documented_bands(text, tmp_path, rhythm):
     """Jitter and pause sources may not request values outside their bands."""
     locator = RecordingLocator()
 
@@ -167,9 +165,7 @@ async def test_single_word_types_once_without_pause(tmp_path, rhythm):
 
 
 @pytest.mark.parametrize("text", ["a  b ", " leading", "two  spaces  "])
-async def test_repeated_and_trailing_spaces_are_typed_verbatim(
-    text, tmp_path, rhythm
-):
+async def test_repeated_and_trailing_spaces_are_typed_verbatim(text, tmp_path, rhythm):
     locator = RecordingLocator()
 
     await _handler(tmp_path / "profile").type_like_human(locator, text)

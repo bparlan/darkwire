@@ -21,11 +21,14 @@ from autonomedia.core import sessions
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, PLATFORM_META, settings
 from autonomedia.core.database import async_list_connections
 from autonomedia.core.status import PLANNED
+from autonomedia.web.validation import require_platform
 
 router = APIRouter(prefix="/connections", tags=["connections"])
 
 
 class ConnectRequest(BaseModel):
+    """Request body for connecting a platform: the account handle."""
+
     handle: str
 
 
@@ -71,16 +74,16 @@ def _planned_row(platform: str) -> dict[str, Any]:
     }
 
 
-def _require_platform(platform: str) -> None:
-    if platform not in CONNECTABLE_PLATFORMS:
-        raise HTTPException(status_code=404, detail=f"unknown platform: {platform}")
-
-
 async def _roster() -> list[dict[str, Any]]:
     rows = {row["platform"]: row for row in await async_list_connections()}
-    roster = [
-        _row(platform, rows.get(platform)) for platform in sorted(CONNECTABLE_PLATFORMS)
-    ]
+    # Session state reads profile files and runtime flags per platform: off the
+    # event loop, since the dashboard polls this every 60 s.
+    roster = await asyncio.to_thread(
+        lambda: [
+            _row(platform, rows.get(platform))
+            for platform in sorted(CONNECTABLE_PLATFORMS)
+        ]
+    )
     roster.extend(
         _planned_row(platform)
         for platform, spec in PLATFORM_META.items()
@@ -106,7 +109,7 @@ async def connection_health() -> dict[str, Any]:
 @router.post("/{platform}/connect")
 async def connect_platform(platform: str, request: ConnectRequest) -> dict[str, Any]:
     """Log in once through a headed browser and record the session."""
-    _require_platform(platform)
+    require_platform(platform, allowed=CONNECTABLE_PLATFORMS)
     handle = request.handle.strip()
     if not handle:
         raise HTTPException(status_code=422, detail="a handle is required to connect")
@@ -125,7 +128,7 @@ async def refresh_platform(platform: str) -> dict[str, Any]:
 
     Opens one headless browser on the profile (read-only, as every probe).
     """
-    _require_platform(platform)
+    require_platform(platform, allowed=CONNECTABLE_PLATFORMS)
     await sessions.check_now(platform)
     return await asyncio.to_thread(_row, platform)
 
@@ -133,7 +136,7 @@ async def refresh_platform(platform: str) -> dict[str, Any]:
 @router.delete("/{platform}")
 async def remove_platform(platform: str, confirm: bool = False) -> dict[str, Any]:
     """Wipe one platform's profile and session; ``confirm`` is mandatory."""
-    _require_platform(platform)
+    require_platform(platform, allowed=CONNECTABLE_PLATFORMS)
     if not confirm:
         raise HTTPException(status_code=400, detail="removal requires confirm=true")
     rows = await async_list_connections()

@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from autonomedia.browser import health
 from autonomedia.browser.session import write_session
 from autonomedia.cli import main as cli_main
+from autonomedia.cli.commands import platforms as cli_platforms
 from autonomedia.core import database
 from autonomedia.web.main import app
 from autonomedia.web.routers import connections as connections_router
@@ -326,7 +327,7 @@ def test_cli_health_prints_verdicts_and_fails_on_a_stale_session(monkeypatch, ca
             {"platform": "x", "live": False, "reason": "signed-out shell"},
         ]
 
-    monkeypatch.setattr(cli_main, "check_all", fake_check_all)
+    monkeypatch.setattr(cli_platforms, "check_all", fake_check_all)
     args = cli_main.parse_args(["health"])
 
     with pytest.raises(SystemExit) as exit_info:
@@ -342,7 +343,7 @@ def test_cli_health_json_mode_reports_live(monkeypatch, capsys):
     async def fake_check_all(platforms=None):
         return [{"platform": "mastodon", "live": True, "reason": "HTTP 200"}]
 
-    monkeypatch.setattr(cli_main, "check_all", fake_check_all)
+    monkeypatch.setattr(cli_platforms, "check_all", fake_check_all)
     args = cli_main.parse_args(["health", "--json"])
 
     args.func(args)

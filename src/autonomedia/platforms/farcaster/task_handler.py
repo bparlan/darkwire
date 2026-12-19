@@ -21,6 +21,8 @@ def _fit(text: str, limit: int) -> str:
 
 
 class FarcasterHandler(PlatformHandler):
+    """Format Farcaster drafts to 320 bytes; it has no browser composer."""
+
     CHARACTER_LIMITS = {"cast": 320, "reply": 320}
     FIELD_LIMITS = {
         "tags": {"max_count": 2, "max_length": 25},
@@ -45,15 +47,11 @@ class FarcasterHandler(PlatformHandler):
     async def compose(
         self, content: str, options: dict[str, Any] | None = None
     ) -> dict[str, Any]:
+        """Refuse: this platform posts through its API, never a browser.
+
+        Raises:
+            ValueError: Always.
+        """
         raise ValueError(
             "Farcaster has no browser composer here: it posts through Neynar's API"
         )
-
-    async def get_rate_limit_status(self) -> dict:
-        return {
-            "platform": "farcaster",
-            "remaining": None,
-            "limit": None,
-            "reset_time": None,
-            "note": "Neynar's free plan: 10M credits a month; a cast costs 150.",
-        }

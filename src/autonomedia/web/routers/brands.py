@@ -17,22 +17,29 @@ from autonomedia.core.database import (
     async_touch_brand,
     async_update_brand,
 )
+from autonomedia.web.validation import require_platform
 
 router = APIRouter(prefix="/brands", tags=["brands"])
 
 
 class BrandCreate(BaseModel):
+    """Request body for creating a brand: its key, display name and hashtag."""
+
     key: str = Field(min_length=1)
     display_name: str | None = None
     hashtag: str | None = None
 
 
 class BrandUpdate(BaseModel):
+    """Request body for renaming a brand or changing its hashtag; omit to keep."""
+
     display_name: str | None = Field(default=None, min_length=1)
     hashtag: str | None = None
 
 
 class HandleWrite(BaseModel):
+    """Request body for one platform handle: a username and optional profile URL."""
+
     username: str = Field(min_length=1)
     profile_url: str | None = None
 
@@ -63,6 +70,15 @@ async def usage() -> dict[str, Any]:
 
 @router.post("", status_code=201)
 async def create_brand(payload: BrandCreate) -> dict[str, Any]:
+    """Create a brand and return its stored row.
+
+    A blank ``display_name`` falls back to the key; a blank ``hashtag`` is
+    derived from the display name.
+
+    Raises:
+        HTTPException: 422 when the key is blank; 409 when a brand with that key
+            already exists (keys compare case-insensitively).
+    """
     key = payload.key.strip()
     if not key:
         raise HTTPException(status_code=422, detail="key must not be empty")
@@ -74,6 +90,12 @@ async def create_brand(payload: BrandCreate) -> dict[str, Any]:
 
 @router.patch("/{key}")
 async def update_brand(key: str, payload: BrandUpdate) -> dict[str, Any]:
+    """Rename a brand and/or set its hashtag, keeping its key; returns the brand.
+
+    Raises:
+        HTTPException: 422 when neither ``display_name`` nor ``hashtag`` is given;
+            404 when the brand is unknown.
+    """
     if payload.display_name is None and payload.hashtag is None:
         raise HTTPException(
             status_code=422, detail="display_name or hashtag is required"
@@ -86,10 +108,18 @@ async def update_brand(key: str, payload: BrandUpdate) -> dict[str, Any]:
 
 @router.put("/{key}/handles/{platform}")
 async def put_handle(key: str, platform: str, payload: HandleWrite) -> dict[str, Any]:
-    if platform not in CONNECTABLE_PLATFORMS:
-        raise HTTPException(
-            status_code=422, detail=f"platform is not connectable: {platform}"
-        )
+    """Set the brand's handle on one platform (insert or replace); returns the brand.
+
+    Raises:
+        HTTPException: 422 when the platform is not connectable or the username is
+            blank; 404 when the brand is unknown.
+    """
+    require_platform(
+        platform,
+        allowed=CONNECTABLE_PLATFORMS,
+        status_code=422,
+        detail=f"platform is not connectable: {platform}",
+    )
     username = payload.username.strip()
     if not username:
         raise HTTPException(status_code=422, detail="username must not be empty")
@@ -110,6 +140,11 @@ async def recheck_brand(key: str) -> dict[str, Any]:
 
 @router.post("/{key}/archive")
 async def archive_brand(key: str) -> dict[str, Any]:
+    """Archive a brand; drafts keep their already-rendered text. Returns the brand.
+
+    Raises:
+        HTTPException: 404 when the brand is unknown.
+    """
     row = await async_archive_brand(key, True)
     if row is None:
         raise HTTPException(status_code=404, detail=f"unknown brand: {key}")
@@ -118,6 +153,11 @@ async def archive_brand(key: str) -> dict[str, Any]:
 
 @router.post("/{key}/unarchive")
 async def unarchive_brand(key: str) -> dict[str, Any]:
+    """Restore an archived brand and return it.
+
+    Raises:
+        HTTPException: 404 when the brand is unknown.
+    """
     row = await async_archive_brand(key, False)
     if row is None:
         raise HTTPException(status_code=404, detail=f"unknown brand: {key}")

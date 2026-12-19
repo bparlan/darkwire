@@ -29,7 +29,7 @@ from autonomedia.core.database import (
     store_idea,
     upsert_connection,
 )
-from autonomedia.publish import publish as publish_mod
+from autonomedia.publish import run as publish_mod
 from autonomedia.web.app import app
 
 NOW = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)

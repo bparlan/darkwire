@@ -24,7 +24,8 @@ from autonomedia.content.render import draft_limit, render_draft
 from autonomedia.core import database
 from autonomedia.core.config import PLATFORMS as CAPABILITY_PLATFORMS
 from autonomedia.core.platform import HANDLERS, _ensure_handlers_registered
-from autonomedia.publish.publish import PERMALINKS, PUBLISHABLE_PLATFORMS
+from autonomedia.publish.permalinks import PERMALINKS
+from autonomedia.publish.preflight import PUBLISHABLE_PLATFORMS
 
 PLATFORMS = ("mastodon", "linkedin", "x", "bluesky", "threads", "facebook_pages")
 LINK = "https://example.com/draft"
@@ -102,9 +103,7 @@ def test_x_truncates_and_mastodon_rejects_an_oversize_body():
 @pytest.mark.parametrize("platform", ("x", "bluesky", "threads", "facebook_pages"))
 def test_truncation_keeps_the_disclosure_tag_and_link(platform):
     huge = "Detailed body sentence. " * 5000
-    body = render_draft(
-        platform, huge, hashtags=["Launch"], link=LINK, disclose=True
-    )
+    body = render_draft(platform, huge, hashtags=["Launch"], link=LINK, disclose=True)
 
     assert len(body) <= draft_limit(platform)
     assert "#ad" in body

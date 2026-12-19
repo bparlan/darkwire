@@ -41,11 +41,17 @@ class Ledger:
         self.aliases = _aliases(self.brands)
 
     def handle(self, key: str, platform: str) -> str | None:
+        """Return the brand's stored handle on ``platform``, or ``None``.
+
+        Raises:
+            KeyError: No brand in the ledger has the key ``key``.
+        """
         entry = (self.by_key[key.casefold()].get("handles") or {}).get(platform)
         username = entry.get("username") if isinstance(entry, dict) else entry
         return str(username) if username else None
 
     def official(self, platform: str) -> set[str]:
+        """Return every brand handle on ``platform``, casefolded and without ``@``."""
         return {
             _bare(handle)
             for key in self.by_key
@@ -53,12 +59,21 @@ class Ledger:
         }
 
     def brand_for(self, mention: str) -> str | None:
+        """Return the key of the brand a typed mention names, or ``None``.
+
+        The full ``user@instance`` is tried first, then the user part alone.
+        """
         bare = mention.strip().lstrip("@")
         return self.aliases.get(bare.casefold()) or self.aliases.get(
             bare.split("@", 1)[0].casefold()
         )
 
     def hashtag(self, key: str) -> str:
+        """Return the brand's hashtag, else ``#`` plus its display name unspaced.
+
+        Raises:
+            KeyError: No brand in the ledger has the key ``key``.
+        """
         brand = self.by_key[key.casefold()]
         return str(brand.get("hashtag") or f"#{brand['display_name']}".replace(" ", ""))
 

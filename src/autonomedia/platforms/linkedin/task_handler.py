@@ -1,27 +1,31 @@
 """LinkedIn platform handler."""
 
-import asyncio
+from __future__ import annotations
+
 import logging
-import random
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from autonomedia.browser.provider import BrowserProvider
 from autonomedia.core.platform.base import PlatformHandler
 from autonomedia.core.platform.proof import find_post_link
 
+if TYPE_CHECKING:
+    from autonomedia.core.config.settings import Settings
+
 
 # Lazy import to avoid circular dependency
-def _get_settings():
+def _get_settings() -> Settings:
     from autonomedia.core.config import settings
 
     return settings
 
 
-settings = None
+settings: Settings | None = None
 
 
-def get_settings():
+def get_settings() -> Settings:
+    """Return the app settings, loading them on first use."""
     global settings
     if settings is None:
         settings = _get_settings()
@@ -29,8 +33,6 @@ def get_settings():
 
 
 logger = logging.getLogger("linkedin_handler")
-
-JITTER_FACTOR = 0.1
 
 
 def _split_title(content: str) -> tuple[str, str]:
@@ -87,6 +89,17 @@ class LinkedInHandler(PlatformHandler):
     POST_URN = re.compile(r"urn:li:(activity|share|ugcPost):(\d+)")
 
     async def published_link(self, page: Any, handle: str, body: str) -> str | None:
+        """Find the new post on the profile's recent activity; return its URL.
+
+        Args:
+            page: The open Playwright page to navigate.
+            handle: The profile URL; its ``/in/<slug>`` part is used.
+            body: The posted text, matched by its opening words.
+
+        Returns:
+            ``<base>/feed/update/urn:li:<kind>:<id>/``, or ``None`` when the
+            handle has no ``/in/`` slug or no matching post is found.
+        """
         base = get_settings().platform_url("linkedin").rstrip("/")
         slug = re.search(r"/in/([^/?#]+)", handle or "")
         if not slug:
@@ -116,56 +129,6 @@ class LinkedInHandler(PlatformHandler):
             if hasattr(get_settings(), "LINKEDIN_URL")
             else "https://www.linkedin.com"
         )
-
-    async def _human_like_scroll(self, page):
-        """Simulate human-like scrolling behavior."""
-        scroll_times = random.randint(2, 4)
-        for _ in range(scroll_times):
-            await asyncio.sleep(random.uniform(0.5, 2.0))
-            scroll_distance = random.randint(200, 800)
-            await page.evaluate(f"window.scrollBy(0, {scroll_distance});")
-            await asyncio.sleep(random.uniform(0.5, 2.0))
-
-    def extract_title(self, content: str) -> str:
-        """Extract title from content (max 300 chars), removing trailing period."""
-        title = content.strip()
-
-        # Truncate to the maximum allowed length
-        if len(title) > self.FIELD_LIMITS["title"]["max_length"]:
-            title = title[: self.FIELD_LIMITS["title"]["max_length"]]
-
-        # Remove trailing period if it exists, as per LinkedIn rules
-        if title.endswith("."):
-            title = title[:-1]
-
-        return title.strip()
-
-    def extract_summary(self, content: str) -> str:
-        """Extract summary from remaining content (max 3000 chars)."""
-        # For now, just return the content stripped, limited to 3000 chars
-        summary = content.strip()
-        if len(summary) > self.FIELD_LIMITS["summary"]["max_length"]:
-            summary = summary[: self.FIELD_LIMITS["summary"]["max_length"]]
-        return summary
-
-    def extract_tags(self, content: str) -> list[str]:
-        """Extract up to 5 unique tags (max 25 chars each) from content."""
-        # Regex to find words following a '#'
-        tags_found = re.findall(r"#(\w+)", content)
-
-        unique_tags = []
-        for tag in tags_found:
-            # Check character limit and uniqueness
-            if (
-                len(tag) <= self.FIELD_LIMITS["tags"]["max_length"]
-                and tag not in unique_tags
-            ):
-                unique_tags.append(tag)
-                # Stop if we have reached the maximum number of tags
-                if len(unique_tags) >= self.FIELD_LIMITS["tags"]["max_count"]:
-                    break
-
-        return unique_tags
 
     def format_post(
         self, content: str, tags: list[str], link: str | None = None
@@ -201,21 +164,6 @@ class LinkedInHandler(PlatformHandler):
 
         # Use "\n" for newlines, which LinkedIn typically handles for paragraphs.
         return "\n".join(lines)
-
-    async def get_rate_limit_status(self) -> dict:
-        """Get rate limit status for LinkedIn.
-
-        LinkedIn API has a 100 requests per hour limit.
-        Returns configured limits when no active API call available.
-        """
-        return {
-            "platform": "linkedin",
-            "remaining": 100,
-            "limit": 100,
-            "window_seconds": 3600,
-            "reset_time": None,
-            "note": "LinkedIn has 100 posts per hour limit",
-        }
 
     async def _visible_composer(self, page: Any) -> Any | None:
         """Return a visible composer editor without waiting, or ``None``."""

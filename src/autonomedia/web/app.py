@@ -1,5 +1,11 @@
 # src/autonomedia/web/app.py
 
+"""The FastAPI app: every router under ``/api``, the rail's static files and ``/``.
+
+The scheduler, worker and maintenance loops run only when
+``autonomedia.web.main`` sets ``app.state.run_scheduler``; see ``lifespan``.
+"""
+
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -142,5 +148,6 @@ app.mount("/static", StaticFiles(directory=FRONTEND_DIR / "static"), name="stati
 
 @app.get("/", response_class=HTMLResponse)
 def read_root() -> HTMLResponse:
+    """Serve the rail's ``index.html``."""
     index = FRONTEND_DIR / "public" / "index.html"
     return HTMLResponse(index.read_text(encoding="utf-8"))

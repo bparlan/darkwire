@@ -148,9 +148,7 @@ async def test_gateway_reply_becomes_the_stripped_draft(monkeypatch, gateway):
     assert result == Rewrite("Draft from the model", "freellmapi", "resolved-model")
     assert gateway.request["model"] == "pinned-model"
     user_messages = [
-        message
-        for message in gateway.request["messages"]
-        if message["role"] == "user"
+        message for message in gateway.request["messages"] if message["role"] == "user"
     ]
     assert len(user_messages) == 1
     assert "Idea body" in user_messages[0]["content"]
@@ -215,9 +213,7 @@ async def test_a_stored_draft_is_reused_without_calling_the_model(db, monkeypatc
     assert _draft_count(db, idea["id"]) == 1
 
 
-async def test_model_off_stores_the_formatted_idea_as_a_template_draft(
-    db, monkeypatch
-):
+async def test_model_off_stores_the_formatted_idea_as_a_template_draft(db, monkeypatch):
     monkeypatch.setenv("AUTONOMEDIA_LLM", "off")
     idea = _stored_idea()
 

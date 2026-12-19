@@ -85,6 +85,7 @@ def convert_text(
 
 
 def current_aliases() -> dict[str, str]:
+    """Return ``{casefolded alias: brand key}`` for every brand in the ledger."""
     return _aliases(list_brands())
 
 

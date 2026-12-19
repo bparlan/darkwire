@@ -67,6 +67,10 @@ def _rows(sql: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
 
 
 def confirmed(platform: str) -> dict[str, Any] | None:
+    """The operator's first-post confirmation for a platform, or ``None``.
+
+    A flag that is not valid JSON yields ``{"confirmed_at": None, "url": None}``.
+    """
     raw = database.runtime_flag(f"{FLAG}{platform}")
     if not raw:
         return None
@@ -104,6 +108,16 @@ def _probed_live(platform: str, state: dict[str, Any]) -> bool:
 
 
 def checklist(platform: str) -> dict[str, Any]:
+    """The first-post checklist for one platform.
+
+    Args:
+        platform: Platform name.
+
+    Returns:
+        ``platform``, ``steps`` (each with key, label, done, detail, help and
+        evidence), ``next`` (first unfinished step key or ``None``),
+        ``confirmed`` and ``can_confirm``.
+    """
     state = sessions.session_state(platform)
     composed = _rows(
         "SELECT created_at FROM post_history WHERE platform = ? AND status = ? "
@@ -172,6 +186,7 @@ def checklist(platform: str) -> dict[str, Any]:
 
 
 def all_checklists() -> list[dict[str, Any]]:
+    """Checklists for every connectable platform, in ``ORDER``."""
     return [
         checklist(platform) for platform in ORDER if platform in CONNECTABLE_PLATFORMS
     ]

@@ -252,7 +252,7 @@ class _NoClient:
 
 
 def test_signer_setup_refuses_a_phrase_that_is_not_the_fid_owner(monkeypatch):
-    from autonomedia.cli import main as cli
+    from autonomedia.cli.commands import apis as cli
 
     monkeypatch.delenv("NEYNAR_SIGNER_UUID")
     registered: list[Any] = []
@@ -291,7 +291,7 @@ def test_signer_setup_refuses_a_phrase_that_is_not_the_fid_owner(monkeypatch):
 def test_signer_setup_explains_a_bad_phrase_before_contacting_neynar(
     monkeypatch, typed, says
 ):
-    from autonomedia.cli import main as cli
+    from autonomedia.cli.commands import apis as cli
 
     monkeypatch.delenv("NEYNAR_SIGNER_UUID")
     created: list[Any] = []
@@ -319,7 +319,7 @@ def test_signer_setup_explains_a_bad_phrase_before_contacting_neynar(
 
 
 def test_signer_setup_registers_with_neynar_sponsorship(monkeypatch, capsys):
-    from autonomedia.cli import main as cli
+    from autonomedia.cli.commands import apis as cli
 
     monkeypatch.delenv("NEYNAR_SIGNER_UUID")
     calls: list[tuple[Any, ...]] = []

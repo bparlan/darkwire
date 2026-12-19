@@ -64,7 +64,9 @@ ignore = []
 [tool.ruff.lint.per-file-ignores]
 # CLI user-facing output, not debugging
 "src/autonomedia/cli/main.py" = ["T201"]
+"src/autonomedia/cli/commands/*.py" = ["T201"]
 "scripts/launch_agent.py" = ["T201"]
+"scripts/checks/bench_hot_paths.py" = ["T201"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -76,45 +78,8 @@ python_version = "3.12"
 # Resolve `autonomedia.*` to the source tree, not the installed copy.
 mypy_path = "src"
 explicit_package_bases = true
-# Active pipeline: incremental API/DB/scheduler/CLI surface.
-# Legacy agent/browser/platform modules are not yet typed; see INC-09 report.
-files = [
-    "src/autonomedia/core/config/",
-    "src/autonomedia/core/database.py",
-    "src/autonomedia/core/migrations.py",
-    "src/autonomedia/core/events.py",
-    "src/autonomedia/core/backup.py",
-    "src/autonomedia/core/retention.py",
-    "src/autonomedia/core/sessions.py",
-    "src/autonomedia/core/first_post.py",
-    "src/autonomedia/core/idea_kind.py",
-    "src/autonomedia/core/content_state.py",
-    "src/autonomedia/core/jobs.py",
-    "src/autonomedia/core/windows.py",
-    "src/autonomedia/content/checks.py",
-    "src/autonomedia/core/instance.py",
-    "src/autonomedia/core/status.py",
-    "src/autonomedia/scheduler.py",
-    "src/autonomedia/rail.py",
-    "src/autonomedia/lifecycle.py",
-    "src/autonomedia/reserve.py",
-    "src/autonomedia/review.py",
-    "src/autonomedia/alerts.py",
-    "src/autonomedia/content/brand_usage.py",
-    "src/autonomedia/content/mentions.py",
-    "src/autonomedia/forecast.py",
-    "src/autonomedia/timeline.py",
-    "src/autonomedia/worker.py",
-    "src/autonomedia/research/",
-    "src/autonomedia/engagement/",
-    "src/autonomedia/apis/",
-    "src/autonomedia/stats.py",
-    "src/autonomedia/run_manual.py",
-    "src/autonomedia/cli/main.py",
-    "src/autonomedia/web/app.py",
-    "src/autonomedia/web/main.py",
-    "src/autonomedia/web/routers/",
-]
+# The whole package is strict-typed; new modules are covered automatically.
+files = ["src/autonomedia/"]
 strict = true
 warn_return_any = true
 warn_unused_configs = true
@@ -152,11 +117,11 @@ dev = [
 [tool.mutmut]
 # Mutation smoke oracle: one module with real branch logic whose unit tests
 # are fast, so a full pass takes seconds. source_paths copies the package tree
-# into the sandbox; only_mutate keeps the mutants to database.py.
+# into the sandbox; only_mutate keeps the mutants to the database package.
 # Not the FastAPI routers: mutmut 3 skips decorated functions, so routers and
 # status.py (constants only) yield zero mutants.
 source_paths = ["src"]
-only_mutate = ["src/autonomedia/core/database.py"]
+only_mutate = ["src/autonomedia/core/database/*.py"]
 pytest_add_cli_args_test_selection = ["tests/unit"]
 also_copy = ["scripts", "frontend"]
 mutants_dir = "runtime/mutants"

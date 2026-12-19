@@ -77,9 +77,7 @@ def test_duplicate_key_is_a_case_insensitive_conflict(client):
     assert [brand["key"] for brand in client.get("/api/brands").json()] == ["OpenAI"]
 
 
-def test_opening_a_legacy_database_backfills_baseline_hashtags(
-    tmp_path, monkeypatch
-):
+def test_opening_a_legacy_database_backfills_baseline_hashtags(tmp_path, monkeypatch):
     path = tmp_path / "legacy.db"
     with sqlite3.connect(path) as connection:
         connection.execute(
@@ -110,9 +108,7 @@ def test_rename_updates_the_display_name_and_keeps_key_and_handles(client):
     _create(client, "OpenAI")
     _put_handle(client, "openai", "mastodon", "@OpenAI")
 
-    response = client.patch(
-        "/api/brands/openai", json={"display_name": "OpenAI Inc"}
-    )
+    response = client.patch("/api/brands/openai", json={"display_name": "OpenAI Inc"})
 
     assert response.status_code == 200
     brand = response.json()
@@ -176,9 +172,7 @@ def test_patch_without_fields_is_rejected(client):
 
 
 def test_rename_for_an_unknown_brand_is_not_found(client):
-    response = client.patch(
-        "/api/brands/ghost", json={"display_name": "Ghost"}
-    )
+    response = client.patch("/api/brands/ghost", json={"display_name": "Ghost"})
 
     assert response.status_code == 404
     assert response.json()["detail"] == "unknown brand: ghost"
@@ -303,9 +297,7 @@ def test_legacy_url_handle_resolves_to_a_mention(client):
 def test_invalid_handle_writes_are_rejected(client, platform, payload, detail):
     _create(client, "openai")
 
-    response = client.put(
-        f"/api/brands/openai/handles/{platform}", json=payload
-    )
+    response = client.put(f"/api/brands/openai/handles/{platform}", json=payload)
 
     assert response.status_code == 422
     if detail is not None:
@@ -331,9 +323,7 @@ def test_coverage_names_exactly_the_missing_connectable_platforms(client):
 
     assert _coverage(client) == {
         "openai": [
-            platform
-            for platform in CONNECTABLE_PLATFORMS
-            if platform != "mastodon"
+            platform for platform in CONNECTABLE_PLATFORMS if platform != "mastodon"
         ]
     }
 
@@ -373,7 +363,8 @@ def test_staleness_boundary_is_strictly_older_than_the_window(client, monkeypatc
         def now(cls, tz=None):
             return fixed.astimezone(tz) if tz else fixed.replace(tzinfo=None)
 
-    monkeypatch.setattr(database, "datetime", FrozenDateTime)
+    # Staleness is computed in the brands table module.
+    monkeypatch.setattr(database.brands, "datetime", FrozenDateTime)
 
     _set_checked_at("openai", (fixed - timedelta(days=10)).isoformat())
     assert database.get_brand("openai")["stale"] is False
@@ -409,9 +400,7 @@ def test_archive_hides_a_brand_from_list_and_coverage_until_restored(client):
     assert [row["key"] for row in client.get("/api/brands").json()] == ["openai"]
     assert _coverage(client) == {
         "openai": [
-            platform
-            for platform in CONNECTABLE_PLATFORMS
-            if platform != "mastodon"
+            platform for platform in CONNECTABLE_PLATFORMS if platform != "mastodon"
         ]
     }
 

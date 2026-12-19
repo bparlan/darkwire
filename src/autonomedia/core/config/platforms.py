@@ -18,6 +18,10 @@ write path until its connectors land.
 
 from dataclasses import dataclass
 
+#: The Mastodon host research reads public trends from unless the operator
+#: picks another (``research_mastodon_instance``).
+DEFAULT_MASTODON_INSTANCE = "mastodon.social"
+
 
 @dataclass(frozen=True)
 class PlatformSpec:

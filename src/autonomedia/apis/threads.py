@@ -19,9 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import json
 import logging
-import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -36,6 +34,7 @@ from autonomedia.apis import (
     Posted,
     metrics_row,
 )
+from autonomedia.apis.token_store import read_private_json, write_private_json
 from autonomedia.core.config import settings
 
 logger = logging.getLogger("autonomedia.apis.threads")
@@ -57,6 +56,7 @@ REPLY_FIELDS = "id,text,username,permalink,timestamp"
 
 # --- the token -------------------------------------------------------------------
 def store_path() -> Path:
+    """Where the refreshed Threads token is kept (beside the database)."""
     return settings.db_path.parent / "api_tokens" / "threads.json"
 
 
@@ -65,20 +65,11 @@ def _seed_hash(token: str) -> str:
 
 
 def _read_store() -> dict[str, Any]:
-    try:
-        data = json.loads(store_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return read_private_json(store_path())
 
 
 def _write_store(data: dict[str, Any]) -> None:
-    path = store_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    os.chmod(tmp, 0o600)
-    tmp.replace(path)
+    write_private_json(store_path(), data)
 
 
 def _now() -> datetime:
@@ -205,7 +196,10 @@ async def _post(
 
 
 class ThreadsClient:
+    """Threads Graph API client using the stored (and refreshed) access token."""
+
     def missing(self) -> str | None:
+        """The missing ``.env`` setting (the access token), or ``None``."""
         if not settings.threads_access_token:
             return "THREADS_ACCESS_TOKEN is not set in .env"
         return None
@@ -220,9 +214,37 @@ class ThreadsClient:
         return me
 
     async def verify(self, client: httpx.AsyncClient) -> str:
+        """Refresh the token if due, then read ``GET /me`` (id and username).
+
+        Returns:
+            The account handle as ``@username``.
+
+        Raises:
+            AuthError: the token was refused, or the answer names no account.
+            ApiError: any other error answer, including a rate limit (status 429).
+        """
         return f"@{(await self._me(client)).get('username', '')}"
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
+        """Post a text thread: create a container, wait until it is ready, publish it.
+
+        The post is read back afterwards for its permalink and text; if that read
+        fails, the profile URL and the sent text stand in.
+
+        Args:
+            client: the HTTP client to send the requests with.
+            text: the post text.
+            key: kept in ``raw`` only; Threads has no idempotency key.
+
+        Returns:
+            The post with the published media id as ``post_id``.
+
+        Raises:
+            AuthError: the token was refused.
+            ApiError: the container was refused, errored, expired or never became
+                ready (status 422, nothing posted), or the publish call failed or
+                returned no post id.
+        """
         me = await self._me(client)
         user = str(me["id"])
         container = await _post(
@@ -287,6 +309,12 @@ class ThreadsClient:
         raise ApiError(f"Threads post not ready to publish (still {status!r})", 422)
 
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str:
+        """Read the post's text back from the Graph API.
+
+        Raises:
+            AuthError: the token was refused.
+            ApiError: any other error answer.
+        """
         post = await _get(client, post_id, {"fields": "text"}, "Threads read-back")
         return str(post.get("text") or "")
 

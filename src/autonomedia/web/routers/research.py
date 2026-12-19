@@ -58,12 +58,18 @@ async def start_run(response: Response) -> dict[str, Any]:
 
 @router.get("/runs")
 def get_runs(limit: int = 30) -> dict[str, Any]:
+    """List research runs newest first, with topic and item counts (1-200)."""
     init_db()
     return {"runs": store.list_runs(max(1, min(limit, 200)))}
 
 
 @router.get("/runs/{run_id}")
 def get_run(run_id: int) -> dict[str, Any]:
+    """Return one research run with its topics, each carrying its cited items.
+
+    Raises:
+        HTTPException: 404 when no run has this id.
+    """
     init_db()
     run = store.run_detail(run_id)
     if run is None:

@@ -7,17 +7,15 @@ from pydantic import BaseModel
 
 from autonomedia.core import first_post
 from autonomedia.core.config import CONNECTABLE_PLATFORMS
+from autonomedia.web.validation import require_platform
 
 router = APIRouter(prefix="/first-post", tags=["first-post"])
 
 
 class UnconfirmRequest(BaseModel):
+    """Request body for withdrawing a first-post confirmation: an optional reason."""
+
     reason: str = ""
-
-
-def _require(platform: str) -> None:
-    if platform not in CONNECTABLE_PLATFORMS:
-        raise HTTPException(status_code=404, detail=f"unknown platform: {platform}")
 
 
 @router.get("")
@@ -28,14 +26,19 @@ def list_checklists() -> list[dict[str, Any]]:
 
 @router.get("/{platform}")
 def get_checklist(platform: str) -> dict[str, Any]:
-    _require(platform)
+    """Return one platform's first-post checklist.
+
+    Raises:
+        HTTPException: 404 when the platform is not connectable.
+    """
+    require_platform(platform, allowed=CONNECTABLE_PLATFORMS)
     return first_post.checklist(platform)
 
 
 @router.post("/{platform}/confirm")
 def confirm_first_post(platform: str) -> dict[str, Any]:
     """The operator looked at the published post: allow automatic publishing."""
-    _require(platform)
+    require_platform(platform, allowed=CONNECTABLE_PLATFORMS)
     try:
         first_post.confirm(platform)
     except first_post.NotReady as exc:
@@ -48,6 +51,6 @@ def unconfirm_first_post(
     platform: str, payload: UnconfirmRequest | None = None
 ) -> dict[str, Any]:
     """Withdraw the confirmation: the platform goes back to manual posts only."""
-    _require(platform)
+    require_platform(platform, allowed=CONNECTABLE_PLATFORMS)
     first_post.unconfirm(platform, reason=(payload or UnconfirmRequest()).reason)
     return first_post.checklist(platform)

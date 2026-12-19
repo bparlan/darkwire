@@ -23,6 +23,8 @@ from urllib.parse import quote, quote_plus
 
 from defusedxml import ElementTree
 
+from autonomedia.core.config.platforms import DEFAULT_MASTODON_INSTANCE
+
 SNIPPET_CHARS = 280
 GOOGLE_NEWS_TERMS_PER_FEED = 8
 
@@ -38,11 +40,17 @@ class Params:
     subreddits: tuple[str, ...] = ()
     region: str = "US"
     language: str = "en"
-    mastodon_instance: str = "mastodon.social"
+    mastodon_instance: str = DEFAULT_MASTODON_INSTANCE
 
 
 @dataclass
 class Item:
+    """One fetched entry: a headline, trend or tag with its link and signal.
+
+    ``extra`` carries parser scratch data (the raw feed node or body) and is
+    left out of ``as_dict``.
+    """
+
     source: str
     url: str
     title: str
@@ -53,6 +61,7 @@ class Item:
     extra: dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
+        """Return the item's fields without ``extra``, ready to store."""
         return {
             "source": self.source,
             "url": self.url,
@@ -66,6 +75,8 @@ class Item:
 
 @dataclass(frozen=True)
 class Source:
+    """A feed: its key and label, what its signal counts, URLs and parser."""
+
     key: str
     label: str
     signal: str  # what ``Item.signal`` counts, for the Topics page
@@ -181,6 +192,7 @@ def google_news_urls(params: Params) -> list[str]:
 
 
 def parse_google_news(data: bytes, url: str) -> list[Item]:
+    """Parse a Google News feed, using the publisher name as the snippet."""
     items = parse_feed(data, "google_news")
     for item in items:
         # The description repeats the title and the publisher; the publisher
@@ -193,10 +205,16 @@ def parse_google_news(data: bytes, url: str) -> list[Item]:
 
 # --- Google Trends ------------------------------------------------------------
 def google_trends_urls(params: Params) -> list[str]:
+    """Return the daily trending-searches feed for the configured region."""
     return [f"https://trends.google.com/trending/rss?geo={quote(params.region)}"]
 
 
 def parse_google_trends(data: bytes, url: str) -> list[Item]:
+    """Parse a Google Trends feed into one item per trending search term.
+
+    The item links to the term's first news story, or to a Trends explore page
+    when there is none; ``signal`` is the approximate search traffic.
+    """
     root = ElementTree.fromstring(data)
     items: list[Item] = []
     geo = url.rsplit("geo=", 1)[-1] if "geo=" in url else ""
@@ -227,6 +245,7 @@ def parse_google_trends(data: bytes, url: str) -> list[Item]:
 
 # --- Hacker News --------------------------------------------------------------
 def hacker_news_urls(params: Params) -> list[str]:
+    """Return the Hacker News front-page feed (``params`` is not used)."""
     return ["https://hnrss.org/frontpage"]
 
 
@@ -235,6 +254,7 @@ _COMMENTS = re.compile(r"#\s*Comments:\s*(\d+)")
 
 
 def parse_hacker_news(data: bytes, url: str) -> list[Item]:
+    """Parse the front page; ``signal`` is points, the snippet the comment count."""
     items = parse_feed(data, "hacker_news")
     for item in items:
         description = str(item.extra.get("description") or "")
@@ -247,6 +267,7 @@ def parse_hacker_news(data: bytes, url: str) -> list[Item]:
 
 # --- Reddit -------------------------------------------------------------------
 def reddit_urls(params: Params) -> list[str]:
+    """Return the top-of-the-day feed for each configured subreddit."""
     return [
         f"https://www.reddit.com/r/{quote(sub.removeprefix('r/'))}/top/.rss?t=day"
         for sub in params.subreddits
@@ -258,6 +279,10 @@ _BOILERPLATE = re.compile(r"submitted by\s+/u/\S+.*$", re.S)
 
 
 def parse_reddit(data: bytes, url: str) -> list[Item]:
+    """Parse a subreddit feed, preferring a post's outside link to Reddit's own.
+
+    The snippet is the post text without the "submitted by" footer.
+    """
     items = parse_feed(data, "reddit")
     for item in items:
         content = html.unescape(str(item.extra.get("content") or ""))
@@ -270,6 +295,7 @@ def parse_reddit(data: bytes, url: str) -> list[Item]:
 
 # --- Mastodon -----------------------------------------------------------------
 def mastodon_urls(params: Params) -> list[str]:
+    """Return the trending tags and trending links endpoints of the instance."""
     host = params.mastodon_instance.strip().removeprefix("https://").strip("/")
     return [
         f"https://{host}/api/v1/trends/tags",
@@ -286,6 +312,14 @@ def _today(history: Any) -> tuple[float | None, float | None]:
 
 
 def parse_mastodon(data: bytes, url: str) -> list[Item]:
+    """Parse a Mastodon trends response: tags or links, chosen by the URL.
+
+    ``signal`` is the first day in the entry's history (uses), and a tag's
+    snippet counts the accounts using it that day.
+
+    Raises:
+        ValueError: The response is not a JSON list.
+    """
     rows = json.loads(data)
     if not isinstance(rows, list):
         raise ValueError("expected a JSON list")
@@ -332,12 +366,18 @@ def parse_mastodon(data: bytes, url: str) -> list[Item]:
 
 # --- Bluesky ------------------------------------------------------------------
 def bluesky_urls(params: Params) -> list[str]:
+    """Return Bluesky's trending-topics endpoint (``params`` is not used)."""
     return [
         "https://public.api.bsky.app/xrpc/app.bsky.unspecced.getTrendingTopics?limit=25"
     ]
 
 
 def parse_bluesky(data: bytes, url: str) -> list[Item]:
+    """Parse Bluesky trending topics; relative links are made absolute.
+
+    Raises:
+        ValueError: The response is not a JSON object.
+    """
     payload = json.loads(data)
     if not isinstance(payload, dict):
         raise ValueError("expected a JSON object")

@@ -115,6 +115,7 @@ def create_run() -> tuple[dict[str, Any], bool]:
 
 
 def start_run(run_id: int) -> None:
+    """Mark a run as running, first deleting any topics and items it holds."""
     from autonomedia.core.database import _db_lock, get_pool
 
     with _db_lock:
@@ -197,6 +198,7 @@ def finish_run(
 
 
 def get_run(run_id: int) -> dict[str, Any] | None:
+    """Return one research run, or ``None`` when no run has that id."""
     from autonomedia.core.database import _db_lock, get_pool
 
     with _db_lock:
@@ -294,6 +296,7 @@ def run_detail(run_id: int) -> dict[str, Any] | None:
 
 
 def get_topic(topic_id: int) -> dict[str, Any] | None:
+    """Return one topic, or ``None`` when no topic has that id."""
     from autonomedia.core.database import _db_lock, get_pool
 
     with _db_lock:

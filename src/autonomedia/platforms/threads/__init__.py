@@ -1,0 +1,1 @@
+"""Threads' browser composer handler."""

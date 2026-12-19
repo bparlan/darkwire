@@ -31,6 +31,8 @@ class SchemaTooNew(RuntimeError):
 
 @dataclass(frozen=True)
 class Migration:
+    """One numbered schema step: its version, a summary and the function."""
+
     version: int
     summary: str
     apply: Callable[[sqlite3.Connection], None]
@@ -212,6 +214,7 @@ LATEST = MIGRATIONS[-1].version
 
 
 def current_version(conn: sqlite3.Connection) -> int:
+    """The schema version stored in SQLite's ``user_version`` pragma."""
     return int(conn.execute("PRAGMA user_version").fetchone()[0])
 
 

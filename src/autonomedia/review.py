@@ -26,12 +26,17 @@ from autonomedia.reserve import draft_checks
 
 def _last_published(idea_id: str, platform: str) -> str | None:
     with _db_lock:
-        row = get_pool().execute(
-            "SELECT c.body FROM post_history p JOIN contents c ON c.id = p.content_id "
-            "WHERE p.idea_id = ? AND p.platform = ? AND p.status = 'published' "
-            "ORDER BY p.last_posted_at DESC, p.id DESC LIMIT 1",
-            (idea_id, platform),
-        ).fetchone()
+        row = (
+            get_pool()
+            .execute(
+                "SELECT c.body FROM post_history p "
+                "JOIN contents c ON c.id = p.content_id "
+                "WHERE p.idea_id = ? AND p.platform = ? AND p.status = 'published' "
+                "ORDER BY p.last_posted_at DESC, p.id DESC LIMIT 1",
+                (idea_id, platform),
+            )
+            .fetchone()
+        )
     return str(row["body"]) if row else None
 
 

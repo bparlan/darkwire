@@ -82,9 +82,7 @@ def test_create_and_policy_update_reach_the_detail_cadence(
 
     page.locator("#policy-cooldown").fill("48")
     page.locator("#policy-lifetime").fill("3")
-    with page.expect_response(
-        f"**/api/ideas/{idea_id}/policy"
-    ) as policy_info:
+    with page.expect_response(f"**/api/ideas/{idea_id}/policy") as policy_info:
         page.locator("#policy-btn").click()
     policy_response = policy_info.value
     assert policy_response.ok, f"HTTP {policy_response.status}"
@@ -95,9 +93,9 @@ def test_create_and_policy_update_reach_the_detail_cadence(
 
     # A fresh load proves the policy was stored, not just echoed by the POST.
     detail = _expand_idea(page, idea_id)
-    expect(detail.locator("dt").filter(has_text=re.compile(r"^Cadence$"))).to_have_count(
-        1
-    )
+    expect(
+        detail.locator("dt").filter(has_text=re.compile(r"^Cadence$"))
+    ).to_have_count(1)
     expect(
         detail.locator("dd").filter(has_text=re.compile(r"^every 48 h, 3 d$"))
     ).to_have_count(1)

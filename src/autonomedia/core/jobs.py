@@ -102,6 +102,7 @@ def claim_next(kind: str, *, now: datetime | None = None) -> dict[str, Any] | No
 
 
 def finish(job_id: int, *, now: datetime | None = None) -> None:
+    """Mark a job done, stamp ``finished_at`` and clear its last error."""
     from autonomedia.core import database
 
     with database._db_lock:

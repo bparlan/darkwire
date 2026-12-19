@@ -32,6 +32,7 @@ Getter = Callable[[str], Awaitable[bytes]]
 
 
 def cache_dir() -> Path:
+    """Return the folder for cached responses, next to the database file."""
     return settings.db_path.parent / "research_cache"
 
 
@@ -72,6 +73,20 @@ def prune_cache() -> int:
 
 
 def http_getter(client: httpx.AsyncClient) -> Getter:
+    """Build a ``Getter`` that fetches through ``client`` with a disk cache.
+
+    A response cached less than ``CACHE_MINUTES`` ago is returned without a
+    request; otherwise the fresh body is cached before it is returned.
+
+    Args:
+        client: The HTTP client the getter sends its requests with.
+
+    Returns:
+        An async function from URL to response bytes. It raises
+        ``httpx.HTTPStatusError`` on an error status and ``ValueError`` when
+        the body is larger than ``MAX_BYTES``.
+    """
+
     async def get(url: str) -> bytes:
         cached = _cached(url)
         if cached is not None:

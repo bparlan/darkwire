@@ -20,6 +20,7 @@ const SIGNAL_WORDS = { green: 'ready', amber: 'check', red: 'blocked', grey: 'of
 let timezone;
 let timer = null;
 let inFlight = null;
+let followUp = null;
 
 function byId(id) {
     return document.getElementById(id);
@@ -266,7 +267,16 @@ function render(data) {
 
 export async function refreshRail() {
     if (!byId('rail-live')) return;
-    if (inFlight) return inFlight;
+    if (inFlight) {
+        // The request on the wire may have been read before the change that
+        // asked for this refresh (a halt, a publish), so one more runs after
+        // it; every caller meanwhile shares that follow-up.
+        followUp ??= inFlight.then(() => {
+            followUp = null;
+            return refreshRail();
+        });
+        return followUp;
+    }
     inFlight = (async () => {
         try {
             const response = await fetch('/api/rail');

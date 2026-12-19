@@ -72,7 +72,7 @@ X_SHELL_JS = (
 # login form means signed out. The HTTP probe stays as the fallback.
 FACEBOOK_SHELL_JS = (
     "() => {"
-    " if (document.querySelector('[aria-label=\"Account, your profile\"],"
+    ' if (document.querySelector(\'[aria-label="Account, your profile"],'
     " [aria-label=\"Your profile\"]')) return 'signed_in';"
     " if (document.querySelector('input[name=\"email\"]')"
     " && document.querySelector('input[name=\"pass\"]')) return 'guest';"
@@ -170,9 +170,7 @@ async def check_platform(
 ) -> dict[str, Any]:
     """Probe one platform's profile and return its verdict without side effects."""
     path = (
-        Path(profile_dir)
-        if profile_dir is not None
-        else settings.profile_dir(platform)
+        Path(profile_dir) if profile_dir is not None else settings.profile_dir(platform)
     )
     result: dict[str, Any] = {
         "platform": platform,

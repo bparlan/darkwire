@@ -26,6 +26,9 @@ from autonomedia.apis import (
 from autonomedia.core.config import settings
 from autonomedia.research.sources import clean
 
+#: Notifications per inbox read (Mastodon allows up to 80).
+INBOX_PAGE_SIZE = "40"
+
 
 def _base() -> str:
     return settings.platform_url("mastodon").rstrip("/")
@@ -45,12 +48,28 @@ def plain(html: str) -> str:
 
 
 class MastodonClient:
+    """Mastodon REST API client using the ``MASTODON_ACCESS_TOKEN`` bearer token."""
+
     def missing(self) -> str | None:
+        """The missing ``.env`` setting (the access token), or ``None``."""
         if not settings.mastodon_access_token:
             return "MASTODON_ACCESS_TOKEN is not set in .env"
         return None
 
     async def verify(self, client: httpx.AsyncClient) -> str:
+        """Check the token with ``GET /api/v1/accounts/verify_credentials``.
+
+        Args:
+            client: the HTTP client to send the request with.
+
+        Returns:
+            The full handle, e.g. ``@name@instance``; a local ``acct`` gets the
+            configured instance's host appended.
+
+        Raises:
+            AuthError: the token was refused, or the answer names no account.
+            ApiError: any other error answer.
+        """
         response = await client.get(
             f"{_base()}/api/v1/accounts/verify_credentials", headers=_headers()
         )
@@ -62,6 +81,21 @@ class MastodonClient:
         return f"@{acct}" if "@" in acct else f"@{acct}@{host}"
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
+        """Post a public status with ``POST /api/v1/statuses``.
+
+        Args:
+            client: the HTTP client to send the request with.
+            text: the status text.
+            key: sent as the ``Idempotency-Key`` header, so a repeated request
+                with the same key does not post twice.
+
+        Returns:
+            The posted status: its id, url and content as plain text.
+
+        Raises:
+            AuthError: the token was refused.
+            ApiError: any other error answer, or an answer without id or url.
+        """
         response = await client.post(
             f"{_base()}/api/v1/statuses",
             headers=_headers(key),
@@ -79,6 +113,12 @@ class MastodonClient:
         )
 
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str:
+        """Read a status back (``GET /api/v1/statuses/{id}``) as plain text.
+
+        Raises:
+            AuthError: the token was refused.
+            ApiError: any other error answer.
+        """
         response = await client.get(
             f"{_base()}/api/v1/statuses/{post_id}", headers=_headers()
         )
@@ -87,6 +127,23 @@ class MastodonClient:
     async def metrics(
         self, client: httpx.AsyncClient, external_ids: list[str]
     ) -> dict[str, Metrics]:
+        """Counts per status, one ``GET /api/v1/statuses/{id}`` each.
+
+        Likes are ``favourites_count``, reposts ``reblogs_count``, plus
+        ``replies_count`` and ``quotes_count``; there are no views. A status that
+        answers 404 (deleted) is left out of the result.
+
+        Args:
+            client: the HTTP client to send the requests with.
+            external_ids: the status ids to read.
+
+        Returns:
+            Metrics keyed by status id.
+
+        Raises:
+            AuthError: the token was refused.
+            ApiError: any other error answer.
+        """
         found: dict[str, Metrics] = {}
         for status_id in external_ids:
             response = await client.get(
@@ -109,7 +166,11 @@ class MastodonClient:
         """Mentions (replies included) and quotes from the notifications."""
         response = await client.get(
             f"{_base()}/api/v1/notifications",
-            params=[("types[]", "mention"), ("types[]", "quote"), ("limit", "40")],
+            params=[
+                ("types[]", "mention"),
+                ("types[]", "quote"),
+                ("limit", INBOX_PAGE_SIZE),
+            ],
             headers=_headers(),
         )
         items: list[InboxItem] = []

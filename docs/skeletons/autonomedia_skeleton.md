@@ -1,749 +1,1768 @@
-# Autonomedia Codebase Skeletons
-> Use this for low-token code understanding. Prefer over reading full files.
-
-### File: /Users/bparlan/devcode/autonomedia/tests/conftest.py
-import sys
-from pathlib import Path
-import pytest
-from src.database.client import DatabaseClient
-async def db_pool():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/test_m12_migration.py
-import os
-import sqlite3
-import pytest
-def test_verification_status_column_exists():
-def test_verification_status_default_empty():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/run_scenarios.py
-import asyncio
-import json
-from src.database.client import DatabaseClient
-async def run_scenario_test():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/test_m12_verification.py
-import pytest
-from playwright.async_api import async_playwright
-async def test_m12_verification():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/test_m13_migration.py
-from src.database.schema import INIT_SCHEMA
-def test_init_schema_has_verification_status():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/test_m13_s3_frontend_rows.py
-import json
-from pathlib import Path
-import pytest
-from jinja2 import Environment, FileSystemLoader
-class MockRequest:
-def __init__(self):
-def path(self):
-def jinja_env():
-def mock_request():
-class TestM13S3ReadyToPublishPerPlatformRows:
-def test_item_with_two_verified_platforms_shows_two_rows(self, jinja_env, mock_request):
-def test_item_with_one_non_verified_platform_shows_neutral_badge(self, jinja_env, mock_request):
-def test_content_shorter_than_100_chars_displays_full_text(self, jinja_env, mock_request):
-def test_item_with_no_platforms_shows_no_rows(self, jinja_env, mock_request):
-def test_content_preview_uses_text_xs_styling(self, jinja_env, mock_request):
-def test_review_verify_link_present_for_all_rows(self, jinja_env, mock_request):
-def test_row_count_equals_sum_of_platforms(self, jinja_env, mock_request):
-def test_long_content_truncated_at_100_chars(self, jinja_env, mock_request):
-def test_unknown_verification_status_shows_pending(self, jinja_env, mock_request):
-
-### File: /Users/bparlan/devcode/autonomedia/tests/test_ai_analysis.py
-import json
-import pytest
-from src.autonomedia.ai.analysis import perform_ai_analysis
-class MockDatabaseClient:
-def __init__(self):
-async def get_pool(self):
-class MockPool:
-async def execute(self, query, *args):
-def mock_dependencies(monkeypatch):
-def test_perform_ai_analysis_success(mock_dependencies):
-def test_perform_ai_analysis_empty_idea(mock_dependencies):
-def test_perform_ai_analysis_no_entities(mock_dependencies):
-def test_perform_ai_analysis_with_mentions_and_hashtags(mock_dependencies):
-
-### File: /Users/bparlan/devcode/autonomedia/tests/test_ingestion.py
-import pytest
-from src.autonomedia.ingestion.content_ingestor import capture_content_idea
-def test_capture_content_idea_success():
-def test_capture_content_idea_empty():
-def test_capture_content_idea_whitespace():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/test_m13_s4_verified_state.py
-import json
-from pathlib import Path
-import pytest
-from jinja2 import Environment, FileSystemLoader
-class MockRequest:
-def __init__(self):
-def path(self):
-def jinja_env():
-def mock_request():
-class TestM13S4VerifiedStateInQueue:
-def test_tc1_single_platform_ready_to_post_shows_verified_badge(self, jinja_env, mock_request):
-def test_tc2_multi_platform_mixed_verification_shows_both_badges(self, jinja_env, mock_request):
-def test_tc3_ready_to_post_empty_verification_shows_generic_badge(self, jinja_env, mock_request):
-def test_tc4_malformed_verification_json_no_ui_crash(self, jinja_env, mock_request):
-def test_tc5_review_verify_link_remains_for_ready_to_post(self, jinja_env, mock_request):
-
-### File: /Users/bparlan/devcode/autonomedia/tests/simple_test.py
-def test_failing_example():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/test_m14_routine.py
-import json
-from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, patch
-import pytest
-from src.autonomedia.core.posting_routine import (
-    _apply_randomized_delay,
-    _get_last_posted_at,
-    _get_verified_content,
-    posting_routine,
-)
-async def reset_db(db_pool):
-def make_verification_status(verified=True, verified_at=None, expires_at=None):
-async def test_verified_mastodon_content_is_processed(db_pool):
-async def test_non_verified_content_skipped(db_pool):
-async def test_expired_content_deprioritized(db_pool):
-async def test_priority_content_bypasses_expiration(db_pool):
-async def test_dry_run_creates_no_post_history(db_pool):
-async def test_randomized_delay_range():
-async def test_first_execution_posts_one_item(db_pool):
-async def test_posts_one_to_two_items(db_pool):
-async def test_mixed_verified_unverified_platforms(db_pool):
-async def test_second_execution_within_8_hours_no_additional(db_pool):
-async def test_execution_after_8_hours_second_item_allowed(db_pool):
-def test_manual_trigger_script_exists():
-async def test_item_without_verification_status_skipped(db_pool):
-async def test_no_verified_content_graceful_exit(db_pool):
-async def test_get_verified_content_returns_verified_items(db_pool):
-async def test_get_last_posted_at(db_pool):
-
-### File: /Users/bparlan/devcode/autonomedia/tests/test_m13_backend.py
-import json
-import pytest
-from httpx import ASGITransport, AsyncClient
-from src.database.schema import INIT_SCHEMA
-from src.web.app import app
-async def reset_db(db_pool):
-async def test_rewrites_includes_ready_to_post(db_pool):
-async def test_prepared_content_endpoint(db_pool):
-async def test_approve_review_filters_healthy_platforms(db_pool):
-async def test_remove_from_queue_clears_verification(db_pool):
-async def test_prepared_content_invalid_id_returns_404(db_pool):
-async def test_approve_review_all_unhealthy_returns_400(db_pool):
-async def test_concurrent_approve_returns_409(db_pool):
-async def test_prepared_content_large_payload(db_pool):
-async def test_prepared_content_empty_returns_empty_dict(db_pool):
-
-### File: /Users/bparlan/devcode/autonomedia/tests/unit/test_worker_tracking.py
-import pytest
-from src.database.client import DatabaseClient
-async def test_worker_updates_attempt_count():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/unit/test_entity_normalizer.py
-from src.autonomedia.content.transforms.entity_normalizer import EntityNormalizer
-def test_normalization():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/integration/test_m3_api.py
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from src.autonomedia.core.db import get_db
-from src.autonomedia.web.main import app
-from src.autonomedia.web.models import Base, Comment, Content, Like, User
-def override_get_db():
-def setup_test_db():
-def mock_user():
-def test_create_comment():
-def test_get_comments_for_content():
-def test_create_like():
-def test_create_like_duplicate():
-def test_delete_like():
-def test_create_content():
-def test_update_content():
-def test_get_all_content():
-def test_get_content_by_id():
-def test_get_content_by_id_not_found():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/integration/test_m10_runtime.py
-import pytest
-async def test_migration_and_atomic_claim(db_pool):
-async def test_sigterm_handling(db_pool):
-async def test_retry_mechanism(db_pool):
-
-### File: /Users/bparlan/devcode/autonomedia/tests/integration/test_m11_self_healing.py
-from src.autonomedia.core.error_resolver import ErrorResolver
-def test_error_resolver_classifies_transient_vs_fatal():
-class MockWorker:
-def __init__(self, platform_id):
-def test_circuit_breaker_halts_paused_platform():
-def test_artifact_generation_triggered_on_exception():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/integration/test_m13_s1_verification_status.py
-import json
-import pytest
-async def test_tc_m13_01_migration_creates_column(db_pool):
-async def test_tc_m13_02_migration_is_idempotent(db_pool):
-async def test_tc_m13_03_default_jsonb_value(db_pool):
-async def test_tc_m13_04_large_json_payload(db_pool):
-async def test_tc_m13_05_malformed_json_rejected(db_pool):
-async def test_tc_m13_06_concurrent_updates(db_pool):
-def test_tc_m13_07_interrupted_migration_recovery():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/integration/test_worker_runtime.py
-import asyncio
-import json
-import logging
-from unittest.mock import patch
-import pytest
-from src.autonomedia.core.worker import poller, worker
-from src.database.client import DatabaseClient
-async def test_worker_flow():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/ai/test_rewrite_pipeline.py
-import pytest
-from src.autonomedia.ai.rewriting.context import RewriteContext
-async def test_rewrite_context_serialization():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/ai/test_rewrite.py
-import json
-import os
-import pytest
-from dotenv import load_dotenv
-from autonomedia.ai.rewriting.context import RewriteContext
-from autonomedia.ai.rewriting.gemini import GeminiProvider
-async def test_rewrite_golden_master():
-
-### File: /Users/bparlan/devcode/autonomedia/tests/e2e/test_dashboard_crud.py
-import asyncio
-import json
-import pytest
-from playwright.async_api import async_playwright
-async def test_dashboard_edit_content(db_pool):
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/update_platforms.py
-import asyncio
-import json
-import asyncpg
-async def update():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/test_mastodon_profile.py
-from pathlib import Path
-from playwright.sync_api import sync_playwright
-def main() -> None:
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/ingest_content.py
-import asyncio
-import csv
-import json
-import re
-import sys
-from pathlib import Path
-from src.database.client import DatabaseClient
-from src.database.schema import INIT_SCHEMA
-async def ingest_csv(csv_path: Path):
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/test_mastodon_compose.py
-import asyncio
-import os
-import sys
-import time
-from datetime import UTC, datetime
-from playwright.async_api import async_playwright
-def log(level, message, **kwargs):
-async def run():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/test_mastodon_post.py
-import asyncio
-import os
-import sys
-import uuid
-from datetime import UTC, datetime
-from playwright.async_api import async_playwright
-def log(level, message, **kwargs):
-async def run():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/clear_content.py
-import asyncio
-from src.database.client import DatabaseClient
-async def main():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/checks/debug_tables.py
-import asyncio
-async def check():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/checks/check_platforms.py
-import asyncpg
-async def check():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/checks/check_health.py
-import asyncio
-import os
-import asyncpg
-async def check():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/checks/check_status.py
-import asyncio
-import asyncpg
-async def main():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/checks/verify_telegram.py
-import asyncio
-from dotenv import load_dotenv
-from src.autonomedia.core.observability.telegram import notifier
-async def test_telegram():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/checks/check_db.py
-import asyncio
-import asyncpg
-async def check():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/checks/verify_health.py
-import asyncio
-import os
-import asyncpg
-async def check():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/checks/check_data.py
-import asyncio
-import asyncpg
-async def check():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/checks/check_all_platforms.py
-import asyncio
-import asyncpg
-async def check():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/checks/run_daily_posting.py
-import asyncio
-import sys
-from src.autonomedia.core.posting_routine import posting_routine
-def main():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/db/migrate_M11_platform_metadata.py
-import asyncio
-import sys
-from pathlib import Path
-import asyncpg
-async def migrate():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/db/verify_db.py
-import asyncio
-import asyncpg
-async def verify_ingestion():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/db/db_migration.py
-import asyncio
-import os
-import asyncpg
-async def migrate():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/db/db_migration_m12.py
-async def apply_migration(conn):
-async def rollback_migration(conn):
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/db/migrate_db.py
-import asyncio
-import sys
-from pathlib import Path
-import asyncpg
-async def migrate():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/db/db_update.py
-import asyncio
-from src.database.client import DatabaseClient
-from src.database.schema import INIT_SCHEMA
-async def update():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/db/migrate_M13_verification_status.py
-import asyncio
-import os
-import asyncpg
-async def migrate():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/db/db_migration_v2.py
-import asyncio
-import os
-import asyncpg
-async def migrate():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/db/init_verifications.sql.py
-import os
-import sqlite3
-def migrate():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/db/db_migration_settings.py
-import asyncio
-import os
-import asyncpg
-async def migrate():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/db/migrate_m10.py
-import asyncio
-import sys
-from pathlib import Path
-import asyncpg
-async def migrate():
-
-### File: /Users/bparlan/devcode/autonomedia/scripts/db/create_db.py
-import asyncio
-import asyncpg
-async def create_db():
-
-### File: /Users/bparlan/devcode/autonomedia/src/database/client.py
-import os
-import asyncpg
-class DatabaseClient:
-async def get_pool(cls):
-async def close(cls):
-
-### File: /Users/bparlan/devcode/autonomedia/src/web/app.py
-import asyncio
-import json
-import logging
-import sys
-from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
-import os
-import tempfile
-from src.database.client import DatabaseClient
-def fromjson(value):
-async def get_sidebar_data(conn):
-async def command_center(request: Request):
-async def content_page(request: Request):
-async def rewrites_page(request: Request):
-async def get_prepared_content(id: str):
-async def add_item(
-async def edit_content_row(request: Request, id: str):
-async def cancel_edit_content(request: Request, id: str):
-async def save_content_row(
-async def delete_item(id: str):
-async def approve_idea(request: Request, id: str):
-from src.autonomedia.ai.planner import process_rewrites
-async def status_fragment(request: Request, id: str):
-async def batch_generate(request: Request):
-async def reset_failure(id: str):
-async def review_page(request: Request, id: str):
-async def approve_review(request: Request, id: str):
-async def registry_page(request: Request):
-async def platforms_page(request: Request):
-async def update_registry(request: Request):
-async def remove_from_queue(request: Request, id: str):
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/platforms/mastodon/selectors.py
-from playwright.async_api import Locator, Page
-def compose_textbox(page: Page) -> Locator:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/platforms/mastodon/task_handler.py
-import asyncio
-import json
-import logging
-import os
-import random
-import re
-from datetime import UTC, datetime
-from autonomedia.browser.provider import BrowserProvider
-from autonomedia.core.config import settings
-def log_event(message, task_id, level="info", **kwargs):
-async def publish_mastodon(content: str, task_id: str = None):
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/ingestion/content_ingestor.py
-def capture_content_idea(idea_text: str) -> dict:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/core/worker.py
-import asyncio
-import json
-import logging
-import signal
-import sys
-from datetime import UTC, datetime
-from pathlib import Path
-from src.database.client import DatabaseClient
-from autonomedia.core.logger import log_post_event
-from autonomedia.platforms.mastodon.task_handler import publish_mastodon
-from src.autonomedia.core.error_resolver import ErrorResolver
-async def is_platform_halted(platform):
-async def execute_task(task):
-async def worker(name, queue, stop_event):
-async def poller(queue, stop_event):
-async def main():
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/core/error_resolver.py
-class ErrorResolver:
-def classify(self, exception: Exception) -> str:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/core/security.py
-import datetime
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
-from src.autonomedia.web.models import UserPydantic
-async def get_current_user(token: str = Depends(oauth2_scheme)) -> UserPydantic:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/core/logger.py
-from src.database.client import DatabaseClient
-async def log_post_event(
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/core/poller.py
-class StatusPoller:
-def should_process(self, platform: dict) -> bool:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/core/posting_routine.py
-import asyncio
-import json
-import random
-from datetime import UTC, datetime, timedelta
-import structlog
-from src.autonomedia.core.utils.verification import (
-    get_verified_at_timestamp,
-    is_platform_verified,
-    parse_verification_status,
-)
-from src.autonomedia.platforms.mastodon.task_handler import publish_mastodon
-from src.database.client import DatabaseClient
-def log_event(message: str, level: str = "info", **kwargs):
-async def _apply_randomized_delay(
-async def _get_verified_content(platform: str) -> list:
-async def _get_last_posted_at(platform: str) -> datetime | None:
-async def posting_routine(dry_run: bool = False, max_items: int = 2):
-import sys
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/core/config/__init__.py
-from .settings import settings as settings
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/core/config/settings.py
-import os
-class Settings:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/core/utils/verification.py
-import json
-from typing import Any
-def parse_verification_status(value: Any) -> dict:
-def get_platform_verification(verification_status: dict, platform: str) -> dict:
-def is_platform_verified(verification_status: dict, platform: str) -> bool:
-def get_verified_at_timestamp(verification_status: dict, platform: str) -> str:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/core/observability/monitor.py
-import logging
-from src.autonomedia.core.observability.telegram import notifier
-from src.database.client import DatabaseClient
-class PassiveHealthMonitor:
-async def run(cls):
-import asyncio
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/core/observability/telegram.py
-import logging
-import os
-from dotenv import load_dotenv
-from telegram import Update
-from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
-from src.database.client import DatabaseClient
-async def pause_platform(update: Update, context: ContextTypes.DEFAULT_TYPE):
-async def resume_platform(update: Update, context: ContextTypes.DEFAULT_TYPE):
-class TelegramNotifier:
-def __init__(self):
-async def start_polling(self):
-async def notify(self, message: str):
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/core/storage/analysis_storage.py
-import json
-import asyncpg
-from src.database.client import DatabaseClient
-class StorageError(Exception):
-class AnalysisStorage:
-def __init__(self):
-async def save_analysis_result(self, analysis_data: dict) -> None:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/core/db/__init__.py
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-def get_db():
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/web/models.py
-import datetime
-from typing import Optional
-from pydantic import BaseModel, ConfigDict
-from sqlalchemy import (
-    Column,
-    DateTime,
-    ForeignKey,
-    Integer,
-    String,
-    Text,
-    UniqueConstraint,
-)
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import relationship
-class User(Base):
-class Content(Base):
-class Comment(Base):
-class Like(Base):
-class UserPydantic(BaseModel):
-class ContentPydantic(BaseModel):
-class CommentPydantic(BaseModel):
-class LikePydantic(BaseModel):
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/web/main.py
-from fastapi import FastAPI
-from src.autonomedia.web.api.comments import router as comments_router
-from src.autonomedia.web.api.content import router as content_router
-from src.autonomedia.web.api.likes import router as likes_router
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/web/api/likes.py
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
-from sqlalchemy.orm import Session
-from src.autonomedia.core.db import get_db
-from src.autonomedia.core.security import get_current_user
-from src.autonomedia.web.models import (
-    Content,
-    Like,
-    LikePydantic,
-    UserPydantic,
-)
-class LikeRequest(BaseModel):
-class UnlikeRequest(BaseModel):
-def create_like(
-def delete_like(
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/web/api/content.py
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
-from sqlalchemy.orm import Session
-from src.autonomedia.core.db import get_db
-from src.autonomedia.core.security import get_current_user
-from src.autonomedia.web.models import (
-    Content,
-    ContentPydantic,
-    UserPydantic,
-)
-class CreateContentRequest(BaseModel):
-class UpdateContentRequest(BaseModel):
-def create_content(
-def update_content(
-def get_all_content(
-def get_content_by_id(
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/web/api/comments.py
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
-from sqlalchemy.orm import Session
-from src.autonomedia.core.db import get_db
-from src.autonomedia.core.security import get_current_user
-from src.autonomedia.web.models import (  # Import Pydantic models
-    Comment,
-    CommentPydantic,
-    Content,
-    UserPydantic,
-)
-class CreateCommentRequest(BaseModel):
-def create_comment(comment_data: CreateCommentRequest, db: Session = Depends(get_db), current_user: UserPydantic = Depends(get_current_user)):
-def get_comments_for_content(content_id: int, db: Session = Depends(get_db), current_user: UserPydantic = Depends(get_current_user)):
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/agents/posting_secretary/worker.py
-import asyncio
-import json
-import structlog
-from src.autonomedia.ai.moderation import ModerationAdapter
-from src.autonomedia.ai.rewriting.context import RewriteContext
-from src.autonomedia.ai.rewriting.gemini import GeminiProvider
-from src.autonomedia.content.transforms.entity_normalizer import EntityNormalizer
-from src.autonomedia.core.utils.verification import (
-    is_platform_verified,
-    parse_verification_status,
-)
-from src.database.client import DatabaseClient
-class PostingSecretary:
-def __init__(self):
-async def run(self):
-async def process_verified_content(self):
-async def process_new_ideas(self):
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/content/transforms/entity_normalizer.py
-import json
-import logging
-from pathlib import Path
-class EntityNormalizer:
-def __init__(
-def _load_registry(self) -> dict:
-def get_handle(self, entity_key: str, platform: str) -> str | None:
-def normalize_text(self, text: str, platform: str) -> str:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/browser/provider.py
-import asyncio
-import logging
-import random
-from playwright.async_api import async_playwright
-class BrowserProvider:
-def __init__(self, browser_data_dir: str, task_id: str = None):
-def _get_random_viewport(self):
-async def _human_delay(self):
-async def __aenter__(self):
-async def __aexit__(self, exc_type, exc_val, exc_tb):
-async def _capture_failure(self, exception):
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/ai/planner.py
-import json
-import logging
-from src.autonomedia.ai.rewriting.context import RewriteContext
-from src.autonomedia.ai.rewriting.gemini import GeminiProvider
-from src.autonomedia.content.transforms.entity_normalizer import EntityNormalizer
-from src.database.client import DatabaseClient
-async def process_rewrites():
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/ai/analysis.py
-import json
-from src.autonomedia.ai.rewriting.gemini import GeminiAIClient
-from src.autonomedia.core.storage.analysis_storage import AnalysisStorage
-class AIAnalysisError(Exception):
-def perform_ai_analysis(content_idea: dict) -> str:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/ai/rewriting/__init__.py
-from .base import RewriteProvider
-from .gemini import GeminiProvider
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/ai/rewriting/gemini.py
-from src.autonomedia.ai.analysis import AIAnalysisError
-class GeminiAIClient:
-def analyze_idea(self, idea_text: str) -> dict:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/ai/rewriting/context.py
-from dataclasses import dataclass, field
-class RewriteContext:
-def to_prompt_block(self) -> str:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/ai/rewriting/base.py
-from abc import ABC, abstractmethod
-from .context import RewriteContext
-class RewriteProvider(ABC):
-async def rewrite(self, context: RewriteContext, prompt: str) -> str:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/ai/moderation/adapter.py
-class ModerationError(Exception):
-class ModerationAdapter:
-def validate(cls, platform: str, content: str) -> bool:
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/ai/moderation/__init__.py
-from .adapter import ModerationAdapter, ModerationError
-
-### File: /Users/bparlan/devcode/autonomedia/src/autonomedia/apps/worker/posting_executor.py
-import asyncio
-import json
-import structlog
-from src.autonomedia.platforms.mastodon.task_handler import publish_mastodon
-from src.database.client import DatabaseClient
-class PostingWorker:
-def __init__(self):
-async def run(self):
-async def process_prepared_content(self):
-
+# Autonomedia code skeleton
+
+> Generated by `just skeleton` (scripts/checks/skeleton.py); do not edit.
+> One section per module: purpose line, then top-level signatures.
+
+### src/autonomedia/__init__.py
+_Autonomedia — local-first publish-by-hand runtime._
+
+### src/autonomedia/ai/__init__.py
+_AI helpers allowed by the AI policy: draft rewriting only._
+
+### src/autonomedia/ai/freellmapi/__init__.py
+_Agentic draft rewriting through the FreeLLMAPI gateway._
+```python
+class RewriteError(RuntimeError)
+class Rewrite
+def enabled() -> bool
+def _prompt(platform: str, topic: str, content: str, *, hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, avoid: list[str] | None=None) -> str
+def _avoid_block(avoid: list[str] | None) -> str
+async def _complete(client: AsyncOpenAI, *, model: str, messages: list[ChatCompletionMessageParam], limit: int, temperature: float=DEFAULT_TEMPERATURE) -> tuple[str, str]
+async def rewrite_for_platform(platform: str, content: str, *, topic: str='', hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, avoid: list[str] | None=None) -> Rewrite
+```
+
+### src/autonomedia/alerts.py
+_Alert rules: conditions that are true *now* and need the operator._
+```python
+class Facts
+    def watched(self) -> list[str]
+class AlertRule
+def _alert(rule: str, title: str, *, platform: str | None=None, **extra: Any) -> Alert
+def _check_safe_mode(facts: Facts) -> list[Alert]
+def _check_halted(facts: Facts) -> list[Alert]
+def _check_session(facts: Facts) -> list[Alert]
+def _check_scheduler(facts: Facts) -> list[Alert]
+def _check_overdue(facts: Facts) -> list[Alert]
+def _check_due_soon(facts: Facts) -> list[Alert]
+def _check_runway(facts: Facts) -> list[Alert]
+def _check_backup(facts: Facts) -> list[Alert]
+def gather(now: datetime | None=None, *, view: dict[str, Any] | None=None, stats_payload: dict[str, Any] | None=None, states: dict[str, dict[str, Any]] | None=None) -> Facts
+def evaluate(facts: Facts) -> list[Alert]
+def active(now: datetime | None=None) -> list[Alert]
+def rules() -> list[dict[str, str]]
+```
+
+### src/autonomedia/apis/__init__.py
+_Official-API transports: post, check the sign-in, read back through the API._
+```python
+class ApiError(RuntimeError)
+    def __init__(self, message: str, status: int | None=None) -> None
+class AuthError(ApiError)
+class Posted
+class InboxItem
+def metrics_row(**values: Any) -> Metrics
+class Client(Protocol)
+    def missing(self) -> str | None
+    async def verify(self, client: httpx.AsyncClient) -> str
+    async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
+    async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
+    async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+def clients() -> dict[str, Client]
+def via(platform: str) -> str
+def transport(platform: str) -> str
+def uses_api(platform: str) -> bool
+def missing(platform: str) -> str | None
+def http_client(transport: httpx.AsyncBaseTransport | None=None) -> httpx.AsyncClient
+def check(response: httpx.Response, what: str) -> dict[str, Any]
+def check_json(response: httpx.Response, what: str) -> Any
+async def probe(platform: str, *, transport_override: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
+async def probe_all(platforms: list[str]) -> list[dict[str, Any]]
+def _evidence(platform: str, payload: dict[str, Any]) -> str
+async def publish(platform: str, text: str, key: str, *, transport_override: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/apis/bluesky.py
+_Bluesky's official API (AT Protocol) with an app password._
+```python
+class _Session
+def _span(text: str, start: int, end: int) -> dict[str, int]
+def link_and_tag_facets(text: str) -> list[dict[str, Any]]
+async def facets(client: httpx.AsyncClient, text: str) -> list[dict[str, Any]]
+class BlueskyClient
+    def missing(self) -> str | None
+    async def _login(self, client: httpx.AsyncClient, *, fresh: bool=False) -> _Session
+    async def verify(self, client: httpx.AsyncClient) -> str
+    async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
+    async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
+    async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+```
+
+### src/autonomedia/apis/buffer.py
+_Buffer's API: post to X, LinkedIn or a Facebook Page through Buffer._
+```python
+def channel_overrides() -> dict[str, str]
+async def call(client: httpx.AsyncClient, query: str, variables: dict[str, Any], what: str) -> dict[str, Any]
+class BufferClient
+    def __init__(self, platform: str) -> None
+    def missing(self) -> str | None
+    async def channel(self, client: httpx.AsyncClient) -> dict[str, Any]
+    def handle(self, channel: dict[str, Any]) -> str
+    async def verify(self, client: httpx.AsyncClient) -> str
+    async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def _wait_sent(self, client: httpx.AsyncClient, post_id: str, post: dict[str, Any]) -> dict[str, Any]
+    async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
+    async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
+    async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+def to_metrics(entries: list[dict[str, Any]]) -> Metrics
+```
+
+### src/autonomedia/apis/farcaster.py
+_Farcaster through Neynar's API: cast, check the signer, read back and engage._
+```python
+def _headers() -> dict[str, str]
+def cast_url(username: str, cast_hash: str) -> str
+def idem(key: str) -> str
+async def signer(client: httpx.AsyncClient, signer_uuid: str) -> dict[str, Any]
+async def user(client: httpx.AsyncClient, fid: int) -> dict[str, Any]
+class FarcasterClient
+    def missing(self) -> str | None
+    async def account(self, client: httpx.AsyncClient) -> dict[str, Any]
+    async def verify(self, client: httpx.AsyncClient) -> str
+    async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
+    async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
+    async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+def phrase_address(phrase: str, path: str) -> str
+def sign_key_request(phrase: str, app_fid: int, public_key: str, deadline: int, path: str) -> tuple[str, str]
+async def create_signer(client: httpx.AsyncClient) -> dict[str, Any]
+async def register_signer(client: httpx.AsyncClient, signer_uuid: str, app_fid: int, deadline: int, signature: str) -> dict[str, Any]
+```
+
+### src/autonomedia/apis/lens.py
+_Lens through its official GraphQL API: post, check the session, read back._
+```python
+def store_path() -> Path
+def read_store() -> dict[str, Any]
+def write_store(data: dict[str, Any]) -> None
+def app_address() -> str
+def token_expiry(token: str) -> datetime
+def save_tokens(tokens: dict[str, Any], **identity: Any) -> dict[str, Any]
+async def gql(client: httpx.AsyncClient, query: str, variables: dict[str, Any] | None, what: str, token: str | None=None) -> dict[str, Any]
+async def refresh(client: httpx.AsyncClient, store: dict[str, Any]) -> dict[str, Any]
+async def access_token(client: httpx.AsyncClient) -> str
+def handle(username: Any) -> str
+def post_url(slug: str) -> str
+def metadata(text: str, key: str) -> dict[str, Any]
+async def upload(client: httpx.AsyncClient, document: dict[str, Any]) -> str
+async def read_post(client: httpx.AsyncClient, request: dict[str, Any], token: str | None=None) -> dict[str, Any] | None
+def content(post: dict[str, Any]) -> str
+async def wait_for(client: httpx.AsyncClient, tx_hash: str, token: str) -> None
+class LensClient
+    def missing(self) -> str | None
+    async def verify(self, client: httpx.AsyncClient) -> str
+    async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
+    async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
+    async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+def wallet_key(secret: str, path: str) -> Any
+def sign_challenge(wallet: Any, text: str) -> str
+async def accounts(client: httpx.AsyncClient, owner: str) -> list[dict[str, Any]]
+async def login(client: httpx.AsyncClient, wallet: Any, account: dict[str, Any]) -> dict[str, Any]
+```
+
+### src/autonomedia/apis/mastodon.py
+_Mastodon's official API: one access token from the account's own settings._
+```python
+def _base() -> str
+def _headers(key: str | None=None) -> dict[str, str]
+def plain(html: str) -> str
+class MastodonClient
+    def missing(self) -> str | None
+    async def verify(self, client: httpx.AsyncClient) -> str
+    async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
+    async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
+    async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+```
+
+### src/autonomedia/apis/nostr.py
+_Nostr: sign a note with your own key and send it to relays (NIP-01)._
+```python
+def _polymod(values: list[int]) -> int
+def _expand(hrp: str) -> list[int]
+def _convert(data: bytes | list[int], src: int, dst: int, pad: bool) -> list[int]
+def bech32_encode(hrp: str, data: bytes) -> str
+def bech32_decode(text: str) -> tuple[str, bytes]
+def npub(pubkey_hex: str) -> str
+def note_id(event_hex: str) -> str
+def short_npub(pubkey_hex: str) -> str
+def secret_key() -> bytes
+def public_key(secret: bytes) -> str
+def event_id(event: dict[str, Any]) -> str
+def sign_event(secret: bytes, content: str, *, kind: int=1, tags: list[list[str]] | None=None, created_at: int | None=None) -> dict[str, Any]
+def verify_event(event: dict[str, Any]) -> bool
+def hashtag_tags(content: str) -> list[list[str]]
+def relays() -> list[str]
+async def open_relay(url: str) -> AsyncIterator[Any]
+async def _send_event(url: str, event: dict[str, Any]) -> tuple[str, str]
+async def _query_relay(url: str, filters: list[dict[str, Any]]) -> list[dict[str, Any]] | None
+async def query(filters: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]
+def _e_refs(event: dict[str, Any]) -> list[str]
+def _q_refs(event: dict[str, Any]) -> list[str]
+def _reply_parent(event: dict[str, Any]) -> str | None
+class NostrClient
+    def missing(self) -> str | None
+    async def verify(self, client: httpx.AsyncClient) -> str
+    async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
+    async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
+    async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+async def _names(pubkeys: set[str]) -> dict[str, str]
+def _iso(stamp: Any) -> str | None
+```
+
+### src/autonomedia/apis/threads.py
+_Threads' official API: post text to your own account, free (250 posts a day)._
+```python
+def store_path() -> Path
+def _seed_hash(token: str) -> str
+def _read_store() -> dict[str, Any]
+def _write_store(data: dict[str, Any]) -> None
+def _now() -> datetime
+def _parse(value: Any) -> datetime | None
+def current() -> dict[str, Any]
+def _token() -> str
+async def keep_fresh(client: httpx.AsyncClient) -> None
+def graph_check(response: httpx.Response, what: str) -> dict[str, Any]
+async def _get(client: httpx.AsyncClient, path: str, params: dict[str, str], what: str) -> dict[str, Any]
+async def _post(client: httpx.AsyncClient, path: str, data: dict[str, str], what: str) -> dict[str, Any]
+class ThreadsClient
+    def missing(self) -> str | None
+    async def _me(self, client: httpx.AsyncClient) -> dict[str, Any]
+    async def verify(self, client: httpx.AsyncClient) -> str
+    async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def _wait_ready(self, client: httpx.AsyncClient, creation_id: str) -> None
+    async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
+    async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
+    async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+```
+
+### src/autonomedia/apis/token_store.py
+_Small private JSON files the API clients keep their renewed tokens in._
+```python
+def read_private_json(path: Path) -> dict[str, Any]
+def write_private_json(path: Path, data: dict[str, Any]) -> None
+def chunked(items: Sequence[T], size: int) -> Iterator[Sequence[T]]
+```
+
+### src/autonomedia/browser/__init__.py
+_Persistent Playwright profiles: launch, connect, session files, health._
+
+### src/autonomedia/browser/connect.py
+_Operator flows that establish or drop a platform session._
+```python
+class ConnectTimeoutError(RuntimeError)
+async def mastodon_signed_in(page: Any, base_url: str) -> bool
+async def bluesky_signed_in(page: Any) -> bool
+async def session_present(context: Any, platform: str, page: Any=None, url: str | None=None) -> bool
+async def connect(platform: str, *, handle: str | None=None, provider_factory: ProviderFactory | None=None, prompt: Callable[[str], str] | None=None, wait_seconds: float=900.0, poll_seconds: float=2.0, now: datetime | None=None) -> dict[str, Any]
+def revoke(platform: str, profile_dir: str | Path | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/browser/health.py
+_Read-only liveness probes for the connected platform profiles._
+```python
+def _http_verdict(status: int, location: str | None) -> tuple[bool | None, str]
+async def _http_probe(context: Any, platform: str, base_url: str) -> tuple[bool | None, str]
+async def _shell_state(context: Any, platform: str, page: Any, url: str) -> bool | None
+async def _dom_probe(context: Any, platform: str, base_url: str, *, budget: float, poll: float) -> tuple[bool | None, str]
+async def check_platform(platform: str, *, profile_dir: str | Path | None=None, provider_factory: ProviderFactory | None=None, dom_timeout: float=DOM_TIMEOUT, poll: float=DOM_POLL, now: datetime | None=None) -> dict[str, Any]
+async def check_all(*, platforms: Iterable[str] | None=None, provider_factory: ProviderFactory | None=None, concurrency: int=4, dom_timeout: float=DOM_TIMEOUT, now: datetime | None=None) -> list[dict[str, Any]]
+```
+
+### src/autonomedia/browser/provider.py
+_Launch a persistent Chromium context per platform profile, one at a time._
+```python
+def profile_lock(browser_data_dir: str | Path) -> asyncio.Lock
+class BrowserProvider
+    def __init__(self, browser_data_dir: str, task_id: str | None=None, user_agent: str | None=None, viewport: dict[str, int] | None=None, headless: bool | None=None)
+    def _descriptor(self) -> dict[str, Any]
+    async def __aenter__(self) -> BrowserContext
+    def _release(self) -> None
+    async def _open(self) -> BrowserContext
+    async def __aexit__(self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: TracebackType | None) -> None
+    async def _stop_playwright(self) -> None
+    async def _capture_failure(self, exception: BaseException | None) -> None
+```
+
+### src/autonomedia/browser/session.py
+_Local browser session plane: one ``session.json`` per platform profile._
+```python
+def chromium_major() -> int
+def fingerprint() -> dict[str, Any]
+def session_path(profile_dir: str | Path) -> Path
+def read_session(profile_dir: str | Path) -> dict[str, Any] | None
+def write_session(profile_dir: str | Path, handle: str, *, now: datetime | None=None) -> dict[str, Any]
+def delete_session(profile_dir: str | Path) -> bool
+def _verified_at(session: dict[str, Any]) -> datetime | None
+def connection_status(profile_dir: str | Path, *, now: datetime | None=None, ttl: timedelta=SESSION_TTL) -> str
+```
+
+### src/autonomedia/checks/healthcheck.py
+_One health read for the rail and ``/api/health``._
+```python
+def _quick_check() -> str
+def _db() -> str
+def _dir(path: str) -> str
+def current_increment() -> str
+def get_status_data() -> dict[str, str]
+def _health_status() -> dict[str, str]
+async def get_health_status() -> dict[str, str]
+```
+
+### src/autonomedia/cli/__main__.py
+_Run the CLI as ``python -m autonomedia.cli``._
+
+### src/autonomedia/cli/commands/__init__.py
+_One module per command area; ``autonomedia.cli.main`` assembles the parser._
+
+### src/autonomedia/cli/commands/apis.py
+_API sign-in commands: Farcaster signer setup and Lens login (interactive)._
+```python
+async def _farcaster_signer(args: argparse.Namespace) -> None
+def cmd_farcaster_signer(args: argparse.Namespace) -> None
+async def _lens_status(client: Any) -> None
+async def _lens_login(args: argparse.Namespace) -> None
+def cmd_lens_login(args: argparse.Namespace) -> None
+def add_farcaster_signer(subparsers: Subparsers) -> None
+def add_lens_login(subparsers: Subparsers) -> None
+```
+
+### src/autonomedia/cli/commands/ideas.py
+_Idea commands: pause/resume, kind, archive, import, generate, redraft-strays._
+```python
+def cmd_import_csv(args: argparse.Namespace) -> None
+def cmd_generate_drafts(args: argparse.Namespace) -> None
+def _pause_target(args: argparse.Namespace, resume: bool) -> str
+def cmd_pause(args: argparse.Namespace) -> None
+def cmd_resume(args: argparse.Namespace) -> None
+def cmd_kind(args: argparse.Namespace) -> None
+def cmd_archive(args: argparse.Namespace) -> None
+def cmd_redraft_strays(args: argparse.Namespace) -> None
+def add_pause_resume(subparsers: Subparsers) -> None
+def add_kind(subparsers: Subparsers) -> None
+def add_archive(subparsers: Subparsers) -> None
+def add_redraft_strays(subparsers: Subparsers) -> None
+def add_import(subparsers: Subparsers) -> None
+def add_generate(subparsers: Subparsers) -> None
+```
+
+### src/autonomedia/cli/commands/ops.py
+_Operations commands: init-db, retention, settings, backup._
+```python
+def cmd_init_db(args: argparse.Namespace) -> None
+def cmd_retention(args: argparse.Namespace) -> None
+def _cli_value(text: str) -> object
+def cmd_settings(args: argparse.Namespace) -> None
+def cmd_backup(args: argparse.Namespace) -> None
+def add_init_db(subparsers: Subparsers) -> None
+def add_retention(subparsers: Subparsers) -> None
+def add_backup(subparsers: Subparsers) -> None
+def add_settings(subparsers: Subparsers) -> None
+```
+
+### src/autonomedia/cli/commands/parsing.py
+_Shared argparse types for the command modules._
+
+### src/autonomedia/cli/commands/platforms.py
+_Platform commands: connect, revoke, health, first-post._
+```python
+def cmd_connect(args: argparse.Namespace) -> None
+def cmd_revoke(args: argparse.Namespace) -> None
+def cmd_health(args: argparse.Namespace) -> None
+def cmd_first_post(args: argparse.Namespace) -> None
+def add_first_post(subparsers: Subparsers) -> None
+def add_connect(subparsers: Subparsers) -> None
+def add_revoke(subparsers: Subparsers) -> None
+def add_health(subparsers: Subparsers) -> None
+```
+
+### src/autonomedia/cli/commands/publishing.py
+_Publish commands: publish one draft now, record a post's real link._
+```python
+def cmd_publish(args: argparse.Namespace) -> None
+def cmd_record_link(args: argparse.Namespace) -> None
+def add_publish(subparsers: Subparsers) -> None
+def add_record_link(subparsers: Subparsers) -> None
+```
+
+### src/autonomedia/cli/commands/research.py
+_Hot-topic research commands._
+```python
+def _print_run(run: dict[str, Any]) -> None
+def cmd_research(args: argparse.Namespace) -> None
+def add_research(subparsers: Subparsers) -> None
+```
+
+### src/autonomedia/cli/commands/review.py
+_Review commands: reserve, checks, review, reject, approve-passing._
+```python
+def cmd_reserve(args: argparse.Namespace) -> None
+def cmd_checks(args: argparse.Namespace) -> None
+def cmd_review(args: argparse.Namespace) -> None
+def cmd_reject(args: argparse.Namespace) -> None
+def cmd_approve_passing(args: argparse.Namespace) -> None
+def add_reserve(subparsers: Subparsers) -> None
+def add_checks(subparsers: Subparsers) -> None
+def add_review(subparsers: Subparsers) -> None
+def add_reject(subparsers: Subparsers) -> None
+def add_approve_passing(subparsers: Subparsers) -> None
+```
+
+### src/autonomedia/cli/commands/schedule.py
+_Scheduler commands: run, schedule, halt, clear-halt, stats, forecast, alerts._
+```python
+def cmd_scheduler(args: argparse.Namespace) -> None
+def cmd_forecast(args: argparse.Namespace) -> None
+def cmd_alerts(args: argparse.Namespace) -> None
+def cmd_halt(args: argparse.Namespace) -> None
+def cmd_clear_halt(args: argparse.Namespace) -> None
+def cmd_schedule(args: argparse.Namespace) -> None
+def cmd_stats(args: argparse.Namespace) -> None
+def add_run(subparsers: Subparsers) -> None
+def add_schedule(subparsers: Subparsers) -> None
+def add_halt(subparsers: Subparsers) -> None
+def add_clear_halt(subparsers: Subparsers) -> None
+def add_stats(subparsers: Subparsers) -> None
+def add_forecast(subparsers: Subparsers) -> None
+def add_alerts(subparsers: Subparsers) -> None
+```
+
+### src/autonomedia/cli/main.py
+_CLI entry point for Autonomedia operations (``autonomedia-ideas``)._
+```python
+def build_parser() -> argparse.ArgumentParser
+def parse_args(argv: Sequence[str] | None=None) -> argparse.Namespace
+def main(argv: Sequence[str] | None=None) -> None
+```
+
+### src/autonomedia/content/__init__.py
+_Draft text: brand tokens, mentions, rendering, generation and checks._
+
+### src/autonomedia/content/brand_usage.py
+_How ideas use the brand ledger: tokens, imported mentions, typed handles._
+```python
+def _aliases(brands: list[dict[str, Any]]) -> dict[str, str]
+def mentions(text: str, aliases: dict[str, str]) -> list[dict[str, Any]]
+def convert_text(text: str, aliases: dict[str, str]) -> tuple[str, list[dict[str, Any]]]
+def current_aliases() -> dict[str, str]
+def _ideas() -> list[dict[str, Any]]
+def typed_brands(text: str, aliases: dict[str, str]) -> list[dict[str, str]]
+def _field_mentions(raw: Any) -> list[str]
+def usage() -> dict[str, Any]
+def convert_idea(idea_id: str) -> tuple[dict[str, Any], list[str], list[dict[str, Any]]] | None
+```
+
+### src/autonomedia/content/brands.py
+_Resolve ``{{brand:key}}`` tokens into an official mention or hashtag._
+```python
+def _hashtag(entry: dict[str, object]) -> str
+def _resolve(text: str, platform: str) -> tuple[str, list[Warning], list[str]]
+def resolve_brands(text: str, platform: str) -> tuple[str, list[Warning]]
+def resolve_brands_with_tags(text: str, platform: str) -> tuple[str, list[Warning], list[str]]
+def unknown_brand_keys(text: str) -> list[str]
+def unresolved_warnings(text: str) -> list[Warning]
+```
+
+### src/autonomedia/content/checks.py
+_Mechanical checks a variant passes before review (plan P4.2)._
+```python
+class Check
+def _comparable(text: str) -> str
+def similarity(a: str, b: str) -> float
+def check_variant(body: str, *, platform: str, link: str | None, earlier: Iterable[str]=(), threshold: float | None=None) -> list[Check]
+def failed(checks: Iterable[Check]) -> list[Check]
+def as_dicts(checks: Iterable[Check]) -> list[dict[str, Any]]
+```
+
+### src/autonomedia/content/drafts.py
+_The one rule that decides which text a platform will receive._
+```python
+def _decorate(row: dict[str, Any], platform: str, warnings: list[dict[str, str]] | None=None) -> dict[str, Any]
+class VariantUnavailable(RuntimeError)
+class VariantRejected(VariantUnavailable)
+    def __init__(self, platform: str, checks: list[Check]) -> None
+async def _generate_draft(idea: dict[str, Any], platform: str, *, avoid: list[str] | None=None, new_line: bool=False, earlier: list[str] | None=None, replaces: str | None=None) -> dict[str, Any]
+async def ensure_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]
+async def rerender_draft(idea: dict[str, Any], platform: str, *, replaces: str | None=None) -> dict[str, Any]
+async def generate_variant(idea: dict[str, Any], platform: str, avoid: list[str], earlier: list[str] | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/content/generate.py
+_Generate one draft per idea/platform that does not have one yet (M20)._
+```python
+def _platforms(idea: dict[str, Any]) -> list[str]
+async def generate_drafts(*, idea_ids: list[str] | None=None, dry_run: bool=False) -> dict[str, int]
+```
+
+### src/autonomedia/content/mentions.py
+_Only official accounts are tagged: the Brand Ledger is the only source of ``@``._
+```python
+def _bare(handle: str) -> str
+class Ledger
+    def __init__(self, brands: list[dict[str, Any]] | None=None) -> None
+    def handle(self, key: str, platform: str) -> str | None
+    def official(self, platform: str) -> set[str]
+    def brand_for(self, mention: str) -> str | None
+    def hashtag(self, key: str) -> str
+def _mention_text(handle: str) -> str
+def ledger_mentions(mentions: list[str], platform: str, ledger: Ledger | None=None) -> tuple[list[str], list[str]]
+def stray_mentions(body: str, platform: str, ledger: Ledger | None=None) -> list[str]
+def guard_mentions(body: str, platform: str, ledger: Ledger | None=None) -> tuple[str, list[dict[str, str]]]
+def stray_drafts() -> list[dict[str, Any]]
+```
+
+### src/autonomedia/content/render.py
+_Deterministic per-platform draft rendering._
+```python
+def _as_list(value: Any) -> list[str]
+def _tag_name(raw: str) -> str
+def _tag_present(content: str, tag: str) -> bool
+def _mention_present(content: str, mention: str) -> bool
+def _missing_mentions(content: str, mentions: Sequence[str]) -> list[str]
+def _envelope(platform: str, content: str, hashtags: Sequence[str], mentions: Sequence[str], link: str | None, disclose: bool) -> tuple[str, list[str], str | None]
+def render_draft(platform: str, content: str, *, hashtags: Sequence[str] | None=None, mentions: Sequence[str] | None=None, link: str | None=None, disclose: bool=False, profile_dir: str='') -> str
+def draft_limit(platform: str) -> int
+def decorate_draft(row: dict[str, Any]) -> dict[str, Any]
+def _transport(platform: str) -> str
+def idea_envelope(idea: dict[str, Any]) -> dict[str, Any]
+def render_idea_draft(platform: str, content: str, idea: dict[str, Any], *, profile_dir: str='') -> str
+```
+
+### src/autonomedia/core/__init__.py
+_Core modules for autonomedia: storage, configuration, events and runtime state._
+
+### src/autonomedia/core/backup.py
+_Verified database backups, retention and restore._
+```python
+class BackupError(RuntimeError)
+def backup_dir() -> Path
+def _verify(path: Path) -> None
+def _taken_at(path: Path) -> datetime | None
+def list_backups() -> list[Path]
+def latest_backup_at() -> datetime | None
+def prune(keep: int) -> list[Path]
+def create(reason: str) -> Path
+def _record_if_logged(kind: str, **data: Any) -> None
+def restore(source: Path) -> Path
+def backup_due(last: datetime | None, now: datetime) -> bool
+async def run_maintenance(stop: asyncio.Event, *, interval: float=3600) -> None
+```
+
+### src/autonomedia/core/brand_handles.py
+_Canonical brand-handle parsing shared by writes and token resolution._
+```python
+def _parts(path: str) -> list[str]
+def _at(value: str) -> str
+def _url_handle(platform: str, value: str) -> str
+def canonical_handle(platform: str, raw: str) -> str
+def split_handle(platform: str, raw: str) -> tuple[str, str | None]
+```
+
+### src/autonomedia/core/config/__init__.py
+_Configuration package: re-exports settings, the registry and platform metadata._
+
+### src/autonomedia/core/config/platforms.py
+_The platform roster._
+```python
+class PlatformSpec
+```
+
+### src/autonomedia/core/config/registry.py
+_The settings registry: every operator-tunable value, declared once._
+```python
+class SettingSpec
+class SettingsError(ValueError)
+    def __init__(self, errors: Mapping[str, str]) -> None
+def _bounded(spec: SettingSpec, number: float) -> None
+def _number(spec: SettingSpec, raw: Any, integer: bool) -> int | float
+def _platform_set(raw: Any) -> frozenset[str]
+def _platform_ints(spec: SettingSpec, raw: Any) -> dict[str, int]
+def coerce(spec: SettingSpec, raw: Any) -> Any
+def _option_set(spec: SettingSpec, raw: Any) -> frozenset[str]
+def _word_list(raw: Any) -> tuple[str, ...]
+def to_json(spec: SettingSpec, value: Any) -> Any
+def _from_env(spec: SettingSpec, text: str) -> Any
+def safe_mode() -> bool
+def _locked(spec: SettingSpec) -> bool
+def fallback(key: str) -> tuple[Any, Source]
+def snapshot() -> Iterator[None]
+def resolve(key: str) -> tuple[Any, Source]
+def _resolve(key: str) -> tuple[Any, Source]
+def get(key: str) -> Any
+def validate(values: Mapping[str, Any]) -> dict[str, Any]
+def save(values: Mapping[str, Any]) -> dict[str, Any]
+def reset(key: str) -> None
+def describe() -> dict[str, Any]
+```
+
+### src/autonomedia/core/config/settings.py
+_Runtime settings._
+```python
+def _positive_int(name: str, default: int) -> int
+def project_path(value: str | Path) -> Path
+class Settings
+    def host(self) -> str
+    def port(self) -> int
+    def allowed_hosts(self) -> set[str]
+    def db_path(self) -> Path
+    def launched_by(self) -> str
+    def log_file(self) -> Path | None
+    def log_max_bytes(self) -> int
+    def log_backups(self) -> int
+    def browser_data_dir(self) -> Path
+    def platform_url(self, platform: str) -> str
+    def profile_dir(self, platform: str) -> Path
+    def timezone(self) -> str
+    def posting_windows(self) -> str
+    def publish_enabled(self) -> bool
+    def brand_stale_days(self) -> int
+    def publish_min_interval_seconds(self) -> float
+    def session_max_age_hours(self) -> int
+    def publishable_platforms(self) -> frozenset[str]
+    def scheduler_mode(self) -> str
+    def sched_platform_caps(self) -> dict[str, int]
+    def sched_min_gap_minutes(self) -> float
+    def sched_global_gap_minutes(self) -> float
+    def sched_link_window_hours(self) -> float
+    def sched_link_window_scope(self) -> str
+    def sched_soft_pool(self) -> int
+    def sched_max_interval_days(self) -> float
+    def variant_reserve(self) -> int
+    def similarity_threshold(self) -> float
+    def rewrite_per_hour(self) -> int
+    def recurring_max_gap_days(self) -> float
+    def sched_tick_seconds(self) -> float
+    def backups_keep(self) -> int
+    def events_days(self) -> int
+    def screenshots_days(self) -> int
+    def compose_hold_seconds(self) -> float
+    def api_platforms(self) -> frozenset[str]
+    def mastodon_access_token(self) -> str
+    def bluesky_handle(self) -> str
+    def bluesky_app_password(self) -> str
+    def bluesky_pds_url(self) -> str
+    def threads_access_token(self) -> str
+    def threads_app_secret(self) -> str
+    def neynar_api_key(self) -> str
+    def neynar_signer_uuid(self) -> str
+    def nostr_secret_key(self) -> str
+    def nostr_relays(self) -> str
+    def lens_app_address(self) -> str
+    def buffer_api_key(self) -> str
+    def buffer_channels(self) -> str
+    def engagement_interval_minutes(self) -> int
+    def engagement_window_days(self) -> int
+    def research_sources(self) -> frozenset[str]
+    def research_terms(self) -> tuple[str, ...]
+    def research_subreddits(self) -> tuple[str, ...]
+    def research_region(self) -> str
+    def research_language(self) -> str
+    def research_mastodon_instance(self) -> str
+    def research_items_per_source(self) -> int
+    def llm_enabled(self) -> bool
+    def freellmapi_base_url(self) -> str
+    def freellmapi_api_key(self) -> str
+    def freellmapi_model(self) -> str
+    def freellmapi_reasoning_effort(self) -> str
+    def BASE_BROWSER_DATA_DIR(self) -> str
+    def MASTODON_URL(self) -> str
+    def LINKEDIN_URL(self) -> str
+    def X_URL(self) -> str
+def documented_names() -> frozenset[str]
+def home_env_path() -> Path
+def load_home_env(path: Path | None=None) -> list[str]
+def load_settings() -> Settings
+```
+
+### src/autonomedia/core/content_state.py
+_One content state (plan D1): the rail, queue and API read only this._
+```python
+def is_spent(row: Mapping[str, Any]) -> bool
+def content_state(row: Mapping[str, Any], *, eligible: bool=False) -> str
+```
+
+### src/autonomedia/core/database/__init__.py
+_SQLite storage for Darkwire: one shared connection, split by table._
+
+### src/autonomedia/core/database/async_api.py
+_``async_*`` wrappers over the sync functions, run in a worker thread._
+```python
+def _to_async(fn: Callable[P, R]) -> Callable[P, Awaitable[R]]
+```
+
+### src/autonomedia/core/database/brands.py
+_The Brand Ledger: brands, per-platform handles, hashtags._
+```python
+def _canonical_hashtag(value: str) -> str
+def brand_hashtag(display_name: str, key: str='') -> str
+def normalize_brand_hashtag(value: str | None, display_name: str, key: str='') -> str
+def _brand_is_stale(checked_at: Any) -> bool
+def _group_brands(rows: list[sqlite3.Row]) -> list[dict[str, Any]]
+def _brand_select(where: str) -> str
+def list_brands(include_archived: bool=False) -> list[dict[str, Any]]
+def get_brand(key: str) -> dict[str, Any] | None
+def create_brand(key: str, display_name: str | None=None, hashtag: str | None=None) -> dict[str, Any] | None
+def update_brand(key: str, display_name: str | None=None, hashtag: str | None=None) -> dict[str, Any] | None
+def set_brand_handle(key: str, platform: str, username: str, profile_url: str | None=None) -> dict[str, Any] | None
+def add_brand_handle(key: str, platform: str, username: str, profile_url: str | None=None) -> bool
+def touch_brand(key: str) -> dict[str, Any] | None
+def archive_brand(key: str, archived: bool=True) -> dict[str, Any] | None
+def brand_index() -> dict[str, dict[str, Any]]
+def brand_coverage() -> list[dict[str, Any]]
+```
+
+### src/autonomedia/core/database/connection.py
+_The one shared SQLite connection, its lock, and schema bring-up._
+```python
+def _db_path() -> str
+def get_pool() -> sqlite3.Connection
+def close_connection() -> None
+def init_db() -> sqlite3.Connection
+```
+
+### src/autonomedia/core/database/connections.py
+_Per-platform connection rows (handle, status, last check)._
+```python
+def upsert_connection(platform: str, profile_path: str, status: str='uninitialized', last_check: str | None=None) -> None
+def get_connection(platform: str) -> dict[str, Any] | None
+def list_connections() -> list[dict[str, Any]]
+def delete_connection(platform: str) -> None
+```
+
+### src/autonomedia/core/database/contents.py
+_Drafts (``contents`` rows): save, list, approve, reject, pause._
+```python
+def _newest_live(conn: sqlite3.Connection, idea_id: str, platform: str) -> str | None
+def save_content(idea_id: str, platform: str, body: str, spec_id: str | None=None, provider: str='template', model: str='v1', *, replaces: str | None=None, new_line: bool=False) -> dict[str, Any]
+def get_contents(idea_id: str) -> list[dict[str, Any]]
+def list_contents(*, latest_only: bool=False, q: str | None=None, platform: str | None=None, limit: int | None=100, offset: int=0) -> list[dict[str, Any]]
+def latest_contents_for_ideas(idea_ids: list[str]) -> dict[str, list[dict[str, Any]]]
+def latest_content(idea_id: str, platform: str) -> dict[str, Any] | None
+def get_content(content_id: str) -> dict[str, Any] | None
+def approve_content(content_id: str) -> dict[str, Any] | None
+class ContentNotRejectable(ValueError)
+def reject_content(content_id: str) -> dict[str, Any] | None
+def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]
+def pause_content(content_id: str) -> dict[str, Any] | None
+def resume_content(content_id: str) -> dict[str, Any] | None
+def get_content_variants(idea_id: str, platform: str) -> list[dict[str, Any]]
+```
+
+### src/autonomedia/core/database/ideas.py
+_Ideas: create, edit, target platforms, approve, archive, status._
+```python
+def _verified_platforms(raw: str | None) -> set[str]
+def store_idea(topic: str, base_content: str, platforms: list[str], cooldown_hours: float=168.0, lifetime_days: float | None=None, kind: str=ONE_SHOT, max_gap_days: float | None=None, source_topic_id: int | None=None) -> str
+def set_idea_policy(idea_id: str, cooldown_hours: float, lifetime_days: float | None) -> dict[str, Any] | None
+def set_idea_kind(idea_id: str, kind: str, max_gap_days: float | None=_UNCHANGED) -> dict[str, Any] | None
+def upsert_imported_idea(idea_id: str, topic: str, base_content: str, platforms: list[str], *, idea_type: str, batch_id: str, link_url: str | None=None, hashtags: list[str] | None=None, mentions: list[str] | None=None, status: str=PENDING_REWRITE, cooldown_hours: float=168.0) -> bool
+def get_idea(idea_id: str) -> dict[str, Any] | None
+def get_ideas_by_status(status: str | None=None, *, q: str | None=None, platform: str | None=None, batch_id: str | None=None, archived: bool=False, limit: int | None=100, offset: int=0) -> list[dict[str, Any]]
+def idea_summary() -> dict[str, int]
+def update_idea_status(idea_id: str, status: str, verification_status: dict[str, Any] | None=None) -> None
+def set_verification(idea_id: str, platform: str, verified: bool) -> None
+def approve_idea(idea_id: str, platform: str, verified: bool=True) -> dict[str, Any] | None
+def add_idea_platform(idea_id: str, platform: str) -> dict[str, Any] | None
+def remove_idea_platform(idea_id: str, platform: str) -> dict[str, Any] | None
+def archive_idea(idea_id: str) -> dict[str, Any] | None
+def edit_idea(idea_id: str, *, topic: str | None=None, base_content: str | None=None) -> tuple[dict[str, Any], list[str]] | None
+def unarchive_idea(idea_id: str) -> dict[str, Any] | None
+def _sync_idea_status(conn: sqlite3.Connection, idea_id: str) -> None
+def set_platform_publish_state(idea_id: str, platform: str, enabled: bool) -> dict[str, Any] | None
+def get_ready_ideas() -> list[dict[str, Any]]
+```
+
+### src/autonomedia/core/database/post_history.py
+_Post history: compose and publish rows, retries, latest posts._
+```python
+def record_post(idea_id: str, platform: str, success: bool, error: str | None=None, url: str | None=None, content_id: str | None=None, observed_text: str | None=None, evidence_path: str | None=None) -> int
+def has_compose_attempt(idea_id: str, platform: str, content_id: str) -> bool
+def latest_publish_attempt(content_id: str) -> dict[str, Any] | None
+def latest_compose_attempt(idea_id: str, platform: str) -> dict[str, Any] | None
+def record_compose(idea_id: str, platform: str, *, success: bool, error: str | None=None, content_id: str | None=None, observed_text: str | None=None, evidence_path: str | None=None) -> int
+def mark_posted(idea_id: str, platform: str, url: str | None) -> None
+def release_claim(idea_id: str, status: str=NEEDS_REVIEW) -> None
+def get_post_history(idea_id: str) -> list[dict[str, Any]]
+def latest_posts_for_ideas(idea_ids: list[str]) -> dict[str, dict[str, dict[str, Any]]]
+def recent_failed_attempts(content_id: str, *, since: datetime) -> int
+```
+
+### src/autonomedia/core/database/publish_attempts.py
+_The publish transaction: claim, finish, link, stale attempts._
+```python
+def claim_content_for_publish(content_id: str) -> int | None
+def _event_for_attempt(conn: sqlite3.Connection, kind: str, attempt_id: int, **data: Any) -> None
+def finish_publish_attempt(attempt_id: int, content_id: str, status: str, *, url: str | None=None, observed_text: str | None=None, evidence_path: str | None=None, error: str | None=None, external_id: str | None=None) -> None
+class AttemptNotLinkable(ValueError)
+def record_publish_link(content_id: str, attempt_id: int, url: str) -> dict[str, Any]
+def mark_stale_attempts(stale_minutes: int=10) -> int
+```
+
+### src/autonomedia/core/database/runtime_flags.py
+_Pauses, halts and other runtime flags._
+```python
+def pause_idea(idea_id: str) -> dict[str, Any] | None
+def resume_idea(idea_id: str) -> dict[str, Any] | None
+def pause_platform(platform: str) -> dict[str, Any] | None
+def resume_platform(platform: str) -> dict[str, Any] | None
+def runtime_flag(name: str) -> str | None
+def set_runtime_flag(name: str, value: str) -> None
+def delete_runtime_flag(name: str) -> bool
+def halt_flag(platform: str) -> str
+def halt_platform(platform: str, reason: str) -> None
+def platform_halts() -> dict[str, str]
+def clear_halt(platform: str | None=None) -> None
+def _set_runtime_flag(conn: sqlite3.Connection, name: str, value: str) -> None
+```
+
+### src/autonomedia/core/database/scheduling.py
+_The one read the scheduler's view is built from._
+```python
+def schedule_snapshot(now: datetime | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/core/database/schema.py
+_Baseline DDL, shared column lists, and legacy in-place upgrades._
+```python
+def _post_history_ddl(table: str='post_history') -> str
+def _spec_number(spec_id: str) -> int
+def _rebuild_post_history_without_unique(conn: sqlite3.Connection) -> None
+def _migrate_schema(conn: sqlite3.Connection) -> None
+def _migrate_legacy_platform_tables(conn: sqlite3.Connection) -> None
+```
+
+### src/autonomedia/core/database/settings_store.py
+_Operator settings rows (the registry reads and writes these)._
+```python
+def read_settings() -> dict[str, str]
+def read_setting(key: str) -> str | None
+def write_settings(values: dict[str, str]) -> None
+def delete_setting(key: str) -> None
+```
+
+### src/autonomedia/core/events.py
+_The event log: one append-only row per thing the runtime did or decided._
+```python
+class EventKind
+class UnknownEventKind(ValueError)
+def _now() -> str
+def insert(conn: sqlite3.Connection, kind: str, *, platform: str | None=None, idea_id: str | None=None, content_id: str | None=None, attempt_id: int | None=None, **data: Any) -> int
+def record(kind: str, *, platform: str | None=None, idea_id: str | None=None, content_id: str | None=None, attempt_id: int | None=None, **data: Any) -> int
+def _row(row: sqlite3.Row) -> dict[str, Any]
+def recent(limit: int=50, *, kinds: Iterable[str] | None=None, platform: str | None=None, since: datetime | None=None) -> list[dict[str, Any]]
+def latest(kind: str, *, platform: str | None=None) -> dict[str, Any] | None
+def record_decision(content_id: str, platform: str, *, mode: str, action: str, **data: Any) -> int | None
+def record_probe_results(results: Iterable[dict[str, Any]]) -> list[int]
+```
+
+### src/autonomedia/core/first_post.py
+_The supervised first post per platform (P2.4), as a checklist and a gate._
+```python
+class NotReady(RuntimeError)
+def _rows(sql: str, params: tuple[Any, ...]) -> list[dict[str, Any]]
+def confirmed(platform: str) -> dict[str, Any] | None
+def confirmed_platforms() -> set[str]
+def _proof(platform: str) -> dict[str, Any] | None
+def _probed_live(platform: str, state: dict[str, Any]) -> bool
+def checklist(platform: str) -> dict[str, Any]
+def all_checklists() -> list[dict[str, Any]]
+def confirm(platform: str) -> dict[str, Any]
+def unconfirm(platform: str, *, reason: str='') -> None
+```
+
+### src/autonomedia/core/idea_kind.py
+_Idea kinds (plan D2): what an idea owes the queue over time._
+```python
+def kind_for_type(idea_type: str | None) -> str
+def effective_max_gap_days(idea: dict[str, Any]) -> float | None
+```
+
+### src/autonomedia/core/instance.py
+_Single-instance lock: one scheduler-owning process per database._
+```python
+class AlreadyRunning(RuntimeError)
+def lock_path() -> Path
+def _owner(path: Path) -> str
+def instance_lock(path: Path | None=None, *, role: str, url: str | None=None) -> Iterator[Path]
+```
+
+### src/autonomedia/core/jobs.py
+_A small durable job queue (plan §4): one table, one worker, no broker._
+```python
+def _now(now: datetime | None) -> str
+def _row(row: Any) -> dict[str, Any]
+def enqueue(kind: str, key: str, payload: dict[str, Any] | None=None, *, now: datetime | None=None) -> int | None
+def claim_next(kind: str, *, now: datetime | None=None) -> dict[str, Any] | None
+def finish(job_id: int, *, now: datetime | None=None) -> None
+def fail(job_id: int, error: str, *, now: datetime | None=None) -> str
+def recover() -> int
+def active(kind: str | None=None) -> list[dict[str, Any]]
+```
+
+### src/autonomedia/core/logging.py
+_Structured JSON logging for the Autonomedia runtime._
+```python
+class JsonFormatter(logging.Formatter)
+    def format(self, record: logging.LogRecord) -> str
+def configure_logging(level: int=logging.INFO, stream: TextIO | None=None, *, log_file: Path | None=None, max_bytes: int=10 * 1024 * 1024, backups: int=5, stream_level: int=logging.NOTSET) -> None
+def runtime_logging(level: int=logging.INFO) -> None
+def get_logger(name: str) -> logging.Logger
+def log_health_metric(logger: logging.Logger, name: str, value: float | int | str | bool, **labels: Any) -> None
+```
+
+### src/autonomedia/core/migrations.py
+_Numbered schema migrations, recorded in ``PRAGMA user_version``._
+```python
+class SchemaTooNew(RuntimeError)
+class Migration
+def _v1_baseline(conn: sqlite3.Connection) -> None
+def _v2_events(conn: sqlite3.Connection) -> None
+def _v3_idea_kinds(conn: sqlite3.Connection) -> None
+def _v4_idea_archive(conn: sqlite3.Connection) -> None
+def _v5_variant_lines(conn: sqlite3.Connection) -> None
+def _v6_jobs(conn: sqlite3.Connection) -> None
+def _v7_rejected(conn: sqlite3.Connection) -> None
+def _v8_history_indexes(conn: sqlite3.Connection) -> None
+def _v9_research(conn: sqlite3.Connection) -> None
+def _v10_engagement(conn: sqlite3.Connection) -> None
+def current_version(conn: sqlite3.Connection) -> int
+def _holds_data(conn: sqlite3.Connection) -> bool
+def migrate(conn: sqlite3.Connection) -> list[int]
+```
+
+### src/autonomedia/core/platform/__init__.py
+_Browser platform handler registry._
+```python
+def _get_handlers() -> dict[str, type[PlatformHandler]]
+def _ensure_handlers_registered() -> None
+def get_handler(platform_name: str, browser_data_dir: str, task_id: str | None=None) -> PlatformHandler
+```
+
+### src/autonomedia/core/platform/base.py
+_Abstract base class for platform handlers._
+```python
+class ProfileMissing(RuntimeError)
+class PostingDisabled(RuntimeError)
+class IdentityMismatch(ValueError)
+class PlatformHandler(ABC)
+    def start_url(self, handle: str | None) -> str
+    async def published_link(self, page: Any, handle: str, body: str) -> str | None
+    def __init__(self, browser_data_dir: str, task_id: str | None=None)
+    def log_event(self, message: str, level: str='info', **kwargs: Any) -> None
+    def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
+    async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
+    def _profile_has_state(self) -> bool
+    def ensure_profile(self) -> Path
+    async def validate_auth(self) -> bool
+    async def type_like_human(self, locator: Any, text: str) -> None
+    async def read_composer_text(self, locator: Any) -> str
+    def hold_seconds(self, options: dict[str, Any] | None=None) -> float
+    async def capture_compose_evidence(self, locator: Any, page: Any, *, text: str, options: dict[str, Any] | None=None) -> dict[str, Any]
+    async def random_delay(self, min_delay: float=0.5, max_delay: float=2.5) -> None
+    def normalize_content(self, content: str) -> str
+    def get_platform_name(self) -> str
+```
+
+### src/autonomedia/core/platform/proof.py
+_Find a just-published post on the account's own page, by its opening words._
+```python
+def opening_words(body: str, length: int=60) -> str
+async def find_post_link(page: Any, url: str, body: str, link_pattern: str, *, attempts: int=6, wait_ms: int=2500, settle_ms: int=2500, container: str | None=None) -> str | None
+async def find_post_link_hovering(page: Any, url: str, body: str, link_pattern: str, *, attempts: int=4, scrolls: int=8, levels: int=14, settle_ms: int=3000, hover_ms: int=400) -> str | None
+async def _read_marked_links(page: Any, rx: re.Pattern[str], levels: int, hover_ms: int) -> str | None
+def absolute(base: str, href: str) -> str
+```
+
+### src/autonomedia/core/retention.py
+_Daily retention: keep the runtime bounded without losing history (F12, D9)._
+```python
+def due(last: datetime | None, now: datetime) -> bool
+def last_run() -> datetime | None
+def _cutoff(now: datetime, days: int) -> datetime
+def _archive_events(cutoff: datetime, *, dry_run: bool) -> tuple[int, list[str]]
+def _proof_paths() -> set[Path]
+def _prune_screenshots(cutoff: datetime, *, dry_run: bool) -> dict[str, int]
+def run(*, now: datetime | None=None, dry_run: bool=False) -> dict[str, Any]
+```
+
+### src/autonomedia/core/sessions.py
+_One session truth per platform (F5)._
+```python
+def _hours(delta: timedelta) -> float
+def profile_path(platform: str, connection: dict[str, Any] | None=None) -> Path
+def session_state(platform: str, *, now: datetime | None=None, connection: dict[str, Any] | None=None) -> dict[str, Any]
+def _api_state(platform: str, path: Path, connection: dict[str, Any] | None, current: datetime) -> dict[str, Any]
+def all_states(now: datetime | None=None) -> dict[str, dict[str, Any]]
+def usable(state: dict[str, Any]) -> bool
+def record_probes(results: Iterable[dict[str, Any]]) -> None
+async def _default_prober(platforms: list[str]) -> list[dict[str, Any]]
+def probe_due(state: dict[str, Any], now: datetime) -> bool
+async def run_probe_job(*, now: datetime | None=None, prober: Prober | None=None) -> list[dict[str, Any]]
+async def check_now(platform: str, *, prober: Prober | None=None) -> dict[str, Any]
+async def ensure_live(platform: str, *, now: datetime | None=None, prober: Prober | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/core/status.py
+_Canonical status values for the Autonomedia posting pipeline._
+
+### src/autonomedia/core/timeutil.py
+_Shared clock helpers: timestamp parsing, the operator's zone, heartbeat age._
+```python
+def parse_utc(value: Any) -> datetime | None
+def local_zone() -> ZoneInfo
+def heartbeat_is_stale(age_seconds: float, tick_seconds: float) -> bool
+```
+
+### src/autonomedia/core/windows.py
+_Posting windows (plan P5.1, D5): when the scheduler may publish._
+```python
+def parse(text: str) -> list[Window]
+def canonical(text: str) -> str
+def _zone(name: str) -> ZoneInfo
+def _spans(windows: list[Window], day: date, zone: ZoneInfo) -> list[tuple[datetime, datetime]]
+def state(now: datetime, text: str, timezone: str) -> dict[str, Any]
+def closed_between(start: datetime, end: datetime, text: str, timezone: str) -> int
+```
+
+### src/autonomedia/engagement/__init__.py
+_Engagement: numbers per published post and the replies inbox._
+
+### src/autonomedia/engagement/collect.py
+_Read engagement through the official APIs: numbers per post, and the inbox._
+```python
+def platforms() -> list[str]
+def derive_id(platform: str, url: str | None) -> str | None
+def _explain(exc: Exception) -> str
+async def sync(platform: str, *, transport_override: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
+def _due(platform: str, now: datetime) -> bool
+def plan() -> dict[str, Any]
+def ready() -> bool
+async def handle(job: dict[str, Any]) -> dict[str, Any]
+def queue_now() -> list[str]
+def status() -> list[dict[str, Any]]
+```
+
+### src/autonomedia/engagement/store.py
+_Engagement storage: the latest numbers per published post, and the inbox._
+```python
+def _now() -> str
+def _db() -> tuple[Any, Any]
+def recent_posts(platform: str, days: int) -> list[dict[str, Any]]
+def save_metrics(history_id: int, platform: str, metrics: Metrics) -> None
+def save_inbox(platform: str, items: list[InboxItem], history_by_id: dict[str, int], *, as_read: bool=False) -> int
+def record_sync(platform: str, result: dict[str, Any]) -> None
+def last_sync(platform: str) -> dict[str, Any] | None
+def posts_with_metrics(days: int, platform: str | None=None) -> list[dict[str, Any]]
+def totals(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]
+def inbox(*, unread_only: bool=False, platform: str | None=None, limit: int=100) -> list[dict[str, Any]]
+def unread_count() -> int
+def mark_read(item_ids: list[int] | None=None, *, unread: bool=False) -> int
+```
+
+### src/autonomedia/forecast.py
+_The 7-day forecast (plan P5.4): the real selector on a simulated clock._
+```python
+def copy_database(target: Path) -> None
+def _record(conn: sqlite3.Connection, row: dict[str, Any], at: datetime) -> None
+def simulate(start: datetime, days: int) -> list[dict[str, Any]]
+def _switches() -> dict[str, Any]
+async def forecast(days: int=DEFAULT_DAYS, start: datetime | None=None) -> dict[str, Any]
+def main(argv: list[str] | None=None) -> None
+```
+
+### src/autonomedia/ingestion/csv_import.py
+_Import an exported idea CSV as the local library (M20)._
+```python
+def _extract(text: str) -> tuple[str | None, list[str], list[str]]
+def _sensitive(text: str) -> bool
+def import_csv(path: str | Path, *, batch_id: str | None=None, dry_run: bool=False, platforms: dict[str, Iterable[str]] | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/lifecycle.py
+_Attach the one content state (plan D1) to rows the API and rail return._
+```python
+def eligible_ids(view: dict[str, Any] | None=None) -> set[str]
+def apply_states(rows: Iterable[dict[str, Any]], eligible: set[str]) -> list[dict[str, Any]]
+def with_states(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]
+def filter_state(rows: list[dict[str, Any]], state: str | None) -> list[dict[str, Any]]
+```
+
+### src/autonomedia/platforms/__init__.py
+_Platform-specific browser handlers: one ``task_handler`` per platform._
+
+### src/autonomedia/platforms/bluesky/__init__.py
+_Bluesky's browser composer handler._
+
+### src/autonomedia/platforms/bluesky/task_handler.py
+_Bluesky composer handler._
+```python
+class BlueskyHandler(PlatformHandler)
+    def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
+    async def find_composer(self, page: Any) -> Any
+    async def published_link(self, page: Any, handle: str, body: str) -> str | None
+    async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/platforms/facebook_pages/__init__.py
+_Facebook Pages' browser composer handler._
+
+### src/autonomedia/platforms/facebook_pages/task_handler.py
+_Facebook Pages composer handler._
+```python
+class FacebookPagesHandler(PlatformHandler)
+    def start_url(self, handle: str | None) -> str
+    def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
+    async def find_composer(self, page: Any) -> Any
+    async def published_link(self, page: Any, handle: str, body: str) -> str | None
+    async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/platforms/farcaster/__init__.py
+_Farcaster: posts only through Neynar's API (``autonomedia.apis.farcaster``)._
+
+### src/autonomedia/platforms/farcaster/task_handler.py
+_Farcaster handler: render rules only. Farcaster posts through Neynar's API._
+```python
+def _fit(text: str, limit: int) -> str
+class FarcasterHandler(PlatformHandler)
+    def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
+    async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/platforms/lens/__init__.py
+_Lens: posts only through its official GraphQL API (``autonomedia.apis.lens``)._
+
+### src/autonomedia/platforms/lens/task_handler.py
+_Lens handler: render rules only. Posts go through the Lens API._
+```python
+class LensHandler(PlatformHandler)
+    def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
+    async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/platforms/linkedin/__init__.py
+_LinkedIn platform handler module._
+
+### src/autonomedia/platforms/linkedin/task_handler.py
+_LinkedIn platform handler._
+```python
+def _get_settings() -> Settings
+def get_settings() -> Settings
+def _split_title(content: str) -> tuple[str, str]
+class LinkedInHandler(PlatformHandler)
+    async def published_link(self, page: Any, handle: str, body: str) -> str | None
+    def __init__(self, browser_data_dir: str, task_id: str | None=None)
+    def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
+    async def _visible_composer(self, page: Any) -> Any | None
+    async def _open_composer(self, page: Any) -> bool
+    async def _wait_for_composer(self, page: Any, timeout_ms: int=20000) -> Any | None
+    async def find_composer(self, page: Any) -> Any
+    async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/platforms/mastodon/__init__.py
+_Mastodon's browser composer handler._
+
+### src/autonomedia/platforms/mastodon/task_handler.py
+_Mastodon platform handler._
+```python
+class MastodonHandler(PlatformHandler)
+    def __init__(self, browser_data_dir: str, task_id: str | None=None)
+    def extract_title(self, content: str) -> str
+    def extract_summary(self, content: str, title: str) -> str
+    def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
+    async def find_composer(self, page: Any) -> Any
+    async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/platforms/nostr/__init__.py
+_Nostr: posts only by signing events sent to relays (``autonomedia.apis.nostr``)._
+
+### src/autonomedia/platforms/nostr/task_handler.py
+_Nostr handler: render rules only. Notes are signed and sent to relays._
+```python
+class NostrHandler(PlatformHandler)
+    def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
+    async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/platforms/threads/__init__.py
+_Threads' browser composer handler._
+
+### src/autonomedia/platforms/threads/task_handler.py
+_Threads composer handler._
+```python
+class ThreadsHandler(PlatformHandler)
+    def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
+    async def find_composer(self, page: Any) -> Any
+    async def published_link(self, page: Any, handle: str, body: str) -> str | None
+    async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/platforms/x/__init__.py
+_X (Twitter) platform handler module._
+
+### src/autonomedia/platforms/x/task_handler.py
+_X (Twitter) platform handler._
+```python
+class XHandler(PlatformHandler)
+    def __init__(self, browser_data_dir: str, task_id: str | None=None)
+    def truncate_tweet(self, content: str, article_link: str | None=None, tags: list[str] | None=None) -> str
+    def preserve_hook(self, content: str) -> str
+    async def published_link(self, page: Any, handle: str, body: str) -> str | None
+    async def find_composer(self, page: Any) -> Any
+    def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
+    async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/publish/__init__.py
+_The single publish path: claim, attempt, one click, evidence, finalize._
+
+### src/autonomedia/publish/browser_flow.py
+_The browser publish: find the composer, type, click once, prove the post._
+```python
+def _screenshot_path(platform: str, kind: str) -> Path
+async def _screenshot(page: Page, platform: str, kind: str='evidence') -> str
+def _plain(text: str) -> str
+async def _composer_present(page: Page, handler: Any) -> bool
+async def _click_publish(page: Page, composer: Any, platform: str) -> None
+async def _scoped_button(page: Page, composer: Any, name: re.Pattern[str]) -> Any
+async def _status_from_profile(page: Page, base_url: str, handle: str, body: str, platform: str) -> str | None
+async def _toast_permalink(page: Page, platform: str) -> str | None
+async def _confirm_publish(page: Page, handler: Any, body: str, profile_dir: str, platform: str) -> dict[str, Any]
+async def _publish_one(handler: Any, profile_dir: str, content_id: str, body: str, platform: str) -> dict[str, Any]
+```
+
+### src/autonomedia/publish/errors.py
+_Why a publish request was refused, as exceptions the web layer maps to HTTP._
+```python
+class PublishButtonMissing(RuntimeError)
+class PublishError(RuntimeError)
+class PublishDisabled(PublishError)
+class PublishNotFound(PublishError)
+class PublishInvalid(PublishError)
+class PublishConflict(PublishError)
+class PublishRateLimited(PublishError)
+```
+
+### src/autonomedia/publish/permalinks.py
+_Which URLs prove a post, and recording the real link by hand._
+```python
+def is_permalink(platform: str, url: str) -> bool
+def _site_host(platform: str) -> str
+def record_link(content_id: str, attempt_id: int, url: str) -> dict[str, Any]
+```
+
+### src/autonomedia/publish/preflight.py
+_Every check a publish request must pass before anything is claimed._
+```python
+def _age_seconds(stamp: Any) -> float | None
+def _ignore_manual_blocks(block: str) -> bool
+def check_publish_ready(content_id: str, *, repost: bool=False) -> tuple[dict[str, Any], dict[str, Any]]
+```
+
+### src/autonomedia/publish/run.py
+_One publish attempt end to end: preflight, claim, API or browser, finish._
+```python
+async def run_publish(content_id: str, trigger: str='manual', *, repost: bool=False) -> dict[str, Any]
+```
+
+### src/autonomedia/rail.py
+_One payload for the left panel: ``GET /api/rail``._
+```python
+def scheduler_state(raw: str | None, now: datetime) -> dict[str, Any]
+def _today(publishes: list[dict[str, Any]], platform: str, now: datetime) -> int
+def _platform_signal(platform: str, *, halt: str | None, platform_halt: str | None, publishable: set[str], paused: bool, state: dict[str, Any], confirmed: bool=True) -> tuple[str, str]
+def _event_view(event: dict[str, Any]) -> dict[str, Any]
+def background() -> dict[str, Any]
+def rail_payload(now: datetime | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/research/__init__.py
+_Hot topics (plan Phase 7): research that runs only when the operator clicks._
+
+### src/autonomedia/research/cluster.py
+_Group items into topics: the model when it is on, plain code otherwise._
+```python
+class ClusterError(RuntimeError)
+class Clustered
+def ground(raw: list[Any], known: set[int]) -> tuple[list[dict[str, Any]], int]
+def _prompt(items: list[dict[str, Any]]) -> str
+def parse_reply(text: str) -> list[Any]
+def _salvage(body: str) -> list[Any]
+async def ask_model(items: list[dict[str, Any]]) -> str
+def _words(title: str) -> set[str]
+def group_in_code(items: list[dict[str, Any]]) -> list[dict[str, Any]]
+async def cluster(items: list[dict[str, Any]], *, ask: Any=None) -> Clustered
+```
+
+### src/autonomedia/research/fetch.py
+_Fetch the enabled sources concurrently; a failing source never stops a run._
+```python
+def cache_dir() -> Path
+def _cache_path(url: str) -> Path
+def _cached(url: str) -> bytes | None
+def _store(url: str, data: bytes) -> None
+def prune_cache() -> int
+def http_getter(client: httpx.AsyncClient) -> Getter
+async def _one(key: str, params: Params, get: Getter, limit: int) -> tuple[list[Item], dict[str, Any]]
+async def fetch_all(keys: Iterable[str], params: Params, *, get: Getter | None=None, limit: int=30) -> tuple[list[Item], dict[str, dict[str, Any]]]
+```
+
+### src/autonomedia/research/pipeline.py
+_One research run, start to finish, and the ``research`` job that runs it._
+```python
+def canonical_url(url: str) -> str
+def _title_key(title: str) -> str
+def dedupe(items: list[Item]) -> list[dict[str, Any]]
+def brand_patterns(brands: list[dict[str, Any]]) -> dict[str, re.Pattern[str]]
+def match_brands(text: str, patterns: dict[str, re.Pattern[str]]) -> list[str]
+def related_ideas(brand_keys: list[str]) -> list[str]
+def watch_terms() -> tuple[str, ...]
+def params() -> Params
+async def run(run_id: int, *, get: Any=None, ask: Any=None) -> dict[str, Any]
+async def _run(run_id: int, *, get: Any, ask: Any) -> dict[str, Any]
+def queue_run() -> tuple[dict[str, Any], bool]
+def plan() -> dict[str, Any]
+def ready() -> bool
+async def handle(job: dict[str, Any]) -> dict[str, Any]
+def recover_interrupted() -> int
+```
+
+### src/autonomedia/research/sources.py
+_The hot-topic sources (plan Phase 7): free, keyless, read-only public feeds._
+```python
+class Params
+class Item
+    def as_dict(self) -> dict[str, Any]
+class Source
+def clean(text: str | None, limit: int=SNIPPET_CHARS) -> str
+def _rfc822(text: str | None) -> str | None
+def _iso(text: str | None) -> str | None
+def _number(text: str | None) -> float | None
+def _text(node: Any, tag: str) -> str
+def parse_feed(data: bytes, source: str) -> list[Item]
+def google_news_urls(params: Params) -> list[str]
+def parse_google_news(data: bytes, url: str) -> list[Item]
+def google_trends_urls(params: Params) -> list[str]
+def parse_google_trends(data: bytes, url: str) -> list[Item]
+def hacker_news_urls(params: Params) -> list[str]
+def parse_hacker_news(data: bytes, url: str) -> list[Item]
+def reddit_urls(params: Params) -> list[str]
+def parse_reddit(data: bytes, url: str) -> list[Item]
+def mastodon_urls(params: Params) -> list[str]
+def _today(history: Any) -> tuple[float | None, float | None]
+def parse_mastodon(data: bytes, url: str) -> list[Item]
+def bluesky_urls(params: Params) -> list[str]
+def parse_bluesky(data: bytes, url: str) -> list[Item]
+```
+
+### src/autonomedia/research/store.py
+_Research runs, their items and topics: the archive the Topics page reads._
+```python
+def _now() -> str
+def _run(row: Any) -> dict[str, Any]
+def _topic(row: Any) -> dict[str, Any]
+def active_run() -> dict[str, Any] | None
+def create_run() -> tuple[dict[str, Any], bool]
+def start_run(run_id: int) -> None
+def save_items(run_id: int, items: list[dict[str, Any]]) -> list[int]
+def finish_run(run_id: int, *, status: str, method: str | None, source_stats: dict[str, Any], topics: list[dict[str, Any]], error: str | None=None) -> None
+def get_run(run_id: int) -> dict[str, Any] | None
+def list_runs(limit: int=30) -> list[dict[str, Any]]
+def run_detail(run_id: int) -> dict[str, Any] | None
+def get_topic(topic_id: int) -> dict[str, Any] | None
+```
+
+### src/autonomedia/reserve.py
+_Rewrite reserve (plan P4.1, D11): fresh variants ready before they are due._
+```python
+def _live_unpublished(conn: Any) -> dict[tuple[str, str], int]
+def needs() -> list[dict[str, Any]]
+def calls_last_hour(now: datetime | None=None) -> int
+def paused_reason() -> str | None
+def plan() -> dict[str, Any]
+def ready(now: datetime | None=None) -> bool
+def earlier_posts(idea_id: str, platform: str, *, exclude: str | None=None) -> list[str]
+def _still_short(idea_id: str, platform: str) -> bool
+async def handle(job: dict[str, Any]) -> dict[str, Any]
+def draft_checks(content_id: str) -> dict[str, Any] | None
+def status(now: datetime | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/review.py
+_The review queue (plan P4.3): drafts waiting for the operator, with checks._
+```python
+def _last_published(idea_id: str, platform: str) -> str | None
+def queue(idea_id: str | None=None) -> list[dict[str, Any]]
+def approve_passing(idea_id: str) -> dict[str, Any]
+```
+
+### src/autonomedia/run_manual.py
+_Manual one-shot compose for a single idea._
+```python
+async def compose_one_shot(idea_id: str, platforms: list[str]) -> None
+async def main(args: argparse.Namespace) -> None
+def build_parser() -> argparse.ArgumentParser
+def parse_args(argv: Sequence[str] | None=None) -> argparse.Namespace
+```
+
+### src/autonomedia/scheduler/__init__.py
+_Content-paced scheduler and the explicit compose helper._
+
+### src/autonomedia/scheduler/__main__.py
+_``python -m autonomedia.scheduler``: the standalone scheduler loop._
+
+### src/autonomedia/scheduler/compose.py
+_Compose without submitting: type a stored draft into a composer._
+```python
+def _target_platforms(idea: dict[str, Any]) -> list[str]
+async def compose_platform(idea: dict[str, Any], platform: str, *, require_verified: bool=True) -> bool
+async def process_idea(idea: dict[str, Any], platforms: list[str] | None=None) -> None
+```
+
+### src/autonomedia/scheduler/loop.py
+_The scheduler loop, its heartbeat, session checks and entry points._
+```python
+async def _pause(stop: asyncio.Event | None, seconds: float) -> None
+async def run_scheduler(*, mode: str | None=None, publisher: Publisher | None=None, prober: Prober | None=None, stop: asyncio.Event | None=None) -> None
+def _now() -> datetime
+def woke_from_sleep(last_pass: datetime | None, now: datetime) -> bool
+async def _check_sessions(prober: Prober | None) -> None
+def _beat(state: str, mode: str | None) -> None
+def _record_quietly(kind: str, **data: Any) -> None
+def run_standalone(mode: str | None=None) -> None
+def main() -> None
+```
+
+### src/autonomedia/scheduler/modes.py
+_Scheduler mode (off / dry / live) and the global halt switch._
+```python
+def effective_mode() -> str
+def set_mode(mode: str) -> str
+def halt_scheduler(reason: str | None=None, platform: str | None=None) -> str
+def reset_halt(platform: str | None=None) -> None
+```
+
+### src/autonomedia/scheduler/pacing.py
+_Pacing rules per draft: repeat intervals, due times, lifetimes, gaps._
+```python
+def _parse_timestamp(value: str | None) -> datetime | None
+def _jitter_seconds(content_id: str) -> int
+def repeat_interval_days(content: dict[str, Any], pool_size: int) -> float
+def next_due(content: dict[str, Any], now: datetime) -> datetime
+def lifetime_expires_at(content: dict[str, Any]) -> datetime | None
+def _in_window(publish: dict[str, Any], now: datetime, hours: float) -> bool
+def _json_days(days: float | None) -> float | str | None
+def overdue_days(content: dict[str, Any], now: datetime) -> float | None
+def slack_days(content: dict[str, Any], now: datetime) -> float | None
+```
+
+### src/autonomedia/scheduler/ranking.py
+_Who posts next (plan P5.2): overdue first, then seeded turn-taking._
+```python
+def turn_seed(day: str, platform: str) -> str
+def _turn_key(seed: str, content_id: str) -> str
+def rank_eligible(rows: list[dict[str, Any]], platform_last: dict[str, datetime], now: datetime) -> None
+def select_next(view: dict[str, Any]) -> dict[str, Any] | None
+```
+
+### src/autonomedia/scheduler/tick.py
+_One scheduling tick: pick the first-ranked draft and publish it._
+```python
+async def run_tick(*, mode: str | None=None, now: datetime | None=None, health: dict[str, bool] | None=None, publisher: Publisher | None=None) -> dict[str, Any] | None
+def _apply_failure_policy(selected: dict[str, Any], outcome: Any, current: datetime) -> None
+```
+
+### src/autonomedia/scheduler/view.py
+_The schedule view: every approved draft with its gates, state and rank._
+```python
+def _next_action(reasons: list[str]) -> str | None
+def _gate_state(reasons: list[str], *, paused: bool, mode: str, publish_enabled: bool) -> tuple[str, str | None]
+def schedule_view(now: datetime | None=None, *, health: dict[str, bool] | None=None, check_session: bool=True, mode: str | None=None) -> dict[str, Any]
+class ViewFacts
+class RowVerdict
+def _gather_facts(current: datetime, *, health: dict[str, bool] | None, check_session: bool, mode: str | None) -> ViewFacts
+def _claims_link(facts: ViewFacts, publish: dict[str, Any], content: dict[str, Any]) -> bool
+def _held_for(facts: ViewFacts, content: dict[str, Any]) -> str | None
+def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict
+def _present_row(facts: ViewFacts, content: dict[str, Any], verdict: RowVerdict) -> dict[str, Any]
+def _summarize(facts: ViewFacts, rows: list[dict[str, Any]]) -> dict[str, Any]
+def _schedule_view(now: datetime | None=None, *, health: dict[str, bool] | None=None, check_session: bool=True, mode: str | None=None) -> dict[str, Any]
+def _window_view(window: dict[str, Any]) -> dict[str, Any]
+```
+
+### src/autonomedia/stats.py
+_Operating statistics: what was posted, how publishing went, what is left._
+```python
+def _parse(value: Any) -> datetime | None
+def _published_rows() -> list[dict[str, Any]]
+def _recurring_ideas() -> list[dict[str, Any]]
+def _daily(published: list[dict[str, Any]], days: int, now: datetime) -> dict[str, Any]
+def _outcomes(since: datetime) -> tuple[dict[str, Counter[str]], dict[str, list[float]]]
+def recurring_pairs(published: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]
+def recurring_due(now: datetime | None=None) -> list[dict[str, Any]]
+def _recurring(published: list[dict[str, Any]], now: datetime) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]
+def collect(days: int=DEFAULT_DAYS, now: datetime | None=None) -> dict[str, Any]
+def rail_counts(payload: dict[str, Any]) -> dict[str, Any]
+```
+
+### src/autonomedia/timeline.py
+_The timeline (plan P5.4): what happened, now, and what would happen next._
+```python
+def past(days: int, now: datetime | None=None) -> list[dict[str, Any]]
+async def future(days: int=DEFAULT_DAYS, *, fresh: bool=False) -> dict[str, Any]
+```
+
+### src/autonomedia/web/app.py
+_The FastAPI app: every router under ``/api``, the rail's static files and ``/``._
+```python
+async def lifespan(app: FastAPI) -> AsyncIterator[None]
+async def no_cache_dashboard(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response
+def read_root() -> HTMLResponse
+```
+
+### src/autonomedia/web/guard.py
+_Request guard: only this machine, and only this page, may drive the API._
+```python
+def _hostname(host_header: str) -> str
+def _cross_site(headers: dict[str, str], host_header: str) -> bool
+def _page_navigation(scope: Scope, headers: dict[str, str]) -> bool
+class RequestGuard
+    def __init__(self, app: ASGIApp) -> None
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None
+async def _refuse(send: Send, status: int, body: bytes) -> None
+```
+
+### src/autonomedia/web/main.py
+_Entry point for ``autonomedia``: serve the app and run the scheduler loop._
+```python
+def bind_address() -> tuple[str, int]
+def _is_loopback(host: str) -> bool
+def main() -> None
+```
+
+### src/autonomedia/web/routers/alerts.py
+_``GET /api/alerts``: the alert rules that hold right now, and the registry._
+```python
+def get_alerts() -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/brands.py
+_Brands router: one handle per platform, rendered into every draft._
+```python
+class BrandCreate(BaseModel)
+class BrandUpdate(BaseModel)
+class HandleWrite(BaseModel)
+async def list_brands(include_archived: bool=False) -> list[dict[str, Any]]
+async def brand_tokens() -> list[str]
+async def coverage() -> list[dict[str, Any]]
+async def usage() -> dict[str, Any]
+async def create_brand(payload: BrandCreate) -> dict[str, Any]
+async def update_brand(key: str, payload: BrandUpdate) -> dict[str, Any]
+async def put_handle(key: str, platform: str, payload: HandleWrite) -> dict[str, Any]
+async def recheck_brand(key: str) -> dict[str, Any]
+async def archive_brand(key: str) -> dict[str, Any]
+async def unarchive_brand(key: str) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/compose.py
+_Composer-check router: type one draft into the real post box, never submit._
+```python
+class ComposeRequest(BaseModel)
+def _require_platform(platform: str) -> str
+async def _compose_state(idea_id: str, platform: str) -> dict[str, Any]
+async def compose_state(idea_id: str, platform: str) -> dict[str, Any]
+async def compose_idea(idea_id: str, payload: ComposeRequest) -> dict[str, Any]
+async def compose_evidence(idea_id: str, platform: str) -> FileResponse
+```
+
+### src/autonomedia/web/routers/connections.py
+_Connections router: the account plane shared by the rail and Platforms page._
+```python
+class ConnectRequest(BaseModel)
+def _meta_fields(platform: str) -> dict[str, Any]
+def _row(platform: str, connection: dict[str, Any] | None=None) -> dict[str, Any]
+def _planned_row(platform: str) -> dict[str, Any]
+async def _roster() -> list[dict[str, Any]]
+async def list_connections() -> list[dict[str, Any]]
+async def connection_health() -> dict[str, Any]
+async def connect_platform(platform: str, request: ConnectRequest) -> dict[str, Any]
+async def refresh_platform(platform: str) -> dict[str, Any]
+async def remove_platform(platform: str, confirm: bool=False) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/contents.py
+_Contents router: reviewable per-platform drafts._
+```python
+class ContentEdit(BaseModel)
+async def list_contents(idea_id: str | None=None, latest_only: bool=False, q: str | None=None, platform: str | None=None, status: str | None=None, limit: int=100, offset: int=0) -> list[dict[str, Any]]
+async def edit_content(idea_id: str, platform: str, payload: ContentEdit) -> dict[str, Any]
+async def list_variants(idea_id: str, platform: str) -> list[dict[str, Any]]
+async def rerender_content(idea_id: str, platform: str) -> dict[str, Any]
+async def _stated(content_id: str) -> dict[str, Any]
+async def approve_content(content_id: str) -> dict[str, Any]
+async def pause_content(content_id: str) -> dict[str, Any]
+async def resume_content(content_id: str) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/engagement.py
+_Engagement numbers and the replies inbox, read through the official APIs._
+```python
+def get_engagement(days: int=Query(14, ge=1, le=365), platform: str | None=None) -> dict[str, Any]
+def refresh() -> dict[str, Any]
+def get_inbox(unread: bool=False, platform: str | None=None, limit: int=Query(100, ge=1, le=500)) -> dict[str, Any]
+class MarkRead(BaseModel)
+def mark_read(body: MarkRead) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/first_post.py
+_``/api/first-post``: the supervised first post per platform (P2.4)._
+```python
+class UnconfirmRequest(BaseModel)
+def list_checklists() -> list[dict[str, Any]]
+def get_checklist(platform: str) -> dict[str, Any]
+def confirm_first_post(platform: str) -> dict[str, Any]
+def unconfirm_first_post(platform: str, payload: UnconfirmRequest | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/health.py
+_Health route: version and per-section system status for the rail._
+```python
+async def health_check() -> dict[str, str]
+```
+
+### src/autonomedia/web/routers/ideas.py
+_Ideas router for creating content ideas via API._
+```python
+class IdeaCreate(BaseModel)
+class IdeaEdit(BaseModel)
+class IdeaKind(BaseModel)
+class IdeaPolicy(BaseModel)
+class PlatformApproval(BaseModel)
+class PlatformPublishState(BaseModel)
+class PlatformTarget(BaseModel)
+def _serialize_idea(idea: dict[str, Any]) -> dict[str, Any]
+def _platform_states(idea: dict[str, Any], contents: list[dict[str, Any]]) -> list[dict[str, Any]]
+def _coverage(states: list[dict[str, Any]]) -> dict[str, int]
+async def create_idea(payload: IdeaCreate) -> dict[str, Any]
+async def list_ideas(status: str | None=None, q: str | None=None, platform: str | None=None, batch_id: str | None=None, limit: int=100, offset: int=0, archived: bool=False) -> list[dict[str, Any]]
+async def summary() -> dict[str, int]
+async def list_post_history(idea_id: str) -> dict[str, Any]
+async def approve_latest_drafts(idea_id: str) -> dict[str, Any]
+async def prepare_platform_draft(idea_id: str, platform: str) -> dict[str, Any]
+async def set_platform_publish(idea_id: str, platform: str, payload: PlatformPublishState) -> dict[str, Any]
+async def pause_idea(idea_id: str) -> dict[str, Any]
+async def resume_idea(idea_id: str) -> dict[str, Any]
+async def set_platform_target(idea_id: str, platform: str, payload: PlatformTarget) -> dict[str, Any]
+async def archive_idea(idea_id: str) -> dict[str, Any]
+async def edit_idea(idea_id: str, payload: IdeaEdit) -> dict[str, Any]
+async def use_brand_tokens(idea_id: str) -> dict[str, Any]
+async def unarchive_idea(idea_id: str) -> dict[str, Any]
+async def set_policy(idea_id: str, payload: IdeaPolicy) -> dict[str, Any]
+async def set_kind(idea_id: str, payload: IdeaKind) -> dict[str, Any]
+async def approve_platform(idea_id: str, payload: PlatformApproval) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/preview.py
+_Preview router: the exact draft the composer will receive, no publishing._
+```python
+class PreviewRequest(BaseModel)
+async def preview_rewrites(idea_id: str, payload: PreviewRequest | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/publish.py
+_Publish router: the one endpoint that clicks Publish._
+```python
+class PublishRequest(BaseModel)
+async def publish_content(content_id: str, background: BackgroundTasks) -> dict[str, Any]
+def publish_status(content_id: str) -> dict[str, Any]
+class LinkRequest(BaseModel)
+def record_attempt_link(content_id: str, attempt_id: int, payload: LinkRequest) -> dict[str, Any]
+async def retry_content(content_id: str, payload: PublishRequest, background: BackgroundTasks) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/rail.py
+_``GET /api/rail``: everything the left panel shows, in one request._
+```python
+def get_rail() -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/research.py
+_Hot topics (plan Phase 7): start a research run, browse the archive._
+```python
+def get_sources() -> dict[str, Any]
+async def start_run(response: Response) -> dict[str, Any]
+def get_runs(limit: int=30) -> dict[str, Any]
+def get_run(run_id: int) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/reserve.py
+_``GET /api/reserve``: the rewrite reserve (P4.1) and its queued jobs._
+```python
+def get_reserve() -> dict[str, Any]
+def get_checks(content_id: str) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/review.py
+_The review queue (P4.3): list drafts with checks, reject, approve passing._
+```python
+def get_review(idea_id: str | None=None) -> dict[str, Any]
+def reject(content_id: str) -> dict[str, Any]
+def approve_all_passing(idea_id: str) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/schedule.py
+_Scheduler routes: the queue view, operator mode, and halts._
+```python
+class ModeRequest(BaseModel)
+def _known_platform(value: str | None) -> str | None
+class HaltRequest(BaseModel)
+class ClearHaltRequest(BaseModel)
+async def get_schedule(probe: bool=Query(False, description='Probe live sessions before deciding')) -> dict[str, Any]
+def set_scheduler_mode(payload: ModeRequest) -> dict[str, Any]
+def halt_publishing(payload: HaltRequest | None=None) -> dict[str, Any]
+def clear_halt_flag(payload: ClearHaltRequest | None=None) -> dict[str, Any]
+def get_next_scheduled() -> dict[str, Any] | None
+```
+
+### src/autonomedia/web/routers/settings.py
+_Operator settings: read, save (all or nothing) and reset._
+```python
+class SettingsUpdate(BaseModel)
+def read_settings() -> dict[str, Any]
+def save_settings(payload: SettingsUpdate) -> dict[str, Any]
+def reset_setting(key: str) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/stats.py
+_``GET /api/stats``: posting and publishing statistics for the Stats page._
+```python
+def get_stats(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS, description='Window in days')) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/timeline.py
+_The Timeline (P5.4): past events and the 7-day forecast._
+```python
+async def get_forecast(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS), fresh: bool=False) -> dict[str, Any]
+async def get_timeline(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS), fresh: bool=False) -> dict[str, Any]
+```
+
+### src/autonomedia/web/validation.py
+_Request checks shared by the routers._
+```python
+def require_platform(platform: str, *, allowed: Container[str], status_code: int=UNKNOWN_PLATFORM_STATUS, detail: str | None=None) -> None
+```
+
+### src/autonomedia/worker.py
+_The one background worker that drains the ``jobs`` table (plan §4)._
+```python
+class JobKind
+def wake() -> None
+def running() -> bool
+async def run_cycle() -> int
+async def run_worker(stop: asyncio.Event, *, interval: float=60) -> None
+```

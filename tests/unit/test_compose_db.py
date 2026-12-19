@@ -30,9 +30,7 @@ from autonomedia.core.status import COMPOSED
 def db(tmp_path, monkeypatch) -> Iterator[None]:
     """Point the module connection at a throwaway SQLite file."""
     close_connection()
-    monkeypatch.setenv(
-        "AUTONOMEDIA_DB_PATH", str(tmp_path / "compose-readers.db")
-    )
+    monkeypatch.setenv("AUTONOMEDIA_DB_PATH", str(tmp_path / "compose-readers.db"))
     init_db()
     try:
         yield

@@ -35,6 +35,8 @@ _SHARED = re.compile(r"https?://\S+|[#@][\w.@-]+")
 
 @dataclass(frozen=True)
 class Check:
+    """One check's result: its name, whether it passed, and why."""
+
     name: str
     ok: bool
     detail: str
@@ -104,10 +106,12 @@ def check_variant(
 
 
 def failed(checks: Iterable[Check]) -> list[Check]:
+    """Return the checks that did not pass, in order."""
     return [check for check in checks if not check.ok]
 
 
 def as_dicts(checks: Iterable[Check]) -> list[dict[str, Any]]:
+    """Return each check as a plain dict, for JSON."""
     return [asdict(check) for check in checks]
 
 

@@ -141,9 +141,7 @@ def test_publish_rejects_paused_content(
 def test_publish_rejects_a_platform_not_enabled_in_settings(
     client: TestClient, scheduled: list[tuple[str, str]]
 ) -> None:
-    _idea_id, content_id = make_ready_content(
-        idea_platforms=("x",), platform="x"
-    )
+    _idea_id, content_id = make_ready_content(idea_platforms=("x",), platform="x")
 
     response = client.post(f"/api/contents/{content_id}/publish")
 
@@ -167,9 +165,7 @@ def test_retry_requires_explicit_confirmation(
     _idea_id, content_id = make_ready_content()
 
     refused = client.post(f"/api/contents/{content_id}/retry", json={})
-    accepted = client.post(
-        f"/api/contents/{content_id}/retry", json={"confirm": True}
-    )
+    accepted = client.post(f"/api/contents/{content_id}/retry", json={"confirm": True})
 
     assert refused.status_code == 422
     assert accepted.status_code == 202
@@ -181,9 +177,7 @@ def test_second_request_still_answers_accepted_but_cannot_claim_again(
 ) -> None:
     idea_id, content_id = make_ready_content()
 
-    def claiming_run_publish(
-        content_id: str, trigger: str = "manual"
-    ) -> dict:
+    def claiming_run_publish(content_id: str, trigger: str = "manual") -> dict:
         scheduled.append((content_id, trigger))
         claim_content_for_publish(content_id)
         return {"outcome": "published"}

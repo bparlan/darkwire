@@ -14,14 +14,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-import autonomedia.publish.publish as publish_module
+import autonomedia.publish.browser_flow as browser_flow
+import autonomedia.publish.run as publish_module
 from autonomedia.core import database, sessions
 from autonomedia.core.status import COMPOSED, EXPIRED, FAILED, GREEN
 from autonomedia.web.main import app
 from autonomedia.web.routers import compose as compose_router
 
 DRAFT_BODY = "Line one\nline two"
-
 
 
 def _state(status: str):
@@ -92,9 +92,7 @@ def _seed_attempt(
 
 
 def _post(client: TestClient, idea_id: str, platform: str = "mastodon"):
-    return client.post(
-        f"/api/ideas/{idea_id}/compose", json={"platform": platform}
-    )
+    return client.post(f"/api/ideas/{idea_id}/compose", json={"platform": platform})
 
 
 def _get(client: TestClient, idea_id: str, platform: str = "mastodon"):
@@ -358,14 +356,12 @@ def test_evidence_serves_a_screenshot_inside_the_evidence_dir(
 # attribute a future lazy call would have to go through.
 
 
-def test_compose_endpoints_never_reach_the_publish_path(
-    client, composer, monkeypatch
-):
+def test_compose_endpoints_never_reach_the_publish_path(client, composer, monkeypatch):
     async def forbidden(*_args, **_kwargs):
         raise AssertionError("composing must never publish")
 
     monkeypatch.setattr(publish_module, "run_publish", forbidden)
-    monkeypatch.setattr(publish_module, "_click_publish", forbidden)
+    monkeypatch.setattr(browser_flow, "_click_publish", forbidden)
     idea_id = _seed_idea()
     _seed_attempt(idea_id)
 

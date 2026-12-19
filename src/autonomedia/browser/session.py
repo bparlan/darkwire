@@ -77,6 +77,7 @@ def fingerprint() -> dict[str, Any]:
 
 
 def session_path(profile_dir: str | Path) -> Path:
+    """Return the path of ``session.json`` inside a profile directory."""
     return Path(profile_dir) / SESSION_FILENAME
 
 

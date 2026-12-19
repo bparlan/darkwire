@@ -192,6 +192,20 @@ def test_health_reports_a_failed_integrity_check(monkeypatch):
     assert healthcheck.get_status_data()["db"] == FAILED
 
 
+async def test_overlapping_health_checks_all_read_ok():
+    """Health runs in worker threads; two at once share one connection, so the
+    quick check must hold the database lock or one reads the other's cursor."""
+    init_db()
+    for n in range(200):
+        store_idea(f"topic {n}", "Body.", ["mastodon"])
+
+    results = await asyncio.gather(
+        *(asyncio.to_thread(healthcheck.get_status_data) for _ in range(200))
+    )
+
+    assert {result["db"] for result in results} == {OK}
+
+
 # --- CLI ---------------------------------------------------------------------------
 def test_cli_restore_is_refused_while_the_app_runs(monkeypatch, capsys):
     from autonomedia.cli import main as cli

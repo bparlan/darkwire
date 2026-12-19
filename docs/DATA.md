@@ -6,7 +6,7 @@ SQLite is the canonical data layer: one local file, no server, no network on a
 read path. Schema changes are numbered migrations in `src/autonomedia/core/migrations.py`,
 recorded in `PRAGMA user_version`. `init_db()` (run on every start) applies only the
 missing ones and refuses a database newer than the code. v1 is the baseline:
-`INIT_SCHEMA` in `src/autonomedia/core/database.py` plus the legacy in-place upgrades,
+`INIT_SCHEMA` in `src/autonomedia/core/database/schema.py` plus the legacy in-place upgrades,
 which every pre-versioning file (`user_version` 0) passes through unchanged in content.
 
 To change the schema: append `Migration(LATEST + 1, ...)`, never edit a released one,

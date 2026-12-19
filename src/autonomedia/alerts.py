@@ -34,6 +34,7 @@ from autonomedia.core.config import settings as runtime_settings
 from autonomedia.core.content_state import APPROVED, ELIGIBLE
 from autonomedia.core.database import runtime_flag
 from autonomedia.core.status import EXPIRED, UNINITIALIZED
+from autonomedia.core.timeutil import heartbeat_is_stale, parse_utc
 from autonomedia.scheduler import RECURRING_LEAD_DAYS, schedule_view
 
 WARNING = events.WARNING
@@ -41,7 +42,6 @@ ERROR = events.ERROR
 
 RUNWAY_MIN_DAYS = 7.0
 DUE_SOON_DAYS = RECURRING_LEAD_DAYS  # the scheduler starts pushing it this early
-PUBLISH_GRACE_SECONDS = 180  # same allowance as the rail's scheduler state
 
 Alert = dict[str, Any]
 
@@ -79,21 +79,16 @@ class Facts:
 
 @dataclass(frozen=True)
 class AlertRule:
+    """One alert rule: its key, level, summary, the page that fixes it, and its check.
+
+    ``check`` turns the gathered ``Facts`` into zero or more alerts.
+    """
+
     key: str
     level: str
     summary: str
     view: str  # the page that fixes it
     check: Callable[[Facts], list[Alert]]
-
-
-def _parse(value: Any) -> datetime | None:
-    if not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(str(value))
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def _alert(
@@ -153,11 +148,11 @@ def _check_session(facts: Facts) -> list[Alert]:
 
 def _check_scheduler(facts: Facts) -> list[Alert]:
     beat = facts.heartbeat
-    at = _parse(beat.get("ts")) if beat else None
+    at = parse_utc(beat.get("ts")) if beat else None
     if beat is None or at is None or beat.get("state") == "stopped":
         return []  # never started or stopped on purpose: the rail says so
     age = max(0.0, (facts.now - at).total_seconds())
-    if age <= 2 * facts.tick_seconds + PUBLISH_GRACE_SECONDS:
+    if not heartbeat_is_stale(age, facts.tick_seconds):
         return []
     minutes = round(age / 60)
     return [
@@ -203,7 +198,7 @@ def _check_due_soon(facts: Facts) -> list[Alert]:
     horizon = facts.now + timedelta(days=DUE_SOON_DAYS)
     by_platform: dict[str, list[dict[str, Any]]] = {}
     for pair in facts.pairs:
-        due = _parse(pair["due_at"])
+        due = parse_utc(pair["due_at"])
         if (
             not pair["within"]  # overdue already: the overdue rule says so
             or due is None
@@ -259,7 +254,8 @@ def _check_backup(facts: Facts) -> list[Alert]:
     if failed is None:
         return []
     created = facts.last_backup_created
-    failed_at, created_at = _parse(failed["ts"]), _parse(created and created["ts"])
+    failed_at = parse_utc(failed["ts"])
+    created_at = parse_utc(created and created["ts"])
     if created_at is not None and failed_at is not None and created_at > failed_at:
         return []  # a later backup succeeded
     reason = (failed.get("data") or {}).get("error")

@@ -67,6 +67,7 @@ async def main(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the parser for the ``approve``, ``create`` and compose commands."""
     parser = argparse.ArgumentParser(
         prog="autonomedia.run_manual",
         description="Approve ideas and compose them once, bypassing the scheduler.",
@@ -100,6 +101,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Parse ``argv`` (default: ``sys.argv[1:]``); a command is required."""
     return build_parser().parse_args(argv)
 
 

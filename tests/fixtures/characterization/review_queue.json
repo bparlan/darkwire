@@ -1,0 +1,84 @@
+[
+  {
+    "body": "Older.",
+    "checks": [
+      {
+        "detail": "the idea has no link",
+        "name": "link",
+        "ok": true
+      },
+      {
+        "detail": "every brand token resolved",
+        "name": "brands",
+        "ok": true
+      },
+      {
+        "detail": "every mention is an official handle",
+        "name": "mentions",
+        "ok": true
+      },
+      {
+        "detail": "6/500 characters",
+        "name": "limit",
+        "ok": true
+      },
+      {
+        "detail": "closest earlier variant 0.27 (must be below 0.85)",
+        "name": "fresh",
+        "ok": true
+      }
+    ],
+    "created_at": "<ts>",
+    "id": "<uuid>",
+    "idea_id": "idea:overdue",
+    "idea_kind": "recurring",
+    "idea_topic": "overdue",
+    "last_published": "Older.",
+    "link_url": null,
+    "ok": true,
+    "platform": "mastodon",
+    "provider": "template",
+    "spec_id": "v2"
+  },
+  {
+    "body": "Waiting for approval.",
+    "checks": [
+      {
+        "detail": "the idea has no link",
+        "name": "link",
+        "ok": true
+      },
+      {
+        "detail": "every brand token resolved",
+        "name": "brands",
+        "ok": true
+      },
+      {
+        "detail": "every mention is an official handle",
+        "name": "mentions",
+        "ok": true
+      },
+      {
+        "detail": "21/500 characters",
+        "name": "limit",
+        "ok": true
+      },
+      {
+        "detail": "no earlier variant to compare",
+        "name": "fresh",
+        "ok": true
+      }
+    ],
+    "created_at": "<ts>",
+    "id": "content:unapproved",
+    "idea_id": "idea:unapproved",
+    "idea_kind": "one_shot",
+    "idea_topic": "unapproved",
+    "last_published": null,
+    "link_url": null,
+    "ok": true,
+    "platform": "mastodon",
+    "provider": "template",
+    "spec_id": "v1"
+  }
+]

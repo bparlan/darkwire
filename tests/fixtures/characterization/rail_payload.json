@@ -1,0 +1,225 @@
+{
+  "activity": [
+    {
+      "attempt_id": null,
+      "content_id": null,
+      "data": {
+        "recurring": 0,
+        "summary": "idea kinds",
+        "types": [
+          "RefLink",
+          "SelfPromotion"
+        ],
+        "version": 3
+      },
+      "id": 2,
+      "idea_id": null,
+      "kind": "schema.migrated",
+      "level": "info",
+      "platform": null,
+      "summary": "the database schema moved to a new version",
+      "ts": "<ts>"
+    },
+    {
+      "attempt_id": null,
+      "content_id": null,
+      "data": {
+        "summary": "event log",
+        "version": 2
+      },
+      "id": 1,
+      "idea_id": null,
+      "kind": "schema.migrated",
+      "level": "info",
+      "platform": null,
+      "summary": "the database schema moved to a new version",
+      "ts": "<ts>"
+    }
+  ],
+  "alerts": [
+    {
+      "detail": "not connected",
+      "items": [],
+      "level": "error",
+      "platform": "mastodon",
+      "rule": "session_expired",
+      "title": "mastodon is not connected",
+      "view": "platforms"
+    },
+    {
+      "detail": "not connected",
+      "items": [],
+      "level": "error",
+      "platform": "bluesky",
+      "rule": "session_expired",
+      "title": "bluesky is not connected",
+      "view": "platforms"
+    },
+    {
+      "detail": "recurring ideas past their maximum gap on this platform",
+      "items": [
+        {
+          "days_since": 35,
+          "idea_id": "idea:overdue",
+          "topic": "overdue"
+        }
+      ],
+      "level": "warning",
+      "platform": "mastodon",
+      "rule": "recurring_overdue",
+      "title": "mastodon: 1 recurring overdue",
+      "view": "stats"
+    },
+    {
+      "detail": "fewer than 7 days of fresh approved posts",
+      "items": [],
+      "level": "warning",
+      "platform": "mastodon",
+      "rule": "runway_low",
+      "runway_days": 0.0,
+      "title": "mastodon: 0 d of fresh posts left",
+      "view": "contents"
+    },
+    {
+      "detail": "fewer than 7 days of fresh approved posts",
+      "items": [],
+      "level": "warning",
+      "platform": "bluesky",
+      "rule": "runway_low",
+      "runway_days": 0.0,
+      "title": "bluesky: 0 d of fresh posts left",
+      "view": "contents"
+    }
+  ],
+  "background": {
+    "queued": 0,
+    "running": []
+  },
+  "counts": {
+    "approved_queue": 3,
+    "inbox_unread": 0,
+    "needs_approval": 2,
+    "recurring_overdue": 1,
+    "reserve_missing": 1,
+    "runway_days": 0.0
+  },
+  "incidents": [],
+  "launched_by": "hand",
+  "mode": {
+    "source": "default",
+    "value": "off"
+  },
+  "next_up": {
+    "at": "<ts>",
+    "blocked_reason": "session is not connected",
+    "content_id": "content:overdue",
+    "eligible": false,
+    "idea_id": "idea:overdue",
+    "idea_topic": "overdue",
+    "platform": "mastodon"
+  },
+  "now": "<ts>",
+  "platforms": [
+    {
+      "cap": 50,
+      "label": "Mastodon",
+      "platform": "mastodon",
+      "reason": "publishing disabled",
+      "session": "uninitialized",
+      "signal": "grey",
+      "today": 0
+    },
+    {
+      "cap": 1,
+      "label": "LinkedIn",
+      "platform": "linkedin",
+      "reason": "publishing disabled",
+      "session": "uninitialized",
+      "signal": "grey",
+      "today": 0
+    },
+    {
+      "cap": 3,
+      "label": "X (Twitter)",
+      "platform": "x",
+      "reason": "publishing disabled",
+      "session": "uninitialized",
+      "signal": "grey",
+      "today": 0
+    },
+    {
+      "cap": 3,
+      "label": "Threads",
+      "platform": "threads",
+      "reason": "publishing disabled",
+      "session": "uninitialized",
+      "signal": "grey",
+      "today": 0
+    },
+    {
+      "cap": 50,
+      "label": "Bluesky",
+      "platform": "bluesky",
+      "reason": "publishing disabled",
+      "session": "uninitialized",
+      "signal": "grey",
+      "today": 0
+    },
+    {
+      "cap": 2,
+      "label": "Facebook Pages",
+      "platform": "facebook_pages",
+      "reason": "publishing disabled",
+      "session": "uninitialized",
+      "signal": "grey",
+      "today": 0
+    },
+    {
+      "cap": 3,
+      "label": "Farcaster",
+      "platform": "farcaster",
+      "reason": "publishing disabled",
+      "session": "uninitialized",
+      "signal": "grey",
+      "today": 0
+    },
+    {
+      "cap": 4,
+      "label": "Nostr",
+      "platform": "nostr",
+      "reason": "publishing disabled",
+      "session": "uninitialized",
+      "signal": "grey",
+      "today": 0
+    },
+    {
+      "cap": 3,
+      "label": "Lens",
+      "platform": "lens",
+      "reason": "publishing disabled",
+      "session": "uninitialized",
+      "signal": "grey",
+      "today": 0
+    }
+  ],
+  "safe_mode": false,
+  "scheduler": {
+    "age_seconds": null,
+    "halted": null,
+    "last_beat": null,
+    "loop": null,
+    "platform_halts": {},
+    "state": "never",
+    "tick_seconds": 60.0
+  },
+  "timezone": "UTC",
+  "version": "0.17.0",
+  "window": {
+    "always": true,
+    "closes_at": null,
+    "open": true,
+    "opens_at": null,
+    "timezone": "UTC",
+    "windows": "any"
+  }
+}

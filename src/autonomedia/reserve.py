@@ -83,6 +83,10 @@ def needs() -> list[dict[str, Any]]:
 
 
 def calls_last_hour(now: datetime | None = None) -> int:
+    """Count rewrite events (generated, failed, rejected) in the hour before ``now``.
+
+    Only the newest 1000 events are counted, so the result is capped at 1000.
+    """
     since = (now or datetime.now(UTC)) - timedelta(hours=1)
     return len(events.recent(1000, kinds=RATE_KINDS, since=since))
 

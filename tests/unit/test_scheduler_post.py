@@ -64,7 +64,7 @@ def no_sleep(monkeypatch):
     async def _sleep(_seconds: float) -> None:
         return None
 
-    monkeypatch.setattr(scheduler.asyncio, "sleep", _sleep)
+    monkeypatch.setattr(scheduler.compose.asyncio, "sleep", _sleep)
 
 
 @pytest.fixture
@@ -93,9 +93,7 @@ def handlers(monkeypatch):
                 if error is not None:
                     raise error
                 read_back = text if observed is None else observed
-                evidence_path = (
-                    f"storage/screenshots/{platform}_{self.task_id}.png"
-                )
+                evidence_path = f"storage/screenshots/{platform}_{self.task_id}.png"
                 return {
                     "status": "composed",
                     "content": text,
@@ -183,9 +181,7 @@ async def test_same_stored_draft_is_not_typed_twice(db, handlers):
 
 
 @pytest.mark.parametrize("state", ["missing-profile", "refused"])
-async def test_an_unusable_session_skips_without_touching_history(
-    db, handlers, state
-):
+async def test_an_unusable_session_skips_without_touching_history(db, handlers, state):
     calls, register = handlers
     register("mastodon")
     if state == "refused":  # a probe the platform refused: reconnect first
@@ -220,9 +216,7 @@ async def test_require_verified_false_composes_an_unverified_platform(db, handle
     _green("mastodon")
     idea = _queued_idea(["mastodon"], verified=False)
 
-    result = await scheduler.compose_platform(
-        idea, "mastodon", require_verified=False
-    )
+    result = await scheduler.compose_platform(idea, "mastodon", require_verified=False)
 
     assert result is True
     assert calls["mastodon"][0][2] == "Base content"

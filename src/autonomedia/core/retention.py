@@ -35,10 +35,12 @@ LAST_RUN_FLAG = "retention_at"
 
 
 def due(last: datetime | None, now: datetime) -> bool:
+    """True when retention never ran or last ran ``DAILY_AFTER`` (20 h) ago."""
     return last is None or now - last >= DAILY_AFTER
 
 
 def last_run() -> datetime | None:
+    """When retention last ran, from its runtime flag; ``None`` if unset or bad."""
     raw = database.runtime_flag(LAST_RUN_FLAG)
     try:
         return datetime.fromisoformat(raw) if raw else None

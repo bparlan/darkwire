@@ -229,7 +229,7 @@ def test_a_platform_off_the_api_list_keeps_its_browser_session():
 
 # --- the publish path ---------------------------------------------------------------
 def test_run_publish_goes_through_the_api_and_records_the_proof(monkeypatch):
-    from autonomedia.publish import publish as publish_module
+    from autonomedia.publish import run as publish_module
 
     monkeypatch.setenv("PUBLISH_ENABLED", "true")
     monkeypatch.setenv("SCHED_MIN_GAP_MINUTES", "0")
@@ -258,7 +258,9 @@ def test_run_publish_goes_through_the_api_and_records_the_proof(monkeypatch):
     assert row["published_url"] == "https://social.example/@me/111"
     from autonomedia.core.database import get_pool
 
-    stored = get_pool().execute(
-        "SELECT external_id FROM post_history WHERE id = ?", (row["id"],)
-    ).fetchone()
+    stored = (
+        get_pool()
+        .execute("SELECT external_id FROM post_history WHERE id = ?", (row["id"],))
+        .fetchone()
+    )
     assert stored[0] == "111"  # the id engagement reads use

@@ -27,6 +27,12 @@ PER_CYCLE = 3
 
 @dataclass(frozen=True)
 class JobKind:
+    """The three hooks of one background job kind.
+
+    ``plan`` queues the jobs that are due, ``ready`` says whether one may run now,
+    and ``handle`` runs one claimed job and returns its result.
+    """
+
     plan: Callable[[], dict[str, Any]]
     ready: Callable[[], bool]
     handle: Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]

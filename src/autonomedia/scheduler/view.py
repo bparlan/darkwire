@@ -1,0 +1,509 @@
+"""The schedule view: every approved draft with its gates, state and rank."""
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from autonomedia.core import first_post, sessions, windows
+from autonomedia.core.config import registry, settings
+from autonomedia.core.content_state import content_state
+from autonomedia.core.database import (
+    platform_halts,
+    runtime_flag,
+    schedule_snapshot,
+)
+from autonomedia.core.status import (
+    EXPIRED,
+    UNINITIALIZED,
+)
+from autonomedia.scheduler.pacing import (
+    RECURRING_LEAD_DAYS,
+    _in_window,
+    _json_days,
+    _parse_timestamp,
+    lifetime_expires_at,
+    next_due,
+    overdue_days,
+    slack_days,
+)
+from autonomedia.scheduler.ranking import rank_eligible
+
+# D3: a published variant is spent on its platform; it never posts again.
+SPENT_REASON = "variant spent; a repeat needs a fresh rewrite"
+
+
+# D5 (P5.1): outside every posting window nothing is due; it is not made up.
+WINDOW_REASON = "outside the posting windows"
+
+
+_REASON_ACTIONS: tuple[tuple[str, str], ...] = (
+    ("halted:", "Clear the halt in Scheduler."),
+    ("publishing is disabled", "Set PUBLISH_ENABLED=true to allow live posting."),
+    ("compose-only", "This platform never posts automatically; compose it by hand."),
+    ("platform health is not live", "Reconnect the platform session."),
+    ("session is not connected", "Connect the platform session in Platforms."),
+    ("session refused", "Reconnect the platform session in Platforms."),
+    (
+        "first post not confirmed",
+        "Publish one post by hand, look at it, then confirm it in Platforms.",
+    ),
+    ("content paused", "Resume the draft in Contents."),
+    ("idea paused", "Resume the idea in Ideas."),
+    ("platform paused", "Resume the platform in Platforms."),
+    ("daily cap reached", "Wait for the next day's cap."),
+    ("minimum gap", "Wait for the pacing gap."),
+    ("lifetime reached", "Raise the lifetime window or retire the idea."),
+    ("repeat not due", "Wait for the next due time."),
+    ("variant spent", "Write and approve a fresh rewrite for the next repeat."),
+    (WINDOW_REASON, "Wait for the next posting window."),
+    ("link used within the window", "Wait for the link window or change the link."),
+)
+
+
+def _next_action(reasons: list[str]) -> str | None:
+    """Name the one operator action that clears the first blocker."""
+    for reason in reasons:
+        for prefix, action in _REASON_ACTIONS:
+            if prefix in reason:
+                return action
+    return None
+
+
+_TIMING_REASON_PREFIXES: tuple[str, ...] = (
+    WINDOW_REASON,
+    "platform minimum gap",
+    "global minimum gap",
+    "daily cap reached",
+    "repeat not due",
+    "link used within the window",
+)
+
+
+def _gate_state(
+    reasons: list[str],
+    *,
+    paused: bool,
+    mode: str,
+    publish_enabled: bool,
+) -> tuple[str, str | None]:
+    """Classify one row for the UI: ready, waiting, blocked or paused.
+
+    A paused row is never actionable. Timing reasons mean waiting; anything
+    else is blocked. With no blocker, a mode other than live still publishes
+    nothing, so the row is waiting on the scheduler mode.
+    """
+    if paused:
+        return "paused", None
+    if reasons:
+        timing_only = all(
+            any(prefix in reason for prefix in _TIMING_REASON_PREFIXES)
+            for reason in reasons
+        )
+        return ("waiting" if timing_only else "blocked"), None
+    if mode != "live":
+        return "waiting", f"scheduler mode is {mode}"
+    if not publish_enabled:
+        return "waiting", "publishing is disabled (PUBLISH_ENABLED=false)"
+    return "ready", None
+
+
+def schedule_view(
+    now: datetime | None = None,
+    *,
+    health: dict[str, bool] | None = None,
+    check_session: bool = True,
+    mode: str | None = None,
+) -> dict[str, Any]:
+    """Compute the queue; see ``_schedule_view``. Settings are read once."""
+    with registry.snapshot():
+        return _schedule_view(
+            now, health=health, check_session=check_session, mode=mode
+        )
+
+
+@dataclass
+class ViewFacts:
+    """Everything one schedule view reads, gathered once before any row.
+
+    ``_gather_facts`` does all the I/O (database, settings, sessions); the
+    row rules below only read these facts, so they are pure per row.
+    """
+
+    current: datetime
+    contents: list[dict[str, Any]]
+    publishes: list[dict[str, Any]]
+    snapshot_counts: dict[str, Any]
+    halt: str | None
+    halted_platforms: dict[str, str]
+    trusted: set[str]
+    active_mode: str
+    mode_source: str
+    window: dict[str, Any]
+    health: dict[str, bool] | None
+    check_session: bool
+    states: dict[str, Any]
+    caps: dict[str, int]
+    link_scope: str
+    link_hours: float
+    publishable: Any
+    pools: dict[str, int] = field(default_factory=dict)
+    platform_last: dict[str, datetime] = field(default_factory=dict)
+    global_last: datetime | None = None
+    today_by_platform: dict[str, list[datetime]] = field(default_factory=dict)
+    recent_by_link: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    holders: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+
+
+@dataclass
+class RowVerdict:
+    """What the rules decided for one content row."""
+
+    reasons: list[str]
+    due: datetime
+    next_eligible: datetime
+    expires: datetime | None
+    retired: bool
+
+
+def _gather_facts(
+    current: datetime,
+    *,
+    health: dict[str, bool] | None,
+    check_session: bool,
+    mode: str | None,
+) -> ViewFacts:
+    """Read the snapshot, flags and settings, and precompute shared indexes."""
+    snapshot = schedule_snapshot(current)
+    halt = runtime_flag("halt")
+    halted_platforms = platform_halts()
+    trusted = first_post.confirmed_platforms()
+    saved_mode, mode_source = registry.resolve("scheduler_mode")
+    facts = ViewFacts(
+        current=current,
+        contents=snapshot["contents"],
+        publishes=snapshot["publishes"],
+        snapshot_counts=snapshot["counts"],
+        halt=halt,
+        halted_platforms=halted_platforms,
+        trusted=trusted,
+        active_mode=mode or saved_mode,
+        mode_source=mode_source,
+        window=windows.state(current, settings.posting_windows, settings.timezone),
+        health=health,
+        check_session=check_session,
+        states={},
+        caps=settings.sched_platform_caps,
+        link_scope=settings.sched_link_window_scope,
+        link_hours=0.0,
+        publishable=None,
+    )
+
+    # The pool is the ideas in rotation on a platform, not its draft rows:
+    # reserve variants and spent drafts of one idea must not stretch every
+    # idea's cadence (the P5.3 simulation found a 59-day repeat this way).
+    pool_ideas: dict[str, set[str]] = {}
+    for content in facts.contents:
+        if content["paused_at"] is None and content["idea_paused_at"] is None:
+            pool_ideas.setdefault(content["platform"], set()).add(content["idea_id"])
+    facts.pools = {platform: len(ideas) for platform, ideas in pool_ideas.items()}
+
+    for publish in facts.publishes:
+        at = _parse_timestamp(publish.get("last_posted_at"))
+        if at is None:
+            continue
+        if facts.global_last is None or at > facts.global_last:
+            facts.global_last = at
+        previous = facts.platform_last.get(publish["platform"])
+        if previous is None or at > previous:
+            facts.platform_last[publish["platform"]] = at
+
+    facts.states = (
+        sessions.all_states(current) if health is None and check_session else {}
+    )
+    facts.publishable = settings.publishable_platforms
+    facts.link_hours = settings.sched_link_window_hours
+
+    # What every row of a platform or link shares, computed once per view.
+    for publish in facts.publishes:
+        at = _parse_timestamp(publish.get("last_posted_at"))
+        if at is None:
+            continue
+        if _in_window(publish, current, 24):
+            facts.today_by_platform.setdefault(publish["platform"], []).append(at)
+        link_used = (publish.get("link_url") or "").strip()
+        if link_used and _in_window(publish, current, facts.link_hours):
+            facts.recent_by_link.setdefault(link_used, []).append(
+                {**publish, "_at": at}
+            )
+    for times in facts.today_by_platform.values():
+        times.sort()
+
+    # Link hold (P5.3 follow-up): a recurring pair close to breaking its
+    # longest gap keeps its link to itself. Without it the idea's other
+    # platforms reuse the link every few days, the shared link window keeps
+    # the late pair blocked, and it misses its promise.
+    for content in facts.contents:
+        link = (content.get("link_url") or "").strip()
+        slack = slack_days(content, current)
+        if (
+            link
+            and slack is not None
+            and slack <= RECURRING_LEAD_DAYS
+            and int(content["published_count"] or 0) == 0
+            and content["paused_at"] is None
+            and content["idea_paused_at"] is None
+            and content["platform_paused_at"] is None
+            and content["platform"] in facts.publishable
+            and content["platform"] not in facts.halted_platforms
+        ):
+            facts.holders.setdefault(link, []).append(content)
+    return facts
+
+
+def _claims_link(
+    facts: ViewFacts, publish: dict[str, Any], content: dict[str, Any]
+) -> bool:
+    """Whether a past publish counts against this content's link window."""
+    if facts.link_scope == "idea":
+        return bool(publish.get("idea_id") == content["idea_id"])
+    if facts.link_scope == "platform":
+        return bool(publish.get("platform") == content["platform"])
+    return True
+
+
+def _held_for(facts: ViewFacts, content: dict[str, Any]) -> str | None:
+    """The platform this row yields its link to, if any."""
+    link = (content.get("link_url") or "").strip()
+    for holder in facts.holders.get(link, []):
+        if holder["platform"] == content["platform"]:
+            return None  # this platform is (or shares) the late pair
+    for holder in facts.holders.get(link, []):
+        if _claims_link(facts, {**holder, "link_url": link}, content):
+            return str(holder["platform"])
+    return None
+
+
+def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
+    """Apply every gate to one content row; reasons keep their fixed order."""
+    current = facts.current
+    platform = content["platform"]
+    # Repeats are paced per idea and platform, not per variant: a fresh
+    # rewrite waits out the cadence its spent predecessor started (D3).
+    enriched = {
+        **content,
+        "pool_size": facts.pools.get(platform, 0),
+        "published_count": content["pair_published_count"],
+        "last_published_at": content["pair_last_published_at"],
+    }
+    due = next_due(enriched, current)
+    next_eligible = due
+    expires = lifetime_expires_at(content)
+    retired = expires is not None and current >= expires
+    reasons: list[str] = []
+
+    if int(content["published_count"] or 0) > 0:
+        reasons.append(SPENT_REASON)
+    if not facts.window["open"]:
+        reasons.append(WINDOW_REASON)
+        next_eligible = max(next_eligible, facts.window["opens_at"])
+    if facts.halt:
+        reasons.append(f"halted: {facts.halt}")
+    if platform in facts.halted_platforms:
+        reasons.append(f"platform halted: {facts.halted_platforms[platform]}")
+    if content["paused_at"] is not None:
+        reasons.append("content paused")
+    if content["idea_paused_at"] is not None:
+        reasons.append("idea paused")
+    if content["platform_paused_at"] is not None:
+        reasons.append("platform paused")
+    if platform not in settings.publishable_platforms:
+        reasons.append(f"platform {platform} is compose-only (PUBLISH_PLATFORMS)")
+    elif platform not in facts.trusted:
+        # P2.4: no automatic post before a supervised, confirmed first one.
+        reasons.append("first post not confirmed")
+    if facts.active_mode == "live" and not settings.publish_enabled:
+        reasons.append("publishing is disabled (PUBLISH_ENABLED=false)")
+    if facts.health is not None and facts.health.get(platform) is not True:
+        reasons.append("platform health is not live")
+    if facts.health is None and facts.check_session:
+        # One session truth (core/sessions.py). A stale session does not
+        # block: the publish path checks it before anything is clicked.
+        session = facts.states.get(platform, {}).get("status", UNINITIALIZED)
+        if session == UNINITIALIZED:
+            reasons.append("session is not connected")
+        elif session == EXPIRED:
+            reasons.append("session refused; reconnect the platform")
+
+    expiring = facts.today_by_platform.get(platform, [])
+    cap = facts.caps.get(platform)
+    if cap is not None and len(expiring) >= cap:
+        reasons.append(f"daily cap reached ({len(expiring)}/{cap})")
+        if cap > 0 and len(expiring) >= cap:
+            cap_until = expiring[len(expiring) - cap] + timedelta(hours=24)
+            next_eligible = max(next_eligible, cap_until)
+    last_platform = facts.platform_last.get(platform)
+    if last_platform:
+        gap_until = last_platform + timedelta(minutes=settings.sched_min_gap_minutes)
+        if current < gap_until:
+            reasons.append("platform minimum gap")
+            next_eligible = max(next_eligible, gap_until)
+    if facts.global_last:
+        global_until = facts.global_last + timedelta(
+            minutes=settings.sched_global_gap_minutes
+        )
+        if current < global_until:
+            reasons.append("global minimum gap")
+            next_eligible = max(next_eligible, global_until)
+    if retired:
+        reasons.append("lifetime reached")
+    holder = _held_for(facts, content)
+    if holder:
+        reasons.append(
+            f"link held for {holder}: its longest gap closes within "
+            f"{RECURRING_LEAD_DAYS:g} d"
+        )
+    if current < due:
+        reasons.append("repeat not due")
+    link = (content.get("link_url") or "").strip()
+    if link:
+        link_times = [
+            publish["_at"]
+            for publish in facts.recent_by_link.get(link, [])
+            if _claims_link(facts, publish, content)
+        ]
+        if link_times:
+            reasons.append("link used within the window")
+            link_until = max(link_times) + timedelta(hours=facts.link_hours)
+            next_eligible = max(next_eligible, link_until)
+    return RowVerdict(reasons, due, next_eligible, expires, retired)
+
+
+def _present_row(
+    facts: ViewFacts, content: dict[str, Any], verdict: RowVerdict
+) -> dict[str, Any]:
+    """The row as the API, rail and scheduler read it."""
+    platform = content["platform"]
+    reasons = verdict.reasons
+    paused = (
+        content["paused_at"] is not None
+        or content["idea_paused_at"] is not None
+        or content["platform_paused_at"] is not None
+    )
+    state, state_reason = _gate_state(
+        reasons,
+        paused=paused,
+        mode=facts.active_mode,
+        publish_enabled=settings.publish_enabled,
+    )
+    expires = verdict.expires
+    return {
+        "content_id": content["id"],
+        "idea_id": content["idea_id"],
+        "idea_topic": content["idea_topic"],
+        "platform": platform,
+        "spec_id": content["spec_id"],
+        "body": content["body"],
+        "approved_at": content["approved_at"],
+        "content_paused": content["paused_at"] is not None,
+        "idea_paused": content["idea_paused_at"] is not None,
+        "platform_paused": content["platform_paused_at"] is not None,
+        "paused": paused,
+        "next_due": None if paused else verdict.next_eligible.isoformat(),
+        "cooldown_hours": content.get("cooldown_hours"),
+        "lifetime_days": content.get("lifetime_days"),
+        "expires_at": expires.isoformat() if expires else None,
+        "retired": verdict.retired,
+        "published_count": int(content["published_count"] or 0),
+        "last_published_at": content["last_published_at"],
+        "last_published_url": content["last_published_url"],
+        "idea_kind": content.get("idea_kind"),
+        "overdue_days": _json_days(overdue_days(content, facts.current)),
+        "slack_days": slack_days(content, facts.current),
+        "rank": None,
+        "turn_seed": None,
+        "eligible": not reasons,
+        "content_state": content_state(content, eligible=not reasons),
+        "state": state,
+        "state_reason": state_reason,
+        "actionable": state == "ready",
+        "blocked_reason": reasons[0] if reasons else None,
+        "blocks": reasons,
+        "next_action": (
+            f"Clear the {platform} halt in Scheduler."
+            if reasons and reasons[0].startswith("platform halted:")
+            else _next_action(reasons)
+        ),
+    }
+
+
+def _summarize(facts: ViewFacts, rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Rank and order the rows, count them, and wrap the view payload."""
+    current = facts.current
+    # The ranked eligible rows lead, in the order they will go (P5.2); the
+    # rest follow by when they become due.
+    rank_eligible(rows, facts.platform_last, current)
+    rows.sort(
+        key=lambda row: (
+            row["rank"] is None,
+            row["rank"] or 0,
+            _parse_timestamp(row["next_due"]) or current,
+            _parse_timestamp(row["approved_at"]) or current,
+            row["content_id"],
+        )
+    )
+    row_counts: dict[str, int] = {
+        "rows": len(rows),
+        "actionable": sum(1 for row in rows if row["actionable"]),
+    }
+    for state in ("paused", "ready", "waiting", "blocked"):
+        row_counts[state] = sum(1 for row in rows if row["state"] == state)
+    return {
+        "now": current.isoformat(),
+        "mode": facts.active_mode,
+        "configured_mode": registry.fallback("scheduler_mode")[0],
+        "mode_source": "operator" if facts.mode_source == "db" else facts.mode_source,
+        "publish_enabled": settings.publish_enabled,
+        "publishable_platforms": sorted(facts.publishable),
+        "halted": facts.halt,
+        "platform_halts": facts.halted_platforms,
+        "window": _window_view(facts.window),
+        "rows": rows,
+        "counts": {**facts.snapshot_counts, **row_counts},
+    }
+
+
+def _schedule_view(
+    now: datetime | None = None,
+    *,
+    health: dict[str, bool] | None = None,
+    check_session: bool = True,
+    mode: str | None = None,
+) -> dict[str, Any]:
+    """Compute the queue, next due instants and blocking reasons.
+
+    ``health`` maps platform to the live probe verdict. When it is ``None`` the
+    view can check the derived session status; ``check_session=False`` is for
+    dry runs, which must work against an imported library with no profiles.
+    ``mode`` overrides the persisted/env mode for a tick's own view.
+    """
+    current = now or datetime.now(UTC)
+    facts = _gather_facts(
+        current, health=health, check_session=check_session, mode=mode
+    )
+    rows = [
+        _present_row(facts, content, _evaluate_row(facts, content))
+        for content in facts.contents
+    ]
+    return _summarize(facts, rows)
+
+
+def _window_view(window: dict[str, Any]) -> dict[str, Any]:
+    """The window state with ISO instants, as the API and rail show it."""
+    return {
+        "always": window["always"],
+        "open": window["open"],
+        "closes_at": window["closes_at"].isoformat() if window["closes_at"] else None,
+        "opens_at": window["opens_at"].isoformat() if window["opens_at"] else None,
+        "windows": settings.posting_windows,
+        "timezone": settings.timezone,
+    }

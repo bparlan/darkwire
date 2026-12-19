@@ -1,0 +1,462 @@
+"""Drafts (``contents`` rows): save, list, approve, reject, pause."""
+
+import json
+import sqlite3
+import uuid
+from typing import Any
+
+from autonomedia.core.database.connection import _db_lock, get_pool
+from autonomedia.core.database.ideas import _sync_idea_status
+from autonomedia.core.database.schema import (
+    CONTENT_FACT_COLUMNS,
+    CONTENT_FACT_NAMES,
+    _spec_number,
+)
+from autonomedia.core.events import insert as _event
+
+
+def _newest_live(conn: sqlite3.Connection, idea_id: str, platform: str) -> str | None:
+    """The newest row of a pair that no later row replaces."""
+    row = conn.execute(
+        """
+        SELECT c.id FROM contents c
+        WHERE c.idea_id = ? AND c.platform = ?
+          AND NOT EXISTS (SELECT 1 FROM contents x WHERE x.replaces = c.id)
+        ORDER BY CAST(SUBSTR(c.spec_id, 2) AS INTEGER) DESC LIMIT 1
+        """,
+        (idea_id, platform),
+    ).fetchone()
+    return str(row["id"]) if row else None
+
+
+def save_content(
+    idea_id: str,
+    platform: str,
+    body: str,
+    spec_id: str | None = None,
+    provider: str = "template",
+    model: str = "v1",
+    *,
+    replaces: str | None = None,
+    new_line: bool = False,
+) -> dict[str, Any]:
+    """Append one draft row and return it.
+
+    Rows are never mutated: a new row gets the next ``v<N>`` for that idea and
+    platform, so every draft stays traceable. An edit continues one variant's
+    line: it ``replaces`` that row (by default the pair's newest live row) and
+    revokes that row's approval and pause, because the operator approved
+    different text. Other live variants keep theirs. ``new_line`` starts a
+    variant that replaces nothing and revokes nothing: a reserve rewrite.
+    """
+    with _db_lock:
+        conn = get_pool()
+        if new_line:
+            replaces = None
+        elif replaces is None:
+            replaces = _newest_live(conn, idea_id, platform)
+        elif (
+            conn.execute(
+                "SELECT 1 FROM contents WHERE id = ? AND idea_id = ? AND platform = ?",
+                (replaces, idea_id, platform),
+            ).fetchone()
+            is None
+        ):
+            raise ValueError(f"{replaces} is not a draft of {idea_id} on {platform}")
+        replaced = replaces is not None
+        if spec_id is None:
+            numbers = [
+                _spec_number(row["spec_id"])
+                for row in conn.execute(
+                    "SELECT spec_id FROM contents WHERE idea_id = ? AND platform = ?",
+                    (idea_id, platform),
+                ).fetchall()
+            ]
+            spec_id = f"v{max(numbers, default=0) + 1}"
+        content_id = str(uuid.uuid4())
+        conn.execute(
+            """
+            INSERT INTO contents (
+                id, idea_id, platform, spec_id, provider, model, body, replaces
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (content_id, idea_id, platform, spec_id, provider, model, body, replaces),
+        )
+        if replaced:
+            # The whole line the edit continues loses approval: every row of
+            # it carried different text. Other variants' lines keep theirs.
+            conn.execute(
+                """
+                WITH RECURSIVE line(id) AS (
+                    SELECT ?
+                    UNION
+                    SELECT c.replaces FROM contents c JOIN line ON c.id = line.id
+                    WHERE c.replaces IS NOT NULL
+                )
+                UPDATE contents SET approved_at = NULL, paused_at = NULL
+                WHERE id IN (SELECT id FROM line)
+                """,
+                (replaces,),
+            )
+            row = conn.execute(
+                "SELECT verification_status FROM ideas WHERE id = ?", (idea_id,)
+            ).fetchone()
+            verified = json.loads((row["verification_status"] if row else None) or "{}")
+            if platform in verified:
+                verified[platform]["verified"] = False
+                conn.execute(
+                    "UPDATE ideas SET verification_status = ? WHERE id = ?",
+                    (json.dumps(verified), idea_id),
+                )
+        _sync_idea_status(conn, idea_id)
+        conn.commit()
+        return {
+            "id": content_id,
+            "idea_id": idea_id,
+            "platform": platform,
+            "spec_id": spec_id,
+            "provider": provider,
+            "model": model,
+            "body": body,
+            "approved_at": None,
+            "paused_at": None,
+        }
+
+
+def get_contents(idea_id: str) -> list[dict[str, Any]]:
+    """Return every draft for an idea, oldest spec first, with state facts."""
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                f"""
+            SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider, c.model,
+                   c.body, c.approved_at, c.paused_at, c.created_at,
+                   {CONTENT_FACT_COLUMNS}
+            FROM contents c WHERE c.idea_id = ?
+            """,
+                (idea_id,),
+            )
+            .fetchall()
+        )
+    return sorted(
+        ({**dict(row), "is_latest": bool(row["is_latest"])} for row in rows),
+        key=lambda row: (row["platform"], _spec_number(row["spec_id"])),
+    )
+
+
+def list_contents(
+    *,
+    latest_only: bool = False,
+    q: str | None = None,
+    platform: str | None = None,
+    limit: int | None = 100,
+    offset: int = 0,
+) -> list[dict[str, Any]]:
+    """Return drafts for the Contents page.
+
+    Rows carry the facts ``content_state()`` reads; the state itself, and any
+    filter on it, is applied by ``autonomedia.lifecycle``. ``latest_only``
+    keeps the live rows: those no later row replaces.
+    """
+    inner: list[str] = []
+    params: list[Any] = []
+    if q:
+        needle = f"%{q}%"
+        inner.append("(c.body LIKE ? OR i.topic LIKE ? OR c.idea_id LIKE ?)")
+        params.extend([needle, needle, needle])
+    if platform:
+        inner.append("c.platform = ?")
+        params.append(platform)
+    inner_where = f"WHERE {' AND '.join(inner)}" if inner else ""
+
+    outer: list[str] = []
+    if latest_only:
+        outer.append("is_latest")
+    outer_where = f"WHERE {' AND '.join(outer)}" if outer else ""
+
+    safe_limit = max(0, min(limit, 500)) if limit is not None else None
+    limit_sql = (
+        f" LIMIT {safe_limit} OFFSET {max(0, offset)}" if safe_limit is not None else ""
+    )
+    sql = f"""
+        WITH ranked AS (
+            SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider,
+                   c.model, c.body, c.approved_at, c.paused_at, c.created_at,
+                   i.topic AS idea_topic,
+                   {CONTENT_FACT_COLUMNS},
+                   ROW_NUMBER() OVER (
+                       PARTITION BY c.idea_id, c.platform
+                       ORDER BY CAST(SUBSTR(c.spec_id, 2) AS INTEGER) DESC
+                   ) AS rank
+            FROM contents c
+            LEFT JOIN ideas i ON i.id = c.idea_id
+            {inner_where}
+        )
+        SELECT id, idea_id, idea_topic, platform, spec_id, provider, model,
+               body, approved_at, paused_at, created_at, {CONTENT_FACT_NAMES}
+        FROM ranked
+        {outer_where}
+        ORDER BY idea_topic COLLATE NOCASE, platform, rank DESC
+        {limit_sql}
+    """
+    with _db_lock:
+        rows = get_pool().execute(sql, params).fetchall()
+        return [{**dict(row), "is_latest": bool(row["is_latest"])} for row in rows]
+
+
+def latest_contents_for_ideas(
+    idea_ids: list[str],
+) -> dict[str, list[dict[str, Any]]]:
+    """Return the newest live draft per idea and platform for a batch of ideas."""
+    if not idea_ids:
+        return {}
+    placeholders = ",".join("?" for _ in idea_ids)
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                f"""
+            WITH ranked AS (
+                SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider,
+                       c.model, c.body, c.approved_at, c.paused_at, c.created_at,
+                       {CONTENT_FACT_COLUMNS},
+                       ROW_NUMBER() OVER (
+                           PARTITION BY c.idea_id, c.platform
+                           ORDER BY CAST(SUBSTR(c.spec_id, 2) AS INTEGER) DESC
+                       ) AS rank
+                FROM contents c
+                WHERE c.idea_id IN ({placeholders})
+                  AND NOT EXISTS (SELECT 1 FROM contents x WHERE x.replaces = c.id)
+            )
+            SELECT id, idea_id, platform, spec_id, provider, model, body,
+                   approved_at, paused_at, created_at, {CONTENT_FACT_NAMES}
+            FROM ranked
+            WHERE rank = 1
+            ORDER BY idea_id, platform
+            """,
+                idea_ids,
+            )
+            .fetchall()
+        )
+    result: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        result.setdefault(row["idea_id"], []).append(dict(row))
+    return result
+
+
+def latest_content(idea_id: str, platform: str) -> dict[str, Any] | None:
+    """Return the newest draft for one idea and platform."""
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                """
+            SELECT id, idea_id, platform, spec_id, provider, model, body,
+                   approved_at, paused_at, created_at
+            FROM contents WHERE idea_id = ? AND platform = ?
+            """,
+                (idea_id, platform),
+            )
+            .fetchall()
+        )
+        if not rows:
+            return None
+        return max(
+            (dict(row) for row in rows),
+            key=lambda row: _spec_number(row["spec_id"]),
+        )
+
+
+def get_content(content_id: str) -> dict[str, Any] | None:
+    """Return one draft row with its state facts, or ``None``."""
+    with _db_lock:
+        row = (
+            get_pool()
+            .execute(
+                f"""
+            SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider, c.model,
+                   c.body, c.approved_at, c.paused_at, c.created_at,
+                   {CONTENT_FACT_COLUMNS}
+            FROM contents c WHERE c.id = ?
+            """,
+                (content_id,),
+            )
+            .fetchone()
+        )
+        if row is None:
+            return None
+        return {**dict(row), "is_latest": bool(row["is_latest"])}
+
+
+def approve_content(content_id: str) -> dict[str, Any] | None:
+    """Approve exactly one draft row; return ``None`` when it does not exist.
+
+    Approval is the publishing gate from M21 onward: it names the row, not the
+    idea, so later text cannot inherit it.
+    """
+    with _db_lock:
+        conn = get_pool()
+        cursor = conn.execute(
+            "UPDATE contents SET approved_at = CURRENT_TIMESTAMP, paused_at = NULL, "
+            "rejected_at = NULL WHERE id = ?",
+            (content_id,),
+        )
+        if cursor.rowcount == 0:
+            conn.commit()
+            return None
+        row = conn.execute(
+            """
+            SELECT id, idea_id, platform, spec_id, provider, model, body,
+                   approved_at, paused_at, created_at
+            FROM contents WHERE id = ?
+            """,
+            (content_id,),
+        ).fetchone()
+        if row is not None:
+            _sync_idea_status(conn, row["idea_id"])
+        conn.commit()
+        return dict(row) if row else None
+
+
+class ContentNotRejectable(ValueError):
+    """A posted draft is history, not a candidate: it cannot be rejected."""
+
+
+def reject_content(content_id: str) -> dict[str, Any] | None:
+    """Reject one draft in review (P4.3): kept, never posted, out of the reserve.
+
+    It loses any approval and reads ``archived``; the reserve writes a fresh
+    variant in its place. Approving it later undoes the rejection. A draft
+    with a published post refuses. Returns the row, or ``None`` when unknown.
+    """
+    with _db_lock:
+        conn = get_pool()
+        row = conn.execute(
+            "SELECT idea_id, platform, EXISTS (SELECT 1 FROM post_history p "
+            "WHERE p.content_id = c.id AND p.status = 'published') AS published "
+            "FROM contents c WHERE c.id = ?",
+            (content_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        if row["published"]:
+            raise ContentNotRejectable(f"{content_id} was published; it is history")
+        conn.execute(
+            "UPDATE contents SET approved_at = NULL, paused_at = NULL, "
+            "rejected_at = COALESCE(rejected_at, CURRENT_TIMESTAMP) WHERE id = ?",
+            (content_id,),
+        )
+        _event(
+            conn,
+            "content.rejected",
+            platform=row["platform"],
+            idea_id=row["idea_id"],
+            content_id=content_id,
+        )
+        _sync_idea_status(conn, row["idea_id"])
+        conn.commit()
+    return get_content(content_id)
+
+
+def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]:
+    """Approve the newest draft per platform for one idea.
+
+    Operator-edited rows are skipped: a bulk click must never approve text the
+    operator changed after generation. Those rows stay drafts until approved
+    one by one.
+    """
+    with _db_lock:
+        conn = get_pool()
+        rows = conn.execute(
+            """
+            WITH ranked AS (
+                SELECT id, platform, spec_id, provider, model, body, approved_at,
+                       paused_at, created_at,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY platform
+                           ORDER BY CAST(SUBSTR(spec_id, 2) AS INTEGER) DESC
+                       ) AS rank
+                FROM contents
+                WHERE idea_id = ?
+            )
+            SELECT id, platform, spec_id, provider, model, body, approved_at,
+                   paused_at, created_at
+            FROM ranked
+            WHERE rank = 1
+            ORDER BY platform
+            """,
+            (idea_id,),
+        ).fetchall()
+        approved: list[dict[str, Any]] = []
+        skipped: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            if item["provider"] == "operator":
+                skipped.append(item)
+                continue
+            conn.execute(
+                "UPDATE contents SET approved_at = CURRENT_TIMESTAMP, "
+                "paused_at = NULL WHERE id = ?",
+                (item["id"],),
+            )
+            approved.append(item)
+        _sync_idea_status(conn, idea_id)
+        conn.commit()
+    return {"approved": approved, "skipped": skipped}
+
+
+def pause_content(content_id: str) -> dict[str, Any] | None:
+    """Pause an approved draft; ``ValueError`` when it is not approved."""
+    with _db_lock:
+        conn = get_pool()
+        row = conn.execute(
+            "SELECT approved_at FROM contents WHERE id = ?", (content_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        if row["approved_at"] is None:
+            raise ValueError("content must be approved before it can be paused")
+        conn.execute(
+            "UPDATE contents SET paused_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (content_id,),
+        )
+        conn.commit()
+        return get_content(content_id)
+
+
+def resume_content(content_id: str) -> dict[str, Any] | None:
+    """Resume a paused draft; ``ValueError`` when it is not approved."""
+    with _db_lock:
+        conn = get_pool()
+        row = conn.execute(
+            "SELECT approved_at FROM contents WHERE id = ?", (content_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        if row["approved_at"] is None:
+            raise ValueError("content must be approved before it can be resumed")
+        conn.execute("UPDATE contents SET paused_at = NULL WHERE id = ?", (content_id,))
+        conn.commit()
+        return get_content(content_id)
+
+
+def get_content_variants(idea_id: str, platform: str) -> list[dict[str, Any]]:
+    """Every stored draft for one idea and platform, newest spec first."""
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                """
+            SELECT id, idea_id, platform, spec_id, provider, model, body,
+                   approved_at, paused_at, created_at
+            FROM contents
+            WHERE idea_id = ? AND platform = ?
+            ORDER BY CAST(SUBSTR(spec_id, 2) AS INTEGER) DESC
+            """,
+                (idea_id, platform),
+            )
+            .fetchall()
+        )
+    return [dict(row) for row in rows]

@@ -63,9 +63,7 @@ async def _visit(profile: str, url: str, *, headless: bool) -> dict[str, Any]:
         )
 
 
-async def test_headless_presents_the_same_browser_as_a_person_would_see(
-    tmp_path, site
-):
+async def test_headless_presents_the_same_browser_as_a_person_would_see(tmp_path, site):
     url, seen = site
 
     page = await _visit(str(tmp_path / "profile"), url, headless=True)

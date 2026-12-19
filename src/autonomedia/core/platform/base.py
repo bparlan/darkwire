@@ -42,10 +42,11 @@ class PlatformHandler(ABC):
     site's composer without submitting.
     """
 
-    # Publish hooks (see ``publish.publish``). ``start_url`` is where the
+    # Publish hooks (see ``publish.browser_flow``). ``start_url`` is where the
     # composer lives; a platform whose site stays on the feed after posting
     # finds the new post's link itself (``published_link``). Both read-only.
     def start_url(self, handle: str | None) -> str:
+        """Where the composer opens; by default the platform URL, ``handle`` unused."""
         return settings.platform_url(self.get_platform_name())
 
     async def published_link(self, page: Any, handle: str, body: str) -> str | None:
@@ -79,7 +80,7 @@ class PlatformHandler(ABC):
         self.browser_data_dir = browser_data_dir
         self.task_id = task_id
 
-    def log_event(self, message: str, level: str = "info", **kwargs):
+    def log_event(self, message: str, level: str = "info", **kwargs: Any) -> None:
         """Log structured event with timestamp, task ID, and platform name.
 
         Args:
@@ -170,7 +171,7 @@ class PlatformHandler(ABC):
             except Exception:
                 continue
             if text:
-                return text
+                return str(text)
         return ""
 
     def hold_seconds(self, options: dict[str, Any] | None = None) -> float:
@@ -208,16 +209,9 @@ class PlatformHandler(ABC):
             "text_matches": " ".join(observed.split()) == " ".join(text.split()),
         }
 
-    @abstractmethod
-    async def get_rate_limit_status(self) -> dict:
-        """Get rate limit status for the platform.
-
-        Returns:
-            Dict with remaining, limit, and reset_time fields
-        """
-        pass
-
-    async def random_delay(self, min_delay: float = 0.5, max_delay: float = 2.5):
+    async def random_delay(
+        self, min_delay: float = 0.5, max_delay: float = 2.5
+    ) -> None:
         """Add a randomized delay to simulate human behavior.
 
         Args:
@@ -256,35 +250,3 @@ class PlatformHandler(ABC):
             Platform name in lowercase
         """
         return self.__class__.__name__.replace("Handler", "").lower()
-
-    async def _validate_session_health(
-        self, page: Any, login_indicators: list | None = None
-    ) -> bool:
-        """Validate session health and authentication status.
-
-        Args:
-            page: Browser page object
-            login_indicators: Optional list of selectors to check for login indicators
-
-        Returns:
-            True if session is healthy, False otherwise
-        """
-        if login_indicators is None:
-            login_indicators = [re.compile(r"Log in|Sign in|Join", re.IGNORECASE)]
-
-        try:
-            login_indicators = await page.get_by_role(
-                "link", name=login_indicators
-            ).count()
-
-            if login_indicators > 0:
-                self.log_event(
-                    "Session health check failed: Auth expired", level="error"
-                )
-                return False
-
-            self.log_event("Session health verified")
-            return True
-        except Exception as e:
-            self.log_event(f"Session health check failed: {str(e)}", level="error")
-            return False

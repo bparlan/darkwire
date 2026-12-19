@@ -208,7 +208,7 @@ Avoid: CSS chains, nth-child, fragile DOM traversal.
 
 There is exactly one data layer: a local SQLite file
 (`runtime/autonomedia.db`, override `AUTONOMEDIA_DB_PATH`), owned by
-`src/autonomedia/core/database.py`. No server, broker or ORM sits in between.
+the `src/autonomedia/core/database/` package. No server, broker or ORM sits in between.
 
 - The module is the single schema source of truth; migrations are idempotent
   `ALTER TABLE` / rebuild steps run by `init_db`.
@@ -473,10 +473,10 @@ Persistent outputs - committed to git.
 Asyncio throughout. No synchronous blocking.
 
 Main components:
-- scheduler loop (`src/autonomedia/scheduler.py`) and `run_manual.py`
+- scheduler loop (`src/autonomedia/scheduler/`) and `run_manual.py`
 - per-platform browser profiles (`runtime/browser_profiles/<slug>/`)
 - platform handlers — `compose()` only
-- SQLite facade (`src/autonomedia/core/database.py`)
+- SQLite facade (`src/autonomedia/core/database/`)
 - structured logging (`src/autonomedia/core/logging.py`)
 - FastAPI app + vanilla dashboard (`src/autonomedia/web/`, `frontend/`)
 

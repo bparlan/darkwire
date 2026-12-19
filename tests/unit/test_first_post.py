@@ -32,7 +32,7 @@ from autonomedia.core.database import (
     save_content,
     store_idea,
 )
-from autonomedia.publish import publish as publish_mod
+from autonomedia.publish import preflight as publish_mod
 from autonomedia.web.app import app
 
 pytestmark = pytest.mark.first_post_gate

@@ -36,7 +36,8 @@ from autonomedia.core.database import (
     store_idea,
 )
 from autonomedia.core.status import FAILED, NEEDS_AUTH, PUBLISHED
-from autonomedia.publish import publish as publish_mod
+from autonomedia.publish import browser_flow
+from autonomedia.publish import run as publish_mod
 
 pytestmark = pytest.mark.e2e
 
@@ -139,8 +140,8 @@ def bluesky(tmp_path, monkeypatch):
     monkeypatch.setenv("PUBLISH_MIN_INTERVAL_SECONDS", "0")
     monkeypatch.setenv("BLUESKY_URL", f"http://127.0.0.1:{httpd.server_address[1]}")
     monkeypatch.setenv("BLUESKY_BROWSER_DATA_DIR", str(tmp_path / "profile"))
-    monkeypatch.setattr(publish_mod, "SCREENSHOT_DIR", screenshots)
-    monkeypatch.setattr(publish_mod, "CONFIRM_TIMEOUT_SECONDS", 5)
+    monkeypatch.setattr(browser_flow, "SCREENSHOT_DIR", screenshots)
+    monkeypatch.setattr(browser_flow, "CONFIRM_TIMEOUT_SECONDS", 5)
     init_db()
     write_session(tmp_path / "profile", HANDLE)
     try:

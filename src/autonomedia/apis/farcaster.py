@@ -29,7 +29,11 @@ from autonomedia.apis import (
     check,
     metrics_row,
 )
+from autonomedia.apis.token_store import chunked
 from autonomedia.core.config import settings
+
+#: Seconds an approved signer's account lookup is reused.
+ACCOUNT_CACHE_SECONDS = 3600
 
 BASE = "https://api.neynar.com/v2/farcaster"
 WEB = "https://farcaster.xyz"
@@ -70,6 +74,12 @@ def idem(key: str) -> str:
 
 
 async def signer(client: httpx.AsyncClient, signer_uuid: str) -> dict[str, Any]:
+    """Neynar's record of a signer (``GET /signer/``): status, fid, public key.
+
+    Raises:
+        AuthError: the API key was refused.
+        ApiError: any other error answer.
+    """
     response = await client.get(
         f"{BASE}/signer/", params={"signer_uuid": signer_uuid}, headers=_headers()
     )
@@ -77,6 +87,12 @@ async def signer(client: httpx.AsyncClient, signer_uuid: str) -> dict[str, Any]:
 
 
 async def user(client: httpx.AsyncClient, fid: int) -> dict[str, Any]:
+    """Neynar's profile of the account ``fid`` (``GET /user/bulk/``).
+
+    Raises:
+        AuthError: the API key was refused.
+        ApiError: any other error answer, or no such account (404).
+    """
     response = await client.get(
         f"{BASE}/user/bulk/", params={"fids": str(fid)}, headers=_headers()
     )
@@ -87,7 +103,10 @@ async def user(client: httpx.AsyncClient, fid: int) -> dict[str, Any]:
 
 
 class FarcasterClient:
+    """Farcaster client through Neynar's API, casting with the configured signer."""
+
     def missing(self) -> str | None:
+        """The missing ``.env`` settings (API key, signer uuid), or ``None``."""
         gaps = [
             name
             for name, value in (
@@ -103,7 +122,10 @@ class FarcasterClient:
     async def account(self, client: httpx.AsyncClient) -> dict[str, Any]:
         """The signer's account; :class:`AuthError` unless it is approved."""
         key = settings.neynar_signer_uuid
-        if _account.get("signer") == key and time.monotonic() - _account["at"] < 3600:
+        if (
+            _account.get("signer") == key
+            and time.monotonic() - _account["at"] < ACCOUNT_CACHE_SECONDS
+        ):
             return _account
         found = await signer(client, key)
         status = found.get("status")
@@ -122,10 +144,35 @@ class FarcasterClient:
         return _account
 
     async def verify(self, client: httpx.AsyncClient) -> str:
+        """Look the signer and its account up afresh, ignoring the cached account.
+
+        Returns:
+            The account handle as ``@username``.
+
+        Raises:
+            AuthError: the API key was refused, or the signer is not approved.
+            ApiError: any other error answer.
+        """
         _account.clear()  # a check always asks Neynar afresh
         return f"@{(await self.account(client))['username']}"
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
+        """Cast ``text`` with ``POST /cast/`` through the approved signer.
+
+        Args:
+            client: the HTTP client to send the requests with.
+            text: the cast text, at most ``CAST_BYTES`` UTF-8 bytes.
+            key: hashed into Neynar's ``idem`` key, so a repeated request with the
+                same key does not cast twice.
+
+        Returns:
+            The cast, with its hash as both ``post_id`` and ``external_id``.
+
+        Raises:
+            AuthError: the API key was refused, or the signer is not approved.
+            ApiError: the text is too long (422, nothing sent), any other error
+                answer, or no cast hash in the answer.
+        """
         if len(text.encode("utf-8")) > CAST_BYTES:
             raise ApiError(
                 f"Farcaster post: {len(text.encode('utf-8'))} bytes, "
@@ -156,6 +203,12 @@ class FarcasterClient:
         )
 
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str:
+        """Read the cast's text back by hash (``GET /cast/``).
+
+        Raises:
+            AuthError: the API key was refused.
+            ApiError: any other error answer.
+        """
         response = await client.get(
             f"{BASE}/cast/",
             params={"identifier": post_id, "type": "hash"},
@@ -167,9 +220,24 @@ class FarcasterClient:
     async def metrics(
         self, client: httpx.AsyncClient, external_ids: list[str]
     ) -> dict[str, Metrics]:
+        """Counts per cast from ``GET /casts/``, ``BULK`` hashes per request.
+
+        Likes are ``likes_count``, reposts ``recasts_count``, replies the reply
+        count; quotes and views are ``None``.
+
+        Args:
+            client: the HTTP client to send the requests with.
+            external_ids: the cast hashes to read.
+
+        Returns:
+            Metrics keyed by the cast hash Neynar returned.
+
+        Raises:
+            AuthError: the API key was refused.
+            ApiError: any other error answer.
+        """
         found: dict[str, Metrics] = {}
-        for start in range(0, len(external_ids), BULK):
-            chunk = external_ids[start : start + BULK]
+        for chunk in chunked(external_ids, BULK):
             response = await client.get(
                 f"{BASE}/casts/", params={"casts": ",".join(chunk)}, headers=_headers()
             )
@@ -280,6 +348,12 @@ def sign_key_request(
 
 
 async def create_signer(client: httpx.AsyncClient) -> dict[str, Any]:
+    """Ask Neynar for a new signer key (``POST /signer/``); its uuid and public key.
+
+    Raises:
+        AuthError: the API key was refused.
+        ApiError: any other error answer.
+    """
     response = await client.post(f"{BASE}/signer/", headers=_headers())
     return check(response, "Farcaster new signer")
 
@@ -291,6 +365,22 @@ async def register_signer(
     deadline: int,
     signature: str,
 ) -> dict[str, Any]:
+    """Submit the signed key request for ``signer_uuid``, sponsored by Neynar.
+
+    Args:
+        client: the HTTP client to send the request with.
+        signer_uuid: the signer from :func:`create_signer`.
+        app_fid: the fid of the account that signed the request.
+        deadline: the request's deadline, as signed.
+        signature: the signature from :func:`sign_key_request`.
+
+    Returns:
+        Neynar's answer, with the ``signer_approval_url`` to open in Farcaster.
+
+    Raises:
+        AuthError: the API key was refused.
+        ApiError: any other error answer.
+    """
     response = await client.post(
         f"{BASE}/signer/signed_key/",
         headers=_headers(),

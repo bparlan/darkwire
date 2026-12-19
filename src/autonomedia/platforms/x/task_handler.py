@@ -1,7 +1,6 @@
 """X (Twitter) platform handler."""
 
 import logging
-import random
 import re
 from typing import Any
 
@@ -9,6 +8,9 @@ from autonomedia.browser.provider import BrowserProvider
 from autonomedia.core.config import settings
 from autonomedia.core.platform.base import PlatformHandler
 from autonomedia.core.platform.proof import absolute, find_post_link
+
+#: Milliseconds to wait for the X composer to show after opening it.
+COMPOSER_VISIBLE_TIMEOUT_MS = 20000
 
 logger = logging.getLogger("x_handler")
 
@@ -34,12 +36,7 @@ class XHandler(PlatformHandler):
         task_id: str | None = None,
     ):
         super().__init__(browser_data_dir, task_id)
-        self.x_url = settings.X_URL if hasattr(settings, "X_URL") else "https://x.com"
-
-    def _get_random_ua_for_browser(self) -> str:
-        """Selects a random user agent from BrowserProvider's list."""
-        # Accessing USER_AGENTS directly from BrowserProvider class
-        return random.choice(BrowserProvider.USER_AGENTS)
+        self.x_url = settings.X_URL
 
     def truncate_tweet(
         self,
@@ -60,49 +57,12 @@ class XHandler(PlatformHandler):
             return truncated_content.rstrip() + "..." + suffix
         return content + suffix
 
-    def extract_hashtags(self, content: str) -> list[str]:
-        """Extract hashtags from content.
-
-        Rules:
-        - Max 3 hashtags
-        - Format: #Hashtag (camelCase)
-        - No duplicates
-        """
-        # Extract hashtags
-        hashtags = re.findall(r"#(\w+)", content)
-
-        # Deduplicate and limit
-        seen = set()
-        formatted_hashtags = []
-
-        for tag in hashtags[: self.FIELD_LIMITS["hashtags"]["max_count"]]:
-            if tag in seen:
-                continue
-            seen.add(tag)
-
-            # Format: #Hashtag (camelCase)
-            formatted_tag = f"#{tag[0].upper()}{tag[1:]}"
-            formatted_hashtags.append(formatted_tag)
-
-        return formatted_hashtags
-
     def preserve_hook(self, content: str) -> str:
         """Preserve the first line as a strong hook."""
         lines = content.split("\n", 1)
         if len(lines) > 1:
             return lines[0] + " " + lines[1]
         return content
-
-    def preserve_article_link(
-        self, content: str, article_link: str | None = None
-    ) -> str:
-        """Preserve article link at the end of the tweet."""
-        if not article_link:
-            return content
-
-        # Ensure link is at the end
-        link = f"\n\n{article_link}"
-        return content.rstrip() + link
 
     async def published_link(self, page: Any, handle: str, body: str) -> str | None:
         """X stays on the home feed after posting; read the profile instead."""
@@ -144,21 +104,6 @@ class XHandler(PlatformHandler):
         # envelope, so neither is ever cut in half.
         return self.truncate_tweet(processed_content, link, tags)
 
-    async def get_rate_limit_status(self) -> dict:
-        """Get rate limit status for X (Twitter).
-
-        X API has a 300 tweets per 3 hours limit.
-        Returns configured limits when no active session available.
-        """
-        return {
-            "platform": "x",
-            "remaining": 300,
-            "limit": 300,
-            "window_seconds": 10800,
-            "reset_time": None,
-            "note": "X has 300 tweets per 3-hour window limit",
-        }
-
     async def compose(
         self, content: str, options: dict[str, Any] | None = None
     ) -> dict[str, Any]:
@@ -183,7 +128,9 @@ class XHandler(PlatformHandler):
             composer = page.locator(
                 "[data-testid='tweetTextarea_0'], div[contenteditable='true']"
             ).first
-            await composer.wait_for(state="visible", timeout=20000)
+            await composer.wait_for(
+                state="visible", timeout=COMPOSER_VISIBLE_TIMEOUT_MS
+            )
             await self.random_delay(0.4, 1.2)
             await self.type_like_human(composer, text)
             evidence = await self.capture_compose_evidence(

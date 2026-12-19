@@ -25,13 +25,13 @@ import statistics
 from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from autonomedia.core import events
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, PLATFORM_META
 from autonomedia.core.config import settings as runtime_settings
 from autonomedia.core.database import _db_lock, get_pool
 from autonomedia.core.idea_kind import RECURRING, effective_max_gap_days
+from autonomedia.core.timeutil import local_zone
 from autonomedia.scheduler import schedule_view
 
 DEFAULT_DAYS = 30
@@ -48,13 +48,6 @@ def _parse(value: Any) -> datetime | None:
     except ValueError:
         return None
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
-
-
-def _zone() -> ZoneInfo:
-    try:
-        return ZoneInfo(runtime_settings.timezone)
-    except (ZoneInfoNotFoundError, ValueError):
-        return ZoneInfo("UTC")
 
 
 def _published_rows() -> list[dict[str, Any]]:
@@ -99,7 +92,7 @@ def _recurring_ideas() -> list[dict[str, Any]]:
 
 
 def _daily(published: list[dict[str, Any]], days: int, now: datetime) -> dict[str, Any]:
-    zone = _zone()
+    zone = local_zone()
     today = now.astimezone(zone).date()
     dates = [today - timedelta(days=offset) for offset in range(days - 1, -1, -1)]
     index = {day: position for position, day in enumerate(dates)}

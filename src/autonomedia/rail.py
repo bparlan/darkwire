@@ -26,25 +26,15 @@ from autonomedia.core.config import settings as runtime_settings
 from autonomedia.core.content_state import DRAFT, PAUSED, content_state
 from autonomedia.core.database import list_contents, runtime_flag, schedule_snapshot
 from autonomedia.core.status import EXPIRED, GREEN, UNINITIALIZED
+from autonomedia.core.timeutil import heartbeat_is_stale, parse_utc
 from autonomedia.engagement import store as engagement_store
 from autonomedia.scheduler import schedule_view
 
 # A live tick probes every platform and may hold a composer open before it
 # beats again; this much beyond two ticks is still "running".
-PUBLISH_GRACE_SECONDS = 180
 INCIDENT_WINDOW = timedelta(hours=24)
 INCIDENT_LIMIT = 10
 ACTIVITY_LIMIT = 5
-
-
-def _parse(value: Any) -> datetime | None:
-    if not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(str(value))
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def scheduler_state(raw: str | None, now: datetime) -> dict[str, Any]:
@@ -54,13 +44,13 @@ def scheduler_state(raw: str | None, now: datetime) -> dict[str, Any]:
         beat = json.loads(raw) if raw else None
     except ValueError:
         beat = None
-    at = _parse(beat.get("ts")) if isinstance(beat, dict) else None
+    at = parse_utc(beat.get("ts")) if isinstance(beat, dict) else None
     if not isinstance(beat, dict) or at is None:
         return {"state": "never", "loop": None, "last_beat": None, "age_seconds": None}
     age = max(0.0, (now - at).total_seconds())
     if beat.get("state") == "stopped":
         state = "stopped"
-    elif age > 2 * tick + PUBLISH_GRACE_SECONDS:
+    elif heartbeat_is_stale(age, tick):
         state = "stale"
     else:
         state = "running"
@@ -80,7 +70,7 @@ def _today(publishes: list[dict[str, Any]], platform: str, now: datetime) -> int
         1
         for publish in publishes
         if publish["platform"] == platform
-        and (at := _parse(publish.get("last_posted_at"))) is not None
+        and (at := parse_utc(publish.get("last_posted_at"))) is not None
         and at >= since
     )
 
@@ -148,6 +138,18 @@ def background() -> dict[str, Any]:
 
 
 def rail_payload(now: datetime | None = None) -> dict[str, Any]:
+    """Build the rail's status payload in one read.
+
+    It covers the scheduler mode, heartbeat and halts, the next due post, one
+    signal per connectable platform, queue and inbox counts, active alerts,
+    recent warning/error incidents and the latest activity events.
+
+    Args:
+        now: the instant to evaluate at; defaults to the current UTC time.
+
+    Returns:
+        A JSON-ready dict for the rail.
+    """
     current = now or datetime.now(UTC)
     view = schedule_view(current)
     halt = runtime_flag("halt")

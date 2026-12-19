@@ -28,7 +28,8 @@ from autonomedia.core.database import (
     store_idea,
 )
 from autonomedia.core.status import NEEDS_REVIEW, PUBLISHED
-from autonomedia.publish import publish as publish_mod
+from autonomedia.publish import browser_flow
+from autonomedia.publish import run as publish_mod
 
 pytestmark = pytest.mark.e2e
 
@@ -128,11 +129,9 @@ def spike(tmp_path, monkeypatch):
     monkeypatch.setenv("AUTONOMEDIA_DB_PATH", str(tmp_path / "publish-e2e.db"))
     monkeypatch.setenv("PUBLISH_ENABLED", "true")
     monkeypatch.setenv("PUBLISH_MIN_INTERVAL_SECONDS", "0")
-    monkeypatch.setenv(
-        "MASTODON_URL", f"http://127.0.0.1:{httpd.server_address[1]}"
-    )
+    monkeypatch.setenv("MASTODON_URL", f"http://127.0.0.1:{httpd.server_address[1]}")
     monkeypatch.setenv("MASTODON_BROWSER_DATA_DIR", str(tmp_path / "profile"))
-    monkeypatch.setattr(publish_mod, "SCREENSHOT_DIR", screenshots)
+    monkeypatch.setattr(browser_flow, "SCREENSHOT_DIR", screenshots)
     init_db()
 
     try:
@@ -217,8 +216,8 @@ async def test_unprovable_publish_parks_the_idea_for_review(
     async def no_status(*args: Any, **kwargs: Any) -> None:
         return None
 
-    monkeypatch.setattr(publish_mod, "_status_from_profile", no_status)
-    monkeypatch.setattr(publish_mod, "CONFIRM_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(browser_flow, "_status_from_profile", no_status)
+    monkeypatch.setattr(browser_flow, "CONFIRM_TIMEOUT_SECONDS", 0.2)
 
     result = await publish_mod.run_publish(content_id, "mastodon")
 

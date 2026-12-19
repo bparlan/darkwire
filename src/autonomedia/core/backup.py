@@ -38,6 +38,7 @@ class BackupError(RuntimeError):
 
 
 def backup_dir() -> Path:
+    """The ``backups`` folder beside the database file."""
     return settings.db_path.parent / "backups"
 
 
@@ -69,6 +70,7 @@ def list_backups() -> list[Path]:
 
 
 def latest_backup_at() -> datetime | None:
+    """When the newest backup was taken, from its file name; ``None`` if none."""
     backups = list_backups()
     return _taken_at(backups[0]) if backups else None
 
@@ -161,6 +163,7 @@ def restore(source: Path) -> Path:
 
 
 def backup_due(last: datetime | None, now: datetime) -> bool:
+    """True when no backup exists or the last is ``DAILY_AFTER`` (20 h) old."""
     return last is None or now - last >= DAILY_AFTER
 
 

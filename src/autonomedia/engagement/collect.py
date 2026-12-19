@@ -131,6 +131,13 @@ def _due(platform: str, now: datetime) -> bool:
 
 
 def plan() -> dict[str, Any]:
+    """Queue an engagement job for each platform with credentials whose read is due.
+
+    Nothing is due when ``engagement_interval_minutes`` is zero or less.
+
+    Returns:
+        ``{"queued": n}``, not counting platforms whose job was already active.
+    """
     now = datetime.now(UTC)
     queued = sum(
         1
@@ -141,10 +148,17 @@ def plan() -> dict[str, Any]:
 
 
 def ready() -> bool:
+    """Whether engagement jobs may run now: always ``True``."""
     return True
 
 
 async def handle(job: dict[str, Any]) -> dict[str, Any]:
+    """Run one engagement job: :func:`sync` the platform in its payload (or key).
+
+    Returns:
+        The sync result, or ``{"platform": ..., "skipped": True}`` for a
+        platform with no API client.
+    """
     platform = str(job["payload"].get("platform") or job["key"])
     if platform not in apis.clients():
         return {"platform": platform, "skipped": True}

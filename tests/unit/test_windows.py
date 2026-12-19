@@ -136,7 +136,7 @@ def test_inside_a_window_the_queue_is_free(db):
 
 
 def test_a_manual_publish_is_not_held_to_the_windows(db):
-    from autonomedia.publish.publish import _ignore_manual_blocks
+    from autonomedia.publish.preflight import _ignore_manual_blocks
 
     assert _ignore_manual_blocks(scheduler.WINDOW_REASON)
 
@@ -183,10 +183,10 @@ async def test_the_loop_publishes_nothing_on_the_pass_it_wakes(db, monkeypatch):
     async def no_sessions(prober):
         return None
 
-    monkeypatch.setattr(scheduler, "_now", clock)
-    monkeypatch.setattr(scheduler, "run_tick", tick)
-    monkeypatch.setattr(scheduler, "_pause", no_pause)
-    monkeypatch.setattr(scheduler, "_check_sessions", no_sessions)
+    monkeypatch.setattr(scheduler.loop, "_now", clock)
+    monkeypatch.setattr(scheduler.loop, "run_tick", tick)
+    monkeypatch.setattr(scheduler.loop, "_pause", no_pause)
+    monkeypatch.setattr(scheduler.loop, "_check_sessions", no_sessions)
 
     await scheduler.run_scheduler(mode="dry", stop=stop)
 

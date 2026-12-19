@@ -22,6 +22,12 @@ from typing import Any
 from autonomedia.ai.freellmapi import enabled as model_enabled
 from autonomedia.core.config import settings
 
+#: Topic clustering reads many items at once: a longer timeout and reply.
+CLUSTER_TIMEOUT_SECONDS = 120.0
+CLUSTER_MAX_RETRIES = 1
+CLUSTER_MAX_TOKENS = 4000
+CLUSTER_TEMPERATURE = 0.2
+
 logger = logging.getLogger("autonomedia.research")
 
 MAX_TOPICS = 12
@@ -52,6 +58,15 @@ class ClusterError(RuntimeError):
 
 @dataclass(frozen=True)
 class Clustered:
+    """The outcome of one clustering run.
+
+    Attributes:
+        topics: The topics found, each citing the item ids it groups.
+        method: ``METHOD_MODEL`` or ``METHOD_CODE``, whichever produced them.
+        dropped: How many model topics the grounding rule removed.
+        note: Why the code grouping was used instead of the model, if it was.
+    """
+
     topics: list[dict[str, Any]]
     method: str
     dropped: int = 0  # model topics removed by the grounding rule
@@ -170,8 +185,8 @@ async def ask_model(items: list[dict[str, Any]]) -> str:
     client = AsyncOpenAI(
         base_url=settings.freellmapi_base_url,
         api_key=settings.freellmapi_api_key,
-        timeout=120.0,
-        max_retries=1,
+        timeout=CLUSTER_TIMEOUT_SECONDS,
+        max_retries=CLUSTER_MAX_RETRIES,
     )
     try:
         response = await client.chat.completions.create(
@@ -180,8 +195,8 @@ async def ask_model(items: list[dict[str, Any]]) -> str:
                 {"role": "system", "content": _SYSTEM},
                 {"role": "user", "content": _prompt(items)},
             ],
-            max_tokens=4000,
-            temperature=0.2,
+            max_tokens=CLUSTER_MAX_TOKENS,
+            temperature=CLUSTER_TEMPERATURE,
             extra_body={"reasoning_effort": settings.freellmapi_reasoning_effort},
         )
     finally:

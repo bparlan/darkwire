@@ -1,17 +1,5 @@
-"""Platform-specific handlers for posting content."""
+"""Platform-specific browser handlers: one ``task_handler`` per platform.
 
-
-# Lazy imports to avoid circular dependencies
-def get_linkedin_handler():
-    from autonomedia.platforms.linkedin.task_handler import LinkedInHandler
-
-    return LinkedInHandler
-
-
-def get_x_handler():
-    from autonomedia.platforms.x.task_handler import XHandler
-
-    return XHandler
-
-
-__all__ = ["get_linkedin_handler", "get_x_handler"]
+The registry that maps a platform name to its handler class is
+``autonomedia.core.platform``.
+"""

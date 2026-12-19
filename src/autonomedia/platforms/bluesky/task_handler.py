@@ -3,7 +3,7 @@
 Bluesky's web app (read from bsky.app, Dec 2026) has no composer on the feed:
 "What's up?" is only a prompt and **New post** opens a dialog holding a
 ProseMirror editor (its submit control is publish's business, in
-``publish.publish``). After posting the app stays on the feed, so
+``publish.browser_flow``). After posting the app stays on the feed, so
 the proof is the newest matching post on the profile page, whose items are
 ``[data-testid="feedItem-by-<handle>"]`` linking ``/profile/<handle>/post/<rkey>``.
 """
@@ -128,13 +128,4 @@ class BlueskyHandler(PlatformHandler):
             "platform": "bluesky",
             "character_count": len(content),
             **evidence,
-        }
-
-    async def get_rate_limit_status(self) -> dict:
-        return {
-            "platform": "bluesky",
-            "remaining": None,
-            "limit": None,
-            "reset_time": None,
-            "note": "Publish is gated by PUBLISH_ENABLED and PUBLISH_PLATFORMS.",
         }

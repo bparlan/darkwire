@@ -27,6 +27,7 @@ class JsonFormatter(logging.Formatter):
     """Render a log record as a single-line JSON object."""
 
     def format(self, record: logging.LogRecord) -> str:
+        """Serialise the record, its ``extra`` fields and any exception as JSON."""
         timestamp = datetime.fromtimestamp(record.created, UTC)
         payload: dict[str, Any] = {
             "ts": timestamp.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z",

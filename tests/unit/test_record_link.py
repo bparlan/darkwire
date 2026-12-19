@@ -35,7 +35,9 @@ from autonomedia.publish import (
 )
 from autonomedia.web.main import app
 
-LINKEDIN_POST = "https://www.linkedin.com/feed/update/urn:li:activity:7539234657041559552/"
+LINKEDIN_POST = (
+    "https://www.linkedin.com/feed/update/urn:li:activity:7539234657041559552/"
+)
 FACEBOOK_POST = "https://www.facebook.com/parlanart/posts/pfbid037YqLR5VeGRpRC1Wv"
 
 
@@ -61,9 +63,11 @@ def attempt(platform: str, status: str, url: str | None = None) -> tuple[str, st
 
 
 def events(kind: str) -> list[dict]:
-    rows = get_pool().execute(
-        "SELECT attempt_id, data FROM events WHERE kind = ?", (kind,)
-    ).fetchall()
+    rows = (
+        get_pool()
+        .execute("SELECT attempt_id, data FROM events WHERE kind = ?", (kind,))
+        .fetchall()
+    )
     return [{"attempt_id": r["attempt_id"], **json.loads(r["data"])} for r in rows]
 
 

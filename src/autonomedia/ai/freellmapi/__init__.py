@@ -12,9 +12,19 @@ import logging
 from dataclasses import dataclass
 
 from openai import AsyncOpenAI
+from openai.types.chat import ChatCompletionMessageParam
 
 from autonomedia.content.render import MODEL, PROVIDER, draft_limit
 from autonomedia.core.config import settings
+
+#: Seconds the gateway gets per rewrite, and how often the client retries.
+REWRITE_TIMEOUT_SECONDS = 60.0
+GATEWAY_MAX_RETRIES = 1
+#: Rewrite temperature; a fresh reserve variant (``avoid`` set) runs hotter.
+DEFAULT_TEMPERATURE = 0.4
+FRESH_VARIANT_TEMPERATURE = 0.8
+#: Floor for ``max_tokens`` (the reply budget is otherwise half the limit).
+MIN_MAX_TOKENS = 400
 
 logger = logging.getLogger("autonomedia.llm")
 
@@ -128,14 +138,14 @@ async def _complete(
     client: AsyncOpenAI,
     *,
     model: str,
-    messages: list[dict[str, str]],
+    messages: list[ChatCompletionMessageParam],
     limit: int,
-    temperature: float = 0.4,
+    temperature: float = DEFAULT_TEMPERATURE,
 ) -> tuple[str, str]:
     response = await client.chat.completions.create(
         model=model,
         messages=messages,
-        max_tokens=max(400, limit // 2),
+        max_tokens=max(MIN_MAX_TOKENS, limit // 2),
         temperature=temperature,
         extra_body={"reasoning_effort": settings.freellmapi_reasoning_effort},
     )
@@ -177,16 +187,16 @@ async def rewrite_for_platform(
         disclose=disclose,
         avoid=avoid,
     )
-    temperature = 0.8 if avoid else 0.4
-    messages = [
+    temperature = FRESH_VARIANT_TEMPERATURE if avoid else DEFAULT_TEMPERATURE
+    messages: list[ChatCompletionMessageParam] = [
         {"role": "system", "content": _SYSTEM},
         {"role": "user", "content": prompt},
     ]
     client = AsyncOpenAI(
         base_url=settings.freellmapi_base_url,
         api_key=settings.freellmapi_api_key,
-        timeout=60.0,
-        max_retries=1,
+        timeout=REWRITE_TIMEOUT_SECONDS,
+        max_retries=GATEWAY_MAX_RETRIES,
     )
     resolved = model
     try:
@@ -199,9 +209,7 @@ async def rewrite_for_platform(
                 temperature=temperature,
             )
             if not text:
-                raise RewriteError(
-                    f"FreeLLMAPI returned an empty draft for {platform}"
-                )
+                raise RewriteError(f"FreeLLMAPI returned an empty draft for {platform}")
             if len(text) > limit:
                 logger.warning(
                     f"FreeLLMAPI draft for {platform} exceeded {limit} characters; "

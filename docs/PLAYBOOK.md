@@ -1037,7 +1037,7 @@ that bypasses `publish_content`, or a second publish path outside
 
 **Mitigation:** Handlers implement `compose(content, options)` only. Publishing
 goes through `check_publish_ready -> claim_content_for_publish -> run_publish ->
-finish_publish_attempt` in `src/autonomedia/publish/publish.py`. If an attempt is
+finish_publish_attempt` in `src/autonomedia/publish/run.py`. If an attempt is
 ambiguous, close it as `needs_review`, set the halt and never retry
 automatically.
 
@@ -1136,7 +1136,7 @@ proof.
 
 ## Mutation Baseline
 
-`just mutate` runs mutmut 3 over `src/autonomedia/core/database.py` only, because
+`just mutate` runs mutmut 3 over the `src/autonomedia/core/database/` package only, because
 mutmut 3 skips FastAPI-decorated functions and constants-only modules. Baseline
 recorded 2026-12-11: 155 killed, 21 without tests, 8 survived, remainder skipped.
 There is no pass/fail threshold; the command is a smoke oracle. If a change touches

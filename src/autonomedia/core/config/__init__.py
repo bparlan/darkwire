@@ -1,3 +1,5 @@
+"""Configuration package: re-exports settings, the registry and platform metadata."""
+
 from . import registry as registry
 from .platforms import CONNECTABLE_PLATFORMS as CONNECTABLE_PLATFORMS
 from .platforms import PLATFORM_META as PLATFORM_META

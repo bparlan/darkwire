@@ -258,9 +258,7 @@ def test_contents_list_surfaces_a_stored_unresolved_marker(client):
     idea_id = database.store_idea(
         "Brand topic", "Try {{brand:openai}} today", ["mastodon"]
     )
-    stored = database.save_content(
-        idea_id, "mastodon", f"Try {MISSING}openai⟩ today"
-    )
+    stored = database.save_content(idea_id, "mastodon", f"Try {MISSING}openai⟩ today")
 
     row = client.get("/api/contents", params={"idea_id": idea_id}).json()[0]
 

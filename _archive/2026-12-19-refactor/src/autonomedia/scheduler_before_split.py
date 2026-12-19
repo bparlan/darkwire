@@ -17,7 +17,6 @@ from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from autonomedia.content.drafts import ensure_draft
 from autonomedia.core import events, first_post, sessions, windows
@@ -47,6 +46,7 @@ from autonomedia.core.status import (
     NEEDS_REVIEW,
     UNINITIALIZED,
 )
+from autonomedia.core.timeutil import local_zone
 from autonomedia.platforms.bluesky.task_handler import BlueskyHandler
 from autonomedia.platforms.facebook_pages.task_handler import FacebookPagesHandler
 from autonomedia.platforms.farcaster.task_handler import FarcasterHandler
@@ -636,7 +636,7 @@ def rank_eligible(
     Caps, gaps and windows already decided eligibility; ranking never
     overrides them.
     """
-    day = now.astimezone(_local_zone()).date().isoformat()
+    day = now.astimezone(local_zone()).date().isoformat()
     epoch = datetime.min.replace(tzinfo=UTC)
     eligible = [row for row in rows if row["eligible"]]
     for row in eligible:
@@ -660,13 +660,6 @@ def rank_eligible(
     )
     for position, row in enumerate(eligible, start=1):
         row["rank"] = position
-
-
-def _local_zone() -> ZoneInfo:
-    try:
-        return ZoneInfo(settings.timezone)
-    except (ZoneInfoNotFoundError, ValueError):
-        return ZoneInfo("UTC")
 
 
 def _window_view(window: dict[str, Any]) -> dict[str, Any]:

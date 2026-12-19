@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 settings_module = importlib.import_module("autonomedia.core.config.settings")
 cli_main = importlib.import_module("autonomedia.cli.main")
+cli_platforms = importlib.import_module("autonomedia.cli.commands.platforms")
 
 # Every environment variable the settings contract is allowed to read. The
 # fixture below removes them so a developer's .env/shell cannot leak in.
@@ -239,7 +240,7 @@ def test_main_dispatches_connect_to_the_session_flow(monkeypatch):
             "verified_at": "t",
         }
 
-    monkeypatch.setattr(cli_main, "connect", fake_connect)
+    monkeypatch.setattr(cli_platforms, "connect", fake_connect)
     monkeypatch.setattr(cli_main, "load_settings", lambda: settings_module.settings)
     monkeypatch.setattr(cli_main, "configure_logging", lambda *args, **kwargs: None)
 
@@ -272,7 +273,7 @@ def test_main_revoke_requires_confirmation(monkeypatch, argv, answer, revoked):
         assert answer is not None, "the --yes flag must not prompt"
         return answer
 
-    monkeypatch.setattr(cli_main, "revoke", fake_revoke)
+    monkeypatch.setattr(cli_platforms, "revoke", fake_revoke)
     monkeypatch.setattr("builtins.input", fake_input)
     monkeypatch.setattr(cli_main, "load_settings", lambda: settings_module.settings)
     monkeypatch.setattr(cli_main, "configure_logging", lambda *args, **kwargs: None)
@@ -781,7 +782,7 @@ async def test_run_manual_composes_with_the_settings_profile(
     root = tmp_path / "profiles"
     monkeypatch.setenv("BROWSER_DATA_DIR", str(root))
     settings = settings_module.Settings()
-    monkeypatch.setattr(scheduler, "settings", settings)
+    monkeypatch.setattr(scheduler.compose, "settings", settings)
     idea_id = run_db.store_idea("topic", "Base content.", ["linkedin"])
     session_module.write_session(settings.profile_dir("linkedin"), "@operator")
 

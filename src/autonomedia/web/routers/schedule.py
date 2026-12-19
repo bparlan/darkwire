@@ -1,5 +1,7 @@
 # src/autonomedia/web/routers/schedule.py
 
+"""Scheduler routes: the queue view, operator mode, and halts."""
+
 import asyncio
 from typing import Any, Literal
 
@@ -21,6 +23,8 @@ router = APIRouter()
 
 
 class ModeRequest(BaseModel):
+    """Request body that sets the scheduler mode: ``off``, ``dry`` or ``live``."""
+
     mode: Literal["off", "dry", "live"]
 
 
@@ -31,6 +35,8 @@ def _known_platform(value: str | None) -> str | None:
 
 
 class HaltRequest(BaseModel):
+    """Request body for a halt: an optional reason and platform (none: all)."""
+
     reason: str | None = None
     platform: str | None = None  # None halts everything
 
@@ -38,6 +44,8 @@ class HaltRequest(BaseModel):
 
 
 class ClearHaltRequest(BaseModel):
+    """Request body for clearing a halt: one platform, or none for the global one."""
+
     platform: str | None = None  # None clears the global halt
 
     _platform = field_validator("platform")(_known_platform)

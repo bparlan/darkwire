@@ -45,7 +45,8 @@ from autonomedia.core.database import (
     store_idea,
 )
 from autonomedia.core.status import NEEDS_AUTH, NEEDS_REVIEW, PUBLISHED
-from autonomedia.publish import publish as publish_mod
+from autonomedia.publish import browser_flow
+from autonomedia.publish import run as publish_mod
 
 pytestmark = pytest.mark.e2e
 
@@ -275,9 +276,9 @@ def site(request, tmp_path, monkeypatch) -> Iterator[Site]:
     monkeypatch.setenv(f"{upper}_URL", fake.base)
     monkeypatch.setenv("LINKEDIN_URL", fake.base)
     monkeypatch.setenv(f"{upper}_BROWSER_DATA_DIR", str(tmp_path / "profile"))
-    monkeypatch.setattr(publish_mod, "SCREENSHOT_DIR", screenshots)
-    monkeypatch.setattr(publish_mod, "CONFIRM_TIMEOUT_SECONDS", 3)
-    monkeypatch.setattr(publish_mod, "TOAST_WAIT_SECONDS", 1.5)
+    monkeypatch.setattr(browser_flow, "SCREENSHOT_DIR", screenshots)
+    monkeypatch.setattr(browser_flow, "CONFIRM_TIMEOUT_SECONDS", 3)
+    monkeypatch.setattr(browser_flow, "TOAST_WAIT_SECONDS", 1.5)
     init_db()
     write_session(tmp_path / "profile", HANDLES[platform].format(base=fake.base))
     try:

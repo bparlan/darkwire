@@ -1,10 +1,16 @@
+"""Launch a persistent Chromium context per platform profile, one at a time.
+
+On failure the context manager saves a screenshot under ``storage/screenshots``
+when a task id is set, then closes the browser within a bounded timeout.
+"""
+
 import asyncio
 import logging
-import random
 from pathlib import Path
+from types import TracebackType
 from typing import Any
 
-from playwright.async_api import async_playwright
+from playwright.async_api import BrowserContext, Playwright, async_playwright
 
 from autonomedia.browser.session import fingerprint
 from autonomedia.core.config import PROJECT_ROOT
@@ -58,8 +64,8 @@ class BrowserProvider:
         # None means the operator's default: a visible window, so the click can
         # be watched. The publish E2E server runs headless.
         self.headless = headless
-        self.context = None
-        self.playwright = None
+        self.context: BrowserContext | None = None
+        self.playwright: Playwright | None = None
         self._lock: asyncio.Lock | None = None
 
     def _descriptor(self) -> dict[str, Any]:
@@ -75,11 +81,7 @@ class BrowserProvider:
             "viewport": self.viewport or defaults["viewport"],
         }
 
-    async def _human_delay(self) -> None:
-        """Randomized delay to simulate human timing."""
-        await asyncio.sleep(random.uniform(0.5, 2.5))
-
-    async def __aenter__(self):
+    async def __aenter__(self) -> BrowserContext:
         self._lock = profile_lock(self.browser_data_dir)
         await self._lock.acquire()
         try:
@@ -93,8 +95,8 @@ class BrowserProvider:
             self._lock.release()
         self._lock = None
 
-    async def _open(self):
-        self.playwright = await async_playwright().start()
+    async def _open(self) -> BrowserContext:
+        self.playwright = playwright = await async_playwright().start()
         descriptor = self._descriptor()
         logger.info(
             f"Launching browser with viewport {descriptor['viewport']} and user agent "
@@ -102,7 +104,7 @@ class BrowserProvider:
         )
 
         try:
-            self.context = await self.playwright.chromium.launch_persistent_context(
+            self.context = await playwright.chromium.launch_persistent_context(
                 user_data_dir=self.browser_data_dir,
                 # The full Chromium in both modes; the default headless shell
                 # announces "HeadlessChrome" in Sec-CH-UA.
@@ -119,7 +121,12 @@ class BrowserProvider:
             raise
         return self.context
 
-    async def __aexit__(self, exc_type, exc_val, exc_tb):
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         if exc_type:
             try:
                 await asyncio.wait_for(
@@ -167,7 +174,7 @@ class BrowserProvider:
         except Exception:
             logger.exception("Failed to stop Playwright")
 
-    async def _capture_failure(self, exception):
+    async def _capture_failure(self, exception: BaseException | None) -> None:
         """Captures screenshots and logs on failure."""
         if self.task_id and self.context and self.context.pages:
             FAILURE_DIR.mkdir(parents=True, exist_ok=True)

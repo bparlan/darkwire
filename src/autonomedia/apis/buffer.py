@@ -33,6 +33,9 @@ from autonomedia.apis import (
 )
 from autonomedia.core.config import settings
 
+#: Pages of ``first: 50`` sent posts read per metrics check (200 posts).
+SENT_POST_PAGES = 4
+
 ENDPOINT = "https://api.buffer.com"
 # Darkwire platform -> Buffer ``Service`` enum value.
 SERVICES = {
@@ -140,12 +143,15 @@ async def call(
 
 
 class BufferClient:
+    """Buffer GraphQL client for one platform (X, LinkedIn or a Facebook Page)."""
+
     def __init__(self, platform: str) -> None:
         self.platform = platform
         self.service = SERVICES[platform]
         self.label = LABELS[platform]
 
     def missing(self) -> str | None:
+        """The missing ``.env`` setting (the API key), or ``None``."""
         if not settings.buffer_api_key:
             return "BUFFER_API_KEY is not set in .env"
         return None
@@ -194,15 +200,43 @@ class BufferClient:
         return chosen
 
     def handle(self, channel: dict[str, Any]) -> str:
+        """The account name to show for ``channel``: ``@name`` on X."""
         name = str(channel.get("name") or "")
         if self.service == "twitter" and name:
             return f"@{name.lstrip('@')}"
         return str(channel.get("displayName") or name)
 
     async def verify(self, client: httpx.AsyncClient) -> str:
+        """Find this platform's usable Buffer channel and return its handle.
+
+        Raises:
+            AuthError: the key was refused, or there is no single connected,
+                unlocked channel for this network (see ``BUFFER_CHANNELS``).
+            ApiError: any other error answer.
+        """
         return self.handle(await self.channel(client))
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
+        """Send ``text`` now (``createPost`` mutation), then wait for ``sent``.
+
+        Polls the post every ``POLL_INTERVAL`` seconds, ``POLL_TRIES`` times. When
+        Buffer reports no link to the network's post, the channel's profile link
+        stands in.
+
+        Args:
+            client: the HTTP client to send the requests with.
+            text: the post text.
+            key: unused; Buffer has no idempotency key.
+
+        Returns:
+            The post with Buffer's post id as ``post_id``.
+
+        Raises:
+            AuthError: the key or the channel was refused.
+            ApiError: the post was refused (422: invalid input, a limit, not found,
+                or the network's own refusal), or the answer was unclear (status
+                ``None``: an unknown answer, or still not ``sent`` after the wait).
+        """
         # Buffer has no idempotency key; ``key`` stays in Darkwire's own record.
         channel = await self.channel(client)
         data = await call(
@@ -280,6 +314,12 @@ class BufferClient:
         )
 
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str:
+        """Read the post's text back with the ``post`` query.
+
+        Raises:
+            AuthError: the key was refused.
+            ApiError: any other error answer.
+        """
         data = await call(client, READ_POST, {"id": post_id}, "Buffer read-back")
         return str((data.get("post") or {}).get("text") or "")
 
@@ -293,7 +333,7 @@ class BufferClient:
         wanted = set(external_ids)
         found: dict[str, Metrics] = {}
         after: str | None = None
-        for _ in range(4):  # at most 200 sent posts per check
+        for _ in range(SENT_POST_PAGES):  # at most 200 sent posts per check
             data = await call(
                 client,
                 POSTS,
@@ -358,6 +398,7 @@ class BufferClient:
 
 
 def to_metrics(entries: list[dict[str, Any]]) -> Metrics:
+    """Buffer's ``{type, value}`` metric list as a Darkwire metrics row."""
     by_type = {str(e.get("type")): e.get("value") for e in entries}
     values: dict[str, Any] = {}
     for name, types in METRIC_TYPES.items():

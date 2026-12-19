@@ -27,6 +27,7 @@ class AlreadyRunning(RuntimeError):
 
 
 def lock_path() -> Path:
+    """The instance lock file: ``autonomedia.lock`` beside the database."""
     return settings.db_path.parent / "autonomedia.lock"
 
 

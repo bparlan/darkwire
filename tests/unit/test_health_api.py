@@ -65,6 +65,4 @@ def test_probe_values_merge_over_the_unknown_defaults(client, monkeypatch):
 
     assert payload["db"] == OK
     assert payload["increment"] == "INC-19"
-    assert {payload[section] for section in ("runtime", "tests", "src")} == {
-        UNKNOWN
-    }
+    assert {payload[section] for section in ("runtime", "tests", "src")} == {UNKNOWN}

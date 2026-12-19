@@ -55,6 +55,8 @@ class AuthError(ApiError):
 
 @dataclass
 class Posted:
+    """What a client's ``publish`` returns for a post the platform accepted."""
+
     post_id: str
     url: str
     text: str
@@ -94,26 +96,49 @@ def metrics_row(**values: Any) -> Metrics:
 
 
 class Client(Protocol):
-    def missing(self) -> str | None: ...
+    """The calls every official-API client offers, one instance per platform."""
 
-    async def verify(self, client: httpx.AsyncClient) -> str: ...
+    def missing(self) -> str | None:
+        """What is missing from ``.env`` for this platform, or ``None``."""
+        ...
 
-    async def publish(
-        self, client: httpx.AsyncClient, text: str, key: str
-    ) -> Posted: ...
+    async def verify(self, client: httpx.AsyncClient) -> str:
+        """Check the credentials and return the account handle.
 
-    async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str: ...
+        Raises:
+            AuthError: the platform refused the credentials.
+            ApiError: any other error answer.
+        """
+        ...
+
+    async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
+        """Post ``text`` once; ``key`` identifies this attempt.
+
+        Raises:
+            AuthError: the platform refused the credentials.
+            ApiError: any other error answer.
+        """
+        ...
+
+    async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str:
+        """Read back the text the platform stored for ``post_id``."""
+        ...
 
     async def metrics(
         self, client: httpx.AsyncClient, external_ids: list[str]
-    ) -> dict[str, Metrics]: ...
+    ) -> dict[str, Metrics]:
+        """Engagement counts for the account's posts, keyed by external id."""
+        ...
 
     async def inbox(
         self, client: httpx.AsyncClient, own_ids: list[str]
-    ) -> list[InboxItem]: ...
+    ) -> list[InboxItem]:
+        """Replies, mentions and quotes addressed to the account."""
+        ...
 
 
 def clients() -> dict[str, Client]:
+    """Every API client, keyed by platform name (Buffer adds one per service)."""
     from autonomedia.apis import (
         bluesky,
         buffer,
@@ -154,6 +179,7 @@ def transport(platform: str) -> str:
 
 
 def uses_api(platform: str) -> bool:
+    """Whether ``platform`` posts through its API rather than the browser."""
     return transport(platform) == API
 
 
@@ -163,6 +189,10 @@ def missing(platform: str) -> str | None:
 
 
 def http_client(transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
+    """A new ``httpx.AsyncClient`` with the shared timeout and User-Agent.
+
+    ``transport`` replaces the network layer (tests pass a mock transport).
+    """
     return httpx.AsyncClient(
         timeout=TIMEOUT,
         headers={"User-Agent": USER_AGENT},
@@ -233,6 +263,7 @@ async def probe(
 
 
 async def probe_all(platforms: list[str]) -> list[dict[str, Any]]:
+    """Run :func:`probe` for every platform concurrently, in the given order."""
     import asyncio
 
     return list(await asyncio.gather(*(probe(p) for p in platforms)))

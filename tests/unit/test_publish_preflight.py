@@ -65,9 +65,7 @@ def make_ready_content(
     """Store one idea with an approved latest draft; return idea and content ids."""
     idea_id = store_idea("topic", "Base content.", list(idea_platforms))
     if green:
-        write_session(
-            settings.profile_dir("mastodon"), "@operator"
-        )
+        write_session(settings.profile_dir("mastodon"), "@operator")
     content_id = ""
     if draft is not None:
         content_id = save_content(idea_id, platform, draft)["id"]
@@ -255,7 +253,7 @@ def test_a_failed_or_needs_review_attempt_does_not_count_as_published(db) -> Non
 async def test_run_publish_refuses_a_spent_variant_for_every_trigger(db) -> None:
     """D3 (P3.3): a published variant is spent; the scheduler cannot repost it
     either. Only the CLI's --repost forces the same text again."""
-    from autonomedia.publish import publish as publish_module
+    from autonomedia.publish import run as publish_module
 
     _idea_id, content_id = make_ready_content()
     attempt_id = claim_content_for_publish(content_id)

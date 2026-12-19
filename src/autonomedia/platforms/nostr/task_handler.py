@@ -11,6 +11,8 @@ from autonomedia.core.platform.base import PlatformHandler
 
 
 class NostrHandler(PlatformHandler):
+    """Format Nostr drafts to 1000 characters; it has no browser composer."""
+
     CHARACTER_LIMITS = {"note": 1000, "reply": 1000}
     FIELD_LIMITS = {
         "tags": {"max_count": 4, "max_length": 32},
@@ -35,15 +37,11 @@ class NostrHandler(PlatformHandler):
     async def compose(
         self, content: str, options: dict[str, Any] | None = None
     ) -> dict[str, Any]:
+        """Refuse: this platform posts through its API, never a browser.
+
+        Raises:
+            ValueError: Always.
+        """
         raise ValueError(
             "Nostr has no browser composer: notes are signed and sent to relays"
         )
-
-    async def get_rate_limit_status(self) -> dict:
-        return {
-            "platform": "nostr",
-            "remaining": None,
-            "limit": None,
-            "reset_time": None,
-            "note": "Relays set their own limits; Darkwire's caps pace the notes.",
-        }

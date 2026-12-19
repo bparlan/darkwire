@@ -107,6 +107,7 @@ def brand_patterns(brands: list[dict[str, Any]]) -> dict[str, re.Pattern[str]]:
 
 
 def match_brands(text: str, patterns: dict[str, re.Pattern[str]]) -> list[str]:
+    """Return the keys of the brands whose pattern occurs in ``text``."""
     return [key for key, pattern in patterns.items() if pattern.search(text)]
 
 
@@ -135,6 +136,7 @@ def watch_terms() -> tuple[str, ...]:
 
 
 def params() -> Params:
+    """Build source parameters from the Research settings and the watch terms."""
     return Params(
         terms=watch_terms(),
         subreddits=settings.research_subreddits,
@@ -255,10 +257,20 @@ def plan() -> dict[str, Any]:
 
 
 def ready() -> bool:
+    """Tell the worker research jobs may run now; there is no precondition."""
     return True
 
 
 async def handle(job: dict[str, Any]) -> dict[str, Any]:
+    """Run the research run a worker job names, unless it already finished.
+
+    Args:
+        job: The queued job; ``job["payload"]["run_id"]`` names the run.
+
+    Returns:
+        ``{"run_id", "skipped": True}`` when the run is missing or finished,
+        else the result of ``run``.
+    """
     run_id = int(job["payload"]["run_id"])
     current = store.get_run(run_id)
     if current is None or current["status"] in store.FINISHED:

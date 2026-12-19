@@ -1,5 +1,7 @@
 # src/autonomedia/web/routers/health.py
 
+"""Health route: version and per-section system status for the rail."""
+
 from fastapi import APIRouter
 
 from autonomedia import __version__

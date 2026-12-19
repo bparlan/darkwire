@@ -101,9 +101,7 @@ def test_brands_section_exposes_the_add_form(
     row = brands_view.get_by_role("row").filter(has_text="{{brand:navbrand}}")
     expect(row).to_be_visible()
     rename = row.get_by_role("button", name="Rename navbrand")
-    mark_checked = row.get_by_role(
-        "button", name="Mark navbrand handles checked now"
-    )
+    mark_checked = row.get_by_role("button", name="Mark navbrand handles checked now")
     expect(rename).to_be_visible()
     expect(mark_checked).to_be_visible()
 

@@ -44,6 +44,7 @@ from autonomedia.core.idea_kind import (
 from autonomedia.core.status import PENDING_REWRITE
 from autonomedia.lifecycle import apply_states, eligible_ids, with_states
 from autonomedia.research.store import get_topic
+from autonomedia.web.validation import require_platform
 
 logger = logging.getLogger("api_ideas")
 
@@ -51,6 +52,8 @@ router = APIRouter(prefix="/ideas", tags=["ideas"])
 
 
 class IdeaCreate(BaseModel):
+    """Request body for a new idea: topic, base text, targets and repeat policy."""
+
     topic: str
     content: str
     platforms: list[str] | None = None
@@ -77,20 +80,28 @@ class IdeaKind(BaseModel):
 
 
 class IdeaPolicy(BaseModel):
+    """Request body for an idea's repeat cooldown and optional lifetime window."""
+
     cooldown_hours: float = Field(ge=0, le=8760)
     lifetime_days: float | None = Field(default=None, gt=0)
 
 
 class PlatformApproval(BaseModel):
+    """Request body that approves (or, with ``verified=false``, revokes) a platform."""
+
     platform: str
     verified: bool = True
 
 
 class PlatformPublishState(BaseModel):
+    """Request body for the per-platform publishing switch."""
+
     enabled: bool
 
 
 class PlatformTarget(BaseModel):
+    """Request body that adds (``true``) or removes (``false``) a platform target."""
+
     targeted: bool
 
 
@@ -277,10 +288,7 @@ async def prepare_platform_draft(idea_id: str, platform: str) -> dict[str, Any]:
     """
     await async_init_db()
     platform = platform.lower()
-    if platform not in CONNECTABLE_PLATFORMS:
-        raise HTTPException(
-            status_code=422, detail=f"unknown platform: {platform}"
-        )
+    require_platform(platform, allowed=CONNECTABLE_PLATFORMS, status_code=422)
 
     idea = await async_add_idea_platform(idea_id, platform)
     if idea is None:
@@ -289,9 +297,7 @@ async def prepare_platform_draft(idea_id: str, platform: str) -> dict[str, Any]:
     try:
         draft = await ensure_draft(idea, platform)
     except Exception as exc:  # noqa: BLE001 - gateway failure is operator-visible
-        logger.exception(
-            f"Failed to prepare {platform} draft for idea {idea_id}"
-        )
+        logger.exception(f"Failed to prepare {platform} draft for idea {idea_id}")
         raise HTTPException(
             status_code=502, detail=f"draft generation failed: {exc}"
         ) from exc
@@ -322,9 +328,7 @@ async def set_platform_publish(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if result is None or result.get("idea") is None:
         raise HTTPException(status_code=404, detail="Idea not found")
-    logger.info(
-        f"Set {platform} publishing for idea {idea_id} to {payload.enabled}"
-    )
+    logger.info(f"Set {platform} publishing for idea {idea_id} to {payload.enabled}")
     content = result["content"]
     if content is not None:
         (content,) = await asyncio.to_thread(with_states, [content])
@@ -358,10 +362,7 @@ async def set_platform_target(
     """Add or remove a platform target without generating or approving."""
     await async_init_db()
     platform = platform.lower()
-    if platform not in CONNECTABLE_PLATFORMS:
-        raise HTTPException(
-            status_code=422, detail=f"unknown platform: {platform}"
-        )
+    require_platform(platform, allowed=CONNECTABLE_PLATFORMS, status_code=422)
     if payload.targeted:
         idea = await async_add_idea_platform(idea_id, platform)
     else:
@@ -498,9 +499,7 @@ async def set_kind(idea_id: str, payload: IdeaKind) -> dict[str, Any]:
 
 
 @router.post("/{idea_id}/approve")
-async def approve_platform(
-    idea_id: str, payload: PlatformApproval
-) -> dict[str, Any]:
+async def approve_platform(idea_id: str, payload: PlatformApproval) -> dict[str, Any]:
     """Approve or revoke a platform for an idea.
 
     Any verified platform makes the idea schedulable; revoking the last one
@@ -508,9 +507,7 @@ async def approve_platform(
     """
     await async_init_db()
     try:
-        idea = await async_approve_idea(
-            idea_id, payload.platform, payload.verified
-        )
+        idea = await async_approve_idea(idea_id, payload.platform, payload.verified)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if idea is None:

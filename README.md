@@ -139,8 +139,21 @@ uv run autonomedia-ideas research run           # hot topics now
 uv run autonomedia-ideas backup                 # copy the database
 ```
 
-`just` lists the recipes (`start`, `connect <platform>`, `health`, `backup`,
-`research`, `verify`, and the macOS login agent `install-agent`).
+### Scripts (`just help` lists them all)
+
+| Recipe | Does |
+|---|---|
+| `just start` | dashboard + scheduler in one process (http://127.0.0.1:8000) |
+| `just run-scheduler` | scheduler only; refused while `start` runs |
+| `just init-db` | create or migrate the database |
+| `just connect <platform>` / `just revoke <platform>` | open a browser to sign in / drop a profile |
+| `just health` | probe each connected browser profile |
+| `just backup [list\|create\|restore FILE]` | verified database backups (`runtime/backups/`) |
+| `just research [run\|list\|show ID]` | hot topics now, or browse runs |
+| `just install-agent` / `uninstall-agent` / `agent-status` | start at login (macOS LaunchAgent) |
+| `just test` / `lint` / `typecheck` / `fmt` | fast tests, ruff (no fixes), strict mypy, ruff format |
+| `just skeleton` | regenerate the code map in `docs/skeletons/` |
+| `just verify` | the full gate CI runs |
 
 ## Configuration
 
@@ -163,6 +176,26 @@ ignored); a variable already set in the environment wins over both.
 The database, browser profiles and API tokens live under `runtime/`; post
 evidence, logs and exports under `storage/`. Both are ignored by git, as are
 exported CSVs in `docs/`.
+
+### Environment variables
+
+[`.env.example`](.env.example) documents every name with a comment; copy it
+to `.env`. The main groups:
+
+| Group | Names |
+|---|---|
+| Server | `AUTONOMEDIA_HOST`, `AUTONOMEDIA_PORT` (default `127.0.0.1:8000`), `AUTONOMEDIA_ALLOWED_HOSTS` |
+| Storage and logs | `AUTONOMEDIA_DB_PATH`, `BROWSER_DATA_DIR`, `<PLATFORM>_BROWSER_DATA_DIR`, `AUTONOMEDIA_LOG_FILE` (`off` disables), `AUTONOMEDIA_LOG_MAX_MB`, `AUTONOMEDIA_LOG_BACKUPS` |
+| Drafting model | `AUTONOMEDIA_LLM`, `FREELLMAPI_BASE_URL`, `FREELLMAPI_API_KEY`, `FREELLMAPI_MODEL`, `FREELLMAPI_REASONING_EFFORT` |
+| Publishing | `PUBLISH_ENABLED`, `PUBLISH_PLATFORMS`, `PUBLISH_MIN_INTERVAL_SECONDS`, `AUTONOMEDIA_SAFE_MODE` (`1` forces publishing off) |
+| Scheduler | `SCHEDULER_MODE`, `SCHED_TICK_SECONDS`, `SCHED_MIN_GAP_MINUTES`, `SCHED_GLOBAL_GAP_MINUTES`, `SCHED_LINK_WINDOW_HOURS`, `SCHED_LINK_WINDOW_SCOPE`, `SCHED_SOFT_POOL`, `SCHED_MAX_INTERVAL_DAYS`, `SCHED_PLATFORM_CAPS`, `POSTING_WINDOWS` |
+| Maintenance | `AUTONOMEDIA_BACKUPS_KEEP`, `AUTONOMEDIA_SESSION_MAX_AGE_HOURS`, `AUTONOMEDIA_EVENTS_DAYS`, `AUTONOMEDIA_SCREENSHOTS_DAYS` |
+| Drafts and brands | `COMPOSE_HOLD_SECONDS`, `BRAND_STALE_DAYS` |
+| Platform URLs | `MASTODON_URL`, `LINKEDIN_URL`, `X_URL`, `BLUESKY_PDS_URL` |
+| Platform secrets | see [How it posts](#how-it-posts), plus `BUFFER_CHANNELS` and `LENS_APP_ADDRESS` |
+
+Operator settings in that list are starting values: a value saved on the
+Settings page (or `autonomedia-ideas settings set KEY VALUE`) wins.
 
 ---
 
@@ -224,31 +257,45 @@ Dashboard (FastAPI + plain JS)  ──>  SQLite store (ideas, contents, brands,
                                      connections, post_history, research)
                                           │
                      Scheduler loop ──────┤  one approved draft per tick
-                     Job worker ──────────┤  drafting, research, publish
+                     Job worker ──────────┤  reserve drafts, research, engagement
                                           │
-                     publish/ ──> apis/ (Mastodon, Bluesky, Threads, Buffer)
+                     publish/ ──> apis/ (Mastodon, Bluesky, Threads, Buffer,
+                              │          Farcaster, Nostr, Lens)
                               └─> platforms/ (Playwright, per-platform profile)
 ```
 
+Components, data flow and the reasons behind the main decisions are in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Each source folder has its own
+`README.md`.
+
 | Path | Holds |
 |---|---|
-| `src/autonomedia/core/` | store, migrations, settings, sessions, status vocabulary |
-| `src/autonomedia/content/` | drafting, rendering, brand resolution, checks |
+| `src/autonomedia/core/` | the SQLite store (`database/`, one module per table), migrations, settings, events, jobs, sessions, backups |
+| `src/autonomedia/scheduler/` | the queue view, ranking, the tick and the loop |
+| `src/autonomedia/publish/` | the one publish path: preflight, claim, API or browser, finish |
 | `src/autonomedia/apis/` | official-API clients |
 | `src/autonomedia/platforms/`, `browser/` | Playwright handlers and the session plane |
-| `src/autonomedia/publish/` | the one publish path |
-| `src/autonomedia/research/` | hot-topic sources, dedupe, clustering |
-| `src/autonomedia/web/`, `frontend/` | API routers and the dashboard (no build step) |
-| `docs/` | spec, playbook, data model, changelog, workflow |
+| `src/autonomedia/content/`, `ai/` | drafting, rendering, brand resolution, checks; the model rewrite |
+| `src/autonomedia/research/`, `engagement/` | hot topics; numbers per post and the inbox |
+| `src/autonomedia/web/`, `cli/` | API routers; `autonomedia-ideas` commands |
+| `frontend/` | the dashboard (ES modules, no build step) |
+| `tests/` | unit, simulation, integration (local site copies), e2e |
+| `scripts/` | LaunchAgent, scope gate, code-map generator, one-off data scripts |
+| `docs/` | architecture, spec, playbook, data model, changelog, workflow |
 | `_archive/` | frozen history; never imported |
 
 ## Development
 
 ```bash
-just verify      # ruff, mypy, unit, simulation, integration and e2e tests
+just test        # unit + AI-contract tests (fast)
+just lint        # ruff, reporting only
+just typecheck   # strict mypy over all of src/autonomedia
+just fmt         # ruff format
+just verify      # all of the above + skeleton check, simulation, integration, e2e
 ```
 
 - Use `uv run <cmd>`; never bare `python`, `pip` or `pytest`.
+- Agents and contributors: read [AGENTS.md](AGENTS.md) first.
 - Changes are spec-driven: [docs/SPEC.md](docs/SPEC.md) holds the invariants,
   [docs/WORKFLOW.md](docs/WORKFLOW.md) the process, and
   [docs/CHANGELOG.md](docs/CHANGELOG.md) what changed.

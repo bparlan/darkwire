@@ -32,6 +32,8 @@ LEVELS = (INFO, WARNING, ERROR)
 
 @dataclass(frozen=True)
 class EventKind:
+    """One known event name with its log level and a one-line summary."""
+
     name: str
     level: str
     summary: str

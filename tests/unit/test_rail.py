@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 
 from autonomedia import __version__, rail, scheduler
 from autonomedia.browser.session import write_session
-from autonomedia.core import events, sessions
+from autonomedia.core import events, sessions, timeutil
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, settings
 from autonomedia.core.database import (
     approve_content,
@@ -67,7 +67,7 @@ async def test_every_loop_pass_beats_with_its_state(monkeypatch):
     async def one_pass(_stop, _seconds):
         stop.set()
 
-    monkeypatch.setattr(scheduler, "_pause", one_pass)
+    monkeypatch.setattr(scheduler.loop, "_pause", one_pass)
     await scheduler.run_scheduler(stop=stop)
 
     beat = json.loads(runtime_flag("heartbeat"))
@@ -84,7 +84,7 @@ async def test_a_halted_loop_still_beats(monkeypatch):
         seen.append(json.loads(runtime_flag("heartbeat"))["state"])
         stop.set()
 
-    monkeypatch.setattr(scheduler, "_pause", one_pass)
+    monkeypatch.setattr(scheduler.loop, "_pause", one_pass)
     await scheduler.run_scheduler(mode="dry", stop=stop)
 
     assert seen == ["halted"]
@@ -97,7 +97,7 @@ def test_scheduler_state_from_the_heartbeat():
     assert rail.scheduler_state(None, now)["state"] == "never"
     _beat_at(now - timedelta(seconds=tick))
     assert rail.scheduler_state(runtime_flag("heartbeat"), now)["state"] == "running"
-    _beat_at(now - timedelta(seconds=2 * tick + rail.PUBLISH_GRACE_SECONDS + 1))
+    _beat_at(now - timedelta(seconds=2 * tick + timeutil.HEARTBEAT_GRACE_SECONDS + 1))
     stale = rail.scheduler_state(runtime_flag("heartbeat"), now)
     assert stale["state"] == "stale"
     assert stale["age_seconds"] > 2 * tick

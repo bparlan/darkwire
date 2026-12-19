@@ -72,6 +72,7 @@ def recent_posts(platform: str, days: int) -> list[dict[str, Any]]:
 
 
 def save_metrics(history_id: int, platform: str, metrics: Metrics) -> None:
+    """Store the newest numbers for one published attempt, replacing older ones."""
     lock, conn = _db()
     with lock:
         conn.execute(
@@ -129,12 +130,14 @@ def save_inbox(
 
 
 def record_sync(platform: str, result: dict[str, Any]) -> None:
+    """Store the result of a platform's last engagement read as a runtime flag."""
     from autonomedia.core.database import set_runtime_flag
 
     set_runtime_flag(SYNC_FLAG.format(platform=platform), json.dumps(result))
 
 
 def last_sync(platform: str) -> dict[str, Any] | None:
+    """The stored result of the platform's last read; ``None`` if none or unreadable."""
     from autonomedia.core.database import runtime_flag
 
     raw = runtime_flag(SYNC_FLAG.format(platform=platform))
@@ -187,6 +190,16 @@ def totals(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
 def inbox(
     *, unread_only: bool = False, platform: str | None = None, limit: int = 100
 ) -> list[dict[str, Any]]:
+    """Inbox items newest first, each with the URL of the post it answers.
+
+    Args:
+        unread_only: only items not yet marked read.
+        platform: only this platform's items, when given.
+        limit: the most rows to return.
+
+    Returns:
+        One dict per row: the ``inbox_items`` columns plus ``post_url``.
+    """
     lock, conn = _db()
     query = (
         "SELECT i.*, h.published_url AS post_url FROM inbox_items i "
@@ -206,6 +219,7 @@ def inbox(
 
 
 def unread_count() -> int:
+    """How many inbox items are not yet marked read."""
     lock, conn = _db()
     with lock:
         row = conn.execute(

@@ -55,6 +55,11 @@ class FacebookPagesHandler(PlatformHandler):
     def format_post(
         self, content: str, tags: list[str], link: str | None = None
     ) -> str:
+        """Render one post: body, tags, then the link, as blank-line paragraphs.
+
+        The body keeps its own line breaks and is cut, ending in ``...``, only
+        when the whole post would exceed ``LIMIT`` characters.
+        """
         body = content.strip()
         parts = [body]
         if tags:
@@ -93,6 +98,11 @@ class FacebookPagesHandler(PlatformHandler):
         raise ValueError("Compose area not found")
 
     async def published_link(self, page: Any, handle: str, body: str) -> str | None:
+        """Find the new post on the Page by its opening text; return its URL.
+
+        The query string is dropped unless the link is a ``permalink.php`` one,
+        whose ids live in it.
+        """
         page_url = self.start_url(handle)
         # A post's timestamp is its permalink, filled in only on hover, and
         # the Page's newest posts sit below its header: scroll, then hover.
@@ -106,6 +116,17 @@ class FacebookPagesHandler(PlatformHandler):
     async def compose(
         self, content: str, options: dict[str, Any] | None = None
     ) -> dict[str, Any]:
+        """Type the stored draft verbatim into the Page's composer; never submit.
+
+        Returns:
+            ``status``, ``content``, ``platform``, ``character_count`` and the
+            evidence from ``capture_compose_evidence``.
+
+        Raises:
+            ProfileMissing: The platform profile was never logged in.
+            IdentityMismatch: The profile is acting as the person, not the Page.
+            ValueError: No composer could be found.
+        """
         options = options or {}
         self.ensure_profile()
         self.log_event(f"Composing on Facebook Page: {content[:50]}...")
@@ -132,13 +153,4 @@ class FacebookPagesHandler(PlatformHandler):
             "platform": "facebook_pages",
             "character_count": len(content),
             **evidence,
-        }
-
-    async def get_rate_limit_status(self) -> dict:
-        return {
-            "platform": "facebook_pages",
-            "remaining": None,
-            "limit": None,
-            "reset_time": None,
-            "note": "Publish is gated by PUBLISH_ENABLED and PUBLISH_PLATFORMS.",
         }

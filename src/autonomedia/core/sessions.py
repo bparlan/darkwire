@@ -39,6 +39,7 @@ from autonomedia.browser.session import read_session
 from autonomedia.core import database, events
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, project_path, settings
 from autonomedia.core.status import EXPIRED, GREEN, UNINITIALIZED
+from autonomedia.core.timeutil import parse_utc
 
 logger = logging.getLogger("autonomedia.sessions")
 
@@ -48,16 +49,6 @@ STALE = "stale"
 PUBLISH_FRESH = timedelta(hours=1)
 
 Prober = Callable[[list[str]], Awaitable[list[dict[str, Any]]]]
-
-
-def _parse(value: Any) -> datetime | None:
-    if not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(str(value))
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def _hours(delta: timedelta) -> float:
@@ -105,10 +96,10 @@ def session_state(
         return state
 
     candidates: list[tuple[datetime, str, str]] = []
-    connected_at = _parse(session.get("verified_at"))
+    connected_at = parse_utc(session.get("verified_at"))
     if connected_at is not None:
         candidates.append((connected_at, GREEN, "connect"))
-    checked_at = _parse((connection or {}).get("last_check"))
+    checked_at = parse_utc((connection or {}).get("last_check"))
     probe_status = (connection or {}).get("status")
     if checked_at is not None and probe_status in (GREEN, EXPIRED):
         candidates.append((checked_at, str(probe_status), "probe"))
@@ -157,8 +148,8 @@ def _api_state(
         return state
     # Only a check made through the API counts: a browser check from before
     # the platform was switched says nothing about its credentials.
-    checked_at = _parse(database.runtime_flag(f"api_checked:{platform}"))
-    refused_at = _parse(database.runtime_flag(f"api_refused:{platform}"))
+    checked_at = parse_utc(database.runtime_flag(f"api_checked:{platform}"))
+    refused_at = parse_utc(database.runtime_flag(f"api_refused:{platform}"))
     if refused_at is not None and (checked_at is None or refused_at >= checked_at):
         age = max(timedelta(0), current - refused_at)
         state.update(
@@ -240,7 +231,7 @@ def probe_due(state: dict[str, Any], now: datetime) -> bool:
     """Re-check a usable session once half of the max age has passed."""
     if not usable(state):
         return False
-    verified = _parse(state["verified_at"])
+    verified = parse_utc(state["verified_at"])
     if verified is None:
         return True
     half = timedelta(hours=settings.session_max_age_hours / 2)
@@ -290,8 +281,8 @@ async def ensure_live(
     state = session_state(platform, now=current)
     if not usable(state):
         return state
-    verified = _parse(state["verified_at"])
-    woke = _parse(database.runtime_flag("woke_at"))
+    verified = parse_utc(state["verified_at"])
+    woke = parse_utc(database.runtime_flag("woke_at"))
     fresh = (
         state["status"] == GREEN
         and verified is not None

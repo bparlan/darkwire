@@ -331,7 +331,7 @@ async def test_a_crashing_session_check_is_recorded(tmp_path, monkeypatch):
         stop.set()
         raise RuntimeError("browser gone")
 
-    monkeypatch.setattr(scheduler, "_pause", _no_pause)
+    monkeypatch.setattr(scheduler.loop, "_pause", _no_pause)
     loop = scheduler.run_scheduler(mode="dry", prober=broken_prober, stop=stop)
     await asyncio.wait_for(loop, 2)
 
@@ -348,7 +348,7 @@ async def test_session_check_verdicts_feed_the_event_log(tmp_path, monkeypatch):
         stop.set()
         return [{"platform": p, "live": True, "reason": "ok"} for p in platforms]
 
-    monkeypatch.setattr(scheduler, "_pause", _no_pause)
+    monkeypatch.setattr(scheduler.loop, "_pause", _no_pause)
     loop = scheduler.run_scheduler(mode="dry", prober=prober, stop=stop)
     await asyncio.wait_for(loop, 2)
 
@@ -367,8 +367,8 @@ async def test_a_failing_session_check_does_not_stop_the_tick(tmp_path, monkeypa
         ticks.append(kwargs["mode"])
         stop.set()
 
-    monkeypatch.setattr(scheduler, "run_tick", tick)
-    monkeypatch.setattr(scheduler, "_pause", _no_pause)
+    monkeypatch.setattr(scheduler.loop, "run_tick", tick)
+    monkeypatch.setattr(scheduler.loop, "_pause", _no_pause)
     loop = scheduler.run_scheduler(mode="live", prober=broken_prober, stop=stop)
     await asyncio.wait_for(loop, 2)
 
@@ -393,7 +393,7 @@ async def test_a_check_failure_that_cannot_be_recorded_keeps_the_loop(
         raise RuntimeError("disk full")
 
     monkeypatch.setattr(events, "record", broken_record)
-    monkeypatch.setattr(scheduler, "_pause", _no_pause)
+    monkeypatch.setattr(scheduler.loop, "_pause", _no_pause)
     loop = scheduler.run_scheduler(mode="dry", prober=broken_prober, stop=stop)
     await asyncio.wait_for(loop, 2)
 
@@ -409,7 +409,7 @@ def test_standalone_scheduler_records_an_interrupted_stop(monkeypatch):
         coro.close()
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(scheduler.asyncio, "run", interrupted)
+    monkeypatch.setattr(scheduler.loop.asyncio, "run", interrupted)
 
     with pytest.raises(KeyboardInterrupt):
         scheduler.run_standalone(mode="off")
@@ -460,7 +460,7 @@ def test_the_runtime_records_start_and_stop(monkeypatch):
     async def fake_loop(*, stop: asyncio.Event, **_kwargs) -> None:
         await stop.wait()
 
-    monkeypatch.setattr(scheduler, "run_scheduler", fake_loop)
+    monkeypatch.setattr(scheduler.loop, "run_scheduler", fake_loop)
     app.state.run_scheduler = True
     try:
         with TestClient(app):

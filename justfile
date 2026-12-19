@@ -20,6 +20,11 @@ help:
 	@echo "  just backup [list|create|restore FILE]   # Verified database backups"
 	@echo "  just research [run|list|show ID]   # Hot topics: read public feeds now, or browse runs"
 	@echo "  just test-e2e     # Run Playwright use-case E2E suite (self-contained)"
+	@echo "  just test         # Unit + AI-contract tests (fast)"
+	@echo "  just lint         # ruff check, no fixes"
+	@echo "  just typecheck    # strict mypy"
+	@echo "  just fmt          # ruff format in place (fmt-check: verify only)"
+	@echo "  just skeleton     # regenerate docs/skeletons/ after moving code"
 	@echo "  just verify       # Run the full local gate (static + collect + unit + integration + E2E)"
 	@echo "  just mutate       # Mutation-test cross-module behavior (see [tool.mutmut])"
 
@@ -79,10 +84,41 @@ graph-scope-check scope:
 	@if [ -z "{{scope}}" ]; then echo 'Usage: just graph-scope-check file1.py,src/dir/'; exit 1; fi
 	@python3 scripts/checks/scope_gate.py --scope="{{scope}}"
 
-# Static checks: lint + typecheck over everything that ships or runs.
-check:
-	@uv run ruff check src/ scripts/ tests/
+# --- One command each: test, lint, typecheck, format ---------------------------
+# Fast tests: unit + AI-contract tests (no browser, no network).
+test:
+	@uv run python -m pytest tests/unit tests/ai -q
+
+# Lint without fixing (`ruff check` alone fixes, per pyproject `fix = true`).
+lint:
+	@uv run ruff check --no-fix src/ scripts/ tests/
+
+# Strict mypy over the files listed in pyproject [tool.mypy].files.
+typecheck:
 	@uv run mypy
+
+# Format in place.
+fmt:
+	@uv run ruff format src/ scripts/ tests/
+
+# Fail if anything is not formatted (what `check` and CI run).
+fmt-check:
+	@uv run ruff format --check src/ scripts/ tests/
+
+# Time the dashboard's hot read paths on a synthetic database (never the real one).
+bench:
+	@uv run python scripts/checks/bench_hot_paths.py
+
+# Regenerate the code map agents read first (docs/skeletons/).
+skeleton:
+	@uv run python scripts/checks/skeleton.py
+
+# Static checks: lint, format, typecheck, and a skeleton that matches the code.
+check:
+	@just lint
+	@just fmt-check
+	@just typecheck
+	@uv run python scripts/checks/skeleton.py --check
 
 # Static Validity Gate: verify test collection without execution
 test-collect path:
@@ -103,7 +139,7 @@ gate scope paths="tests/":
 verify:
 	@just check
 	@just test-collect tests/
-	@uv run python -m pytest tests/unit -q
+	@uv run python -m pytest tests/unit tests/ai -q
 	@just test-sim
 	@uv run python -m pytest tests/integration -q
 	@just test-e2e

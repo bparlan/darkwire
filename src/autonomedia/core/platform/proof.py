@@ -109,9 +109,7 @@ async def find_post_link(
             continue
         await page.wait_for_timeout(settle_ms)
         try:
-            href = await page.evaluate(
-                FIND_LINK_JS, [needle, link_pattern, container]
-            )
+            href = await page.evaluate(FIND_LINK_JS, [needle, link_pattern, container])
         except Exception:  # noqa: BLE001 - mid-navigation: try again
             continue
         if href:
@@ -188,6 +186,7 @@ async def _read_marked_links(
 
 
 def absolute(base: str, href: str) -> str:
+    """``href`` as is when it starts with http(s)://, else joined onto ``base``."""
     if re.match(r"^https?://", href):
         return href
     return base.rstrip("/") + "/" + href.lstrip("/")

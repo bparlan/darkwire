@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .platforms import PLATFORM_META, PLATFORMS
+from .platforms import DEFAULT_MASTODON_INSTANCE, PLATFORM_META, PLATFORMS
 
 logger = logging.getLogger("autonomedia.settings")
 
@@ -101,6 +101,8 @@ DEFAULT_PLATFORM_CAPS = {
 
 @dataclass(frozen=True)
 class SettingSpec:
+    """One operator setting: key, UI text, kind, default, env name and bounds."""
+
     key: str
     group: str
     label: str
@@ -425,7 +427,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Mastodon instance",
         "Host whose public trends are read, such as mastodon.social. No sign-in.",
         "text",
-        "mastodon.social",
+        DEFAULT_MASTODON_INSTANCE,
     ),
     SettingSpec(
         "research_items_per_source",
@@ -717,6 +719,7 @@ def _from_env(spec: SettingSpec, text: str) -> Any:
 
 # --- resolution ---------------------------------------------------------------
 def safe_mode() -> bool:
+    """True when ``AUTONOMEDIA_SAFE_MODE`` is a true word (1, true, yes, on)."""
     return os.getenv(SAFE_MODE_ENV, "").strip().lower() in TRUE_WORDS
 
 
@@ -787,6 +790,11 @@ def _resolve(key: str) -> tuple[Any, Source]:
 
 
 def get(key: str) -> Any:
+    """The effective value of one setting (see ``resolve``).
+
+    Raises:
+        KeyError: If ``key`` is not a registered setting.
+    """
     return resolve(key)[0]
 
 

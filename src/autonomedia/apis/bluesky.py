@@ -29,7 +29,11 @@ from autonomedia.apis import (
     check,
     metrics_row,
 )
+from autonomedia.apis.token_store import chunked
 from autonomedia.core.config import settings
+
+#: URIs per ``app.bsky.feed.getPosts`` call (the AppView's limit).
+GET_POSTS_BATCH = 25
 
 SESSION_REUSE = 60 * 60  # seconds; access tokens last about two hours
 POST = "app.bsky.feed.post"
@@ -40,6 +44,7 @@ _MENTION = re.compile(
     r"(?<![\w@])@((?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+"
     r"[a-zA-Z](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)"
 )
+
 _TAG = re.compile(r"(?<![\w&#])#(\w*[^\W\d]\w*)")
 _TRAILING = ".,;:!?)]}'\""
 
@@ -63,6 +68,14 @@ def _span(text: str, start: int, end: int) -> dict[str, int]:
 
 
 def link_and_tag_facets(text: str) -> list[dict[str, Any]]:
+    """Link and hashtag facets for ``text``, without any network lookup.
+
+    Trailing punctuation is trimmed off a URL, and a ``#`` inside a link is
+    not a hashtag. Byte offsets are UTF-8, as Bluesky expects.
+
+    Returns:
+        Link facets first, then tag facets (not sorted by position).
+    """
     found: list[dict[str, Any]] = []
     for match in _URL.finditer(text):
         url = match.group(0).rstrip(_TRAILING)
@@ -113,7 +126,10 @@ async def facets(client: httpx.AsyncClient, text: str) -> list[dict[str, Any]]:
 
 
 class BlueskyClient:
+    """Bluesky (AT Protocol) client signing in with the handle and app password."""
+
     def missing(self) -> str | None:
+        """The missing ``.env`` settings (handle, app password), or ``None``."""
         if not settings.bluesky_handle or not settings.bluesky_app_password:
             return "BLUESKY_HANDLE and BLUESKY_APP_PASSWORD are not set in .env"
         return None
@@ -147,10 +163,37 @@ class BlueskyClient:
         return session
 
     async def verify(self, client: httpx.AsyncClient) -> str:
+        """Create a fresh session (``com.atproto.server.createSession``).
+
+        Returns:
+            The account handle as ``@handle``.
+
+        Raises:
+            AuthError: the app password was refused, or no session came back.
+            ApiError: any other error answer.
+        """
         session = await self._login(client, fresh=True)
         return f"@{session.handle}"
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
+        """Post ``text`` as a record through ``com.atproto.repo.createRecord``.
+
+        Links, hashtags and resolvable mentions go in as facets (resolving a
+        mention calls the public AppView).
+
+        Args:
+            client: the HTTP client to send the requests with.
+            text: the post text.
+            key: unused; Bluesky has no idempotency key.
+
+        Returns:
+            The post with its record key as ``post_id``, the ``at://`` URI as
+            ``external_id`` and the bsky.app URL.
+
+        Raises:
+            AuthError: the sign-in or the post was refused.
+            ApiError: any other error answer, or no record URI in the answer.
+        """
         session = await self._login(client)
         record: dict[str, Any] = {
             "$type": POST,
@@ -179,6 +222,16 @@ class BlueskyClient:
         )
 
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str:
+        """Read the post's text back with ``com.atproto.repo.getRecord``.
+
+        Args:
+            client: the HTTP client to send the requests with.
+            post_id: the record key in the account's own repo.
+
+        Raises:
+            AuthError: the sign-in was refused.
+            ApiError: any other error answer.
+        """
         session = await self._login(client)
         response = await client.get(
             f"{settings.bluesky_pds_url}/xrpc/com.atproto.repo.getRecord",
@@ -202,10 +255,10 @@ class BlueskyClient:
         }
         found: dict[str, Metrics] = {}
         batch = list(uris)
-        for start in range(0, len(batch), 25):
+        for uri_batch in chunked(batch, GET_POSTS_BATCH):
             response = await client.get(
                 f"{PUBLIC_API}/xrpc/app.bsky.feed.getPosts",
-                params=[("uris", uri) for uri in batch[start : start + 25]],
+                params=[("uris", uri) for uri in uri_batch],
             )
             for post in check(response, "Bluesky numbers").get("posts") or []:
                 original = uris.get(str(post.get("uri") or ""))

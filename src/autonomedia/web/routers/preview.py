@@ -17,6 +17,8 @@ router = APIRouter(prefix="/ideas", tags=["preview"])
 
 
 class PreviewRequest(BaseModel):
+    """Request body naming platforms to preview; omitted: the idea's targets."""
+
     platforms: list[str] | None = None
 
 

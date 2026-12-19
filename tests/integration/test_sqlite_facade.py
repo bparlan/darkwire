@@ -81,7 +81,7 @@ def _persisted_content_ids(idea_id: str) -> list[str | None]:
 
 def _register(monkeypatch, platform: str, handler: type) -> None:
     monkeypatch.setitem(scheduler.HANDLERS, platform, handler)
-    monkeypatch.setattr(scheduler.asyncio, "sleep", _no_sleep)
+    monkeypatch.setattr(scheduler.compose.asyncio, "sleep", _no_sleep)
 
 
 async def test_verified_green_platform_composes_and_records_one_success(

@@ -210,9 +210,10 @@ def test_api_halts_and_clears_one_platform():
         "/api/schedule/clear-halt", json={"platform": "bluesky"}
     ).json() == {"halted": False, "platform": "bluesky"}
     assert platform_halts() == {}
-    assert client.post(
-        "/api/schedule/halt", json={"platform": "myspace"}
-    ).status_code == 422
+    assert (
+        client.post("/api/schedule/halt", json={"platform": "myspace"}).status_code
+        == 422
+    )
 
 
 def test_api_clear_without_a_body_clears_the_global_halt():

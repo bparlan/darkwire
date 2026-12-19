@@ -1,0 +1,237 @@
+{
+  "commands": {
+    "alerts": {
+      "commands": {},
+      "options": [
+        "--json",
+        "--rules"
+      ]
+    },
+    "approve-passing": {
+      "commands": {},
+      "options": [
+        "<idea_id>"
+      ]
+    },
+    "archive": {
+      "commands": {},
+      "options": [
+        "--undo",
+        "<idea_id>"
+      ]
+    },
+    "backup": {
+      "commands": {},
+      "options": [
+        "<action>",
+        "<path>"
+      ]
+    },
+    "checks": {
+      "commands": {},
+      "options": [
+        "<content_id>"
+      ]
+    },
+    "clear-halt": {
+      "commands": {},
+      "options": [
+        "--platform"
+      ]
+    },
+    "connect": {
+      "commands": {},
+      "options": [
+        "--handle",
+        "--wait-seconds",
+        "<platform>"
+      ]
+    },
+    "farcaster-signer": {
+      "commands": {},
+      "options": [
+        "--app-fid",
+        "--path",
+        "--status"
+      ]
+    },
+    "first-post": {
+      "commands": {},
+      "options": [
+        "--confirm",
+        "--undo",
+        "<platform>"
+      ]
+    },
+    "forecast": {
+      "commands": {},
+      "options": [
+        "--days",
+        "--json"
+      ]
+    },
+    "generate": {
+      "commands": {},
+      "options": [
+        "--dry-run"
+      ]
+    },
+    "halt": {
+      "commands": {},
+      "options": [
+        "--platform",
+        "<reason>"
+      ]
+    },
+    "health": {
+      "commands": {},
+      "options": [
+        "--json",
+        "<platforms>"
+      ]
+    },
+    "import": {
+      "commands": {},
+      "options": [
+        "--batch",
+        "--dry-run",
+        "<csv>"
+      ]
+    },
+    "init-db": {
+      "commands": {},
+      "options": []
+    },
+    "kind": {
+      "commands": {},
+      "options": [
+        "--default-gap",
+        "--max-gap",
+        "<idea_id>",
+        "<kind>"
+      ]
+    },
+    "lens-login": {
+      "commands": {},
+      "options": [
+        "--account",
+        "--path",
+        "--status"
+      ]
+    },
+    "pause": {
+      "commands": {},
+      "options": [
+        "--idea",
+        "--platform",
+        "<target>"
+      ]
+    },
+    "publish": {
+      "commands": {},
+      "options": [
+        "--repost",
+        "--yes",
+        "<content_id>"
+      ]
+    },
+    "record-link": {
+      "commands": {},
+      "options": [
+        "<attempt_id>",
+        "<content_id>",
+        "<url>"
+      ]
+    },
+    "redraft-strays": {
+      "commands": {},
+      "options": [
+        "--dry-run"
+      ]
+    },
+    "reject": {
+      "commands": {},
+      "options": [
+        "<content_id>"
+      ]
+    },
+    "research": {
+      "commands": {},
+      "options": [
+        "--json",
+        "--limit",
+        "<action>",
+        "<run_id>"
+      ]
+    },
+    "reserve": {
+      "commands": {},
+      "options": [
+        "--json",
+        "--run"
+      ]
+    },
+    "resume": {
+      "commands": {},
+      "options": [
+        "--idea",
+        "--platform",
+        "<target>"
+      ]
+    },
+    "retention": {
+      "commands": {},
+      "options": [
+        "--dry-run"
+      ]
+    },
+    "review": {
+      "commands": {},
+      "options": [
+        "--idea",
+        "--json"
+      ]
+    },
+    "revoke": {
+      "commands": {},
+      "options": [
+        "--yes",
+        "<platform>"
+      ]
+    },
+    "run": {
+      "commands": {},
+      "options": [
+        "--mode"
+      ]
+    },
+    "schedule": {
+      "commands": {},
+      "options": [
+        "--json"
+      ]
+    },
+    "scheduler": {
+      "commands": {},
+      "options": [
+        "--mode"
+      ]
+    },
+    "settings": {
+      "commands": {},
+      "options": [
+        "<action>",
+        "<key>",
+        "<value>"
+      ]
+    },
+    "stats": {
+      "commands": {},
+      "options": [
+        "--days",
+        "--json"
+      ]
+    }
+  },
+  "options": []
+}

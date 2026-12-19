@@ -36,6 +36,11 @@ class ThreadsHandler(PlatformHandler):
     def format_post(
         self, content: str, tags: list[str], link: str | None = None
     ) -> str:
+        """Render one post: body, tags, then the link, on one line.
+
+        The body's whitespace is folded and it is cut, ending in ``...``, only
+        when the whole post would exceed ``LIMIT`` characters.
+        """
         parts = [" ".join(content.split()).strip()]
         if tags:
             parts.append(" ".join(tags))
@@ -68,6 +73,7 @@ class ThreadsHandler(PlatformHandler):
         raise ValueError("Compose area not found")
 
     async def published_link(self, page: Any, handle: str, body: str) -> str | None:
+        """Find the new post on the profile by its opening text; return its URL."""
         base = settings.platform_url("threads").rstrip("/")
         user = handle.lstrip("@")
         post = rf"/@{re.escape(user)}/post/[A-Za-z0-9_-]+"
@@ -79,6 +85,16 @@ class ThreadsHandler(PlatformHandler):
     async def compose(
         self, content: str, options: dict[str, Any] | None = None
     ) -> dict[str, Any]:
+        """Type the stored draft verbatim into Threads' composer; never submit.
+
+        Returns:
+            ``status``, ``content``, ``platform``, ``character_count`` and the
+            evidence from ``capture_compose_evidence``.
+
+        Raises:
+            ProfileMissing: The platform profile was never logged in.
+            ValueError: No composer could be found.
+        """
         options = options or {}
         self.ensure_profile()
         self.log_event(f"Composing on Threads: {content[:50]}...")
@@ -104,13 +120,4 @@ class ThreadsHandler(PlatformHandler):
             "platform": "threads",
             "character_count": len(content),
             **evidence,
-        }
-
-    async def get_rate_limit_status(self) -> dict:
-        return {
-            "platform": "threads",
-            "remaining": None,
-            "limit": None,
-            "reset_time": None,
-            "note": "Publish is gated by PUBLISH_ENABLED and PUBLISH_PLATFORMS.",
         }

@@ -24,7 +24,7 @@ from autonomedia import scheduler
 from autonomedia.core import instance
 from autonomedia.core.config import PROJECT_ROOT, settings
 from autonomedia.core.platform import base as platform_base
-from autonomedia.publish import publish as publish_mod
+from autonomedia.publish import browser_flow as publish_mod
 from autonomedia.web import main as web_main
 from autonomedia.web.app import app
 
@@ -129,12 +129,12 @@ def test_main_exits_when_another_instance_runs(monkeypatch, capsys):
 
 
 def test_standalone_scheduler_refuses_while_the_app_runs(monkeypatch, capsys):
-    monkeypatch.setattr(scheduler, "load_settings", lambda: settings)
+    monkeypatch.setattr(scheduler.loop, "load_settings", lambda: settings)
 
     async def never(**_kwargs):
         pytest.fail("loop started")
 
-    monkeypatch.setattr(scheduler, "run_scheduler", never)
+    monkeypatch.setattr(scheduler.loop, "run_scheduler", never)
     with instance.instance_lock(instance.lock_path(), role="app"):
         with pytest.raises(SystemExit) as stop:
             scheduler.main()

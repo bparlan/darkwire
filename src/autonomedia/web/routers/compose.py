@@ -26,6 +26,7 @@ from autonomedia.core.database import (
 )
 from autonomedia.core.platform.base import EVIDENCE_DIR
 from autonomedia.scheduler import compose_platform
+from autonomedia.web.validation import require_platform
 
 logger = logging.getLogger("api_compose")
 
@@ -33,16 +34,14 @@ router = APIRouter(prefix="/ideas", tags=["compose"])
 
 
 class ComposeRequest(BaseModel):
+    """Request body naming the platform whose composer gets the draft."""
+
     platform: str
 
 
 def _require_platform(platform: str) -> str:
     name = platform.strip().lower()
-    if name not in PLATFORMS:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"unknown platform: {platform}",
-        )
+    require_platform(name, allowed=PLATFORMS, detail=f"unknown platform: {platform}")
     return name
 
 
@@ -149,8 +148,7 @@ async def compose_idea(idea_id: str, payload: ComposeRequest) -> dict[str, Any]:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=(
-                f"{platform} composer did not record an attempt; "
-                "check the server log"
+                f"{platform} composer did not record an attempt; check the server log"
             ),
         )
     state["composed"] = composed and state["attempt"]["status"] == "composed"

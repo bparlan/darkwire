@@ -57,6 +57,47 @@ def test_live_panel_shows_the_runtime(page: Page, dashboard_base_url: str) -> No
     )
 
 
+def test_a_refresh_during_a_poll_still_shows_the_new_state(
+    page: Page, dashboard_base_url: str
+) -> None:
+    """A refresh asked for while a poll is on the wire must not reuse that poll.
+
+    The poll was read before the halt; the rail must fetch once more after it.
+    The page's fetch holds one rail response back so the race is certain.
+    """
+    page.goto(f"{dashboard_base_url}/")
+    panel = page.get_by_role("region", name="Live status")
+    expect(panel.get_by_test_id("live-scheduler")).to_be_visible()
+    # The page's own first poll must be over, or it is the one in flight.
+    expect(page.locator("#live-updated")).to_contain_text("Updated")
+    page.evaluate(
+        """() => {
+            const real = window.fetch;
+            let held = false;
+            window.fetch = async (url, options) => {
+                const response = await real(url, options);
+                if (!held && String(url).includes('/api/rail')) {
+                    held = true;
+                    await new Promise((resolve) => setTimeout(resolve, 800));
+                }
+                return response;
+            };
+            window.autonomediaRail.refresh();  // read before the halt, held back
+        }"""
+    )
+    page.wait_for_timeout(200)  # that response is now read and held
+    page.request.post(
+        f"{dashboard_base_url}/api/schedule/halt", data={"reason": "e2e held poll"}
+    )
+    try:
+        page.evaluate("window.autonomediaRail.refresh()")
+        expect(panel.get_by_test_id("live-halt")).to_have_text(
+            re.compile("e2e held poll")
+        )
+    finally:
+        page.request.post(f"{dashboard_base_url}/api/schedule/clear-halt")
+
+
 def test_live_panel_refreshes_after_a_halt(page: Page, dashboard_base_url: str) -> None:
     page.goto(f"{dashboard_base_url}/")
     panel = page.get_by_role("region", name="Live status")

@@ -22,6 +22,7 @@ from autonomedia.core.database import (
     async_save_content,
 )
 from autonomedia.lifecycle import filter_state, with_states
+from autonomedia.web.validation import require_platform
 
 router = APIRouter(prefix="/contents", tags=["contents"])
 
@@ -81,8 +82,7 @@ async def edit_content(
     body = payload.body.strip()
     if not body:
         raise HTTPException(status_code=422, detail="body must not be empty")
-    if platform not in PLATFORMS:
-        raise HTTPException(status_code=404, detail=f"unknown platform: {platform}")
+    require_platform(platform, allowed=PLATFORMS)
     if await async_get_idea(idea_id) is None:
         raise HTTPException(status_code=404, detail=f"unknown idea: {idea_id}")
     try:
@@ -102,8 +102,7 @@ async def edit_content(
 @router.get("/{idea_id}/{platform}/variants")
 async def list_variants(idea_id: str, platform: str) -> list[dict[str, Any]]:
     """Every stored spec for one idea and platform, newest first."""
-    if platform not in PLATFORMS:
-        raise HTTPException(status_code=404, detail=f"unknown platform: {platform}")
+    require_platform(platform, allowed=PLATFORMS)
     return [
         decorate_draft(row)
         for row in await async_get_content_variants(idea_id, platform)
@@ -113,8 +112,7 @@ async def list_variants(idea_id: str, platform: str) -> list[dict[str, Any]]:
 @router.post("/{idea_id}/{platform}/rerender", status_code=201)
 async def rerender_content(idea_id: str, platform: str) -> dict[str, Any]:
     """Re-resolve handles, rewrite and render, then append a new spec row."""
-    if platform not in PLATFORMS:
-        raise HTTPException(status_code=404, detail=f"unknown platform: {platform}")
+    require_platform(platform, allowed=PLATFORMS)
     idea = await async_get_idea(idea_id)
     if idea is None:
         raise HTTPException(status_code=404, detail=f"unknown idea: {idea_id}")

@@ -1,5 +1,10 @@
 # src/autonomedia/web/main.py
 
+"""Entry point for ``autonomedia``: serve the app and run the scheduler loop.
+
+Binds to loopback by default and holds the single-instance lock while serving.
+"""
+
 import ipaddress
 import logging
 import sys

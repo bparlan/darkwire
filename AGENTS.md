@@ -6,15 +6,30 @@
 
 Local-first autonomous publishing runtime. Deterministic. Modular. Browser-first. Async-native.
 
+Darkwire (package `autonomedia`) is the operator's personal social publishing
+tool. Ideas become one stored draft per platform. The operator approves drafts,
+and the scheduler publishes at most one approved draft per tick. It publishes
+to 9 platforms:
+
+- Mastodon, Bluesky and Threads through their own APIs;
+- X, LinkedIn and Facebook Pages through Buffer, or through the browser when
+  not switched to the API;
+- Farcaster (Neynar), Nostr (relays) and Lens (GraphQL), through their APIs only.
+
+The stack is Python 3.12, uv, FastAPI, SQLite (WAL), Playwright, and a
+vanilla-JS ES-module frontend.
+
 ## NAVIGATION
 
 - You already possess the complete directory structure in your system instructions.
 - NEVER run `ls -R`, `find .`, or any unbounded directory listing commands.
-- Use `search_code(query)` for file lookup.
-- Prefer `skeletons → full file`. Always read `./docs/skeletons/` first.
+- Use a bounded search (`rg`, your search tool) for file lookup.
+- Prefer `skeletons → full file`. Always read `./docs/skeletons/autonomedia_skeleton.md` first
+  (every module's purpose line and signatures), then the folder `README.md`.
 - Call `read` or `bash` before any `write` or `edit`.
 - NEVER use `write` on existing files. Use `edit` instead.
-- Run `generate_skeletons()` after major changes.
+- Run `just skeleton` after adding, moving or renaming code; `just check` fails
+  while the skeleton is out of date.
 - Load full file only when skeleton is insufficient.
 
 ## FILE PLACEMENT
@@ -61,14 +76,106 @@ Local-first autonomous publishing runtime. Deterministic. Modular. Browser-first
 │   └── tmp
 ├── scripts/
 │   ├── checks/          # Diagnostics & platform verifications
-│   └── db/              # Migrations & schema updates
-├── frontend/            # Rail UI (public/index.html, static/app.js)
-├── src/                 # Application code
-├── tests/               # Unit, integration, e2e
+│   └── db/              # One-off data scripts (schema migrations: src/autonomedia/core/migrations.py)
+├── frontend/            # Dashboard: public/index.html + ES modules in static/ (entry app.js)
+├── src/autonomedia/     # Application code (each folder has a README.md)
+│   ├── core/            # database/ (SQLite, split by table), config/, events, jobs,
+│   │                    #   sessions, migrations, backup, retention, platform/ (handler base)
+│   ├── scheduler/       # view (gates per draft), ranking, tick, loop, compose
+│   ├── publish/         # preflight → claim → API or browser_flow → finish
+│   ├── apis/            # official-API clients, one per platform (+ Buffer)
+│   ├── platforms/       # Playwright composer handlers (never submit)
+│   ├── browser/         # profiles, session.json, connect, liveness probes
+│   ├── content/         # drafts, deterministic render, brand tokens, mention rules
+│   ├── ai/freellmapi/   # the only AI call site (rewrites); off in tests
+│   ├── research/        # hot topics, operator-triggered only
+│   ├── engagement/      # numbers per post + replies inbox
+│   ├── web/             # FastAPI app, guard, routers (/api/...)
+│   ├── cli/             # autonomedia-ideas: commands/<area>.py + main.py
+│   └── rail.py, stats.py, alerts.py, timeline.py, forecast.py, review.py,
+│       reserve.py, worker.py   # read models, queues, the job worker
+├── tests/               # unit, ai, simulation, integration, e2e (see tests/README.md)
 ├── plans/               # Frozen plan records
 ├── storage/             # Persistent outputs (logs, screenshots, exports)
 └── _archive/            # Frozen historical artifacts (never imported)
 ```
+
+## COMMANDS
+
+| Task | Command |
+| --- | --- |
+| Install / sync | `uv sync` then `uv run playwright install chromium` |
+| Run (dashboard + scheduler) | `just start` → http://127.0.0.1:8000 |
+| Scheduler only | `just run-scheduler` |
+| CLI | `uv run autonomedia-ideas --help` |
+| Tests (fast) | `just test` (unit + ai) |
+| Lint | `just lint` (no fixes) |
+| Typecheck | `just typecheck` (strict mypy over all of `src/autonomedia/`) |
+| Format | `just fmt` (`just fmt-check` to verify only) |
+| Code map | `just skeleton` |
+| Full gate | `just verify`: lint, format, mypy, skeleton, collect, unit, 30-day simulation, integration, e2e |
+
+There is no build step: the package installs editable through `uv sync`, and
+the frontend is served as-is.
+
+## CONVENTIONS
+
+- **Storage:** all SQL lives in `core/database/` (one module per table). Import
+  through `autonomedia.core.database`. A public function takes `_db_lock`, runs
+  its SQL and commits.
+- **Async routes:** never call a blocking helper. Use an `async_*` wrapper,
+  `asyncio.to_thread`, or a plain `def` route. `tests/unit/test_async_routes.py`
+  enforces it.
+- **Event kinds:** register every kind in `core/events.KINDS` before you record it.
+- **Schema changes:** a new numbered migration in `core/migrations.py`, plus a
+  snapshot in `tests/fixtures/schema/`.
+- **Settings:** declare them in `core/config/registry.py` (saved > env > default).
+  Secrets stay env-only and never go through the registry.
+- **Adding a platform:** follow "Extending to a new platform" in
+  `docs/PLATFORM_ABSTRACTION.md`. Platform lists still live in several places:
+  `core/config/platforms.py`, `apis/__init__.py`, `core/platform/__init__.py`,
+  `scheduler/compose.py`, `publish/preflight.py`, `content/render.py`,
+  `ai/freellmapi`, and Buffer's `SERVICES` (AUDIT.md B4).
+- **Tests that patch:** patch a function where it is looked up (for example
+  `scheduler.loop.run_tick`, `publish.browser_flow.CONFIRM_TIMEOUT_SECONDS`),
+  not on the package.
+- **Behaviour changes:** a change on purpose updates the characterization test
+  that pins it. Regenerate goldens with
+  `CHARACTERIZATION_UPDATE=1 uv run python -m pytest tests/unit/test_characterization.py`
+  and review the diff.
+- **Frontend:** render with `createElement`/`textContent`, never `innerHTML`
+  with data. A module-level `let` is reassigned only inside its own module.
+- **Names:** use named constants, not literals, for limits, timeouts and page sizes.
+
+## GOTCHAS
+
+- **Database location:** the operator's real database is `runtime/autonomedia.db`.
+  Tests get a temporary one from `tests/conftest.py`; never open the real one.
+- **Formatting:** `ruff check` alone applies fixes (`fix = true` in `pyproject.toml`).
+  Use `just lint` to only report.
+- **One process:** `autonomedia` runs the web app, scheduler, backups and worker
+  on one event loop. Blocking I/O in any of them stalls all of them.
+- **Async storage:** `core/database/async_api.py` wrappers run the sync
+  function in a worker thread (`asyncio.to_thread`). Never hold `_db_lock`
+  in async code while awaiting one: the worker thread would wait on it forever.
+- **Ids and order:** ids are UUIDs, and the day's seeded shuffle tie-breaks on
+  them. A test that asserts rank order must fix the ids
+  (see `test_characterization.py`).
+- **The operator's app:** it runs on port 8000. Never stop it. Frontend files
+  are served from disk, so edits reach it on the next page load.
+- **Rail refresh:** `rail.js` `refreshRail()` runs one more request after a poll
+  already in flight, because that poll may predate the change (pinned by
+  `test_a_refresh_during_a_poll_still_shows_the_new_state`).
+
+## DON'T TOUCH
+
+- `plans/2026-12-16_PUBLISHING_PLAN.md`: frozen.
+- `_archive/`: history only. Never import from it and never edit it.
+- `runtime/` (database, browser profiles, backups) and the operator's `.env` /
+  `~/.env` files.
+- `frontend/static/vendor/`: vendored CSS. See its `PROVENANCE.md`.
+- `tests/fixtures/schema/*.sql`: snapshots of shipped schema versions. Add new
+  ones; never edit the old ones.
 
 ## Development Protocol
 
@@ -119,4 +226,3 @@ Local-first autonomous publishing runtime. Deterministic. Modular. Browser-first
 
 - Prefer `/commit --dry-run` to review proposed atomic splits before applying. Never invoke `/commit --push` without explicit instruction.
 - Never call `git commit` directly via bash.
-EOF

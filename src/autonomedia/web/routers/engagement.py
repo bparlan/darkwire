@@ -48,6 +48,12 @@ def get_inbox(
     platform: str | None = None,
     limit: int = Query(100, ge=1, le=500),
 ) -> dict[str, Any]:
+    """Return inbox items (replies and mentions read back), newest first.
+
+    The response carries ``items``, the total ``unread`` count across every
+    platform, and ``sources`` (the last read per platform). ``unread=true``
+    lists only unread items; ``platform`` narrows to one platform.
+    """
     init_db()
     return {
         "items": store.inbox(unread_only=unread, platform=platform, limit=limit),
@@ -57,12 +63,19 @@ def get_inbox(
 
 
 class MarkRead(BaseModel):
+    """Request body for marking inbox items read (or unread again)."""
+
     ids: list[int] | None = None  # omitted: every unread item
     unread: bool = False  # true: mark these unread again
 
 
 @router.post("/inbox/read")
 def mark_read(body: MarkRead) -> dict[str, Any]:
+    """Mark the given inbox items read, or every unread item when ``ids`` is omitted.
+
+    With ``unread=true`` the given items are marked unread again. Returns how
+    many rows ``changed`` and the remaining ``unread`` count.
+    """
     init_db()
     changed = store.mark_read(body.ids, unread=body.unread)
     return {"changed": changed, "unread": store.unread_count()}

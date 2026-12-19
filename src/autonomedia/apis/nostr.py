@@ -36,6 +36,12 @@ from autonomedia.apis import (
 )
 from autonomedia.core.config import settings
 
+#: Reactions, reposts and replies read per metrics query.
+METRICS_EVENT_LIMIT = 500
+#: Seconds to close a relay socket, and the largest message accepted (4 MiB).
+RELAY_CLOSE_TIMEOUT = 2
+RELAY_MAX_MESSAGE_BYTES = 2**22
+
 DEFAULT_RELAYS = ("wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net")
 WEB = "https://njump.me"
 RELAY_TIMEOUT = 10.0
@@ -77,6 +83,7 @@ def _convert(data: bytes | list[int], src: int, dst: int, pad: bool) -> list[int
 
 
 def bech32_encode(hrp: str, data: bytes) -> str:
+    """Encode ``data`` as a bech32 string with prefix ``hrp`` (BIP-173)."""
     words = _convert(data, 8, 5, True)
     check = _polymod(_expand(hrp) + words + [0] * 6) ^ 1
     checksum = [(check >> 5 * (5 - i)) & 31 for i in range(6)]
@@ -84,6 +91,15 @@ def bech32_encode(hrp: str, data: bytes) -> str:
 
 
 def bech32_decode(text: str) -> tuple[str, bytes]:
+    """Split a bech32 string into its prefix and data bytes.
+
+    Raises:
+        ValueError: the string is not bech32, or its checksum or padding is bad.
+
+    Example:
+        >>> bech32_decode(bech32_encode("note", b"ab"))
+        ('note', b'ab')
+    """
     text = text.strip().lower()
     hrp, _, rest = text.rpartition("1")
     if not hrp or len(rest) < 6 or any(c not in _CHARSET for c in rest):
@@ -95,14 +111,17 @@ def bech32_decode(text: str) -> tuple[str, bytes]:
 
 
 def npub(pubkey_hex: str) -> str:
+    """A hex public key as an ``npub1...`` string."""
     return bech32_encode("npub", bytes.fromhex(pubkey_hex))
 
 
 def note_id(event_hex: str) -> str:
+    """A hex event id as a ``note1...`` string."""
     return bech32_encode("note", bytes.fromhex(event_hex))
 
 
 def short_npub(pubkey_hex: str) -> str:
+    """The ``npub`` shortened for display: its first 12 and last 4 characters."""
     full = npub(pubkey_hex)
     return f"{full[:12]}…{full[-4:]}"
 
@@ -126,12 +145,14 @@ def secret_key() -> bytes:
 
 
 def public_key(secret: bytes) -> str:
+    """The x-only public key, in hex, for a 32-byte secret key."""
     from coincurve import PrivateKey
 
     return PrivateKey(secret).public_key_xonly.format().hex()
 
 
 def event_id(event: dict[str, Any]) -> str:
+    """The NIP-01 event id: SHA-256 of the canonical JSON serialisation, in hex."""
     serial = json.dumps(
         [
             0,
@@ -171,6 +192,7 @@ def sign_event(
 
 
 def verify_event(event: dict[str, Any]) -> bool:
+    """Whether the event's id matches its content and its signature is valid."""
     from coincurve import PublicKeyXOnly
 
     if event_id(event) != event.get("id"):
@@ -183,6 +205,7 @@ def verify_event(event: dict[str, Any]) -> bool:
 
 
 def hashtag_tags(content: str) -> list[list[str]]:
+    """``t`` tags for the hashtags in ``content``, lower-cased, first seen first."""
     seen: list[str] = []
     for tag in _HASHTAG.findall(content):
         if tag.lower() not in seen:
@@ -192,6 +215,7 @@ def hashtag_tags(content: str) -> list[list[str]]:
 
 # --- relays ----------------------------------------------------------------------
 def relays() -> list[str]:
+    """The relays to use: ``NOSTR_RELAYS`` or the defaults, ``wss://`` URLs only."""
     listed = [r.strip() for r in settings.nostr_relays.split(",") if r.strip()]
     return [r for r in (listed or list(DEFAULT_RELAYS)) if r.startswith("wss://")]
 
@@ -202,7 +226,10 @@ async def open_relay(url: str) -> AsyncIterator[Any]:
     import websockets
 
     async with websockets.connect(
-        url, open_timeout=RELAY_TIMEOUT, close_timeout=2, max_size=2**22
+        url,
+        open_timeout=RELAY_TIMEOUT,
+        close_timeout=RELAY_CLOSE_TIMEOUT,
+        max_size=RELAY_MAX_MESSAGE_BYTES,
     ) as socket:
         yield socket
 
@@ -286,12 +313,26 @@ def _reply_parent(event: dict[str, Any]) -> str | None:
 
 
 class NostrClient:
+    """Nostr client that signs notes locally and talks to relays over websockets."""
+
     def missing(self) -> str | None:
+        """The missing ``.env`` setting (the secret key), or ``None``."""
         if not settings.nostr_secret_key:
             return "NOSTR_SECRET_KEY is not set in .env"
         return None
 
     async def verify(self, client: httpx.AsyncClient) -> str:
+        """Derive the public key and look up its newest profile (kind 0) on the relays.
+
+        The HTTP client is unused: relays are reached over websockets.
+
+        Returns:
+            ``@name (npub1…)`` when a profile has a name, else the short npub.
+
+        Raises:
+            AuthError: ``NOSTR_SECRET_KEY`` is not a valid 32-byte key.
+            ApiError: no relay answered.
+        """
         pubkey = public_key(secret_key())
         found, answered = await query([{"authors": [pubkey], "kinds": [0], "limit": 1}])
         if not answered:
@@ -307,6 +348,25 @@ class NostrClient:
         return short_npub(pubkey)
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
+        """Sign ``text`` as a kind 1 note and send it to every relay at once.
+
+        Hashtags in the text become ``t`` tags.
+
+        Args:
+            client: unused; relays are reached over websockets.
+            text: the note content.
+            key: kept in ``raw`` only; relays have no idempotency key.
+
+        Returns:
+            The note, with its event id as ``post_id`` and ``external_id`` and an
+            njump.me URL.
+
+        Raises:
+            AuthError: ``NOSTR_SECRET_KEY`` is not a valid 32-byte key.
+            ApiError: no relay confirmed but some went silent (status ``None``), or
+                every relay that answered refused the note (422).
+            httpx.ConnectError: no relay was reachable, so nothing was sent.
+        """
         event = sign_event(secret_key(), text)
         urls = relays()
         outcomes = await asyncio.gather(*(_send_event(url, event) for url in urls))
@@ -340,6 +400,11 @@ class NostrClient:
         )
 
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str:
+        """Read the note's content back from the relays by event id.
+
+        Raises:
+            ApiError: no relay returned the note (404).
+        """
         found, _ = await query([{"ids": [post_id], "limit": 1}])
         if not found:
             raise ApiError("Nostr read-back: no relay returned the note", 404)
@@ -348,11 +413,29 @@ class NostrClient:
     async def metrics(
         self, client: httpx.AsyncClient, external_ids: list[str]
     ) -> dict[str, Metrics]:
+        """Count other accounts' events that reference each note, from the relays.
+
+        A like is a kind 7 reaction whose content is not ``-``; a repost is kind 6
+        or 16; a quote is a kind 1 note with a ``q`` tag; a reply is a kind 1 note
+        with an ``e`` tag. Views are ``None``. At most ``METRICS_EVENT_LIMIT``
+        events are read per relay.
+
+        Args:
+            client: unused; relays are reached over websockets.
+            external_ids: the event ids (hex) of the account's notes.
+
+        Returns:
+            Metrics for every id asked for, zero where nothing was found.
+
+        Raises:
+            AuthError: ``NOSTR_SECRET_KEY`` is not a valid 32-byte key.
+            ApiError: no relay answered.
+        """
         if not external_ids:
             return {}
         mine = public_key(secret_key())
         found, answered = await query(
-            [{"kinds": [1, 6, 7, 16], "#e": external_ids, "limit": 500}]
+            [{"kinds": [1, 6, 7, 16], "#e": external_ids, "limit": METRICS_EVENT_LIMIT}]
         )
         if not answered:
             raise ApiError("Nostr numbers: no relay answered", None)

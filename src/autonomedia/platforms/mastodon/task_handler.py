@@ -26,11 +26,7 @@ class MastodonHandler(PlatformHandler):
         task_id: str | None = None,
     ):
         super().__init__(browser_data_dir, task_id)
-        self.mastodon_url = (
-            settings.MASTODON_URL
-            if hasattr(settings, "MASTODON_URL")
-            else "https://mastodon.social"
-        )
+        self.mastodon_url = settings.MASTODON_URL
 
     def extract_title(self, content: str) -> str:
         """Extract title from content.
@@ -76,43 +72,6 @@ class MastodonHandler(PlatformHandler):
             content = content[:-1]
 
         return content
-
-    def extract_hashtags(self, content: str) -> list:
-        """Extract hashtags from content.
-
-        Rules:
-        - Max 5 hashtags
-        - Format: #Hashtag (camelCase)
-        - No duplicates
-        """
-        # Extract hashtags
-        hashtags = re.findall(r"#(\w+)", content)
-
-        # Deduplicate and limit
-        seen = set()
-        formatted_hashtags = []
-
-        for tag in hashtags[: self.FIELD_LIMITS["tags"]["max_count"]]:
-            if tag in seen:
-                continue
-            seen.add(tag)
-
-            # Format: #Hashtag (camelCase)
-            formatted_tag = f"#{tag[0].upper()}{tag[1:]}"
-            formatted_hashtags.append(formatted_tag)
-
-        return formatted_hashtags
-
-    def extract_article_link(self, content: str) -> str:
-        """Extract and preserve article link at the end."""
-        # Look for common URL patterns (http/https)
-        url_pattern = r"https?://[^\s]+"
-        urls = re.findall(url_pattern, content)
-
-        if urls:
-            # Return the last URL found
-            return urls[-1]
-        return ""
 
     def format_post(
         self, content: str, tags: list[str], link: str | None = None
@@ -163,23 +122,6 @@ class MastodonHandler(PlatformHandler):
         final_content = " ".join(post_parts)
 
         return final_content
-
-    async def get_rate_limit_status(self) -> dict:
-        """Get rate limit status for Mastodon.
-
-        Mastodon instances typically don't have strict rate limits, but we return
-        None values to indicate this. Operators should use polite posting intervals.
-        """
-        return {
-            "platform": "mastodon",
-            "remaining": None,
-            "limit": None,
-            "reset_time": None,
-            "note": (
-                "Mastodon has no strict rate limits; use polite posting "
-                "intervals (1-2s between posts)"
-            ),
-        }
 
     COMPOSER_PLACEHOLDERS = ("What's on your mind?", "What would you like to say?")
     CLASSIC_COMPOSER_SELECTOR = (

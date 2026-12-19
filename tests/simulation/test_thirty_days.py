@@ -56,9 +56,7 @@ TICK = timedelta(minutes=30)
 REFLINK = ("mastodon", "x", "bluesky", "threads")
 # Today's library: the six platforms its ideas target. Farcaster, Nostr and
 # Lens (added later) are targeted per idea, so they are not in this fixture.
-ALL = tuple(
-    p for p in CONNECTABLE_PLATFORMS if p not in ("farcaster", "nostr", "lens")
-)
+ALL = tuple(p for p in CONNECTABLE_PLATFORMS if p not in ("farcaster", "nostr", "lens"))
 # Idea and content ids feed the seeded turn order, so they come from a seed
 # too: every run is the same run. ``SIM_ID_SEED`` replays another world.
 ID_SEED = int(os.environ.get("SIM_ID_SEED", "20270104"))

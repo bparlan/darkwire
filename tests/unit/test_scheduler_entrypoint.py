@@ -9,10 +9,12 @@ def test_main_configures_logging_then_awaits_the_loop(monkeypatch):
     async def fake_loop(**_kwargs) -> None:
         calls.append("loop")
 
-    monkeypatch.setattr(scheduler, "run_scheduler", fake_loop)
-    monkeypatch.setattr(scheduler, "load_settings", lambda: calls.append("settings"))
+    monkeypatch.setattr(scheduler.loop, "run_scheduler", fake_loop)
     monkeypatch.setattr(
-        scheduler, "configure_logging", lambda *a, **k: calls.append("logging")
+        scheduler.loop, "load_settings", lambda: calls.append("settings")
+    )
+    monkeypatch.setattr(
+        scheduler.loop, "configure_logging", lambda *a, **k: calls.append("logging")
     )
 
     scheduler.main()

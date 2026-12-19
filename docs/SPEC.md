@@ -76,7 +76,7 @@ These are requirements, not descriptions; each has a test in
 - **INV-1 — No publish without explicit enablement.** A timer may select and publish only when
   `SCHEDULER_MODE=live`, `PUBLISH_ENABLED=true`, and the platform is in `PUBLISH_PLATFORMS`.
   Otherwise the scheduler composes nothing on its own and every compose path types only.
-  The single submit click lives in `src/autonomedia/publish/publish.py`.
+  The single submit click lives in `src/autonomedia/publish/browser_flow.py`.
 - **INV-2 — Credentials are profile-only.** Secrets live in the browser profile; no credential
   file is produced or read.
 - **INV-3 — Drafts are written once and stored.** The model runs only while generating a missing
@@ -341,7 +341,7 @@ These are requirements, not descriptions; each has a test in
 ## Runtime planes
 
 - **Data plane** — one SQLite file (`runtime/autonomedia.db`, override `AUTONOMEDIA_DB_PATH`),
-  owned by `src/autonomedia/core/database.py`; idempotent migrations in `init_db`. Schema:
+  owned by the `src/autonomedia/core/database/` package; idempotent migrations in `init_db`. Schema:
   `docs/DATA.md`.
 - **Session plane** — one Chromium profile per platform under `runtime/browser_profiles/<slug>/`
   holding `session.json` (`handle`, `verified_at`, `viewport`, `user_agent`; no secrets). The

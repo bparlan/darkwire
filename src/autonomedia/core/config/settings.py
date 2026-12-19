@@ -65,6 +65,7 @@ class Settings:
 
     @property
     def port(self) -> int:
+        """API port from ``AUTONOMEDIA_PORT``; default 8000."""
         return int(os.getenv("AUTONOMEDIA_PORT", "8000"))
 
     @property
@@ -77,6 +78,10 @@ class Settings:
 
     @property
     def db_path(self) -> Path:
+        """SQLite path from ``AUTONOMEDIA_DB_PATH``; default ``runtime/autonomedia.db``.
+
+        ``:memory:`` is kept as is; a relative path is taken from the project root.
+        """
         raw = os.getenv("AUTONOMEDIA_DB_PATH", str(DEFAULT_DB_PATH))
         return Path(raw) if raw == ":memory:" else project_path(raw)
 
@@ -98,24 +103,50 @@ class Settings:
 
     @property
     def log_max_bytes(self) -> int:
+        """Log rotation size in bytes from ``AUTONOMEDIA_LOG_MAX_MB``; default 10 MB."""
         return _positive_int("AUTONOMEDIA_LOG_MAX_MB", DEFAULT_LOG_MAX_MB) * 1024 * 1024
 
     @property
     def log_backups(self) -> int:
+        """Rotated log files kept, from ``AUTONOMEDIA_LOG_BACKUPS``; default 5."""
         return _positive_int("AUTONOMEDIA_LOG_BACKUPS", DEFAULT_LOG_BACKUPS)
 
     @property
     def browser_data_dir(self) -> Path:
+        """Root of browser profiles, from ``BROWSER_DATA_DIR``.
+
+        Default ``runtime/browser_profiles``.
+        """
         return project_path(
             os.getenv("BROWSER_DATA_DIR", str(DEFAULT_BROWSER_DATA_DIR))
         )
 
     def platform_url(self, platform: str) -> str:
+        """The platform's login URL; ``<PLATFORM>_URL`` overrides the built-in one.
+
+        Args:
+            platform: A platform name from ``PLATFORM_META``.
+
+        Returns:
+            The URL from the environment, else the platform's default login URL.
+
+        Raises:
+            ValueError: If ``platform`` is not a known platform.
+        """
         if platform not in _DEFAULT_URLS:
             raise ValueError(f"Unknown platform: {platform}")
         return os.getenv(f"{platform.upper()}_URL", _DEFAULT_URLS[platform])
 
     def profile_dir(self, platform: str) -> Path:
+        """The browser profile directory for one platform.
+
+        Args:
+            platform: Platform name; not checked against the known platforms.
+
+        Returns:
+            ``<PLATFORM>_BROWSER_DATA_DIR`` when set, else
+            ``browser_data_dir / platform``.
+        """
         override = os.getenv(f"{platform.upper()}_BROWSER_DATA_DIR")
         if override:
             return project_path(override)
@@ -124,10 +155,15 @@ class Settings:
     # --- Operator settings: resolved by the registry (saved > env > default) ---
     @property
     def timezone(self) -> str:
+        """IANA timezone name; registry ``timezone`` (no env var); default ``UTC``."""
         return str(registry.get("timezone"))
 
     @property
     def posting_windows(self) -> str:
+        """Local times the scheduler may publish, from ``POSTING_WINDOWS``.
+
+        Default ``09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00``.
+        """
         return str(registry.get("posting_windows"))
 
     @property
@@ -142,10 +178,18 @@ class Settings:
 
     @property
     def publish_min_interval_seconds(self) -> float:
+        """Seconds between publish attempts per platform.
+
+        Env ``PUBLISH_MIN_INTERVAL_SECONDS``; default 30.
+        """
         return float(registry.get("publish_min_interval_seconds"))
 
     @property
     def session_max_age_hours(self) -> int:
+        """Hours a login counts as verified.
+
+        Env ``AUTONOMEDIA_SESSION_MAX_AGE_HOURS``; default 24.
+        """
         return int(registry.get("session_max_age_hours"))
 
     @property
@@ -169,14 +213,23 @@ class Settings:
 
     @property
     def sched_min_gap_minutes(self) -> float:
+        """Minutes between posts on one platform.
+
+        Env ``SCHED_MIN_GAP_MINUTES``; default 90.
+        """
         return float(registry.get("sched_min_gap_minutes"))
 
     @property
     def sched_global_gap_minutes(self) -> float:
+        """Minutes between any two posts; ``SCHED_GLOBAL_GAP_MINUTES``, default 15."""
         return float(registry.get("sched_global_gap_minutes"))
 
     @property
     def sched_link_window_hours(self) -> float:
+        """Hours a posted link blocks a repeat.
+
+        Env ``SCHED_LINK_WINDOW_HOURS``; default 72.
+        """
         return float(registry.get("sched_link_window_hours"))
 
     @property
@@ -186,140 +239,216 @@ class Settings:
 
     @property
     def sched_soft_pool(self) -> int:
+        """Approved contents per platform below which the queue warns.
+
+        Env ``SCHED_SOFT_POOL``; default 10.
+        """
         return int(registry.get("sched_soft_pool"))
 
     @property
     def sched_max_interval_days(self) -> float:
+        """Longest idea repeat interval in days.
+
+        Env ``SCHED_MAX_INTERVAL_DAYS``; default 112.
+        """
         return float(registry.get("sched_max_interval_days"))
 
     @property
     def variant_reserve(self) -> int:
+        """Unpublished variants kept per recurring idea and platform.
+
+        Saved setting only (no env var); default 2.
+        """
         return int(registry.get("variant_reserve"))
 
     @property
     def similarity_threshold(self) -> float:
+        """Similarity (0-1) above which a reserve rewrite is rejected.
+
+        Saved setting only (no env var); default 0.85.
+        """
         return float(registry.get("similarity_threshold"))
 
     @property
     def rewrite_per_hour(self) -> int:
+        """Most reserve rewrites requested per hour; no env var, default 12."""
         return int(registry.get("rewrite_per_hour"))
 
     @property
     def recurring_max_gap_days(self) -> float:
+        """Longest gap in days for a recurring idea per platform.
+
+        Saved setting only (no env var); default 30.
+        """
         return float(registry.get("recurring_max_gap_days"))
 
     @property
     def sched_tick_seconds(self) -> float:
+        """Seconds between scheduler loop wake-ups.
+
+        Env ``SCHED_TICK_SECONDS``; default 60.
+        """
         return float(registry.get("sched_tick_seconds"))
 
     @property
     def backups_keep(self) -> int:
+        """Newest database backups kept; ``AUTONOMEDIA_BACKUPS_KEEP``, default 14."""
         return int(registry.get("backups_keep"))
 
     @property
     def events_days(self) -> int:
+        """Days events stay in the database before archiving.
+
+        Env ``AUTONOMEDIA_EVENTS_DAYS``; default 365.
+        """
         return int(registry.get("events_days"))
 
     @property
     def screenshots_days(self) -> int:
+        """Days screenshots are kept; ``AUTONOMEDIA_SCREENSHOTS_DAYS``, default 90."""
         return int(registry.get("screenshots_days"))
 
     @property
     def compose_hold_seconds(self) -> float:
+        """Seconds a composer check keeps the draft on screen.
+
+        Env ``COMPOSE_HOLD_SECONDS``; default 5.
+        """
         return float(registry.get("compose_hold_seconds"))
 
     @property
     def api_platforms(self) -> frozenset[str]:
+        """Platforms that post through their official API.
+
+        Saved setting only (no env var); default empty.
+        """
         return frozenset(registry.get("api_platforms"))
 
     # Official-API credentials: secrets, so .env only, never settings.
     @property
     def mastodon_access_token(self) -> str:
+        """Mastodon API token from ``MASTODON_ACCESS_TOKEN``; empty when unset."""
         return os.getenv("MASTODON_ACCESS_TOKEN", "").strip()
 
     @property
     def bluesky_handle(self) -> str:
+        """Bluesky handle from ``BLUESKY_HANDLE``, leading ``@`` removed.
+
+        Empty when unset.
+        """
         return os.getenv("BLUESKY_HANDLE", "").strip().lstrip("@")
 
     @property
     def bluesky_app_password(self) -> str:
+        """Bluesky app password from ``BLUESKY_APP_PASSWORD``; empty when unset."""
         return os.getenv("BLUESKY_APP_PASSWORD", "").strip()
 
     @property
     def bluesky_pds_url(self) -> str:
+        """Bluesky PDS from ``BLUESKY_PDS_URL``, no trailing slash.
+
+        Default ``https://bsky.social``.
+        """
         url = os.getenv("BLUESKY_PDS_URL", "").strip() or "https://bsky.social"
         return url.rstrip("/")
 
     @property
     def threads_access_token(self) -> str:
+        """Threads API token from ``THREADS_ACCESS_TOKEN``; empty when unset."""
         return os.getenv("THREADS_ACCESS_TOKEN", "").strip()
 
     @property
     def threads_app_secret(self) -> str:
+        """Threads app secret from ``THREADS_APP_SECRET``; empty when unset."""
         return os.getenv("THREADS_APP_SECRET", "").strip()
 
     @property
     def neynar_api_key(self) -> str:
+        """Neynar (Farcaster) API key from ``NEYNAR_API_KEY``; empty when unset."""
         return os.getenv("NEYNAR_API_KEY", "").strip()
 
     @property
     def neynar_signer_uuid(self) -> str:
+        """Neynar signer UUID from ``NEYNAR_SIGNER_UUID``; empty when unset."""
         return os.getenv("NEYNAR_SIGNER_UUID", "").strip()
 
     @property
     def nostr_secret_key(self) -> str:
+        """Nostr secret key from ``NOSTR_SECRET_KEY``; empty when unset."""
         return os.getenv("NOSTR_SECRET_KEY", "").strip()
 
     @property
     def nostr_relays(self) -> str:
+        """Comma-separated Nostr relays from ``NOSTR_RELAYS``; empty when unset."""
         return os.getenv("NOSTR_RELAYS", "").strip()
 
     @property
     def lens_app_address(self) -> str:
+        """Lens app address from ``LENS_APP_ADDRESS``; empty when unset."""
         return os.getenv("LENS_APP_ADDRESS", "").strip()
 
     @property
     def buffer_api_key(self) -> str:
+        """Buffer API key from ``BUFFER_API_KEY``; empty when unset."""
         return os.getenv("BUFFER_API_KEY", "").strip()
 
     @property
     def buffer_channels(self) -> str:
+        """``platform=channel id`` pairs, comma-separated, from ``BUFFER_CHANNELS``."""
         return os.getenv("BUFFER_CHANNELS", "").strip()
 
     @property
     def engagement_interval_minutes(self) -> int:
+        """Minutes between engagement reads (0 stops them).
+
+        Saved setting only (no env var); default 120.
+        """
         return int(registry.get("engagement_interval_minutes"))
 
     @property
     def engagement_window_days(self) -> int:
+        """Days after publishing that engagement is refreshed.
+
+        Saved setting only (no env var); default 14.
+        """
         return int(registry.get("engagement_window_days"))
 
     @property
     def research_sources(self) -> frozenset[str]:
+        """Sources a research run reads; no env var, default all six sources."""
         return frozenset(registry.get("research_sources"))
 
     @property
     def research_terms(self) -> tuple[str, ...]:
+        """Extra Google News search terms; no env var, default none."""
         return tuple(registry.get("research_terms"))
 
     @property
     def research_subreddits(self) -> tuple[str, ...]:
+        """Subreddits read by research; no env var, default none."""
         return tuple(registry.get("research_subreddits"))
 
     @property
     def research_region(self) -> str:
+        """Research country code, upper-cased; no env var, default ``US``."""
         return str(registry.get("research_region")).upper()
 
     @property
     def research_language(self) -> str:
+        """Google News language code, lower-cased; no env var, default ``en``."""
         return str(registry.get("research_language")).lower()
 
     @property
     def research_mastodon_instance(self) -> str:
+        """Host whose public trends are read.
+
+        Saved setting only (no env var); default ``mastodon.social``.
+        """
         return str(registry.get("research_mastodon_instance"))
 
     @property
     def research_items_per_source(self) -> int:
+        """Most items kept per source in one run; no env var, default 30."""
         return int(registry.get("research_items_per_source"))
 
     @property
@@ -338,31 +467,41 @@ class Settings:
 
     @property
     def freellmapi_api_key(self) -> str:
+        """Gateway key: ``FREELLMAPI_API_KEY``, else ``OPENAI_API_KEY``, else empty."""
         return os.getenv("FREELLMAPI_API_KEY") or os.getenv("OPENAI_API_KEY") or ""
 
     @property
     def freellmapi_model(self) -> str:
+        """Model name sent to the gateway; ``FREELLMAPI_MODEL``, default ``auto``."""
         return str(registry.get("freellmapi_model"))
 
     @property
     def freellmapi_reasoning_effort(self) -> str:
+        """Reasoning effort sent to the gateway.
+
+        Env ``FREELLMAPI_REASONING_EFFORT``; default ``low``.
+        """
         return str(registry.get("freellmapi_reasoning_effort"))
 
     # Legacy uppercase names kept for platform handlers written against them.
     @property
     def BASE_BROWSER_DATA_DIR(self) -> str:
+        """Legacy alias: ``browser_data_dir`` as a string."""
         return str(self.browser_data_dir)
 
     @property
     def MASTODON_URL(self) -> str:
+        """Legacy alias: ``platform_url("mastodon")``."""
         return self.platform_url("mastodon")
 
     @property
     def LINKEDIN_URL(self) -> str:
+        """Legacy alias: ``platform_url("linkedin")``."""
         return self.platform_url("linkedin")
 
     @property
     def X_URL(self) -> str:
+        """Legacy alias: ``platform_url("x")``."""
         return self.platform_url("x")
 
 

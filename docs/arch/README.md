@@ -27,7 +27,7 @@ graph TD
 
 ## Modular System Design
 1. **API & Web Layer**: `src/autonomedia/web` serves the static HTML/JS dashboard and exposes `/api/ideas/{idea_id}/preview` endpoint.
-2. **Database & Storage**: Thread-safe async SQLite façade layer in `src/autonomedia/core/database.py`.
+2. **Database & Storage**: SQLite behind one lock, split by table in `src/autonomedia/core/database/`; `async_*` wrappers run in a worker thread.
 3. **Platform Abstraction**: Modular drivers for LinkedIn, Mastodon, and X with unified `post()` execution in `src/autonomedia/platforms`.
 4. **AI Adaptation**: Content rewrites tailored per platform limits via `src/autonomedia/ai`.
 5. **Execution & Scheduling**: CLI interface (`run_manual.py`) and async randomized daily scheduler (`posting_routine.py`).

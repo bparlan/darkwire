@@ -25,14 +25,13 @@ that profile holds.
 
 ## Handler contract (`src/autonomedia/core/platform/base.py`)
 
-Abstract methods — every handler implements all three:
+Abstract methods — every handler implements both:
 
 - `format_post(content, tags, link) -> str` — render the canonical draft body
   with the platform's own rules. Pure and deterministic: no clock, RNG, network,
   or browser. `tags` and `link` are the caller-supplied envelope.
 - `async compose(content, options) -> dict` — open the composer, type `content`
   verbatim, hold for evidence, and stop. Never clicks publish.
-- `async get_rate_limit_status() -> dict` — the platform's configured limit.
 
 Shared helpers provided by the base class: `ensure_profile`, `validate_auth`,
 `type_like_human`, `read_composer_text`, `hold_seconds`,
@@ -47,17 +46,13 @@ plus the `CHARACTER_LIMITS` and `FIELD_LIMITS` tables.
 | Function | Purpose |
 |---|---|
 | `get_handler(platform, browser_data_dir, task_id=None)` | handler instance by name |
-| `get_supported_platforms()` | registered names, sorted |
-| `register_handler(name, cls)` | add a platform without editing existing handlers |
 | `get_handler(...).compose(...)` | the runtime path used by scheduler, preview, publish |
-| `compose(content, options)` | facade: normalizes whitespace, then calls the handler |
-| `normalize_content(content, options)` | markdown/whitespace normalization and field extraction |
-| `get_platform_constraints(platform)` | declared limits and tone per platform |
-| `adapt_content_for_platform(content, platform)` | constraint-aware adaptation |
 
-The `compose()` facade normalizes whitespace before typing. The scheduler,
-preview and publish paths call `handler.compose()` directly with the stored
-draft, so the composer receives exactly the text the preview showed.
+The scheduler, preview and publish paths call `handler.compose()` with the
+stored draft, so the composer receives exactly the text the preview showed.
+(The old `compose()` facade, `normalize_content()`, `register_handler()`,
+`get_supported_platforms()` and the constraint helpers had no callers and were
+archived to `_archive/2026-12-19-refactor/` on 2026-12-19.)
 
 ## Supported platforms
 
@@ -71,7 +66,7 @@ draft, so the composer receives exactly the text the preview showed.
 | `facebook_pages` | `platforms/facebook_pages/task_handler.py` | `post` (63206) | yes, after a blank line |
 
 All six packages hold a registered handler and a per-platform permalink
-verifier. `get_supported_platforms()` returns all six. Draft generation and
+verifier. Draft generation and
 composition can target any of them; publishing remains limited by
 `PUBLISH_PLATFORMS` (default `mastodon`) until that platform's supervised real
 post proves its composer, click target and permalink.
@@ -83,7 +78,7 @@ its sign-in URL, handle field and the cookie that proves a login. A platform is
 ## Usage
 
 ```python
-from autonomedia.core.platform import get_handler, get_supported_platforms
+from autonomedia.core.platform import get_handler
 
 handler = get_handler("mastodon", "runtime/browser_profiles/mastodon")
 text = handler.format_post(idea_body, ["Alpha"], "https://example.com/post")
@@ -94,7 +89,7 @@ result = await handler.compose(text, {"hold_seconds": 5})
 
 1. Create `src/autonomedia/platforms/<name>/task_handler.py` with a subclass of
    `PlatformHandler`.
-2. Implement `format_post`, `compose` and `get_rate_limit_status`; set
+2. Implement `format_post` and `compose`; set
    `CHARACTER_LIMITS`, `FIELD_LIMITS`, and the selector lists `compose` uses.
 3. Add the class to `_HANDLERS` in `core/platform/__init__.py`, to
    `_HANDLERS` plus `_LIMIT_KEYS` in `content/render.py`, and to the

@@ -74,18 +74,14 @@ def _due_content(
     idea_id = store_idea("topic", "Base content.", [platform])
     conn = get_pool()
     if link_url is not None:
-        conn.execute(
-            "UPDATE ideas SET link_url = ? WHERE id = ?", (link_url, idea_id)
-        )
+        conn.execute("UPDATE ideas SET link_url = ? WHERE id = ?", (link_url, idea_id))
         conn.commit()
     if session:
         write_session(settings.profile_dir(platform), "@operator")
     content_id = save_content(idea_id, platform, "Draft body.")["id"]
     approve_content(content_id)
     old = (datetime.now(UTC) - timedelta(days=2)).isoformat()
-    conn.execute(
-        "UPDATE contents SET approved_at = ? WHERE id = ?", (old, content_id)
-    )
+    conn.execute("UPDATE contents SET approved_at = ? WHERE id = ?", (old, content_id))
     conn.commit()
     return idea_id, content_id
 
@@ -96,11 +92,11 @@ def test_main_configures_logging_then_awaits_the_loop(monkeypatch):
     async def fake_loop(**_kwargs) -> None:
         calls.append("loop")
 
-    monkeypatch.setattr(scheduler, "run_scheduler", fake_loop)
+    monkeypatch.setattr(scheduler.loop, "run_scheduler", fake_loop)
     # main() loads .env; the operator's file must not leak into the suite.
-    monkeypatch.setattr(scheduler, "load_settings", lambda: None)
+    monkeypatch.setattr(scheduler.loop, "load_settings", lambda: None)
     monkeypatch.setattr(
-        scheduler, "configure_logging", lambda *a, **k: calls.append("logging")
+        scheduler.loop, "configure_logging", lambda *a, **k: calls.append("logging")
     )
 
     scheduler.main()
@@ -197,8 +193,8 @@ async def test_scheduler_loop_uses_the_persisted_operator_mode(db, monkeypatch):
     async def stop_sleep(_seconds):
         raise _LoopStopped
 
-    monkeypatch.setattr(scheduler, "run_tick", fake_tick)
-    monkeypatch.setattr(scheduler.asyncio, "sleep", stop_sleep)
+    monkeypatch.setattr(scheduler.loop, "run_tick", fake_tick)
+    monkeypatch.setattr(scheduler.loop.asyncio, "sleep", stop_sleep)
 
     with pytest.raises(_LoopStopped):
         await scheduler.run_scheduler()
@@ -336,9 +332,7 @@ async def test_live_tick_publishes_the_due_content_once(db):
     assert calls == [(content_id, "scheduler")]
 
 
-async def test_live_tick_does_nothing_when_publishing_is_disabled(
-    db, monkeypatch
-):
+async def test_live_tick_does_nothing_when_publishing_is_disabled(db, monkeypatch):
     _idea_id, _content_id = _due_content()
     monkeypatch.setenv("PUBLISH_ENABLED", "false")
 
@@ -383,9 +377,7 @@ async def test_three_failures_today_pause_the_content_and_halt_its_platform(db):
     async def failing(*_args) -> dict:
         return {"outcome": FAILED}
 
-    await scheduler.run_tick(
-        mode="live", now=datetime.now(UTC), publisher=failing
-    )
+    await scheduler.run_tick(mode="live", now=datetime.now(UTC), publisher=failing)
 
     content = get_content(content_id)
     assert content is not None and content["paused_at"] is not None
@@ -488,9 +480,7 @@ def test_link_used_within_the_window_blocks_the_other_content(db, monkeypatch):
     conn.commit()
 
     view = scheduler.schedule_view(now, check_session=False)
-    target = next(
-        row for row in view["rows"] if row["content_id"] == target_content
-    )
+    target = next(row for row in view["rows"] if row["content_id"] == target_content)
 
     assert target["blocked_reason"] == "link used within the window"
     assert scheduler.select_next(view) is None
@@ -539,8 +529,8 @@ async def test_run_scheduler_passes_no_health_map_to_the_tick(db, monkeypatch, m
     async def stop_sleep(_seconds):
         raise _LoopStopped
 
-    monkeypatch.setattr(scheduler, "run_tick", fake_tick)
-    monkeypatch.setattr(scheduler.asyncio, "sleep", stop_sleep)
+    monkeypatch.setattr(scheduler.loop, "run_tick", fake_tick)
+    monkeypatch.setattr(scheduler.loop.asyncio, "sleep", stop_sleep)
 
     with pytest.raises(_LoopStopped):
         await scheduler.run_scheduler(mode=mode)
@@ -767,4 +757,3 @@ def test_partial_platform_caps_merge_over_the_built_in_defaults(monkeypatch):
 
     assert caps["x"] == 2
     assert caps["mastodon"] == 4
-

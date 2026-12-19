@@ -11,6 +11,8 @@ from autonomedia.core.platform.base import PlatformHandler
 
 
 class LensHandler(PlatformHandler):
+    """Format Lens drafts to 1000 characters; it has no browser composer."""
+
     CHARACTER_LIMITS = {"post": 1000, "reply": 1000}
     FIELD_LIMITS = {
         "tags": {"max_count": 4, "max_length": 32},
@@ -35,13 +37,9 @@ class LensHandler(PlatformHandler):
     async def compose(
         self, content: str, options: dict[str, Any] | None = None
     ) -> dict[str, Any]:
-        raise ValueError("Lens has no browser composer: posts go through its API")
+        """Refuse: this platform posts through its API, never a browser.
 
-    async def get_rate_limit_status(self) -> dict:
-        return {
-            "platform": "lens",
-            "remaining": None,
-            "limit": None,
-            "reset_time": None,
-            "note": "Lens sponsors a daily allowance; Darkwire's caps pace the posts.",
-        }
+        Raises:
+            ValueError: Always.
+        """
+        raise ValueError("Lens has no browser composer: posts go through its API")

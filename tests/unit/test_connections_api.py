@@ -52,9 +52,7 @@ def test_roster_reports_an_old_session_as_stale_not_expired(client, tmp_path):
     """An unverified day-old login needs a check, not a reconnect (P2.1)."""
     profile = tmp_path / "profiles" / "mastodon"
     database.upsert_connection("mastodon", str(profile), status=GREEN)
-    write_session(
-        profile, "operator", now=datetime.now(UTC) - timedelta(hours=25)
-    )
+    write_session(profile, "operator", now=datetime.now(UTC) - timedelta(hours=25))
 
     row = _connection(client, "mastodon")
     assert row["status"] == "stale"
@@ -106,9 +104,7 @@ def test_upsert_updates_one_row_per_platform(client, tmp_path):
     second = tmp_path / "profiles" / "mastodon-v2"
 
     database.upsert_connection("mastodon", str(first), status=GREEN, last_check="t1")
-    database.upsert_connection(
-        "mastodon", str(second), status=EXPIRED, last_check="t2"
-    )
+    database.upsert_connection("mastodon", str(second), status=EXPIRED, last_check="t2")
 
     rows = database.list_connections()
     assert [row["platform"] for row in rows].count("mastodon") == 1
@@ -148,9 +144,7 @@ def test_connect_rejects_a_whitespace_handle(client, monkeypatch):
 
     monkeypatch.setattr(connections_router, "connect", connect_stub)
 
-    response = client.post(
-        "/api/connections/mastodon/connect", json={"handle": "   "}
-    )
+    response = client.post("/api/connections/mastodon/connect", json={"handle": "   "})
 
     assert response.status_code == 422
     assert response.json()["detail"] == "a handle is required to connect"
