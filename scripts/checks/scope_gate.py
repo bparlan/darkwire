@@ -56,10 +56,9 @@ def changed_paths(root: Path) -> list[tuple[str, str]]:
         status, path = entry[:2], entry[3:]
         changes.append((path, status))
         # Rename/copy entries carry the original path as the next NUL field.
-        if "R" in status or "C" in status:
-            if index < len(fields) and fields[index]:
-                changes.append((fields[index], status))
-                index += 1
+        if ("R" in status or "C" in status) and index < len(fields) and fields[index]:
+            changes.append((fields[index], status))
+            index += 1
     return changes
 
 

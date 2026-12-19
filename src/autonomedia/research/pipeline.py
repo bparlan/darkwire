@@ -189,7 +189,7 @@ async def _run(run_id: int, *, get: Any, ask: Any) -> dict[str, Any]:
     patterns = brand_patterns(list_brands())
     by_id = {row["id"]: row for row in kept}
     duplicates: dict[int, list[dict[str, Any]]] = {}
-    for index, row in enumerate(rows):
+    for row in rows:
         if row["dup_of"] is not None:
             duplicates.setdefault(ids[row["dup_of"]], []).append(row)
     topics = []

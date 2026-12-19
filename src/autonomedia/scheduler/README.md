@@ -12,8 +12,9 @@
 - The view applies the preflight's body rules (`content.checks.publish_blocker`:
   empty body, unresolved brand token, stray mentions), so a draft its own
   preflight would refuse is blocked, never ranked.
-- `loop.py`: `run_scheduler()` with heartbeat and session checks; `main()` is
-  `autonomedia-scheduler`.
+- `loop.py`: `run_scheduler()` with heartbeat and session checks, and
+  `run_standalone()` (the loop without the web app).
+- `__main__.py`: `main()`, the `autonomedia-scheduler` entry point.
 - `modes.py`: off / dry / live and the global halt.
 - `compose.py`: type a stored draft into a composer without submitting.
 
@@ -21,8 +22,11 @@ Tests that replace something the loop calls patch it on `scheduler.loop`.
 
 ## Dependency on `publish`
 
-`publish.preflight` reads the schedule view, and `tick.run_tick` publishes
-through `publish.run_publish`. That one back-edge is imported lazily inside
-`run_tick` (or replaced by its `publisher` argument), so importing
-`autonomedia.scheduler` never imports `autonomedia.publish`. Keep it that
-way: never import `publish` at module level here.
+`publish.preflight` reads the schedule view, so `publish` depends on
+`scheduler`. The scheduler never imports `publish`: `run_tick`,
+`run_scheduler` and `run_standalone` take a `publisher` argument, and the
+entry points pass `publish.run_publish` (`web/app.py`, the CLI `scheduler`
+command, and `scheduler/__main__.py`). Without one, a live tick records the
+decision `no_publisher` and publishes nothing.
+`tests/unit/test_platform_lists.py` fails if importing the scheduler imports
+`publish`.

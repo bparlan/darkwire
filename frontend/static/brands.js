@@ -4,9 +4,8 @@
 import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { brandUsageFor, loadBrandUsage, renderBrandUsage } from './brand_usage.js';
-import { noticeAction, promptAction } from './ui.js';
+import { promptAction } from './ui.js';
 import { PLATFORM_ORDER, brandHandleLabel, brandProfileUrl, formatAge, formatWhen } from './shared.js';
-import { loadContents } from './contents.js';
 
 // Brands: one handle per platform, resolved into every draft before it ships.
 export let brandPlatformsCache = null;
@@ -150,54 +149,6 @@ export async function brandAction(key, action, button) {
         await loadBrands();
     } catch (err) {
         setBrandStatus(`${action} failed: ${err.message}`, 'error');
-    } finally {
-        button.disabled = false;
-    }
-}
-
-export async function rerenderDraft(draft, button) {
-    button.disabled = true;
-    try {
-        await sendJSON(
-            'POST',
-            `/api/contents/${encodeURIComponent(draft.idea_id)}/${encodeURIComponent(draft.platform)}/rerender`,
-        );
-        await loadContents();
-    } catch (err) {
-        await noticeAction({ title: 'Re-render failed', message: err.message });
-    } finally {
-        button.disabled = false;
-    }
-}
-
-export async function toggleVariants(draft, cell, button) {
-    const open = cell.querySelector('.variant-list');
-    if (open) {
-        open.remove();
-        button.textContent = 'Versions';
-        return;
-    }
-    button.disabled = true;
-    try {
-        const rows = await getJSON(
-            `/api/contents/${encodeURIComponent(draft.idea_id)}/${encodeURIComponent(draft.platform)}/variants`,
-        );
-        const list = document.createElement('div');
-        list.className = 'variant-list';
-        for (const row of rows) {
-            const line = document.createElement('div');
-            line.className = 'attempt-note';
-            const limit = row.limit == null ? 'no limit' : row.limit;
-            line.textContent = `${row.spec_id} · ${row.created_at} · ${row.provider}/${row.model} · ${row.chars}/${limit} chars`;
-            const body = document.createElement('div');
-            body.className = 'draft-body';
-            body.textContent = row.body;
-            list.append(line, body);
-        }
-        cell.appendChild(list);
-        button.textContent = 'Hide versions';
-    } catch (err) {
-        await noticeAction({ title: 'Versions failed', message: err.message });
     } finally {
         button.disabled = false;
     }

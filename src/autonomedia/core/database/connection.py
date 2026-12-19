@@ -2,6 +2,7 @@
 
 import sqlite3
 import threading
+from contextlib import suppress
 from pathlib import Path
 from types import TracebackType
 
@@ -48,10 +49,9 @@ class _TxLock:
 def _rollback_open_transaction() -> None:
     conn = _conn
     if conn is not None and conn.in_transaction:
-        try:
+        # The original exception is the one worth raising.
+        with suppress(sqlite3.Error):
             conn.rollback()
-        except sqlite3.Error:
-            pass  # the original exception is the one worth raising
 
 
 # Guards every public function's execute+commit pair so concurrent worker

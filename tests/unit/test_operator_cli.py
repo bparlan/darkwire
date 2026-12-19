@@ -72,7 +72,7 @@ def clean_settings_env(monkeypatch):
 def test_platform_registry_is_the_supported_nine():
     # The six browser platforms (parametrised below) plus API-only Farcaster,
     # Nostr and Lens.
-    assert PLATFORMS == (*_PLATFORMS, "farcaster", "nostr", "lens")
+    assert (*_PLATFORMS, "farcaster", "nostr", "lens") == PLATFORMS
 
 
 def test_every_declared_platform_has_a_session_connector():
@@ -826,7 +826,7 @@ def run_db(tmp_path, monkeypatch):
 
 EXPECTED_CONSOLE_SCRIPTS = {
     "autonomedia-serve": ("autonomedia.web.main", "main"),
-    "autonomedia-scheduler": ("autonomedia.scheduler", "main"),
+    "autonomedia-scheduler": ("autonomedia.scheduler.__main__", "main"),
     "autonomedia-ideas": ("autonomedia.cli.main", "main"),
 }
 

@@ -362,3 +362,16 @@ def test_the_edit_route_continues_the_named_variant(db):
     assert get_content(first)["is_latest"] is False
     assert get_content(second)["approved_at"] is not None
     assert bad.status_code == 422
+
+
+def test_needs_for_one_idea_matches_the_full_list(db):
+    first = recurring(("mastodon", "bluesky"))
+    second = recurring(("mastodon",))
+    save_content(first, "mastodon", "One variant.")
+
+    everything = reserve.needs()
+    for idea_id in (first, second):
+        assert reserve.needs(idea_id) == [
+            row for row in everything if row["idea_id"] == idea_id
+        ]
+    assert reserve._still_short(first, "bluesky")

@@ -37,8 +37,9 @@ async def run_tick(
 ) -> dict[str, Any] | None:
     """Run one scheduling tick and return the chosen row or ``None``.
 
-    ``dry`` never claims or publishes. ``live`` requires ``PUBLISH_ENABLED``
-    and a handler enabled in ``PUBLISH_PLATFORMS``.
+    ``dry`` never claims or publishes. ``live`` requires ``PUBLISH_ENABLED``,
+    a handler enabled in ``PUBLISH_PLATFORMS`` and a ``publisher`` (the caller
+    passes ``publish.run_publish``; without one nothing is published).
     """
     current = now or datetime.now(UTC)
     active_mode = mode or effective_mode()
@@ -94,9 +95,12 @@ async def run_tick(
         return None
 
     if publisher is None:
-        from autonomedia.publish import run_publish
-
-        publisher = run_publish
+        # The entry points (web app, CLI, ``python -m autonomedia.scheduler``)
+        # pass ``publish.run_publish``; the scheduler never imports ``publish``
+        # itself, so the dependency runs one way (audit item B4).
+        decide("no_publisher")
+        logger.error("No publisher given; selected content stays queued")
+        return None
     decide("publish")
     result = await publisher(selected["content_id"], "scheduler")
     outcome = result.get("outcome")

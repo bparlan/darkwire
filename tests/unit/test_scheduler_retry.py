@@ -33,6 +33,7 @@ from autonomedia.core.status import (
     POSTED,
     PUBLISHED,
 )
+from autonomedia.scheduler import __main__ as scheduler_entry
 from autonomedia.web.main import app
 
 
@@ -94,12 +95,12 @@ def test_main_configures_logging_then_awaits_the_loop(monkeypatch):
 
     monkeypatch.setattr(scheduler.loop, "run_scheduler", fake_loop)
     # main() loads .env; the operator's file must not leak into the suite.
-    monkeypatch.setattr(scheduler.loop, "load_settings", lambda: None)
+    monkeypatch.setattr(scheduler_entry, "load_settings", lambda: None)
     monkeypatch.setattr(
-        scheduler.loop, "configure_logging", lambda *a, **k: calls.append("logging")
+        scheduler_entry, "configure_logging", lambda *a, **k: calls.append("logging")
     )
 
-    scheduler.main()
+    scheduler_entry.main()
 
     assert calls == ["logging", "loop"]
 

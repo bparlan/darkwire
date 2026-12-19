@@ -62,6 +62,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     holds the instance lock.
     """
     from autonomedia import scheduler  # local: tests patch run_scheduler
+    from autonomedia.publish import run_publish  # the app wires publish in
 
     await asyncio.to_thread(init_db)
     if not getattr(app.state, "run_scheduler", False):
@@ -75,7 +76,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         launched_by=runtime_settings.launched_by,
     )
     stop = asyncio.Event()
-    task = asyncio.create_task(scheduler.run_scheduler(stop=stop), name="scheduler")
+    task = asyncio.create_task(
+        scheduler.run_scheduler(stop=stop, publisher=run_publish), name="scheduler"
+    )
     maintenance = asyncio.create_task(backup.run_maintenance(stop), name="maintenance")
     worker = asyncio.create_task(run_worker(stop), name="worker")
     logger.info("scheduler loop started")

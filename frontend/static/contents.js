@@ -7,7 +7,6 @@ import { confirmAction, noticeAction, promptAction } from './ui.js';
 import { loadConnections } from './platforms.js';
 import { PLATFORM_LABELS, PUBLISHABLE_STATES, draftStateAction, formatWhen, formatWhenParts, statusChip } from './shared.js';
 import { runComposerCheck } from './composer_check.js';
-import { rerenderDraft, toggleVariants } from './brands.js';
 
 export function contentsQuery() {
     const params = new URLSearchParams();
@@ -137,6 +136,55 @@ export async function saveDraftDialog() {
     } catch (err) {
         save.disabled = false;
         status.textContent = err.message;
+    }
+}
+
+// Re-render and version history act on a draft (moved from brands.js: B9).
+export async function rerenderDraft(draft, button) {
+    button.disabled = true;
+    try {
+        await sendJSON(
+            'POST',
+            `/api/contents/${encodeURIComponent(draft.idea_id)}/${encodeURIComponent(draft.platform)}/rerender`,
+        );
+        await loadContents();
+    } catch (err) {
+        await noticeAction({ title: 'Re-render failed', message: err.message });
+    } finally {
+        button.disabled = false;
+    }
+}
+
+export async function toggleVariants(draft, cell, button) {
+    const open = cell.querySelector('.variant-list');
+    if (open) {
+        open.remove();
+        button.textContent = 'Versions';
+        return;
+    }
+    button.disabled = true;
+    try {
+        const rows = await getJSON(
+            `/api/contents/${encodeURIComponent(draft.idea_id)}/${encodeURIComponent(draft.platform)}/variants`,
+        );
+        const list = document.createElement('div');
+        list.className = 'variant-list';
+        for (const row of rows) {
+            const line = document.createElement('div');
+            line.className = 'attempt-note';
+            const limit = row.limit == null ? 'no limit' : row.limit;
+            line.textContent = `${row.spec_id} · ${row.created_at} · ${row.provider}/${row.model} · ${row.chars}/${limit} chars`;
+            const body = document.createElement('div');
+            body.className = 'draft-body';
+            body.textContent = row.body;
+            list.append(line, body);
+        }
+        cell.appendChild(list);
+        button.textContent = 'Hide versions';
+    } catch (err) {
+        await noticeAction({ title: 'Versions failed', message: err.message });
+    } finally {
+        button.disabled = false;
     }
 }
 

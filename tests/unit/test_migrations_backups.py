@@ -232,9 +232,8 @@ def test_cli_restore_is_refused_while_the_app_runs(monkeypatch, capsys):
     init_db()
     saved = backup.create("manual")
 
-    with instance_lock(lock_path(), role="app"):
-        with pytest.raises(SystemExit) as stop:
-            cli.main(["backup", "restore", str(saved)])
+    with instance_lock(lock_path(), role="app"), pytest.raises(SystemExit) as stop:
+        cli.main(["backup", "restore", str(saved)])
 
     assert stop.value.code == 1
     assert "stop it before restoring" in capsys.readouterr().err

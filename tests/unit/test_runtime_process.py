@@ -25,6 +25,7 @@ from autonomedia.core import instance
 from autonomedia.core.config import PROJECT_ROOT, settings
 from autonomedia.core.platform import base as platform_base
 from autonomedia.publish import browser_flow as publish_mod
+from autonomedia.scheduler import __main__ as scheduler_entry
 from autonomedia.web import main as web_main
 from autonomedia.web.app import app
 
@@ -71,9 +72,11 @@ def test_second_instance_is_refused_with_the_owner(tmp_path):
         payload = json.loads(lock.read_text(encoding="utf-8"))
         assert payload["pid"] == os.getpid()
         assert payload["role"] == "app"
-        with pytest.raises(instance.AlreadyRunning) as refused:
-            with instance.instance_lock(lock, role="scheduler"):
-                pass
+        with (
+            pytest.raises(instance.AlreadyRunning) as refused,
+            instance.instance_lock(lock, role="scheduler"),
+        ):
+            pass
         # The refusal points at the running owner, not at the refused caller.
         assert str(os.getpid()) in str(refused.value)
         assert "http://127.0.0.1:8000/" in str(refused.value)
@@ -120,24 +123,28 @@ def test_main_exits_when_another_instance_runs(monkeypatch, capsys):
     monkeypatch.setattr(web_main, "load_settings", lambda: settings)
     monkeypatch.setattr(web_main.uvicorn, "run", lambda *a, **k: pytest.fail("ran"))
 
-    with instance.instance_lock(instance.lock_path(), role="app"):
-        with pytest.raises(SystemExit) as stop:
-            web_main.main()
+    with (
+        instance.instance_lock(instance.lock_path(), role="app"),
+        pytest.raises(SystemExit) as stop,
+    ):
+        web_main.main()
 
     assert stop.value.code == 1
     assert "already running" in capsys.readouterr().err
 
 
 def test_standalone_scheduler_refuses_while_the_app_runs(monkeypatch, capsys):
-    monkeypatch.setattr(scheduler.loop, "load_settings", lambda: settings)
+    monkeypatch.setattr(scheduler_entry, "load_settings", lambda: settings)
 
     async def never(**_kwargs):
         pytest.fail("loop started")
 
     monkeypatch.setattr(scheduler.loop, "run_scheduler", never)
-    with instance.instance_lock(instance.lock_path(), role="app"):
-        with pytest.raises(SystemExit) as stop:
-            scheduler.main()
+    with (
+        instance.instance_lock(instance.lock_path(), role="app"),
+        pytest.raises(SystemExit) as stop,
+    ):
+        scheduler_entry.main()
 
     assert stop.value.code == 1
     assert "already running" in capsys.readouterr().err

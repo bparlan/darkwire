@@ -1,6 +1,7 @@
 """Contract tests for the scheduler module entrypoint (INC-21)."""
 
 from autonomedia import scheduler
+from autonomedia.scheduler import __main__ as scheduler_entry
 
 
 def test_main_configures_logging_then_awaits_the_loop(monkeypatch):
@@ -11,13 +12,13 @@ def test_main_configures_logging_then_awaits_the_loop(monkeypatch):
 
     monkeypatch.setattr(scheduler.loop, "run_scheduler", fake_loop)
     monkeypatch.setattr(
-        scheduler.loop, "load_settings", lambda: calls.append("settings")
+        scheduler_entry, "load_settings", lambda: calls.append("settings")
     )
     monkeypatch.setattr(
-        scheduler.loop, "configure_logging", lambda *a, **k: calls.append("logging")
+        scheduler_entry, "configure_logging", lambda *a, **k: calls.append("logging")
     )
 
-    scheduler.main()
+    scheduler_entry.main()
 
     assert calls == ["settings", "logging", "loop"]
 

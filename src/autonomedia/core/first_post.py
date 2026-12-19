@@ -118,20 +118,65 @@ def checklist(platform: str) -> dict[str, Any]:
         evidence), ``next`` (first unfinished step key or ``None``),
         ``confirmed`` and ``can_confirm``.
     """
-    state = sessions.session_state(platform)
-    composed = _rows(
-        "SELECT created_at FROM post_history WHERE platform = ? AND status = ? "
-        "ORDER BY id DESC LIMIT 1",
-        (platform, "composed"),
-    )
-    approved = _rows(
-        "SELECT COUNT(*) AS n FROM contents c JOIN ideas i ON i.id = c.idea_id "
-        "WHERE c.platform = ? AND c.approved_at IS NOT NULL "
-        "AND c.paused_at IS NULL AND i.paused_at IS NULL",
-        (platform,),
-    )[0]["n"]
-    proof = _proof(platform)
-    record = confirmed(platform)
+    return _checklist(platform, _facts([platform])[platform])
+
+
+def _facts(platforms: list[str]) -> dict[str, dict[str, Any]]:
+    """What every checklist reads, a few queries for all platforms (audit C3)."""
+    marks = ", ".join("?" for _ in platforms)
+    names = tuple(platforms)
+    composed = {
+        row["platform"]: row["created_at"]
+        for row in _rows(
+            "SELECT platform, created_at FROM post_history WHERE id IN ("
+            "  SELECT MAX(id) FROM post_history WHERE status = 'composed'"
+            f"  AND platform IN ({marks}) GROUP BY platform)",
+            names,
+        )
+    }
+    approved = {
+        row["platform"]: int(row["n"])
+        for row in _rows(
+            "SELECT c.platform, COUNT(*) AS n FROM contents c "
+            "JOIN ideas i ON i.id = c.idea_id "
+            f"WHERE c.platform IN ({marks}) AND c.approved_at IS NOT NULL "
+            "AND c.paused_at IS NULL AND i.paused_at IS NULL GROUP BY c.platform",
+            names,
+        )
+    }
+    proofs = {
+        row["platform"]: {k: row[k] for k in row if k not in ("platform", "newest")}
+        for row in _rows(
+            "SELECT * FROM ("
+            "  SELECT platform, id, idea_id, content_id, published_url,"
+            "         last_posted_at, ROW_NUMBER() OVER ("
+            "           PARTITION BY platform ORDER BY last_posted_at DESC, id DESC"
+            "         ) AS newest"
+            "  FROM post_history WHERE status = 'published'"
+            "  AND published_url IS NOT NULL AND published_url != ''"
+            f"  AND platform IN ({marks})"
+            ") WHERE newest = 1",
+            names,
+        )
+    }
+    return {
+        platform: {
+            "state": sessions.session_state(platform),
+            "composed": composed.get(platform),
+            "approved": approved.get(platform, 0),
+            "proof": proofs.get(platform),
+            "record": confirmed(platform),
+        }
+        for platform in platforms
+    }
+
+
+def _checklist(platform: str, facts: dict[str, Any]) -> dict[str, Any]:
+    state = facts["state"]
+    composed = [{"created_at": facts["composed"]}] if facts["composed"] else []
+    approved = facts["approved"]
+    proof = facts["proof"]
+    record = facts["record"]
 
     done = {
         "connected": sessions.usable(state),
@@ -187,9 +232,9 @@ def checklist(platform: str) -> dict[str, Any]:
 
 def all_checklists() -> list[dict[str, Any]]:
     """Checklists for every connectable platform, in ``ORDER``."""
-    return [
-        checklist(platform) for platform in ORDER if platform in CONNECTABLE_PLATFORMS
-    ]
+    platforms = [p for p in ORDER if p in CONNECTABLE_PLATFORMS]
+    facts = _facts(platforms)
+    return [_checklist(platform, facts[platform]) for platform in platforms]
 
 
 def confirm(platform: str) -> dict[str, Any]:

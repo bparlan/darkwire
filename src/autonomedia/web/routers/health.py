@@ -2,6 +2,8 @@
 
 """Health route: version and per-section system status for the rail."""
 
+from contextlib import suppress
+
 from fastapi import APIRouter
 
 from autonomedia import __version__
@@ -20,8 +22,6 @@ async def health_check() -> dict[str, str]:
         "version": __version__,
         **dict.fromkeys(SECTIONS, UNKNOWN),
     }
-    try:
+    with suppress(Exception):
         payload.update(await get_health_status())
-    except Exception:
-        pass
     return payload

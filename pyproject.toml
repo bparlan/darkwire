@@ -30,7 +30,7 @@ version = {attr = "autonomedia.__version__"}
 [project.scripts]
 autonomedia = "autonomedia.web.main:main"
 autonomedia-serve = "autonomedia.web.main:main"
-autonomedia-scheduler = "autonomedia.scheduler:main"
+autonomedia-scheduler = "autonomedia.scheduler.__main__:main"
 autonomedia-ideas = "autonomedia.cli.main:main"
 
 [tool.ruff]
@@ -58,8 +58,11 @@ select = [
     "I",    # isort
     "UP",   # pyupgrade
     "T20",  # flake8-print
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
 ]
-ignore = []
+# SIM905: a long word list reads better as one string split than as a literal.
+ignore = ["SIM905"]
 
 [tool.ruff.lint.per-file-ignores]
 # CLI user-facing output, not debugging

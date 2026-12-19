@@ -189,7 +189,5 @@ async def run_maintenance(stop: asyncio.Event, *, interval: float = 3600) -> Non
                     await asyncio.to_thread(
                         events.record, "retention.failed", error=str(exc)
                     )
-        try:
+        with suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=interval)
-        except TimeoutError:
-            pass

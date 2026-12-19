@@ -193,12 +193,14 @@ def record_probes(results: Iterable[dict[str, Any]]) -> None:
     """
     results = list(results)
     events.record_probe_results(results)
+    # One read of every connection row, not one per platform (audit C3).
+    connections = {row["platform"]: row for row in database.list_connections()}
     for result in results:
         live = result.get("live")
         if live is None:
             continue
         platform = str(result["platform"])
-        connection = database.get_connection(platform)
+        connection = connections.get(platform)
         database.upsert_connection(
             platform,
             str(result.get("profile_path") or profile_path(platform, connection)),

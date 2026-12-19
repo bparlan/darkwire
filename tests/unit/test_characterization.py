@@ -316,6 +316,21 @@ async def test_a_rejected_publish_steps_aside_for_the_next_row(db, monkeypatch):
     assert database.platform_halts() == {}
 
 
+async def test_a_live_tick_without_a_publisher_publishes_nothing(db, monkeypatch):
+    """Pins the audit item B4 fix: the scheduler never imports ``publish``;
+    without an injected publisher a live tick records ``no_publisher``."""
+    monkeypatch.setenv("PUBLISH_ENABLED", "true")
+    monkeypatch.setenv("PUBLISH_PLATFORMS", "bluesky")
+    _approved("only", "bluesky", "Only draft.")
+    write_session(settings.profile_dir("bluesky"), "@me")
+
+    assert await scheduler.run_tick(mode="live", now=NOW) is None
+
+    decision = events.latest("scheduler.decision")
+    assert decision is not None and decision["data"]["action"] == "no_publisher"
+    assert get_pool().execute("SELECT COUNT(*) FROM post_history").fetchone()[0] == 0
+
+
 async def test_three_failures_in_a_day_pause_and_halt(db, monkeypatch):
     monkeypatch.setenv("PUBLISH_ENABLED", "true")
     _, content_id = _approved("fails", "mastodon", "Draft.")

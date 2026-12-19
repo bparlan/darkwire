@@ -64,7 +64,7 @@ def rhythm(monkeypatch):
 
 
 def _handler(browser_data_dir: Path):
-    handler_class = getattr(importlib.import_module(MASTODON_MODULE), "MastodonHandler")
+    handler_class = importlib.import_module(MASTODON_MODULE).MastodonHandler
     return handler_class(str(browser_data_dir), task_id="test")
 
 
@@ -152,7 +152,7 @@ async def test_random_draws_stay_inside_the_documented_bands(text, tmp_path, rhy
     assert rhythm.draws
     for low, high in rhythm.draws:
         assert low <= high
-        assert (45 <= low and high <= 140) or (0.15 <= low and high <= 0.6)
+        assert (low >= 45 and high <= 140) or (low >= 0.15 and high <= 0.6)
 
 
 async def test_single_word_types_once_without_pause(tmp_path, rhythm):

@@ -93,7 +93,7 @@ def _legacy_ideas_db(path) -> sqlite3.Connection:
 def test_fresh_db_has_pacing_columns_and_no_dead_idea_columns(db):
     """A new database stores the two knobs and none of the dead counters."""
     columns = {row[1] for row in db.execute("PRAGMA table_info(ideas)")}
-    assert PACING_COLUMNS <= columns
+    assert columns >= PACING_COLUMNS
     assert DEAD_IDEA_COLUMNS.isdisjoint(columns)
     history = {row[1] for row in db.execute("PRAGMA table_info(post_history)")}
     assert "execution_duration" in history
@@ -105,7 +105,7 @@ def test_migration_001_adds_pacing_columns_and_repeats_cleanly(tmp_path):
     try:
         migrate(conn)
         columns = {row[1] for row in conn.execute("PRAGMA table_info(ideas)")}
-        assert PACING_COLUMNS <= columns
+        assert columns >= PACING_COLUMNS
 
         migrate(conn)
         rerun = {row[1] for row in conn.execute("PRAGMA table_info(ideas)")}
@@ -132,7 +132,7 @@ def test_legacy_schema_upgrade_drops_dead_columns_and_keeps_pacing(
     try:
         conn = init_db()
         columns = {row[1] for row in conn.execute("PRAGMA table_info(ideas)")}
-        assert PACING_COLUMNS <= columns
+        assert columns >= PACING_COLUMNS
         assert DEAD_IDEA_COLUMNS.isdisjoint(columns)
         topic = conn.execute(
             "SELECT topic FROM ideas WHERE id = 'legacy-1'"
@@ -434,7 +434,7 @@ def test_legacy_ideas_gain_pacing_columns_on_init_db_without_migration_001(
         assert get_idea(fresh_id)["topic"] == "Fresh topic"
 
         columns = {row[1] for row in get_pool().execute("PRAGMA table_info(ideas)")}
-        assert PACING_COLUMNS <= columns
+        assert columns >= PACING_COLUMNS
         assert DEAD_IDEA_COLUMNS.isdisjoint(columns)
     finally:
         close_connection()

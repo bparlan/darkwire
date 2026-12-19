@@ -11,13 +11,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from autonomedia.core import events, sessions, windows
-from autonomedia.core.config import load_settings, settings
+from autonomedia.core.config import settings
 from autonomedia.core.database import (
     runtime_flag,
     set_runtime_flag,
 )
 from autonomedia.core.instance import AlreadyRunning, instance_lock
-from autonomedia.core.logging import configure_logging, runtime_logging
+from autonomedia.core.logging import runtime_logging
 from autonomedia.scheduler.modes import effective_mode
 from autonomedia.scheduler.tick import Publisher, run_tick
 
@@ -32,10 +32,8 @@ async def _pause(stop: asyncio.Event | None, seconds: float) -> None:
     if stop is None:
         await asyncio.sleep(seconds)
         return
-    try:
+    with suppress(TimeoutError):
         await asyncio.wait_for(stop.wait(), timeout=seconds)
-    except TimeoutError:
-        pass
 
 
 async def run_scheduler(
@@ -161,25 +159,22 @@ def _record_quietly(kind: str, **data: Any) -> None:
         logger.exception("Could not record %s", kind)
 
 
-def run_standalone(mode: str | None = None) -> None:
-    """Run only the loop, without the web app; refused while the app runs."""
+def run_standalone(mode: str | None = None, publisher: Publisher | None = None) -> None:
+    """Run only the loop, without the web app; refused while the app runs.
+
+    ``publisher`` is ``publish.run_publish`` from the entry point; without it
+    the loop selects but never publishes.
+    """
     try:
         with instance_lock(role="scheduler"):
             runtime_logging()  # the lock holder is the log file's only writer
             events.record("app.started", role="scheduler")
             clean = False
             try:
-                asyncio.run(run_scheduler(mode=mode))
+                asyncio.run(run_scheduler(mode=mode, publisher=publisher))
                 clean = True
             finally:  # Ctrl-C is how a standalone loop usually ends
                 _record_quietly("app.stopped", role="scheduler", clean=clean)
     except AlreadyRunning as exc:
         sys.stderr.write(f"{exc}; it already runs the scheduler.\n")
         raise SystemExit(1) from None
-
-
-def main() -> None:
-    """Run the scheduler loop until interrupted."""
-    load_settings()
-    configure_logging()
-    run_standalone()

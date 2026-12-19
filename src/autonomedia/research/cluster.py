@@ -20,7 +20,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from autonomedia.ai.freellmapi import enabled as model_enabled
-from autonomedia.core.config import settings
 
 #: Topic clustering reads many items at once: a longer timeout and reply.
 CLUSTER_TIMEOUT_SECONDS = 120.0
@@ -180,28 +179,16 @@ def _salvage(body: str) -> list[Any]:
 
 async def ask_model(items: list[dict[str, Any]]) -> str:
     """One chat completion through the configured gateway; returns the text."""
-    from openai import AsyncOpenAI
+    from autonomedia.ai import freellmapi  # the one AI call site
 
-    client = AsyncOpenAI(
-        base_url=settings.freellmapi_base_url,
-        api_key=settings.freellmapi_api_key,
-        timeout=CLUSTER_TIMEOUT_SECONDS,
+    return await freellmapi.complete(
+        _SYSTEM,
+        _prompt(items),
+        max_tokens=CLUSTER_MAX_TOKENS,
+        temperature=CLUSTER_TEMPERATURE,
+        timeout_seconds=CLUSTER_TIMEOUT_SECONDS,
         max_retries=CLUSTER_MAX_RETRIES,
     )
-    try:
-        response = await client.chat.completions.create(
-            model=settings.freellmapi_model,
-            messages=[
-                {"role": "system", "content": _SYSTEM},
-                {"role": "user", "content": _prompt(items)},
-            ],
-            max_tokens=CLUSTER_MAX_TOKENS,
-            temperature=CLUSTER_TEMPERATURE,
-            extra_body={"reasoning_effort": settings.freellmapi_reasoning_effort},
-        )
-    finally:
-        await client.close()
-    return (response.choices[0].message.content or "").strip()
 
 
 # --- code fallback ------------------------------------------------------------

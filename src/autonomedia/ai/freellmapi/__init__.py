@@ -184,6 +184,34 @@ async def _complete(
     return text, getattr(response, "model", None) or model
 
 
+async def complete(
+    system: str,
+    user: str,
+    *,
+    max_tokens: int,
+    temperature: float,
+    timeout_seconds: float,
+    max_retries: int,
+) -> str:
+    """One chat completion through the gateway; returns the stripped text.
+
+    For operator-triggered summaries (research clustering). It shares the
+    loop's gateway client, with its own timeout and retries.
+    """
+    client = _client().with_options(timeout=timeout_seconds, max_retries=max_retries)
+    response = await client.chat.completions.create(
+        model=settings.freellmapi_model,
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        max_tokens=max_tokens,
+        temperature=temperature,
+        extra_body={"reasoning_effort": settings.freellmapi_reasoning_effort},
+    )
+    return (response.choices[0].message.content or "").strip()
+
+
 async def rewrite_for_platform(
     platform: str,
     content: str,
@@ -275,4 +303,4 @@ async def rewrite_for_platform(
     return Rewrite(text, GATEWAY_PROVIDER, resolved)
 
 
-__all__ = ["Rewrite", "RewriteError", "enabled", "rewrite_for_platform"]
+__all__ = ["Rewrite", "RewriteError", "complete", "enabled", "rewrite_for_platform"]

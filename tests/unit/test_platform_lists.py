@@ -37,3 +37,19 @@ def test_buffer_and_api_tables_name_only_known_platforms():
     assert set(buffer.SERVICES) <= ALL
     assert set(buffer.LABELS) == set(buffer.SERVICES)
     assert set(API_PLATFORMS) <= ALL
+
+
+def test_importing_the_scheduler_never_imports_publish():
+    """The scheduler -> publish edge lives only in the entry points (B4)."""
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, autonomedia.scheduler, autonomedia.scheduler.loop;"
+        "print(any(m.split('.')[:2] == ['autonomedia', 'publish']"
+        " for m in sys.modules))"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert out.stdout.strip() == "False"

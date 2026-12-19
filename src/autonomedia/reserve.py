@@ -30,10 +30,13 @@ AVOID_LIMIT = 6  # earlier posts shown to the model per pair
 RATE_KINDS = ("rewrite.generated", "rewrite.failed", "rewrite.rejected")
 
 
-def _live_unpublished(conn: Any) -> dict[tuple[str, str], int]:
+def _live_unpublished(
+    conn: Any, idea_id: str | None = None
+) -> dict[tuple[str, str], int]:
     """Live variants with no published post, per idea and platform."""
+    only = "AND c.idea_id = ?" if idea_id is not None else ""
     rows = conn.execute(
-        """
+        f"""
         SELECT c.idea_id, c.platform, COUNT(*) AS n FROM contents c
         WHERE NOT EXISTS (SELECT 1 FROM contents x WHERE x.replaces = c.id)
           AND c.rejected_at IS NULL
@@ -41,24 +44,30 @@ def _live_unpublished(conn: Any) -> dict[tuple[str, str], int]:
               SELECT 1 FROM post_history p
               WHERE p.content_id = c.id AND p.status = 'published'
           )
+          {only}
         GROUP BY c.idea_id, c.platform
-        """
+        """,
+        () if idea_id is None else (idea_id,),
     ).fetchall()
     return {(row["idea_id"], row["platform"]): int(row["n"]) for row in rows}
 
 
-def needs() -> list[dict[str, Any]]:
-    """Recurring idea × targeted platform pairs below the reserve, most short first."""
+def needs(idea_id: str | None = None) -> list[dict[str, Any]]:
+    """Recurring idea × targeted platform pairs below the reserve, most short first.
+
+    With ``idea_id``, only that idea's pairs (a job's own check, audit C3).
+    """
     reserve = settings.variant_reserve
     if reserve <= 0:
         return []
+    only = "AND id = ? " if idea_id is not None else ""
     with _db_lock:
         conn = get_pool()
-        have = _live_unpublished(conn)
+        have = _live_unpublished(conn, idea_id)
         ideas = conn.execute(
             "SELECT id, topic, platforms FROM ideas WHERE kind = ? "
-            "AND paused_at IS NULL AND archived_at IS NULL ORDER BY id",
-            (RECURRING,),
+            f"AND paused_at IS NULL AND archived_at IS NULL {only}ORDER BY id",
+            (RECURRING,) if idea_id is None else (RECURRING, idea_id),
         ).fetchall()
     short: list[dict[str, Any]] = []
     for idea in ideas:
@@ -153,9 +162,7 @@ def earlier_posts(
 
 
 def _still_short(idea_id: str, platform: str) -> bool:
-    return any(
-        row["idea_id"] == idea_id and row["platform"] == platform for row in needs()
-    )
+    return any(row["platform"] == platform for row in needs(idea_id))
 
 
 async def handle(job: dict[str, Any]) -> dict[str, Any]:

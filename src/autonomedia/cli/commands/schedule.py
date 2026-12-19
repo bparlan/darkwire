@@ -23,8 +23,10 @@ from autonomedia.stats import collect as collect_stats
 
 def cmd_scheduler(args: argparse.Namespace) -> None:
     """Run the content scheduler; off unless ``SCHEDULER_MODE`` says otherwise."""
+    from autonomedia.publish import run_publish  # the CLI wires publish in
+
     print("Starting Autonomedia scheduler...")
-    run_standalone(mode=args.mode)
+    run_standalone(mode=args.mode, publisher=run_publish)
 
 
 def cmd_forecast(args: argparse.Namespace) -> None:

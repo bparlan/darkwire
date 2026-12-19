@@ -19,6 +19,7 @@ def enabled() -> bool
 def _prompt(platform: str, topic: str, content: str, *, hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, avoid: list[str] | None=None) -> str
 def _avoid_block(avoid: list[str] | None) -> str
 async def _complete(client: AsyncOpenAI, *, model: str, messages: list[ChatCompletionMessageParam], limit: int, temperature: float=DEFAULT_TEMPERATURE) -> tuple[str, str]
+async def complete(system: str, user: str, *, max_tokens: int, temperature: float, timeout_seconds: float, max_retries: int) -> str
 async def rewrite_for_platform(platform: str, content: str, *, topic: str='', hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, avoid: list[str] | None=None) -> Rewrite
 ```
 
@@ -896,6 +897,8 @@ def confirmed_platforms() -> set[str]
 def _proof(platform: str) -> dict[str, Any] | None
 def _probed_live(platform: str, state: dict[str, Any]) -> bool
 def checklist(platform: str) -> dict[str, Any]
+def _facts(platforms: list[str]) -> dict[str, dict[str, Any]]
+def _checklist(platform: str, facts: dict[str, Any]) -> dict[str, Any]
 def all_checklists() -> list[dict[str, Any]]
 def confirm(platform: str) -> dict[str, Any]
 def unconfirm(platform: str, *, reason: str='') -> None
@@ -1434,8 +1437,8 @@ def get_topic(topic_id: int) -> dict[str, Any] | None
 ### src/autonomedia/reserve.py
 _Rewrite reserve (plan P4.1, D11): fresh variants ready before they are due._
 ```python
-def _live_unpublished(conn: Any) -> dict[tuple[str, str], int]
-def needs() -> list[dict[str, Any]]
+def _live_unpublished(conn: Any, idea_id: str | None=None) -> dict[tuple[str, str], int]
+def needs(idea_id: str | None=None) -> list[dict[str, Any]]
 def calls_last_hour(now: datetime | None=None) -> int
 def paused_reason() -> str | None
 def plan() -> dict[str, Any]
@@ -1469,7 +1472,10 @@ def parse_args(argv: Sequence[str] | None=None) -> argparse.Namespace
 _Content-paced scheduler and the explicit compose helper._
 
 ### src/autonomedia/scheduler/__main__.py
-_``python -m autonomedia.scheduler``: the standalone scheduler loop._
+_``autonomedia-scheduler`` / ``python -m autonomedia.scheduler``: the loop alone._
+```python
+def main() -> None
+```
 
 ### src/autonomedia/scheduler/compose.py
 _Compose without submitting: type a stored draft into a composer._
@@ -1489,8 +1495,7 @@ def woke_from_sleep(last_pass: datetime | None, now: datetime) -> bool
 async def _check_sessions(prober: Prober | None) -> None
 def _beat(state: str, mode: str | None) -> None
 def _record_quietly(kind: str, **data: Any) -> None
-def run_standalone(mode: str | None=None) -> None
-def main() -> None
+def run_standalone(mode: str | None=None, publisher: Publisher | None=None) -> None
 ```
 
 ### src/autonomedia/scheduler/modes.py

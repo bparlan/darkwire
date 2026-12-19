@@ -58,6 +58,7 @@ def gateway(monkeypatch):
         model="resolved-model",
         error=None,
         request=None,
+        options=None,
     )
 
     class _Completions:
@@ -74,6 +75,10 @@ def gateway(monkeypatch):
     class _FakeAsyncOpenAI:
         def __init__(self, **kwargs):
             self.chat = SimpleNamespace(completions=_Completions())
+
+        def with_options(self, **options):
+            state.options = options
+            return self
 
         async def close(self) -> None:
             return None
@@ -292,3 +297,30 @@ async def test_rewrites_reuse_one_gateway_client(monkeypatch, gateway):
     await freellmapi.rewrite_for_platform("mastodon", "Idea body")
 
     assert [kwargs["api_key"] for kwargs in built] == ["test-key", "other-key"]
+
+
+async def test_research_clustering_shares_the_gateway_client(monkeypatch, gateway):
+    """Clustering goes through ``freellmapi.complete`` with its own options."""
+    from autonomedia.research import cluster
+
+    _turn_model_on(monkeypatch)
+    built: list[object] = []
+    fake = freellmapi.AsyncOpenAI
+
+    class Counting(fake):  # type: ignore[misc, valid-type]
+        def __init__(self, **kwargs):
+            built.append(kwargs)
+            super().__init__(**kwargs)
+
+    monkeypatch.setattr(freellmapi, "AsyncOpenAI", Counting)
+    await freellmapi.rewrite_for_platform("mastodon", "Idea body")
+    gateway.reply = "  [] "
+    text = await cluster.ask_model([{"id": 1, "title": "t", "source": "s"}])
+
+    assert text == "[]"
+    assert len(built) == 1
+    assert gateway.options == {
+        "timeout": cluster.CLUSTER_TIMEOUT_SECONDS,
+        "max_retries": cluster.CLUSTER_MAX_RETRIES,
+    }
+    assert gateway.request["max_tokens"] == cluster.CLUSTER_MAX_TOKENS
