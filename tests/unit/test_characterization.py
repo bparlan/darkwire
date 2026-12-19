@@ -1,7 +1,8 @@
 """Characterization tests: pin today's behaviour before the modular refactor.
 
-These tests record what the code does *now*, including behaviour AUDIT.md
-flags as questionable (each such case says so). They are a safety net for
+These tests record what the code does *now*, including behaviour the audit
+(``AUDIT_2026-12-19_v1.0.md``; "audit item A3" etc. below) flags as
+questionable (each such case says so). They are a safety net for
 moving code around, not a statement that the behaviour is right: a refactor
 must keep them green, and a deliberate behaviour fix updates the test that
 pins it in the same change.
@@ -153,7 +154,7 @@ def _scenario() -> dict[str, str]:
     _published_earlier(idea, "mastodon", 35)
     keep("overdue", idea, content)
 
-    # Flagged in AUDIT.md A3: an unresolved brand token passes the view.
+    # Flagged in audit item A3: an unresolved brand token passes the view.
     marker = f"Hello {UNRESOLVED_MARKER}acme{UNRESOLVED_CLOSE} there."
     idea, content = _approved("marker", "bluesky", marker)
     keep("marker", idea, content)
@@ -218,7 +219,7 @@ def test_review_queue_is_pinned(db):
 
 
 async def test_generate_drafts_lets_an_unexpected_error_escape(db, monkeypatch):
-    """Pins AUDIT.md B10: only ``RewriteError`` and ``ValueError`` are
+    """Pins audit item B10: only ``RewriteError`` and ``ValueError`` are
     handled per platform; anything else aborts the whole backlog run."""
     from autonomedia.content import generate
 
@@ -239,7 +240,7 @@ async def test_generate_drafts_lets_an_unexpected_error_escape(db, monkeypatch):
 
 # --- run_tick and publish -------------------------------------------------------------
 async def test_a_rejected_publish_keeps_the_same_row_at_the_head(db, monkeypatch):
-    """Pins AUDIT.md A3 (head-of-line block): today the tick records a
+    """Pins audit item A3 (head-of-line block): today the tick records a
     ``publish`` decision, the preflight rejects the draft, and the next tick
     picks the very same row again. A fix will change this test on purpose."""
     monkeypatch.setenv("PUBLISH_ENABLED", "true")
@@ -293,7 +294,7 @@ async def test_three_failures_in_a_day_pause_and_halt(db, monkeypatch):
 
 # --- data layer edge cases flagged by the audit -----------------------------------
 def test_bulk_approve_approves_a_rejected_newest_draft(db):
-    """Pins AUDIT.md B5: the bulk path ignores ``rejected_at``. Today the
+    """Pins audit item B5: the bulk path ignores ``rejected_at``. Today the
     rejected row ends up approved *and* still marked rejected."""
     idea_id = store_idea("bulk", "Base.", ["mastodon"])
     content_id = save_content(idea_id, "mastodon", "Draft.")["id"]
@@ -325,7 +326,7 @@ def test_bulk_approve_skips_operator_edits(db):
 
 
 def test_approval_timestamps_use_two_formats(db):
-    """Pins AUDIT.md B6: ``approve_content`` and the bulk approval store
+    """Pins audit item B6: ``approve_content`` and the bulk approval store
     SQLite's ``YYYY-MM-DD HH:MM:SS``; the per-platform publish switch and
     ``approve_idea`` on a fresh idea store ISO-8601 with an offset."""
     iso = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.*[+-]\d{2}:\d{2}$")
@@ -353,7 +354,7 @@ def test_approval_timestamps_use_two_formats(db):
 
 
 def test_async_facade_runs_in_a_worker_thread(db):
-    """Pins AUDIT.md A1 (fixed in step 6): ``async_*`` wrappers run the sync
+    """Pins audit item A1 (fixed in step 6): ``async_*`` wrappers run the sync
     function in a worker thread, so SQLite never blocks the event loop."""
     import asyncio
     import threading

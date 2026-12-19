@@ -135,7 +135,7 @@ the frontend is served as-is.
   `docs/PLATFORM_ABSTRACTION.md`. Platform lists still live in several places:
   `core/config/platforms.py`, `apis/__init__.py`, `core/platform/__init__.py`,
   `scheduler/compose.py`, `publish/preflight.py`, `content/render.py`,
-  `ai/freellmapi`, and Buffer's `SERVICES` (AUDIT.md B4).
+  `ai/freellmapi`, and Buffer's `SERVICES` (AUDIT_2026-12-19_v1.0.md B4).
 - **Tests that patch:** patch a function where it is looked up (for example
   `scheduler.loop.run_tick`, `publish.browser_flow.CONFIRM_TIMEOUT_SECONDS`),
   not on the package.
