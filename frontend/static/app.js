@@ -117,7 +117,7 @@ function platformCard(row, typedHandles, firstPost) {
     if (statusClass) card.classList.add(`platform-card--${statusClass}`);
 
     const heading = document.createElement('h3');
-    heading.textContent = row.label || row.platform;
+    heading.append(platformIcon(row.platform), row.label || row.platform);
     card.appendChild(heading);
 
     if (row.blurb) {
@@ -225,7 +225,13 @@ function renderPlatformCards(rows, firstPosts = {}) {
     for (const block of grid.querySelectorAll('details.first-post')) {
         open[block.dataset.platform] = block.open;
     }
-    grid.replaceChildren(...rows.map((row) => platformCard(row, typed, firstPosts[row.platform])));
+    // The rail's order, so a tile and its card sit in the same place.
+    const rank = (row) => {
+        const at = PLATFORM_ORDER.indexOf(row.platform);
+        return at === -1 ? PLATFORM_ORDER.length : at;
+    };
+    const ordered = [...rows].sort((a, b) => rank(a) - rank(b));
+    grid.replaceChildren(...ordered.map((row) => platformCard(row, typed, firstPosts[row.platform])));
     for (const block of grid.querySelectorAll('details.first-post')) {
         if (block.dataset.platform in open) block.open = open[block.dataset.platform];
     }
