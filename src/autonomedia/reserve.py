@@ -13,7 +13,6 @@ again later). It writes only while model rewrites are on, and at most
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -24,6 +23,7 @@ from autonomedia.core import events, jobs
 from autonomedia.core.config import settings
 from autonomedia.core.database import _db_lock, get_idea, get_pool
 from autonomedia.core.idea_kind import RECURRING
+from autonomedia.core.targets import idea_targets
 
 JOB_KIND = "rewrite"
 AVOID_LIMIT = 6  # earlier posts shown to the model per pair
@@ -62,11 +62,7 @@ def needs() -> list[dict[str, Any]]:
         ).fetchall()
     short: list[dict[str, Any]] = []
     for idea in ideas:
-        try:
-            targets = [str(p) for p in json.loads(idea["platforms"] or "[]")]
-        except ValueError:
-            targets = []
-        for platform in targets:
+        for platform in idea_targets(idea["platforms"]):
             count = have.get((idea["id"], platform), 0)
             if count < reserve:
                 short.append(
@@ -212,21 +208,26 @@ async def handle(job: dict[str, Any]) -> dict[str, Any]:
 
 def draft_checks(content_id: str) -> dict[str, Any] | None:
     """The P4.2 checks for one stored draft, as review shows them."""
-    from autonomedia.content.checks import check_variant
     from autonomedia.core.database import get_content
 
     row = get_content(content_id)
     if row is None:
         return None
-    idea = get_idea(row["idea_id"]) or {}
+    return checks_for(row, get_idea(row["idea_id"]) or {})
+
+
+def checks_for(row: dict[str, Any], idea: dict[str, Any]) -> dict[str, Any]:
+    """``draft_checks`` for a draft row and its idea that are already loaded."""
+    from autonomedia.content.checks import check_variant
+
     checks = check_variant(
         row["body"],
         platform=row["platform"],
         link=idea.get("link_url"),
-        earlier=earlier_posts(row["idea_id"], row["platform"], exclude=content_id),
+        earlier=earlier_posts(row["idea_id"], row["platform"], exclude=row["id"]),
     )
     return {
-        "content_id": content_id,
+        "content_id": row["id"],
         "ok": not failed(checks),
         "checks": as_dicts(checks),
     }
@@ -249,6 +250,7 @@ def status(now: datetime | None = None) -> dict[str, Any]:
 __all__ = [
     "JOB_KIND",
     "calls_last_hour",
+    "checks_for",
     "draft_checks",
     "earlier_posts",
     "handle",

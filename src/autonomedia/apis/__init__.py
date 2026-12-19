@@ -14,7 +14,8 @@ Facebook Pages through Buffer) offers the same three calls on an
 
 :func:`publish` turns a call into the outcome vocabulary the browser path
 uses, with one rule above all: a request that may have reached the platform
-and has no clear answer is ``needs_review``, never retried blindly.
+and has no clear answer is ``needs_review``, never retried blindly. A failure
+before the post request (:class:`NotSent`) posted nothing and is ``failed``.
 Credentials are secrets and live only in ``.env`` (``Settings`` properties).
 """
 
@@ -51,6 +52,15 @@ class ApiError(RuntimeError):
 
 class AuthError(ApiError):
     """The credentials were refused (or are missing): reconnect, do not retry."""
+
+
+class NotSent(ApiError):
+    """A request before the post itself failed: nothing was sent.
+
+    Clients raise it (through ``_http.before_send``) for lookups that run before
+    the post request, so an unclear answer there is a definite failure, not
+    ``needs_review``.
+    """
 
 
 @dataclass
@@ -298,6 +308,8 @@ async def publish(
             posted = await api.publish(client, text, key)
         except AuthError as exc:
             return {"status": NEEDS_AUTH, "error": str(exc)}
+        except NotSent as exc:
+            return {"status": FAILED, "error": f"{exc}; nothing was sent"}
         except ApiError as exc:
             # A refusal (4xx) posted nothing; a server error may have.
             unclear = exc.status is None or exc.status >= 500
@@ -362,6 +374,7 @@ __all__ = [
     "AuthError",
     "InboxItem",
     "Metrics",
+    "NotSent",
     "Posted",
     "check",
     "check_json",

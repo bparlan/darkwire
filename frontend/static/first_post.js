@@ -4,6 +4,7 @@
 // from GET /api/first-post, plus the one stored decision, Confirm. The server
 // decides every step; this module only renders it and sends the two actions.
 
+import { getJSON, sendJSON } from './api.js';
 import { confirmAction, noticeAction } from './ui.js';
 
 function el(tag, className, text) {
@@ -13,22 +14,13 @@ function el(tag, className, text) {
     return node;
 }
 
-async function post(path, body) {
-    const response = await fetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body || {}),
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
-    return result;
+function post(path, body) {
+    return sendJSON('POST', path, body || {});
 }
 
 export async function loadFirstPosts() {
     try {
-        const response = await fetch('/api/first-post');
-        if (!response.ok) return {};
-        const list = await response.json();
+        const list = await getJSON('/api/first-post');
         return Object.fromEntries(list.map((item) => [item.platform, item]));
     } catch {
         return {};

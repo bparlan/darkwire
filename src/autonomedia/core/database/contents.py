@@ -10,6 +10,8 @@ from autonomedia.core.database.ideas import _sync_idea_status
 from autonomedia.core.database.schema import (
     CONTENT_FACT_COLUMNS,
     CONTENT_FACT_NAMES,
+    _like_needle,
+    _page_clause,
     _spec_number,
 )
 from autonomedia.core.events import insert as _event
@@ -163,8 +165,11 @@ def list_contents(
     inner: list[str] = []
     params: list[Any] = []
     if q:
-        needle = f"%{q}%"
-        inner.append("(c.body LIKE ? OR i.topic LIKE ? OR c.idea_id LIKE ?)")
+        needle = _like_needle(q)
+        inner.append(
+            "(c.body LIKE ? ESCAPE '\\' OR i.topic LIKE ? ESCAPE '\\' "
+            "OR c.idea_id LIKE ? ESCAPE '\\')"
+        )
         params.extend([needle, needle, needle])
     if platform:
         inner.append("c.platform = ?")
@@ -176,10 +181,7 @@ def list_contents(
         outer.append("is_latest")
     outer_where = f"WHERE {' AND '.join(outer)}" if outer else ""
 
-    safe_limit = max(0, min(limit, 500)) if limit is not None else None
-    limit_sql = (
-        f" LIMIT {safe_limit} OFFSET {max(0, offset)}" if safe_limit is not None else ""
-    )
+    limit_sql = _page_clause(limit, offset, params)
     sql = f"""
         WITH ranked AS (
             SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider,
@@ -365,7 +367,9 @@ def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]:
 
     Operator-edited rows are skipped: a bulk click must never approve text the
     operator changed after generation. Those rows stay drafts until approved
-    one by one.
+    one by one. A rejected newest row is not approved either (audit item B5):
+    it comes back under ``rejected``, and approving it one by one undoes the
+    rejection.
     """
     with _db_lock:
         conn = get_pool()
@@ -373,7 +377,7 @@ def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]:
             """
             WITH ranked AS (
                 SELECT id, platform, spec_id, provider, model, body, approved_at,
-                       paused_at, created_at,
+                       paused_at, created_at, rejected_at,
                        ROW_NUMBER() OVER (
                            PARTITION BY platform
                            ORDER BY CAST(SUBSTR(spec_id, 2) AS INTEGER) DESC
@@ -382,7 +386,7 @@ def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]:
                 WHERE idea_id = ?
             )
             SELECT id, platform, spec_id, provider, model, body, approved_at,
-                   paused_at, created_at
+                   paused_at, created_at, rejected_at
             FROM ranked
             WHERE rank = 1
             ORDER BY platform
@@ -391,8 +395,12 @@ def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]:
         ).fetchall()
         approved: list[dict[str, Any]] = []
         skipped: list[dict[str, Any]] = []
+        rejected: list[dict[str, Any]] = []
         for row in rows:
             item = dict(row)
+            if item.pop("rejected_at") is not None:
+                rejected.append(item)
+                continue
             if item["provider"] == "operator":
                 skipped.append(item)
                 continue
@@ -404,7 +412,7 @@ def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]:
             approved.append(item)
         _sync_idea_status(conn, idea_id)
         conn.commit()
-    return {"approved": approved, "skipped": skipped}
+    return {"approved": approved, "skipped": skipped, "rejected": rejected}
 
 
 def pause_content(content_id: str) -> dict[str, Any] | None:

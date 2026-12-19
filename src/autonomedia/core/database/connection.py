@@ -3,14 +3,61 @@
 import sqlite3
 import threading
 from pathlib import Path
+from types import TracebackType
 
 # The instance, imported from its module: mypy otherwise resolves the
 # ``config.settings`` submodule while checking the config <-> database cycle.
 from autonomedia.core.config.settings import settings
 
-# Module-level RLock: guards every public function's execute+commit pair so
-# concurrent worker threads cannot interleave on the shared SQLite connection.
-_db_lock = threading.RLock()
+
+class _TxLock:
+    """A re-entrant lock that rolls back a failed block's open transaction.
+
+    Every function that touches the shared connection runs inside
+    ``with _db_lock:``. If an exception leaves the outermost block while a
+    transaction is open, its uncommitted writes are rolled back here, so the
+    next caller's ``commit()`` cannot persist half of a failed function
+    (audit item B1). Nested blocks (one public function calling another)
+    roll back only when the outermost block exits, so an inner failure that
+    an outer function catches does not undo the outer function's work.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        self._depth = 0  # only read or written while self._lock is held
+
+    def __enter__(self) -> "_TxLock":
+        self._lock.acquire()
+        self._depth += 1
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        try:
+            self._depth -= 1
+            if exc_type is not None and self._depth == 0:
+                _rollback_open_transaction()
+        finally:
+            self._lock.release()
+
+
+def _rollback_open_transaction() -> None:
+    conn = _conn
+    if conn is not None and conn.in_transaction:
+        try:
+            conn.rollback()
+        except sqlite3.Error:
+            pass  # the original exception is the one worth raising
+
+
+# Guards every public function's execute+commit pair so concurrent worker
+# threads cannot interleave on the shared SQLite connection, and rolls back
+# a failed function's partial writes.
+_db_lock = _TxLock()
 
 
 # Module-level connection: tests point AUTONOMEDIA_DB_PATH at a throwaway file

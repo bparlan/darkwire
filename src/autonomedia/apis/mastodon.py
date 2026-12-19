@@ -23,6 +23,7 @@ from autonomedia.apis import (
     check_json,
     metrics_row,
 )
+from autonomedia.apis._http import bearer, gather_limited, missing_env
 from autonomedia.core.config import settings
 from autonomedia.research.sources import clean
 
@@ -35,7 +36,7 @@ def _base() -> str:
 
 
 def _headers(key: str | None = None) -> dict[str, str]:
-    headers = {"Authorization": f"Bearer {settings.mastodon_access_token}"}
+    headers = bearer(settings.mastodon_access_token)
     if key:
         headers["Idempotency-Key"] = key
     return headers
@@ -52,9 +53,7 @@ class MastodonClient:
 
     def missing(self) -> str | None:
         """The missing ``.env`` setting (the access token), or ``None``."""
-        if not settings.mastodon_access_token:
-            return "MASTODON_ACCESS_TOKEN is not set in .env"
-        return None
+        return missing_env(("MASTODON_ACCESS_TOKEN", settings.mastodon_access_token))
 
     async def verify(self, client: httpx.AsyncClient) -> str:
         """Check the token with ``GET /api/v1/accounts/verify_credentials``.
@@ -127,7 +126,7 @@ class MastodonClient:
     async def metrics(
         self, client: httpx.AsyncClient, external_ids: list[str]
     ) -> dict[str, Metrics]:
-        """Counts per status, one ``GET /api/v1/statuses/{id}`` each.
+        """Counts per status, one ``GET /api/v1/statuses/{id}`` each, a few at once.
 
         Likes are ``favourites_count``, reposts ``reblogs_count``, plus
         ``replies_count`` and ``quotes_count``; there are no views. A status that
@@ -144,21 +143,27 @@ class MastodonClient:
             AuthError: the token was refused.
             ApiError: any other error answer.
         """
-        found: dict[str, Metrics] = {}
-        for status_id in external_ids:
+
+        async def read(status_id: str) -> Metrics | None:
             response = await client.get(
                 f"{_base()}/api/v1/statuses/{status_id}", headers=_headers()
             )
             if response.status_code == 404:  # deleted: keep the last reading
-                continue
+                return None
             status = check(response, "Mastodon numbers")
-            found[status_id] = metrics_row(
+            return metrics_row(
                 likes=status.get("favourites_count"),
                 reposts=status.get("reblogs_count"),
                 replies=status.get("replies_count"),
                 quotes=status.get("quotes_count"),
             )
-        return found
+
+        rows = await gather_limited(external_ids, read)
+        return {
+            status_id: row
+            for status_id, row in zip(external_ids, rows, strict=True)
+            if row is not None
+        }
 
     async def inbox(
         self, client: httpx.AsyncClient, own_ids: list[str]

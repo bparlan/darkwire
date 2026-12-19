@@ -3,7 +3,16 @@
 The dashboard: `public/index.html` plus ES modules in `static/` (no bundler).
 
 - `static/app.js`: entry; wires buttons and dialogs, then starts polling.
-- Section modules: `ideas.js`, `contents.js`, `scheduler.js`, `platforms.js`,
+- `static/api.js`: every request to `/api` goes through it. `getJSON` and
+  `sendJSON` throw an `ApiError` with the server's `detail` (else
+  `HTTP <status>`); `request` returns the raw response. `onRequest` lets a
+  module watch requests (the activity bar uses it; nothing patches
+  `window.fetch`).
+- Section modules: `ideas.js` (the Ideas list and its publish poll),
+  `idea_form.js` (new-idea dialog, platform picker, policy form),
+  `idea_detail.js` (an idea's detail row and draft cards), `idea_actions.js`
+  (what an idea's buttons do), `ideas_state.js` (state they share and the
+  refresh they call), `contents.js`, `scheduler.js`, `platforms.js`,
   `brands.js`, `composer_check.js`, `views.js` (section switching), `status.js`
   (header indicators), `shared.js` (formatting and labels).
 - Page modules: `rail.js`, `review.js`, `inbox.js`, `topics.js`, `timeline.js`,

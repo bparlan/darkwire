@@ -4,6 +4,8 @@
 // `engagement` job read through the official APIs; "Check now" queues a fresh
 // read. Items open on their platform: Darkwire never replies for you.
 
+import { getJSON, sendJSON } from './api.js';
+
 const PLATFORM_LABELS = {
     mastodon: 'Mastodon',
     bluesky: 'Bluesky',
@@ -51,19 +53,8 @@ function safeLink(url, text) {
     return link;
 }
 
-async function getJson(url, options) {
-    const response = await fetch(url, options);
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.detail || `HTTP ${response.status}`);
-    return body;
-}
-
 function postJson(url, payload) {
-    return getJson(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload ?? {}),
-    });
+    return sendJSON('POST', url, payload ?? {});
 }
 
 function renderSources(sources) {
@@ -138,7 +129,7 @@ export async function loadInbox() {
     if (platform.value) params.set('platform', platform.value);
     if (unreadOnly) params.set('unread', 'true');
     try {
-        const data = await getJson(`/api/inbox?${params}`);
+        const data = await getJSON(`/api/inbox?${params}`);
         renderSources(data.sources || []);
         const chosen = platform.value;
         platform.replaceChildren(
@@ -204,7 +195,7 @@ function numberCell(value) {
 export async function loadEngagement(days) {
     const note = document.getElementById('engagement-note');
     try {
-        const data = await getJson(`/api/engagement?days=${encodeURIComponent(days || 30)}`);
+        const data = await getJSON(`/api/engagement?days=${encodeURIComponent(days || 30)}`);
         const totals = Object.entries(data.totals || {});
         document.getElementById('engagement-totals').replaceChildren(
             ...totals.map(([platform, sums]) => {

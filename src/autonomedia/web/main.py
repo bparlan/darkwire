@@ -3,6 +3,8 @@
 """Entry point for ``autonomedia``: serve the app and run the scheduler loop.
 
 Binds to loopback by default and holds the single-instance lock while serving.
+A non-loopback ``AUTONOMEDIA_HOST`` is refused unless
+``AUTONOMEDIA_ALLOW_REMOTE_BIND=1`` (the API has no login).
 """
 
 import ipaddress
@@ -40,6 +42,13 @@ def main() -> None:
     configure_logging()  # stderr until this process owns the instance
     host, port = bind_address()
     if not _is_loopback(host):
+        if not settings.allow_remote_bind:
+            sys.stderr.write(
+                f"refusing to bind to {host}: the API has no login. Use a "
+                "loopback AUTONOMEDIA_HOST, or set AUTONOMEDIA_ALLOW_REMOTE_BIND=1 "
+                "to serve beyond this machine on purpose.\n"
+            )
+            raise SystemExit(2)
         logger.warning(
             "binding beyond loopback; the API has no login",
             extra={"host": host, "allowed_hosts": sorted(settings.allowed_hosts)},

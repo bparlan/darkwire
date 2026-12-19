@@ -111,7 +111,13 @@ The only kind today is `rewrite` (the reserve, `src/autonomedia/reserve.py`).
 
 `contents.rejected_at` (schema v7) marks a draft rejected in review: kept,
 unapproved, read as `archived`, outside the queue and the reserve count.
-Approving it clears the mark.
+Approving it, or switching its platform on, clears the mark; the bulk
+"approve latest" leaves a rejected row alone and returns it under `rejected`.
+
+`approved_at` (on `contents` and `ideas`) is written in SQLite's
+`CURRENT_TIMESTAMP` format, `YYYY-MM-DD HH:MM:SS` in UTC, like every other
+timestamp column the database writes itself. Schema v11 rewrote the older
+ISO-8601 values into that format.
 
 Status values are the canonical constants in `src/autonomedia/core/status.py`
 (`pending_rewrite` → `ready_to_post` → `publishing` → `published` /
@@ -253,6 +259,11 @@ the draft that was typed into the composer. The compose path writes
 `published`, `needs_review` or `needs_auth`; a published row stores
 `published_url`, `observed_text`, `evidence_path` and `last_posted_at`.
 
+Indexes: by content (`ix_post_history_content`) and by idea × platform
+(`ix_post_history_pair`) since schema v8, and by platform, status and time
+(`ix_post_history_platform`, schema v12) for engagement reads and first-post
+checks.
+
 A partial unique index enforces at most one `published` row per idea/platform:
 
 ```sql
@@ -317,6 +328,10 @@ alerts and stats read it. Owned by `core/events.py`.
   `publish.needs_auth`, `publish.needs_review`, `publish.interrupted`) and the
   halt (`scheduler.halted`, `scheduler.resumed`) commit in the same transaction
   as the `post_history` or `runtime_flags` change they describe.
+- `scheduler.passed_over` (a tick's publish was refused or skipped; the row
+  steps aside for an hour), `scheduler.tick_failed` (a tick crashed; the loop
+  goes on) and `draft.failed` (draft generation failed) make those outcomes
+  visible instead of only logging them.
 - `scheduler.decision` and `probe.changed` are written only when they differ from
   the previous one, so a dry or blocked loop does not add a row every tick.
 - Retention (daily, `core/retention.py`): rows older than `events_days` (365) are

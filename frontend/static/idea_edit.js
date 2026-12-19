@@ -5,6 +5,7 @@
 // changed, the operator is offered a redraft of each platform written from
 // the old text (POST /api/contents/{idea}/{platform}/rerender).
 
+import { getJSON, sendJSON } from './api.js';
 import { confirmAction, noticeAction } from './ui.js';
 
 const TOKEN = /\{\{brand:([^{}]+)\}\}/gi;
@@ -19,8 +20,7 @@ function byId(id) {
 
 async function loadBrandList() {
     try {
-        const response = await fetch('/api/brands');
-        brands = response.ok ? await response.json() : [];
+        brands = await getJSON('/api/brands');
     } catch {
         brands = [];
     }
@@ -115,13 +115,13 @@ export async function openIdeaEditor(idea, saved) {
 async function redraft(ideaId, platforms) {
     const failed = [];
     for (const platform of platforms) {
-        const response = await fetch(
-            `/api/contents/${encodeURIComponent(ideaId)}/${encodeURIComponent(platform)}/rerender`,
-            { method: 'POST' },
-        ).catch(() => null);
-        if (!response?.ok) {
-            const detail = response ? (await response.json().catch(() => ({}))).detail : 'network error';
-            failed.push(`${platform}: ${detail || `HTTP ${response.status}`}`);
+        try {
+            await sendJSON(
+                'POST',
+                `/api/contents/${encodeURIComponent(ideaId)}/${encodeURIComponent(platform)}/rerender`,
+            );
+        } catch (err) {
+            failed.push(`${platform}: ${err.status ? err.message : 'network error'}`);
         }
     }
     return failed;
@@ -149,11 +149,7 @@ export async function offerRedraft(ideaId, drafted) {
 
 // Replace an idea's typed brand handles with tokens, then offer a redraft.
 export async function useBrandTokens(ideaId) {
-    const response = await fetch(`/api/ideas/${encodeURIComponent(ideaId)}/brand-tokens`, {
-        method: 'POST',
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
+    const result = await sendJSON('POST', `/api/ideas/${encodeURIComponent(ideaId)}/brand-tokens`);
     await offerRedraft(ideaId, result.drafted);
     return result;
 }
@@ -172,13 +168,11 @@ async function save(event) {
     button.disabled = true;
     status.textContent = 'Saving…';
     try {
-        const response = await fetch(`/api/ideas/${encodeURIComponent(editing.id)}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ topic, base_content: content }),
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
+        const result = await sendJSON(
+            'PATCH',
+            `/api/ideas/${encodeURIComponent(editing.id)}`,
+            { topic, base_content: content },
+        );
         byId('idea-edit-dialog').close();
         const ideaId = editing.id;
         await offerRedraft(ideaId, result.drafted);

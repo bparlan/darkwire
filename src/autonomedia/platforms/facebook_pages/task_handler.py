@@ -30,6 +30,7 @@ POST_LINK = (
 class FacebookPagesHandler(PlatformHandler):
     """Type a stored draft into a Page composer; publish stays in ``publish``."""
 
+    PLATFORM = "facebook_pages"
     CHARACTER_LIMITS = {"post": 63_206, "link": 63_206}
     FIELD_LIMITS = {
         "tags": {"max_count": 5, "max_length": 50},

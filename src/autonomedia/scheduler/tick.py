@@ -52,7 +52,7 @@ async def run_tick(
         check_session=active_mode != "dry",
         mode=active_mode,
     )
-    selected = select_next(view)
+    selected = select_next(view, skip=_stepping_aside(current))
     if selected is None:
         return None
 
@@ -99,8 +99,71 @@ async def run_tick(
         publisher = run_publish
     decide("publish")
     result = await publisher(selected["content_id"], "scheduler")
-    _apply_failure_policy(selected, result.get("outcome"), current)
+    outcome = result.get("outcome")
+    if outcome in PASSED_OVER_OUTCOMES:
+        _pass_over(selected, outcome, result.get("error"), current)
+    _apply_failure_policy(selected, outcome, current)
     return selected
+
+
+#: Publish outcomes that click nothing: the preflight refused the row, or
+#: another attempt holds its claim (``publish.run.run_publish``).
+PASSED_OVER_OUTCOMES = frozenset({"rejected", "skipped"})
+
+#: How long a passed-over row steps aside so the rows behind it can post (A3).
+#: Afterwards it is tried again; if it is still refused it steps aside again.
+PASS_OVER_HOLD = timedelta(hours=1)
+
+#: Newest ``scheduler.passed_over`` events read per tick. One event per tick
+#: at most, so this covers every hold still running at any sane tick length.
+PASS_OVER_LOOKBACK = 500
+
+
+def _pass_over(
+    selected: dict[str, Any], outcome: str, error: Any, current: datetime
+) -> None:
+    """Record that the tick's row was refused; it steps aside for a while.
+
+    Without this the same row would win every tick and block the queue.
+    """
+    until = current + PASS_OVER_HOLD
+    events.record(
+        "scheduler.passed_over",
+        platform=selected["platform"],
+        idea_id=selected.get("idea_id"),
+        content_id=selected["content_id"],
+        outcome=outcome,
+        error=error,
+        at=current.isoformat(),
+        until=until.isoformat(),
+    )
+    logger.warning(
+        "Publish %s for %s on %s (%s); it steps aside until %s",
+        outcome,
+        selected["content_id"],
+        selected["platform"],
+        error,
+        until.isoformat(),
+    )
+
+
+def _stepping_aside(current: datetime) -> set[str]:
+    """Content ids passed over by a recent tick whose hold covers ``current``.
+
+    The hold is read on the tick's own clock (``at``/``until`` in the event
+    data), so a simulated clock steps rows aside the same way as wall time.
+    """
+    held: set[str] = set()
+    for event in events.recent(PASS_OVER_LOOKBACK, kinds=["scheduler.passed_over"]):
+        data = event["data"]
+        try:
+            at = datetime.fromisoformat(str(data.get("at")))
+            until = datetime.fromisoformat(str(data.get("until")))
+        except ValueError:
+            continue
+        if at <= current < until and event.get("content_id"):
+            held.add(str(event["content_id"]))
+    return held
 
 
 #: Failed publishes of one draft within 24 h that pause it and halt its platform.

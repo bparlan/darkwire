@@ -1,6 +1,7 @@
 // frontend/static/brands.js
 // Brands view: the Brand Ledger, handles, hashtags and variants.
 
+import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { brandUsageFor, loadBrandUsage, renderBrandUsage } from './brand_usage.js';
 import { noticeAction, promptAction } from './ui.js';
@@ -13,9 +14,7 @@ export let brandPlatformsCache = null;
 export async function loadBrandPlatforms() {
     if (brandPlatformsCache) return brandPlatformsCache;
     try {
-        const response = await fetch('/api/connections');
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const rows = await response.json();
+        const rows = await getJSON('/api/connections');
         brandPlatformsCache = rows
             .filter((row) => row.connectable !== false)
             .map((row) => row.platform)
@@ -53,13 +52,6 @@ export function openBrandDialog(prefill) {
     key.select();
 }
 
-export async function brandRequest(path, options) {
-    const response = await fetch(path, options);
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
-    return data;
-}
-
 export async function addBrand() {
     const button = document.getElementById('brand-add-btn');
     if (button.disabled) return;
@@ -76,14 +68,10 @@ export async function addBrand() {
     }
     button.disabled = true;
     try {
-        await brandRequest('/api/brands', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                key,
-                display_name: displayName || null,
-                hashtag: hashtag || null,
-            }),
+        await sendJSON('POST', '/api/brands', {
+            key,
+            display_name: displayName || null,
+            hashtag: hashtag || null,
         });
         keyInput.value = '';
         nameInput.value = '';
@@ -117,13 +105,10 @@ export async function saveBrandHandle(key, platform, button) {
         const profileUrl = (button.dataset.profileUrl || '').trim();
         const payload = { username: trimmed };
         if (profileUrl) payload.profile_url = profileUrl;
-        await brandRequest(
+        await sendJSON(
+            'PUT',
             `/api/brands/${encodeURIComponent(key)}/handles/${encodeURIComponent(platform)}`,
-            {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-            },
+            payload,
         );
         setBrandStatus(`Saved ${key} on ${platform}.`);
         await loadBrands();
@@ -146,11 +131,7 @@ export async function saveBrandHashtag(brand, button) {
     if (value === null) return;
     button.disabled = true;
     try {
-        await brandRequest(`/api/brands/${encodeURIComponent(brand.key)}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ hashtag: value.trim() }),
-        });
+        await sendJSON('PATCH', `/api/brands/${encodeURIComponent(brand.key)}`, { hashtag: value.trim() });
         setBrandStatus(`Saved ${brand.key} baseline hashtag.`);
         await loadBrands();
     } catch (err) {
@@ -163,10 +144,7 @@ export async function saveBrandHashtag(brand, button) {
 export async function brandAction(key, action, button) {
     button.disabled = true;
     try {
-        await brandRequest(
-            `/api/brands/${encodeURIComponent(key)}/${action}`,
-            { method: 'POST' },
-        );
+        await sendJSON('POST', `/api/brands/${encodeURIComponent(key)}/${action}`);
         const label = action === 'recheck' ? 'Mark checked' : action;
         setBrandStatus(`${label} applied to ${key}.`);
         await loadBrands();
@@ -180,9 +158,9 @@ export async function brandAction(key, action, button) {
 export async function rerenderDraft(draft, button) {
     button.disabled = true;
     try {
-        await brandRequest(
+        await sendJSON(
+            'POST',
             `/api/contents/${encodeURIComponent(draft.idea_id)}/${encodeURIComponent(draft.platform)}/rerender`,
-            { method: 'POST' },
         );
         await loadContents();
     } catch (err) {
@@ -201,7 +179,7 @@ export async function toggleVariants(draft, cell, button) {
     }
     button.disabled = true;
     try {
-        const rows = await brandRequest(
+        const rows = await getJSON(
             `/api/contents/${encodeURIComponent(draft.idea_id)}/${encodeURIComponent(draft.platform)}/variants`,
         );
         const list = document.createElement('div');
@@ -241,11 +219,7 @@ export async function renameBrand(brand, button) {
     }
     button.disabled = true;
     try {
-        await brandRequest(`/api/brands/${encodeURIComponent(brand.key)}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ display_name: trimmed }),
-        });
+        await sendJSON('PATCH', `/api/brands/${encodeURIComponent(brand.key)}`, { display_name: trimmed });
         setBrandStatus(`Renamed ${brand.key} to ${trimmed}.`);
         await loadBrands();
     } catch (err) {
@@ -311,8 +285,8 @@ export async function loadBrands() {
         platformCount = platforms.length;
         buildBrandHead(platforms);
         const [brands, coverage, usage] = await Promise.all([
-            brandRequest(`/api/brands?include_archived=${includeArchived}`),
-            brandRequest('/api/brands/coverage'),
+            getJSON(`/api/brands?include_archived=${includeArchived}`),
+            getJSON('/api/brands/coverage'),
             loadBrandUsage(),
         ]);
         renderBrandUsage(usage, { onChanged: loadBrands, onAddBrand: openBrandDialog });

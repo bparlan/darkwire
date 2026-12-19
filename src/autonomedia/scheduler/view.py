@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from autonomedia.content.checks import publish_blocker
+from autonomedia.content.mentions import Ledger
 from autonomedia.core import first_post, sessions, windows
 from autonomedia.core.config import registry, settings
 from autonomedia.core.content_state import content_state
@@ -57,6 +59,9 @@ _REASON_ACTIONS: tuple[tuple[str, str], ...] = (
     ("variant spent", "Write and approve a fresh rewrite for the next repeat."),
     (WINDOW_REASON, "Wait for the next posting window."),
     ("link used within the window", "Wait for the link window or change the link."),
+    ("stored draft is empty", "Redraft it in Contents."),
+    ("unresolved brand token", "Fix the handle in Brands, then re-render the draft."),
+    ("not in the Brand Ledger", "Redraft it without the stray mentions."),
 )
 
 
@@ -146,6 +151,7 @@ class ViewFacts:
     link_scope: str
     link_hours: float
     publishable: Any
+    ledger: Ledger | None = None
     pools: dict[str, int] = field(default_factory=dict)
     platform_last: dict[str, datetime] = field(default_factory=dict)
     global_last: datetime | None = None
@@ -221,6 +227,8 @@ def _gather_facts(
         sessions.all_states(current) if health is None and check_session else {}
     )
     facts.publishable = settings.publishable_platforms
+    # One read of the Brand Ledger for every row's body check (A3).
+    facts.ledger = Ledger() if facts.contents else None
     facts.link_hours = settings.sched_link_window_hours
 
     # What every row of a platform or link shares, computed once per view.
@@ -316,6 +324,11 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
         reasons.append("idea paused")
     if content["platform_paused_at"] is not None:
         reasons.append("platform paused")
+    # A3: the preflight's own body rules, so a draft it would refuse is never
+    # picked (and never blocks the rows ranked behind it).
+    blocker = publish_blocker(content.get("body"), platform, ledger=facts.ledger)
+    if blocker:
+        reasons.append(blocker)
     if platform not in settings.publishable_platforms:
         reasons.append(f"platform {platform} is compose-only (PUBLISH_PLATFORMS)")
     elif platform not in facts.trusted:

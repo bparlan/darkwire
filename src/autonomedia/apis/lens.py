@@ -21,7 +21,6 @@ optionally names your own Lens app; the default is Lens's public app.
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import json
 import uuid
@@ -40,6 +39,7 @@ from autonomedia.apis import (
     check,
     metrics_row,
 )
+from autonomedia.apis._http import bearer, before_send, graphql_data, poll
 from autonomedia.apis.token_store import chunked, read_private_json, write_private_json
 from autonomedia.core.config import settings
 
@@ -251,27 +251,19 @@ async def gql(
     A GraphQL error means the operation was refused before it ran (4xx), unless
     the server says it failed inside (then unclear, ``status=None``).
     """
-    headers = {"Origin": ORIGIN}
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
+    headers = {"Origin": ORIGIN, **(bearer(token) if token else {})}
     response = await client.post(
         API, json={"query": query, "variables": variables or {}}, headers=headers
     )
-    body = check(response, what)
-    errors = body.get("errors") or []
-    if errors:
-        first = errors[0] if isinstance(errors[0], dict) else {}
-        code = str((first.get("extensions") or {}).get("code") or "")
-        message = f"{what}: {str(first.get('message') or 'error')[:200]}"
+
+    def refusal(code: str, message: str) -> ApiError:
         if code in ("UNAUTHENTICATED", "FORBIDDEN"):
-            raise AuthError(f"{message}; {LOGIN_HINT}", 401)
+            return AuthError(f"{what}: {message}; {LOGIN_HINT}", 401)
         if code == "INTERNAL_SERVER_ERROR":
-            raise ApiError(message, None)
-        raise ApiError(message, 400)
-    data = body.get("data")
-    if not isinstance(data, dict):
-        raise ApiError(f"{what}: the answer has no data", None)
-    return data
+            return ApiError(f"{what}: {message}", None)
+        return ApiError(f"{what}: {message}", 400)
+
+    return graphql_data(response, what, refusal)
 
 
 async def refresh(client: httpx.AsyncClient, store: dict[str, Any]) -> dict[str, Any]:
@@ -386,7 +378,8 @@ def content(post: dict[str, Any]) -> str:
 
 async def wait_for(client: httpx.AsyncClient, tx_hash: str, token: str) -> None:
     """Until the transaction is indexed; ``ApiError`` if it failed or stalls."""
-    for _ in range(WAIT_TRIES):
+
+    async def indexed() -> bool | None:
         data = await gql(
             client,
             Q_STATUS,
@@ -397,13 +390,16 @@ async def wait_for(client: httpx.AsyncClient, tx_hash: str, token: str) -> None:
         state = data.get("transactionStatus") or {}
         kind = state.get("__typename")
         if kind == "FinishedTransactionStatus":
-            return
+            return True
         if kind == "FailedTransactionStatus":
             raise ApiError(
                 f"Lens post failed on chain: {state.get('reason') or 'no reason'}",
                 422,
             )
-        await asyncio.sleep(WAIT_INTERVAL)
+        return None
+
+    if await poll(indexed, WAIT_TRIES, WAIT_INTERVAL):
+        return
     raise ApiError(f"Lens post sent (transaction {tx_hash}) but not indexed yet", None)
 
 
@@ -470,8 +466,9 @@ class LensClient:
             raise ApiError(
                 f"Lens post: {len(text)} characters, the limit is {LIMIT}", 422
             )
-        token = await access_token(client)
-        uri = await upload(client, metadata(text, key))
+        with before_send("Lens post (before sending)"):
+            token = await access_token(client)
+            uri = await upload(client, metadata(text, key))
         data = await gql(
             client, Q_POST, {"request": {"contentUri": uri}}, "Lens post", token
         )
@@ -489,15 +486,14 @@ class LensClient:
             raise ApiError(f"Lens post refused: {reason or kind}", 422)
         tx_hash = str(result["hash"])
         await wait_for(client, tx_hash, token)
-        post = None
-        for _ in range(WAIT_TRIES):
+
+        async def readable() -> dict[str, Any] | None:
             try:
-                post = await read_post(client, {"txHash": tx_hash}, token)
+                return await read_post(client, {"txHash": tx_hash}, token) or None
             except ApiError:
-                post = None  # Lens errors on a hash it has not indexed yet
-            if post:
-                break
-            await asyncio.sleep(WAIT_INTERVAL)
+                return None  # Lens errors on a hash it has not indexed yet
+
+        post = await poll(readable, WAIT_TRIES, WAIT_INTERVAL)
         if not post:
             raise ApiError(
                 f"Lens post indexed (transaction {tx_hash}) but not readable yet",

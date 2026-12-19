@@ -154,7 +154,8 @@ def _scenario() -> dict[str, str]:
     _published_earlier(idea, "mastodon", 35)
     keep("overdue", idea, content)
 
-    # Flagged in audit item A3: an unresolved brand token passes the view.
+    # Audit item A3 (fixed): the view applies the preflight's body rules, so
+    # an unresolved brand token blocks the row instead of ranking it.
     marker = f"Hello {UNRESOLVED_MARKER}acme{UNRESOLVED_CLOSE} there."
     idea, content = _approved("marker", "bluesky", marker)
     keep("marker", idea, content)
@@ -191,11 +192,10 @@ def test_rank_order_overdue_then_turn_taking(db):
     ranked = sorted(
         (row for row in view["rows"] if row.get("rank")), key=lambda r: r["rank"]
     )
-    # Overdue recurring first; then the platform that posted longest ago
-    # (bluesky never posted) before mastodon.
+    # Overdue recurring first; then turn-taking. The marker draft is not
+    # ranked: its own preflight would refuse it (audit item A3).
     assert [labels[row["content_id"]] for row in ranked] == [
         "content:overdue",
-        "content:marker",
         "content:plain",
     ]
 
@@ -220,7 +220,8 @@ def test_review_queue_is_pinned(db):
 
 async def test_generate_drafts_lets_an_unexpected_error_escape(db, monkeypatch):
     """Pins audit item B10: only ``RewriteError`` and ``ValueError`` are
-    handled per platform; anything else aborts the whole backlog run."""
+    handled per platform; anything else aborts the whole backlog run. Since
+    the B10 fix the failure is recorded as ``draft.failed`` before it escapes."""
     from autonomedia.content import generate
 
     store_idea("first", "Base.", ["mastodon"])
@@ -236,42 +237,82 @@ async def test_generate_drafts_lets_an_unexpected_error_escape(db, monkeypatch):
     with pytest.raises(RuntimeError):
         await generate.generate_drafts()
     assert len(calls) == 1
+    failed = events.recent(kinds=["draft.failed"])
+    assert len(failed) == 1
+    assert failed[0]["platform"] == calls[0]
+    assert failed[0]["data"] == {
+        "outcome": "error",
+        "error": "RuntimeError: unexpected",
+    }
 
 
 # --- run_tick and publish -------------------------------------------------------------
-async def test_a_rejected_publish_keeps_the_same_row_at_the_head(db, monkeypatch):
-    """Pins audit item A3 (head-of-line block): today the tick records a
-    ``publish`` decision, the preflight rejects the draft, and the next tick
-    picks the very same row again. A fix will change this test on purpose."""
+async def test_a_draft_its_preflight_rejects_is_never_picked(db, monkeypatch):
+    """Pins the audit item A3 fix in the view: a draft with an unresolved
+    brand token is blocked with the preflight's own reason, so the tick picks
+    the clean row behind it instead of the same refused row every tick."""
     monkeypatch.setenv("PUBLISH_ENABLED", "true")
     monkeypatch.setenv("PUBLISH_PLATFORMS", "bluesky")
     marker = f"Hi {UNRESOLVED_MARKER}acme{UNRESOLVED_CLOSE}."
-    _, content_id = _approved("marker", "bluesky", marker)
+    _, marked = _approved("marker", "bluesky", marker)
+    _, clean = _approved("clean", "bluesky", "A clean draft.")
     write_session(settings.profile_dir("bluesky"), "@me")
-    outcomes: list[dict[str, Any]] = []
+    picked: list[str] = []
 
-    from autonomedia.publish import run_publish
+    async def publisher(cid: str, _trigger: str) -> dict[str, Any]:
+        picked.append(cid)
+        return {"outcome": "published", "content_id": cid}
 
-    async def publisher(cid: str, trigger: str) -> dict[str, Any]:
-        result = await run_publish(cid, trigger)
-        outcomes.append(result)
-        return result
+    view = scheduler.schedule_view(NOW, check_session=False)
+    row = next(item for item in view["rows"] if item["content_id"] == marked)
+    assert not row["eligible"] and row["rank"] is None
+    assert row["state"] == "blocked"
+    assert row["blocked_reason"] == (
+        f"bluesky draft still contains an unresolved brand token "
+        f"{UNRESOLVED_MARKER}acme{UNRESOLVED_CLOSE}; fix the handle and re-render"
+    )
+    assert row["next_action"] == "Fix the handle in Brands, then re-render the draft."
 
-    first = await scheduler.run_tick(mode="live", publisher=publisher)
-    second = await scheduler.run_tick(mode="live", publisher=publisher)
+    selected = await scheduler.run_tick(mode="live", publisher=publisher, now=NOW)
 
-    assert first is not None and second is not None
-    assert first["content_id"] == second["content_id"] == content_id
-    assert [result["outcome"] for result in outcomes] == ["rejected", "rejected"]
-    assert "unresolved brand token" in outcomes[0]["error"]
-    decisions = [
-        event
-        for event in events.recent(50)
-        if event["kind"] == "scheduler.decision"
-        and event.get("content_id") == content_id
-    ]
-    assert decisions, "each tick records a publish decision"
-    assert get_content(content_id)["paused_at"] is None
+    assert selected is not None and selected["content_id"] == clean
+    assert picked == [clean]
+
+
+async def test_a_rejected_publish_steps_aside_for_the_next_row(db, monkeypatch):
+    """Pins the audit item A3 fix in the tick: a publish the tick sees
+    rejected (or skipped) records ``scheduler.passed_over`` and the row steps
+    aside for ``PASS_OVER_HOLD``; the next tick picks the next eligible row.
+    Once the hold ends the row is tried again."""
+    from autonomedia.scheduler import tick
+
+    monkeypatch.setenv("PUBLISH_ENABLED", "true")
+    monkeypatch.setenv("PUBLISH_PLATFORMS", "bluesky")
+    _approved("first", "bluesky", "First draft.")
+    _approved("second", "bluesky", "Second draft.")
+    write_session(settings.profile_dir("bluesky"), "@me")
+    picked: list[str] = []
+
+    async def refusing(cid: str, _trigger: str) -> dict[str, Any]:
+        picked.append(cid)
+        return {"outcome": "rejected", "content_id": cid, "error": "refused"}
+
+    first = await scheduler.run_tick(mode="live", publisher=refusing, now=NOW)
+    second = await scheduler.run_tick(
+        mode="live", publisher=refusing, now=NOW + timedelta(minutes=1)
+    )
+    later = NOW + tick.PASS_OVER_HOLD + timedelta(minutes=1)
+    third = await scheduler.run_tick(mode="live", publisher=refusing, now=later)
+
+    assert first is not None and second is not None and third is not None
+    assert first["content_id"] != second["content_id"]
+    assert third["content_id"] == first["content_id"]
+    assert picked == [first["content_id"], second["content_id"], first["content_id"]]
+    passed = events.recent(kinds=["scheduler.passed_over"])
+    assert [event["content_id"] for event in passed] == picked[::-1]
+    assert passed[-1]["level"] == "warning"
+    assert passed[-1]["data"]["outcome"] == "rejected"
+    assert passed[-1]["data"]["error"] == "refused"
     assert database.platform_halts() == {}
 
 
@@ -293,16 +334,35 @@ async def test_three_failures_in_a_day_pause_and_halt(db, monkeypatch):
 
 
 # --- data layer edge cases flagged by the audit -----------------------------------
-def test_bulk_approve_approves_a_rejected_newest_draft(db):
-    """Pins audit item B5: the bulk path ignores ``rejected_at``. Today the
-    rejected row ends up approved *and* still marked rejected."""
+def test_bulk_approve_leaves_a_rejected_newest_draft_rejected(db):
+    """Pins the fix for audit item B5: the bulk path reports a rejected newest
+    row under ``rejected`` and leaves it unapproved and still rejected."""
     idea_id = store_idea("bulk", "Base.", ["mastodon"])
     content_id = save_content(idea_id, "mastodon", "Draft.")["id"]
     reject_content(content_id)
 
     result = approve_latest_contents_for_idea(idea_id)
 
-    assert [row["id"] for row in result["approved"]] == [content_id]
+    assert result["approved"] == []
+    assert [row["id"] for row in result["rejected"]] == [content_id]
+    row = (
+        get_pool()
+        .execute(
+            "SELECT approved_at, rejected_at FROM contents WHERE id = ?", (content_id,)
+        )
+        .fetchone()
+    )
+    assert row["approved_at"] is None
+    assert row["rejected_at"] is not None
+
+
+def test_the_publish_switch_clears_a_rejection_it_approves(db):
+    idea_id = store_idea("switch", "Base.", ["mastodon"])
+    content_id = save_content(idea_id, "mastodon", "Draft.")["id"]
+    reject_content(content_id)
+
+    database.set_platform_publish_state(idea_id, "mastodon", True)
+
     row = (
         get_pool()
         .execute(
@@ -311,7 +371,7 @@ def test_bulk_approve_approves_a_rejected_newest_draft(db):
         .fetchone()
     )
     assert row["approved_at"] is not None
-    assert row["rejected_at"] is not None
+    assert row["rejected_at"] is None
 
 
 def test_bulk_approve_skips_operator_edits(db):
@@ -325,11 +385,9 @@ def test_bulk_approve_skips_operator_edits(db):
     assert [row["id"] for row in result["skipped"]] == [edited]
 
 
-def test_approval_timestamps_use_two_formats(db):
-    """Pins audit item B6: ``approve_content`` and the bulk approval store
-    SQLite's ``YYYY-MM-DD HH:MM:SS``; the per-platform publish switch and
-    ``approve_idea`` on a fresh idea store ISO-8601 with an offset."""
-    iso = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.*[+-]\d{2}:\d{2}$")
+def test_approval_timestamps_use_one_format(db):
+    """Pins the fix for audit item B6: every approval path stores SQLite's
+    ``YYYY-MM-DD HH:MM:SS`` (UTC), the format ``CURRENT_TIMESTAMP`` writes."""
     sqlite_style = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")
 
     single_idea = store_idea("single", "Base.", ["mastodon"])
@@ -346,11 +404,11 @@ def test_approval_timestamps_use_two_formats(db):
     switch_idea = store_idea("switch", "Base.", ["mastodon"])
     switched = save_content(switch_idea, "mastodon", "Three.")["id"]
     database.set_platform_publish_state(switch_idea, "mastodon", True)
-    assert iso.match(get_content(switched)["approved_at"])
+    assert sqlite_style.match(get_content(switched)["approved_at"])
 
     fresh_idea = store_idea("fresh", "Base.", ["mastodon"])
     approve_idea(fresh_idea, "mastodon")
-    assert iso.match(get_idea(fresh_idea)["approved_at"])
+    assert sqlite_style.match(get_idea(fresh_idea)["approved_at"])
 
 
 def test_async_facade_runs_in_a_worker_thread(db):

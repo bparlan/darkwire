@@ -375,6 +375,33 @@ async def test_a_failing_session_check_does_not_stop_the_tick(tmp_path, monkeypa
     assert ticks == ["live"]
 
 
+async def test_a_crashed_tick_is_recorded_and_the_loop_goes_on(monkeypatch):
+    init_db()
+    stop = asyncio.Event()
+    ticks = 0
+
+    async def tick(**_kwargs):
+        nonlocal ticks
+        ticks += 1
+        if ticks == 2:
+            stop.set()
+        raise RuntimeError("tick blew up")
+
+    async def no_probe(_platforms):
+        return []
+
+    monkeypatch.setattr(scheduler.loop, "run_tick", tick)
+    monkeypatch.setattr(scheduler.loop, "_pause", _no_pause)
+    loop = scheduler.run_scheduler(mode="dry", prober=no_probe, stop=stop)
+    await asyncio.wait_for(loop, 2)
+
+    assert ticks == 2
+    failed = events.recent(kinds=["scheduler.tick_failed"])
+    assert len(failed) == 2
+    assert failed[0]["level"] == "error"
+    assert failed[0]["data"] == {"mode": "dry", "error": "RuntimeError: tick blew up"}
+
+
 async def test_a_check_failure_that_cannot_be_recorded_keeps_the_loop(
     tmp_path, monkeypatch
 ):

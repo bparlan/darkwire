@@ -1,6 +1,5 @@
 """Preview router: the exact draft the composer will receive, no publishing."""
 
-import json
 import logging
 from typing import Any
 
@@ -10,6 +9,7 @@ from pydantic import BaseModel
 from autonomedia.content.drafts import ensure_draft
 from autonomedia.core.database import async_get_idea
 from autonomedia.core.status import FAILED
+from autonomedia.core.targets import idea_targets
 
 logger = logging.getLogger("api_preview")
 
@@ -37,14 +37,7 @@ async def preview_rewrites(
     # Determine target platforms
     target_platforms = payload.platforms if payload and payload.platforms else []
     if not target_platforms:
-        raw_platforms = idea.get("platforms", "[]")
-        if isinstance(raw_platforms, str):
-            try:
-                target_platforms = json.loads(raw_platforms)
-            except Exception:
-                target_platforms = []
-        elif isinstance(raw_platforms, list):
-            target_platforms = raw_platforms
+        target_platforms = idea_targets(idea.get("platforms"))
 
     if not target_platforms:
         raise HTTPException(

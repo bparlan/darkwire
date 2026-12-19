@@ -1,6 +1,7 @@
 """Who posts next (plan P5.2): overdue first, then seeded turn-taking."""
 
 import hashlib
+from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import Any
 
@@ -63,6 +64,19 @@ def rank_eligible(
         row["rank"] = position
 
 
-def select_next(view: dict[str, Any]) -> dict[str, Any] | None:
-    """Pick the first-ranked eligible row (P5.2); ``None`` when nothing is due."""
-    return next((row for row in view["rows"] if row["eligible"]), None)
+def select_next(
+    view: dict[str, Any], *, skip: Collection[str] = ()
+) -> dict[str, Any] | None:
+    """Pick the first-ranked eligible row (P5.2); ``None`` when nothing is due.
+
+    ``skip`` holds content ids stepping aside this tick (a publish the tick
+    just saw rejected or skipped, audit A3); the next eligible row goes instead.
+    """
+    return next(
+        (
+            row
+            for row in view["rows"]
+            if row["eligible"] and row["content_id"] not in skip
+        ),
+        None,
+    )

@@ -87,6 +87,23 @@ def test_migrating_twice_changes_nothing():
     assert len(backup.list_backups()) == 1
 
 
+def test_v11_rewrites_iso_approval_times_in_sqlite_format():
+    init_db()
+    idea_id = store_idea("Mixed", "body", ["mastodon"])
+    conn = get_pool()
+    conn.execute(
+        "UPDATE ideas SET approved_at = '2026-12-19T12:30:00.5+02:00' WHERE id = ?",
+        (idea_id,),
+    )
+    conn.execute("PRAGMA user_version = 10")
+    conn.commit()
+    close_connection()
+
+    init_db()
+
+    assert get_idea(idea_id)["approved_at"] == "2026-12-19 10:30:00"
+
+
 def test_a_database_newer_than_the_code_is_refused():
     init_db()
     get_pool().execute(f"PRAGMA user_version = {migrations.LATEST + 1}")

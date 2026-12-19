@@ -3,14 +3,16 @@
 import json
 import sqlite3
 import uuid
-from datetime import UTC, datetime
 from typing import Any
 
 from autonomedia.core.database.connection import _db_lock, get_pool
 from autonomedia.core.database.schema import (
     COLUMNS_STR,
     CONTENT_FACT_COLUMNS,
+    _like_needle,
+    _page_clause,
     _spec_number,
+    _sqlite_now,
 )
 from autonomedia.core.events import insert as _event
 from autonomedia.core.idea_kind import KINDS, ONE_SHOT, kind_for_type
@@ -229,8 +231,11 @@ def get_ideas_by_status(
         clauses.append("i.status = ?")
         params.append(status)
     if q:
-        needle = f"%{q}%"
-        clauses.append("(i.topic LIKE ? OR i.base_content LIKE ? OR i.id LIKE ?)")
+        needle = _like_needle(q)
+        clauses.append(
+            "(i.topic LIKE ? ESCAPE '\\' OR i.base_content LIKE ? ESCAPE '\\' "
+            "OR i.id LIKE ? ESCAPE '\\')"
+        )
         params.extend([needle, needle, needle])
     if platform:
         clauses.append("instr(i.platforms, ?) > 0")
@@ -240,10 +245,7 @@ def get_ideas_by_status(
         params.append(batch_id)
 
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-    safe_limit = max(0, min(limit, 500)) if limit is not None else None
-    limit_sql = (
-        f" LIMIT {safe_limit} OFFSET {max(0, offset)}" if safe_limit is not None else ""
-    )
+    limit_sql = _page_clause(limit, offset, params)
     sql = f"""
         SELECT i.*,
                (SELECT COUNT(DISTINCT c.platform) FROM contents c
@@ -378,7 +380,7 @@ def approve_idea(
                 conn.execute(
                     "SELECT approved_at FROM ideas WHERE id = ?", (idea_id,)
                 ).fetchone()["approved_at"]
-                or datetime.now(UTC).isoformat()
+                or _sqlite_now()
             )
         elif status == PENDING_REWRITE:
             approved_at = None
@@ -595,7 +597,8 @@ def set_platform_publish_state(
     """Enable or disable publishing for one idea and platform.
 
     The switch acts on the newest stored draft, because approval is
-    content-targeted. Enabling approves that draft and clears its pause;
+    content-targeted. Enabling approves that draft and clears its pause and
+    any rejection, as approving it one by one does (audit item B5);
     disabling revokes approval from every draft of the pair so no older,
     hidden version can still be scheduled. The idea's legacy
     ``verification_status`` map is kept in sync, while its status follows the
@@ -625,12 +628,12 @@ def set_platform_publish_state(
         if not drafts:
             raise LookupError(f"no draft for {platform} on idea {idea_id}")
         latest = max(drafts, key=lambda draft: _spec_number(draft["spec_id"]))
-        now = datetime.now(UTC).isoformat()
+        now = _sqlite_now()
 
         if enabled:
             conn.execute(
                 "UPDATE contents SET approved_at = COALESCE(approved_at, ?), "
-                "paused_at = NULL WHERE id = ?",
+                "paused_at = NULL, rejected_at = NULL WHERE id = ?",
                 (now, latest["id"]),
             )
             conn.execute(

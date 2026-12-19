@@ -4,6 +4,7 @@
 // tab is hidden and refreshed the moment it becomes visible again. The server
 // decides every signal; this module only renders what it is given.
 
+import { getJSON } from './api.js';
 import { platformIcon } from './icons.js';
 
 const POLL_MS = 20000;
@@ -279,9 +280,7 @@ export async function refreshRail() {
     }
     inFlight = (async () => {
         try {
-            const response = await fetch('/api/rail');
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            render(await response.json());
+            render(await getJSON('/api/rail'));
         } catch (err) {
             const updated = byId('live-updated');
             updated.textContent = `Update failed: ${err.message}`;

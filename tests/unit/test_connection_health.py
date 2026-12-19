@@ -314,7 +314,8 @@ def test_health_endpoint_returns_each_verdict(client, monkeypatch):
 
     monkeypatch.setattr(connections_router, "check_all", fake_check_all)
 
-    response = client.get("/api/connections/health")
+    assert client.get("/api/connections/health").status_code == 405
+    response = client.post("/api/connections/health")
 
     assert response.status_code == 200
     assert response.json()["results"][0]["live"] is True

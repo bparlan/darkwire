@@ -1,6 +1,7 @@
 // frontend/static/platforms.js
 // Platforms view: connection cards, connect, refresh and remove.
 
+import { getJSON, sendJSON } from './api.js';
 import { firstPostBlock, loadFirstPosts } from './first_post.js';
 import { platformIcon } from './icons.js';
 import { refreshRail } from './rail.js';
@@ -178,12 +179,10 @@ export function renderPlatformOptions(rows) {
 
 export async function loadConnections() {
     try {
-        const [response, firstPosts] = await Promise.all([
-            fetch('/api/connections'),
+        const [rows, firstPosts] = await Promise.all([
+            getJSON('/api/connections'),
             loadFirstPosts(),
         ]);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const rows = await response.json();
         updateSessionStatus(rows);
         renderPlatformCards(rows, firstPosts);
         renderPlatformOptions(rows);
@@ -205,13 +204,7 @@ export async function connectPlatform(platform, button) {
     button.disabled = true;
     status.textContent = `Waiting for ${platform} sign-in in the browser window...`;
     try {
-        const response = await fetch(`/api/connections/${platform}/connect`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ handle }),
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
+        await sendJSON('POST', `/api/connections/${platform}/connect`, { handle });
         await loadConnections();
     } catch (err) {
         status.textContent = `Connect failed: ${err.message}`;
@@ -226,13 +219,7 @@ export async function refreshPlatform(platform, button) {
     const label = button.textContent;
     button.textContent = 'Checking…';
     try {
-        const response = await fetch(`/api/connections/${platform}/refresh`, {
-            method: 'POST',
-        });
-        if (!response.ok) {
-            const detail = await response.json().catch(() => ({}));
-            throw new Error(detail.detail || `HTTP ${response.status}`);
-        }
+        await sendJSON('POST', `/api/connections/${platform}/refresh`);
         await loadConnections();
         refreshRail();
     } catch (err) {
@@ -253,13 +240,7 @@ export async function removePlatform(platform, button) {
     if (!ok) return;
     button.disabled = true;
     try {
-        const response = await fetch(`/api/connections/${platform}?confirm=true`, {
-            method: 'DELETE',
-        });
-        if (!response.ok) {
-            const detail = await response.json().catch(() => ({}));
-            throw new Error(detail.detail || `HTTP ${response.status}`);
-        }
+        await sendJSON('DELETE', `/api/connections/${platform}?confirm=true`);
         await loadConnections();
     } catch (err) {
         await noticeAction({ title: 'Remove failed', message: err.message });

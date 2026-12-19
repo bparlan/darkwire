@@ -17,7 +17,8 @@ the post to become ``sent`` and reads the network's own post link. A post still
 
 from __future__ import annotations
 
-import asyncio
+import hashlib
+import time
 from typing import Any
 
 import httpx
@@ -28,8 +29,14 @@ from autonomedia.apis import (
     InboxItem,
     Metrics,
     Posted,
-    check,
     metrics_row,
+)
+from autonomedia.apis._http import (
+    bearer,
+    before_send,
+    graphql_data,
+    missing_env,
+    poll,
 )
 from autonomedia.core.config import settings
 
@@ -52,6 +59,11 @@ LABELS = {
 POLL_INTERVAL = 3.0
 POLL_TRIES = 15
 AUTH_CODES = {"UNAUTHORIZED", "FORBIDDEN"}
+#: Seconds a usable channel lookup is reused (it costs 2+ GraphQL calls).
+CHANNEL_CACHE_SECONDS = 600
+
+# (API key hash, platform, BUFFER_CHANNELS choice) -> (looked up at, channel).
+_channel_cache: dict[tuple[str, str, str], tuple[float, dict[str, Any]]] = {}
 
 ORGANIZATIONS = "query { account { organizations { id } } }"
 CHANNELS = """
@@ -116,30 +128,24 @@ async def call(
     """One GraphQL request; the ``data`` object, or the matching error."""
     response = await client.post(
         ENDPOINT,
-        headers={"Authorization": f"Bearer {settings.buffer_api_key}"},
+        headers=bearer(settings.buffer_api_key),
         json={"query": query, "variables": variables},
     )
     if response.status_code == 429:
         wait = response.headers.get("Retry-After", "?")
         raise ApiError(f"{what}: Buffer rate limit reached (retry after {wait} s)", 429)
-    body = check(response, what)
-    errors = body.get("errors") or []
-    if errors:
-        first = errors[0] if isinstance(errors[0], dict) else {}
-        code = str((first.get("extensions") or {}).get("code") or "")
-        message = str(first.get("message") or "error")[:200]
+
+    def refusal(code: str, message: str) -> ApiError:
         if code in AUTH_CODES:
-            raise AuthError(f"{what}: Buffer refused the API key ({message})", 401)
+            return AuthError(f"{what}: Buffer refused the API key ({message})", 401)
         if code == "RATE_LIMIT_EXCEEDED":
-            raise ApiError(f"{what}: Buffer rate limit reached", 429)
+            return ApiError(f"{what}: Buffer rate limit reached", 429)
         if code == "NOT_FOUND":
-            raise ApiError(f"{what}: {message}", 404)
+            return ApiError(f"{what}: {message}", 404)
         # UNEXPECTED or unknown: Buffer may or may not have acted.
-        raise ApiError(f"{what}: {code or 'error'}: {message}", None)
-    data = body.get("data")
-    if not isinstance(data, dict):
-        raise ApiError(f"{what}: the answer has no data", None)
-    return data
+        return ApiError(f"{what}: {code or 'error'}: {message}", None)
+
+    return graphql_data(response, what, refusal)
 
 
 class BufferClient:
@@ -152,12 +158,33 @@ class BufferClient:
 
     def missing(self) -> str | None:
         """The missing ``.env`` setting (the API key), or ``None``."""
-        if not settings.buffer_api_key:
-            return "BUFFER_API_KEY is not set in .env"
-        return None
+        return missing_env(("BUFFER_API_KEY", settings.buffer_api_key))
 
-    async def channel(self, client: httpx.AsyncClient) -> dict[str, Any]:
-        """This platform's Buffer channel; usable or :class:`AuthError`."""
+    def _cache_key(self) -> tuple[str, str, str]:
+        key = hashlib.sha256(settings.buffer_api_key.encode()).hexdigest()[:16]
+        return key, self.platform, channel_overrides().get(self.platform, "")
+
+    async def channel(
+        self, client: httpx.AsyncClient, *, fresh: bool = False
+    ) -> dict[str, Any]:
+        """This platform's Buffer channel; usable or :class:`AuthError`.
+
+        A usable channel is reused for ``CHANNEL_CACHE_SECONDS`` per API key,
+        platform and ``BUFFER_CHANNELS`` choice; ``fresh`` asks Buffer again.
+        """
+        key = self._cache_key()
+        cached = _channel_cache.get(key)
+        if (
+            cached
+            and not fresh
+            and time.monotonic() - cached[0] < CHANNEL_CACHE_SECONDS
+        ):
+            return cached[1]
+        chosen = await self._look_up_channel(client)
+        _channel_cache[key] = (time.monotonic(), chosen)
+        return chosen
+
+    async def _look_up_channel(self, client: httpx.AsyncClient) -> dict[str, Any]:
         data = await call(client, ORGANIZATIONS, {}, "Buffer account")
         orgs = (data.get("account") or {}).get("organizations") or []
         found: list[dict[str, Any]] = []
@@ -207,14 +234,14 @@ class BufferClient:
         return str(channel.get("displayName") or name)
 
     async def verify(self, client: httpx.AsyncClient) -> str:
-        """Find this platform's usable Buffer channel and return its handle.
+        """Find this platform's usable Buffer channel afresh; return its handle.
 
         Raises:
             AuthError: the key was refused, or there is no single connected,
                 unlocked channel for this network (see ``BUFFER_CHANNELS``).
             ApiError: any other error answer.
         """
-        return self.handle(await self.channel(client))
+        return self.handle(await self.channel(client, fresh=True))
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
         """Send ``text`` now (``createPost`` mutation), then wait for ``sent``.
@@ -238,7 +265,8 @@ class BufferClient:
                 ``None``: an unknown answer, or still not ``sent`` after the wait).
         """
         # Buffer has no idempotency key; ``key`` stays in Darkwire's own record.
-        channel = await self.channel(client)
+        with before_send("Buffer channel lookup"):
+            channel = await self.channel(client)
         data = await call(
             client,
             CREATE_POST,
@@ -290,23 +318,33 @@ class BufferClient:
     async def _wait_sent(
         self, client: httpx.AsyncClient, post_id: str, post: dict[str, Any]
     ) -> dict[str, Any]:
-        for attempt in range(POLL_TRIES + 1):
-            status = post.get("status")
+        latest = {"post": post}
+
+        def settled(current: dict[str, Any]) -> dict[str, Any] | None:
+            status = current.get("status")
             if status == "sent":
-                return post
+                return current
             if status == "error":
                 reason = str(
-                    (post.get("error") or {}).get("message") or "no reason given"
+                    (current.get("error") or {}).get("message") or "no reason given"
                 )
                 # Buffer reports the network refused it: nothing was posted.
                 raise ApiError(
                     f"{self.service} refused the post via Buffer: {reason}", 422
                 )
-            if attempt == POLL_TRIES:
-                break
-            await asyncio.sleep(POLL_INTERVAL)
+            return None
+
+        async def read() -> dict[str, Any] | None:
             data = await call(client, READ_POST, {"id": post_id}, "Buffer post status")
-            post = data.get("post") or post
+            latest["post"] = data.get("post") or latest["post"]
+            return settled(latest["post"])
+
+        done = settled(post) or await poll(
+            read, POLL_TRIES, POLL_INTERVAL, wait_first=True
+        )
+        if done is not None:
+            return done
+        post = latest["post"]
         raise ApiError(
             f"Buffer accepted post {post_id} but it is still {post.get('status')!r}; "
             "check Buffer's Sent tab",

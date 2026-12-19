@@ -12,47 +12,21 @@ from autonomedia.core.database import (
     async_has_compose_attempt,
     async_record_compose,
 )
-from autonomedia.core.platform.base import ProfileMissing
-from autonomedia.platforms.bluesky.task_handler import BlueskyHandler
-from autonomedia.platforms.facebook_pages.task_handler import FacebookPagesHandler
-from autonomedia.platforms.farcaster.task_handler import FarcasterHandler
-from autonomedia.platforms.lens.task_handler import LensHandler
-from autonomedia.platforms.linkedin.task_handler import LinkedInHandler
-from autonomedia.platforms.mastodon.task_handler import MastodonHandler
-from autonomedia.platforms.nostr.task_handler import NostrHandler
-from autonomedia.platforms.threads.task_handler import ThreadsHandler
-from autonomedia.platforms.x.task_handler import XHandler
+from autonomedia.core.platform import handler_classes
+from autonomedia.core.platform.base import PlatformHandler, ProfileMissing
 
-#: Pause between platforms when composing one idea everywhere.
+#: Pause between two platforms when composing one idea everywhere: each
+#: compose opens its own visible browser, so they are spaced out rather than
+#: stacked. None is taken after the last platform (audit C7).
 COMPOSE_PAUSE_SECONDS = 1
 
 logger = logging.getLogger("autonomedia.scheduler")
 
 
-HandlerType = (
-    type[BlueskyHandler]
-    | type[FacebookPagesHandler]
-    | type[FarcasterHandler]
-    | type[LinkedInHandler]
-    | type[MastodonHandler]
-    | type[NostrHandler]
-    | type[LensHandler]
-    | type[ThreadsHandler]
-    | type[XHandler]
-)
+HandlerType = type[PlatformHandler]
 
-
-HANDLERS: dict[str, HandlerType] = {
-    "mastodon": MastodonHandler,
-    "linkedin": LinkedInHandler,
-    "x": XHandler,
-    "bluesky": BlueskyHandler,
-    "threads": ThreadsHandler,
-    "facebook_pages": FacebookPagesHandler,
-    "farcaster": FarcasterHandler,
-    "nostr": NostrHandler,
-    "lens": LensHandler,
-}
+# Every platform's composer handler, from the one map in ``core.platform``.
+HANDLERS: dict[str, HandlerType] = handler_classes()
 
 
 # --- Explicit compose (no submit path) --------------------------------------
@@ -125,10 +99,12 @@ async def process_idea(
 ) -> None:
     """Compose one idea on each verified platform with a green connection."""
     composed = 0
-    for platform in platforms or _target_platforms(idea):
+    targets = platforms or _target_platforms(idea)
+    for position, platform in enumerate(targets):
+        if position:
+            await asyncio.sleep(COMPOSE_PAUSE_SECONDS)
         if await compose_platform(idea, platform, require_verified=platforms is None):
             composed += 1
-        await asyncio.sleep(COMPOSE_PAUSE_SECONDS)
 
     if composed:
         logger.info(

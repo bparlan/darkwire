@@ -64,8 +64,11 @@ def _explain(exc: Exception) -> str:
 async def sync(
     platform: str, *, transport_override: httpx.AsyncBaseTransport | None = None
 ) -> dict[str, Any]:
-    """Read numbers and inbox for one platform; never raises."""
-    client_api = apis.clients()[platform]
+    """Read numbers and inbox for one platform; never raises.
+
+    Each step that fails is logged and named in ``errors``; the other step
+    still runs, and the result is stored either way (``store.record_sync``).
+    """
     result: dict[str, Any] = {
         "platform": platform,
         "at": datetime.now(UTC).isoformat(),
@@ -74,11 +77,38 @@ async def sync(
         "inbox_new": None,
         "errors": [],
     }
+    try:
+        await _read(platform, result, transport_override)
+    except Exception as exc:  # noqa: BLE001 - recorded in the result, never raised
+        logger.exception("engagement read crashed", extra={"platform": platform})
+        result["errors"].append(f"read: {_explain(exc)}")
+    try:
+        store.record_sync(platform, result)
+    except Exception:  # noqa: BLE001 - the log line is the record of last resort
+        logger.exception("engagement read not stored", extra={"platform": platform})
+    logger.info(
+        "engagement read",
+        extra={k: result[k] for k in ("platform", "posts", "metrics", "inbox_new")},
+    )
+    if result["errors"]:
+        logger.warning(
+            "engagement read incomplete",
+            extra={"platform": platform, "errors": result["errors"]},
+        )
+    return result
+
+
+async def _read(
+    platform: str,
+    result: dict[str, Any],
+    transport_override: httpx.AsyncBaseTransport | None,
+) -> None:
+    """Fill ``result`` with one platform's numbers and inbox."""
+    client_api = apis.clients()[platform]
     gap = client_api.missing()
     if gap:
         result["errors"].append(gap)
-        store.record_sync(platform, result)
-        return result
+        return
     # The first read of a platform brings its backlog: stored as read.
     first_read = store.last_sync(platform) is None
     posts = store.recent_posts(platform, settings.engagement_window_days)
@@ -90,11 +120,10 @@ async def sync(
     result["posts"] = len(by_id)
     async with apis.http_client(transport_override) as client:
         try:
-            found = await client_api.metrics(client, list(by_id))
-            for external, numbers in found.items():
-                store.save_metrics(by_id[external], platform, numbers)
-            result["metrics"] = len(found)
-        except (apis.ApiError, httpx.HTTPError, KeyError, ValueError) as exc:
+            result["metrics"] = await _read_metrics(
+                client, client_api, platform, by_id, result["errors"]
+            )
+        except Exception as exc:  # noqa: BLE001 - named in errors; inbox still runs
             result["errors"].append(f"numbers: {_explain(exc)}")
         try:
             items = await client_api.inbox(client, list(by_id))
@@ -102,19 +131,58 @@ async def sync(
                 platform, items, by_id, as_read=first_read
             )
             result["backlog"] = first_read
-        except (apis.ApiError, httpx.HTTPError, KeyError, ValueError) as exc:
+        except Exception as exc:  # noqa: BLE001 - named in errors, never raised
             result["errors"].append(f"inbox: {_explain(exc)}")
-    store.record_sync(platform, result)
-    logger.info(
-        "engagement read",
-        extra={k: result[k] for k in ("platform", "posts", "metrics", "inbox_new")},
-    )
-    if result["errors"]:
-        logger.warning(
-            "engagement read incomplete",
-            extra={"platform": platform, "errors": result["errors"]},
-        )
-    return result
+
+
+async def _read_metrics(
+    client: httpx.AsyncClient,
+    client_api: apis.Client,
+    platform: str,
+    by_id: dict[str, int],
+    errors: list[str],
+) -> int:
+    """Read and store the numbers of every post; return how many were stored.
+
+    The batch is read at once. If it fails for a reason one post could cause
+    (an error answer or an unexpected payload), each post is read on its own,
+    so one bad id costs only its own numbers. A refused token or a network
+    failure would fail every post alike, so it is raised for the step instead.
+    """
+    ids = list(by_id)
+    try:
+        found = await client_api.metrics(client, ids)
+    except (apis.AuthError, httpx.TransportError):
+        raise
+    except Exception:
+        if len(ids) <= 1:
+            raise
+        found = {}
+        bad: list[str] = []
+        first_error = ""
+        for external in ids:
+            try:
+                found.update(await client_api.metrics(client, [external]))
+            except Exception as exc:  # noqa: BLE001 - counted, named once below
+                bad.append(external)
+                first_error = first_error or _explain(exc)
+        if bad:
+            errors.append(
+                f"numbers: {len(bad)} of {len(ids)} post(s) unreadable "
+                f"({', '.join(bad)}): {first_error}"
+            )
+    stored = 0
+    for external, numbers in found.items():
+        history_id = by_id.get(external)
+        if history_id is None:
+            continue
+        try:
+            store.save_metrics(history_id, platform, numbers)
+        except Exception as exc:  # noqa: BLE001 - one row; the rest still store
+            errors.append(f"numbers: {external} not stored: {_explain(exc)}")
+            continue
+        stored += 1
+    return stored
 
 
 # --- job hooks -------------------------------------------------------------------

@@ -132,10 +132,12 @@ the frontend is served as-is.
 - **Settings:** declare them in `core/config/registry.py` (saved > env > default).
   Secrets stay env-only and never go through the registry.
 - **Adding a platform:** follow "Extending to a new platform" in
-  `docs/PLATFORM_ABSTRACTION.md`. Platform lists still live in several places:
-  `core/config/platforms.py`, `apis/__init__.py`, `core/platform/__init__.py`,
-  `scheduler/compose.py`, `publish/preflight.py`, `content/render.py`,
-  `ai/freellmapi`, and Buffer's `SERVICES` (AUDIT_2026-12-19_v1.0.md B4).
+  `docs/PLATFORM_ABSTRACTION.md`. The platform list is `PLATFORM_META` in
+  `core/config/platforms.py`; the handler map is `handler_classes()` in
+  `core/platform/__init__.py`. Per-platform data still needs an entry in
+  `apis/__init__.clients()`, `content/render._LIMIT_KEYS` and
+  `ai/freellmapi._PLATFORM_STYLE` (and Buffer's `SERVICES` for a Buffer
+  platform); `tests/unit/test_platform_lists.py` fails until all agree.
 - **Tests that patch:** patch a function where it is looked up (for example
   `scheduler.loop.run_tick`, `publish.browser_flow.CONFIRM_TIMEOUT_SECONDS`),
   not on the package.

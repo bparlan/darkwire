@@ -2,11 +2,14 @@
 //
 // The activity bar along the bottom of the main panel: what the app is
 // doing right now. Left: actions started from this page (every non-GET
-// request is labelled from its route, so no button needs wiring). Right:
-// what runs in the background, from the left panel's poll (no extra
-// requests): scheduler mode and heartbeat, rewrite jobs running or queued.
+// request made through api.js is labelled from its route, so no button needs
+// wiring). Right: what runs in the background, from the left panel's poll (no
+// extra requests): scheduler mode and heartbeat, rewrite jobs running or queued.
+
+import { onRequest } from './api.js';
 
 const RESULT_MS = 8000;
+const TICK_MS = 1000;
 const ROUTES = [
     [/\/api\/contents\/[^/]+\/([^/]+)\/rerender$/, (m) => `Redrafting ${m[1]} (the model is writing)`],
     [/\/api\/contents\/[^/]+\/publish$/, () => 'Posting (the browser is working)'],
@@ -35,6 +38,7 @@ const ROUTES = [
 ]
 
 const running = new Map();
+let installed = false;
 let nextId = 0;
 let resultTimer = null;
 let result = null;
@@ -96,29 +100,20 @@ function finish(id, ok, detail) {
 }
 
 export function installActivityTracking() {
-    if (window.__activityTracking) return;
-    window.__activityTracking = true;
-    const original = window.fetch.bind(window);
-    window.fetch = async (input, init = {}) => {
-        const method = (init.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
-        if (method === 'GET' || method === 'HEAD') return original(input, init);
+    if (installed) return;
+    installed = true;
+    // Every request goes through api.js; its hook reports the actions.
+    onRequest(({ method, url }) => {
+        if (method === 'GET' || method === 'HEAD') return undefined;
         const id = ++nextId;
-        const url = input instanceof Request ? input.url : String(input);
         running.set(id, { label: labelFor(url), started: Date.now() });
         renderNow();
-        try {
-            const response = await original(input, init);
-            finish(id, response.ok, `HTTP ${response.status}`);
-            return response;
-        } catch (err) {
-            finish(id, false, err.message || 'network error');
-            throw err;
-        }
-    };
+        return (ok, detail) => finish(id, ok, detail);
+    });
     // The elapsed seconds tick while something runs.
     setInterval(() => {
         if (running.size) renderNow();
-    }, 1000);
+    }, TICK_MS);
     document.addEventListener('autonomedia:rail', (event) => renderBackground(event.detail));
     renderNow();
 }

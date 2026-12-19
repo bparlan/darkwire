@@ -1,11 +1,12 @@
 // frontend/static/scheduler.js
 // Scheduler view: queue rows, gates, mode and halt controls.
 
+import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { refreshRail } from './rail.js';
 import { confirmAction, noticeAction } from './ui.js';
 import { updateScheduleStatus } from './status.js';
-import { refreshIdeaSurface } from './ideas.js';
+import { refreshIdeaSurface } from './ideas_state.js';
 import { PLATFORM_LABELS, formatWhen, formatWhenParts, statusChip } from './shared.js';
 import { setContentState } from './contents.js';
 
@@ -280,9 +281,7 @@ export function schedulerDetailRow(entry, index) {
 export async function loadScheduler() {
     const tbody = document.getElementById('sched-tbody');
     try {
-        const response = await fetch('/api/schedule');
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
+        const data = await getJSON('/api/schedule');
         schedulerRows = Array.isArray(data.rows) ? data.rows : [];
         updateScheduleStatus(data);
         renderHalt(data);
@@ -417,15 +416,7 @@ export async function loadScheduler() {
 export async function clearSchedulerHalt(button, platform = null) {
     button.disabled = true;
     try {
-        const response = await fetch('/api/schedule/clear-halt', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ platform }),
-        });
-        if (!response.ok) {
-            const detail = await response.json().catch(() => ({}));
-            throw new Error(detail.detail || `HTTP ${response.status}`);
-        }
+        await sendJSON('POST', '/api/schedule/clear-halt', { platform });
         await loadScheduler();
         refreshRail();
     } catch (err) {
@@ -445,13 +436,7 @@ export async function setSchedulerMode(mode, button) {
     }
     button.disabled = true;
     try {
-        const response = await fetch('/api/schedule/mode', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ mode }),
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
+        await sendJSON('POST', '/api/schedule/mode', { mode });
         await loadScheduler();
         refreshRail();
     } catch (err) {
@@ -472,13 +457,7 @@ export async function haltScheduler(button) {
     }
     button.disabled = true;
     try {
-        const response = await fetch('/api/schedule/halt', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ reason: 'operator halted from the rail' }),
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
+        await sendJSON('POST', '/api/schedule/halt', { reason: 'operator halted from the rail' });
         await loadScheduler();
         refreshRail();
     } catch (err) {

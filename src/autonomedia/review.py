@@ -21,23 +21,31 @@ from autonomedia.core.database import (
 )
 from autonomedia.core.idea_kind import RECURRING
 from autonomedia.lifecycle import with_states
-from autonomedia.reserve import draft_checks
+from autonomedia.reserve import checks_for
 
 
-def _last_published(idea_id: str, platform: str) -> str | None:
+def _last_published(idea_ids: set[str]) -> dict[tuple[str, str], str]:
+    """The newest published body per (idea, platform), in one query (C3)."""
+    if not idea_ids:
+        return {}
+    marks = ", ".join("?" for _ in idea_ids)
     with _db_lock:
-        row = (
+        rows = (
             get_pool()
             .execute(
-                "SELECT c.body FROM post_history p "
-                "JOIN contents c ON c.id = p.content_id "
-                "WHERE p.idea_id = ? AND p.platform = ? AND p.status = 'published' "
-                "ORDER BY p.last_posted_at DESC, p.id DESC LIMIT 1",
-                (idea_id, platform),
+                "SELECT idea_id, platform, body FROM ("
+                "  SELECT p.idea_id, p.platform, c.body, ROW_NUMBER() OVER ("
+                "    PARTITION BY p.idea_id, p.platform"
+                "    ORDER BY p.last_posted_at DESC, p.id DESC"
+                "  ) AS newest"
+                "  FROM post_history p JOIN contents c ON c.id = p.content_id"
+                f"  WHERE p.status = 'published' AND p.idea_id IN ({marks})"
+                ") WHERE newest = 1",
+                sorted(idea_ids),
             )
-            .fetchone()
+            .fetchall()
         )
-    return str(row["body"]) if row else None
+    return {(row["idea_id"], row["platform"]): str(row["body"]) for row in rows}
 
 
 def queue(idea_id: str | None = None) -> list[dict[str, Any]]:
@@ -49,9 +57,10 @@ def queue(idea_id: str | None = None) -> list[dict[str, Any]]:
     ]
     ideas: dict[str, dict[str, Any]] = {}
     items: list[dict[str, Any]] = []
+    published = _last_published({row["idea_id"] for row in rows})
     for row in rows:
         idea = ideas.setdefault(row["idea_id"], get_idea(row["idea_id"]) or {})
-        result = draft_checks(row["id"]) or {"ok": False, "checks": []}
+        result = checks_for(row, idea)
         items.append(
             {
                 "id": row["id"],
@@ -66,7 +75,7 @@ def queue(idea_id: str | None = None) -> list[dict[str, Any]]:
                 "created_at": row["created_at"],
                 "ok": result["ok"],
                 "checks": result["checks"],
-                "last_published": _last_published(row["idea_id"], row["platform"]),
+                "last_published": published.get((row["idea_id"], row["platform"])),
             }
         )
     items.sort(

@@ -196,6 +196,33 @@ def _v10_engagement(conn: sqlite3.Connection) -> None:
     conn.executescript(store.SCHEMA)
 
 
+def _v11_one_approval_format(conn: sqlite3.Connection) -> None:
+    """Rewrite ISO-8601 ``approved_at`` values in SQLite's format (B6).
+
+    ``CURRENT_TIMESTAMP`` and ``isoformat()`` both wrote these columns. SQLite's
+    ``strftime`` applies a written offset, so every value lands in UTC as
+    ``YYYY-MM-DD HH:MM:SS``, the format every writer now uses.
+    """
+    for table in ("contents", "ideas"):
+        conn.execute(
+            f"UPDATE {table} SET approved_at = strftime('%Y-%m-%d %H:%M:%S', "
+            "approved_at) WHERE approved_at LIKE '%T%' "
+            "AND strftime('%Y-%m-%d %H:%M:%S', approved_at) IS NOT NULL"
+        )
+
+
+def _v12_history_platform_index(conn: sqlite3.Connection) -> None:
+    """Index ``post_history`` by platform, status and time (audit item C6).
+
+    Engagement reads and first-post checks filter one platform's published
+    rows by time; without it they scan the whole table.
+    """
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS ix_post_history_platform "
+        "ON post_history(platform, status, last_posted_at)"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -209,6 +236,8 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(8, "post_history indexes for the queue", _v8_history_indexes),
     Migration(9, "hot-topic research runs, items, topics", _v9_research),
     Migration(10, "engagement numbers and replies inbox", _v10_engagement),
+    Migration(11, "one approved_at format", _v11_one_approval_format),
+    Migration(12, "post_history index by platform", _v12_history_platform_index),
 )
 LATEST = MIGRATIONS[-1].version
 

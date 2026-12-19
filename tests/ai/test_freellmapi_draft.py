@@ -270,3 +270,25 @@ async def test_preview_returns_the_rewrite_identity_and_stores_one_row(
         result["rewrite"],
     )
     assert _draft_count(db, idea_id) == 1
+
+
+async def test_rewrites_reuse_one_gateway_client(monkeypatch, gateway):
+    """Audit C7: one client per loop, base URL and key, not one per call."""
+    _turn_model_on(monkeypatch)
+    built: list[object] = []
+    fake = freellmapi.AsyncOpenAI
+
+    class Counting(fake):  # type: ignore[misc, valid-type]
+        def __init__(self, **kwargs):
+            built.append(kwargs)
+            super().__init__(**kwargs)
+
+    monkeypatch.setattr(freellmapi, "AsyncOpenAI", Counting)
+    gateway.reply = "First."
+    await freellmapi.rewrite_for_platform("mastodon", "Idea body")
+    gateway.reply = "Second."
+    await freellmapi.rewrite_for_platform("mastodon", "Idea body")
+    monkeypatch.setenv("FREELLMAPI_API_KEY", "other-key")
+    await freellmapi.rewrite_for_platform("mastodon", "Idea body")
+
+    assert [kwargs["api_key"] for kwargs in built] == ["test-key", "other-key"]

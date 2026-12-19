@@ -16,7 +16,7 @@ import httpx
 import pytest
 
 from autonomedia import apis
-from autonomedia.apis import bluesky
+from autonomedia.apis import bluesky, mastodon
 from autonomedia.core import sessions
 from autonomedia.core.config import registry
 from autonomedia.core.database import (
@@ -264,3 +264,67 @@ def test_run_publish_goes_through_the_api_and_records_the_proof(monkeypatch):
         .fetchone()
     )
     assert stored[0] == "111"  # the id engagement reads use
+
+
+# --- failures before sending (A6) ----------------------------------------------------
+def test_a_lost_answer_on_the_bluesky_handle_lookup_failed_and_sent_nothing():
+    calls: list[httpx.Request] = []
+    inner = _bluesky_transport(calls)
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("resolveHandle"):
+            raise httpx.ReadTimeout("slow", request=request)
+        return inner.handle_request(request)
+
+    result = _publish("bluesky", httpx.MockTransport(route), "Hi @audius.bsky.social")
+    assert result["status"] == FAILED
+    assert "nothing was sent" in result["error"]
+    assert not any(c.url.path.endswith("createRecord") for c in calls)
+
+
+def test_a_lost_answer_on_the_bluesky_post_itself_needs_review():
+    calls: list[httpx.Request] = []
+    inner = _bluesky_transport(calls)
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("createRecord"):
+            raise httpx.ReadTimeout("slow", request=request)
+        return inner.handle_request(request)
+
+    result = _publish("bluesky", httpx.MockTransport(route), "Hi there")
+    assert result["status"] == NEEDS_REVIEW
+
+
+def test_a_server_error_on_the_bluesky_sign_in_failed_and_sent_nothing():
+    calls: list[httpx.Request] = []
+    result = _publish("bluesky", _bluesky_transport(calls, login_status=502))
+    assert result["status"] == FAILED and "nothing was sent" in result["error"]
+    assert not any(c.url.path.endswith("createRecord") for c in calls)
+
+
+# --- concurrent reads (C4) -----------------------------------------------------------
+def test_mastodon_numbers_are_read_concurrently_within_the_limit(monkeypatch):
+    from autonomedia.apis import _http
+
+    monkeypatch.setattr(_http, "READ_CONCURRENCY", 2)
+    in_flight = {"now": 0, "most": 0}
+
+    class Slow(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request):
+            in_flight["now"] += 1
+            in_flight["most"] = max(in_flight["most"], in_flight["now"])
+            await asyncio.sleep(0.01)
+            in_flight["now"] -= 1
+            status_id = request.url.path.rsplit("/", 1)[-1]
+            if status_id == "gone":
+                return httpx.Response(404)
+            return httpx.Response(200, json={"favourites_count": int(status_id)})
+
+    async def read():
+        async with apis.http_client(Slow()) as client:
+            return await mastodon.CLIENT.metrics(client, ["1", "2", "gone", "3", "4"])
+
+    found = asyncio.run(read())
+    assert list(found) == ["1", "2", "3", "4"]  # order kept, the deleted one left out
+    assert found["3"]["likes"] == 3
+    assert in_flight["most"] == 2

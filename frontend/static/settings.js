@@ -4,6 +4,8 @@
 // one field per registry entry. Saving sends only the fields the operator
 // changed, so an untouched .env or default value never becomes "saved".
 
+import { readJSON, request } from './api.js';
+
 const SOURCE_LABELS = {
     db: 'saved',
     env: '.env',
@@ -217,13 +219,11 @@ function render(payload) {
     }
 }
 
+// A refused save is answered field by field (422), so this returns the
+// status and body instead of throwing.
 async function send(method, url, body) {
-    const response = await fetch(url, {
-        method,
-        headers: body ? { 'Content-Type': 'application/json' } : {},
-        body: body ? JSON.stringify(body) : undefined,
-    });
-    const data = await response.json().catch(() => ({}));
+    const response = await request(url, { method, body: body || undefined });
+    const data = await readJSON(response);
     return { ok: response.ok, status: response.status, data };
 }
 

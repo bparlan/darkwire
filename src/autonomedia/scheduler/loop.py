@@ -80,8 +80,13 @@ async def run_scheduler(
         _beat("ticking", active_mode)
         try:
             await run_tick(mode=active_mode, publisher=publisher)
-        except Exception:  # noqa: BLE001 - keep the loop alive
+        except Exception as exc:  # noqa: BLE001 - keep the loop alive
             logger.exception("Scheduler tick failed")
+            _record_quietly(
+                "scheduler.tick_failed",
+                mode=active_mode,
+                error=f"{type(exc).__name__}: {exc}",
+            )
             _beat("tick_failed", active_mode)
         else:
             _beat("ticked", active_mode)

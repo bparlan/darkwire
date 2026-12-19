@@ -20,7 +20,6 @@ every platform it targets at least once per its longest gap, which is its own
 
 from __future__ import annotations
 
-import json
 import statistics
 from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, timedelta
@@ -31,6 +30,7 @@ from autonomedia.core.config import CONNECTABLE_PLATFORMS, PLATFORM_META
 from autonomedia.core.config import settings as runtime_settings
 from autonomedia.core.database import _db_lock, get_pool
 from autonomedia.core.idea_kind import RECURRING, effective_max_gap_days
+from autonomedia.core.targets import idea_targets
 from autonomedia.core.timeutil import local_zone
 from autonomedia.scheduler import schedule_view
 
@@ -77,14 +77,10 @@ def _recurring_ideas() -> list[dict[str, Any]]:
         )
     ideas = []
     for row in rows:
-        try:
-            targets = json.loads(row["platforms"] or "[]")
-        except ValueError:
-            targets = []
         ideas.append(
             {
                 **dict(row),
-                "targets": [str(p) for p in targets],
+                "targets": idea_targets(row["platforms"]),
                 "gap_days": effective_max_gap_days(dict(row)),
             }
         )

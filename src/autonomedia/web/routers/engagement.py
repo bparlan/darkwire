@@ -12,7 +12,6 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from autonomedia import worker
-from autonomedia.core.database import init_db
 from autonomedia.engagement import collect, store
 
 router = APIRouter()
@@ -23,7 +22,6 @@ def get_engagement(
     days: int = Query(14, ge=1, le=365), platform: str | None = None
 ) -> dict[str, Any]:
     """Published posts with their latest numbers, totals and the last reads."""
-    init_db()
     posts = store.posts_with_metrics(days, platform)
     return {
         "days": days,
@@ -36,7 +34,6 @@ def get_engagement(
 @router.post("/engagement/refresh", status_code=202)
 def refresh() -> dict[str, Any]:
     """Queue a read for every platform with API credentials, now."""
-    init_db()
     queued = collect.queue_now()
     worker.wake()
     return {"queued": queued, "worker": worker.running()}
@@ -54,7 +51,6 @@ def get_inbox(
     platform, and ``sources`` (the last read per platform). ``unread=true``
     lists only unread items; ``platform`` narrows to one platform.
     """
-    init_db()
     return {
         "items": store.inbox(unread_only=unread, platform=platform, limit=limit),
         "unread": store.unread_count(),
@@ -76,6 +72,5 @@ def mark_read(body: MarkRead) -> dict[str, Any]:
     With ``unread=true`` the given items are marked unread again. Returns how
     many rows ``changed`` and the remaining ``unread`` count.
     """
-    init_db()
     changed = store.mark_read(body.ids, unread=body.unread)
     return {"changed": changed, "unread": store.unread_count()}

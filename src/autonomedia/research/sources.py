@@ -4,6 +4,8 @@ Each ``Source`` turns the Research settings into feed URLs and parses one
 response into ``Item`` rows (title, link, snippet, time, the source's own
 signal). Parsers never follow links and keep no article text: a snippet is the
 feed's own short description, tags stripped, capped at ``SNIPPET_CHARS``.
+Only http(s) item links are kept (``web_items``); settings placed into a URL
+are percent-encoded, and the Mastodon host must be a public host name.
 
 Adding a source is one entry in ``SOURCES`` plus its key and label in
 ``core/config/registry.RESEARCH_SOURCES`` (a unit test keeps them in step).
@@ -24,6 +26,7 @@ from urllib.parse import quote, quote_plus
 from defusedxml import ElementTree
 
 from autonomedia.core.config.platforms import DEFAULT_MASTODON_INSTANCE
+from autonomedia.core.netutil import is_web_url, public_hostname
 
 SNIPPET_CHARS = 280
 GOOGLE_NEWS_TERMS_PER_FEED = 8
@@ -132,6 +135,11 @@ def _text(node: Any, tag: str) -> str:
     return (child.text or "").strip() if child is not None and child.text else ""
 
 
+def web_items(items: list[Item]) -> list[Item]:
+    """Keep the items whose link is an absolute http(s) URL."""
+    return [item for item in items if item.url and is_web_url(item.url)]
+
+
 # --- generic feeds ------------------------------------------------------------
 def parse_feed(data: bytes, source: str) -> list[Item]:
     """RSS 2.0 or Atom entries as items, in feed order."""
@@ -156,7 +164,7 @@ def parse_feed(data: bytes, source: str) -> list[Item]:
                     extra={"content": body},
                 )
             )
-        return [item for item in items if item.url and item.title]
+        return [item for item in web_items(items) if item.title]
     for rank, node in enumerate(root.iter("item"), start=1):
         description = _text(node, "description")
         items.append(
@@ -170,7 +178,7 @@ def parse_feed(data: bytes, source: str) -> list[Item]:
                 extra={"node": node, "description": description},
             )
         )
-    return [item for item in items if item.url and item.title]
+    return [item for item in web_items(items) if item.title]
 
 
 # --- Google News --------------------------------------------------------------
@@ -181,8 +189,8 @@ def google_news_urls(params: Params) -> list[str]:
     for start in range(0, len(terms), GOOGLE_NEWS_TERMS_PER_FEED):
         batch = terms[start : start + GOOGLE_NEWS_TERMS_PER_FEED]
         query = " OR ".join(f'"{term}"' for term in batch) + " when:1d"
-        region = params.region
-        language = params.language
+        region = quote(params.region, safe="")
+        language = quote(params.language, safe="")
         urls.append(
             "https://news.google.com/rss/search?q="
             f"{quote_plus(query)}&hl={language}-{region}&gl={region}"
@@ -206,7 +214,9 @@ def parse_google_news(data: bytes, url: str) -> list[Item]:
 # --- Google Trends ------------------------------------------------------------
 def google_trends_urls(params: Params) -> list[str]:
     """Return the daily trending-searches feed for the configured region."""
-    return [f"https://trends.google.com/trending/rss?geo={quote(params.region)}"]
+    return [
+        f"https://trends.google.com/trending/rss?geo={quote(params.region, safe='')}"
+    ]
 
 
 def parse_google_trends(data: bytes, url: str) -> list[Item]:
@@ -230,9 +240,9 @@ def parse_google_trends(data: bytes, url: str) -> list[Item]:
         items.append(
             Item(
                 source="google_trends",
-                url=link
+                url=(link if is_web_url(link) else "")
                 or f"https://trends.google.com/trends/explore?q={quote_plus(term)}"
-                f"&geo={geo}",
+                f"&geo={quote(geo, safe='%')}",
                 title=term,
                 snippet=headline,
                 published_at=_rfc822(_text(node, "pubDate")),
@@ -287,7 +297,7 @@ def parse_reddit(data: bytes, url: str) -> list[Item]:
     for item in items:
         content = html.unescape(str(item.extra.get("content") or ""))
         link = _LINK.search(content)
-        if link and "reddit.com" not in link.group(1):
+        if link and "reddit.com" not in link.group(1) and is_web_url(link.group(1)):
             item.url = link.group(1)
         item.snippet = clean(_BOILERPLATE.sub("", clean(content, 2000)))
     return items
@@ -295,8 +305,13 @@ def parse_reddit(data: bytes, url: str) -> list[Item]:
 
 # --- Mastodon -----------------------------------------------------------------
 def mastodon_urls(params: Params) -> list[str]:
-    """Return the trending tags and trending links endpoints of the instance."""
-    host = params.mastodon_instance.strip().removeprefix("https://").strip("/")
+    """Return the trending tags and trending links endpoints of the instance.
+
+    Raises:
+        ValueError: The instance is not a bare public host name; the source
+            then reports the error and the other sources still run.
+    """
+    host = public_hostname(params.mastodon_instance)
     return [
         f"https://{host}/api/v1/trends/tags",
         f"https://{host}/api/v1/trends/links",
@@ -361,7 +376,7 @@ def parse_mastodon(data: bytes, url: str) -> list[Item]:
                     rank=rank,
                 )
             )
-    return [item for item in items if item.url]
+    return web_items(items)
 
 
 # --- Bluesky ------------------------------------------------------------------
@@ -400,7 +415,7 @@ def parse_bluesky(data: bytes, url: str) -> list[Item]:
                 rank=rank,
             )
         )
-    return items
+    return web_items(items)
 
 
 SOURCES: dict[str, Source] = {

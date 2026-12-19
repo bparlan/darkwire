@@ -43,7 +43,7 @@ Nothing types or clicks a submit control outside `src/autonomedia/publish/`.
 | Archive or bring back an idea | `POST /api/ideas/{id}/archive` and `/unarchive`, `GET /api/ideas?archived=true`, CLI `archive <idea_id> [--undo]`, **Archive idea** / **Unarchive idea** on the idea detail and *Archived* in the Ideas filter; drafts and posting history are always kept |
 | Make an idea one-shot or recurring | `POST /api/ideas/{id}/kind` with `{"kind": "one_shot"|"recurring", "max_gap_days": N|null}` (omitted keeps the gap; `null` follows `recurring_max_gap_days`), `kind` and `max_gap_days` on `POST /api/ideas`, CLI `kind <idea_id> [one_shot|recurring] [--max-gap DAYS | --default-gap]`, **Make recurring** / **Make one-shot** on the idea detail |
 | Supervise the first post per platform | `GET /api/first-post` (checklists, plan order), `GET /api/first-post/{platform}`, `POST /api/first-post/{platform}/confirm` (409 without a published post with a link) and `/unconfirm`, CLI `first-post [platform] [--confirm] [--undo REASON]`, the checklist on each Platforms card |
-| Inspect the publish queue | `GET /api/schedule?probe=`, `GET /api/schedule/next`, `autonomedia-ideas schedule` |
+| Inspect the publish queue | `GET /api/schedule`, `POST /api/schedule/probe` (probes sessions first), `GET /api/schedule/next`, `autonomedia-ideas schedule` |
 | Pause and halt | `POST /api/contents/{id}/pause` and `/resume`, `POST /api/ideas/{id}/pause` and `/resume`, `POST /api/schedule/halt` and `/clear-halt` (optional `{"platform": …}`; without it the global halt), CLI `pause`/`resume`/`halt`/`clear-halt` |
 | Set the scheduler mode from the rail | `POST /api/schedule/mode` with `{"mode": "off"|"dry"|"live"}` — writes the `scheduler_mode` setting; a running loop reads it on its next tick |
 | Research hot topics (Phase 7) | **Research now** on the Topics page or `POST /api/research/runs` (queues one run; `200` returns the run already active), `GET /api/research/runs`, `GET /api/research/runs/{id}` (topics with cited items, matched brands and ideas), `GET /api/research/sources`; CLI `autonomedia-ideas research [run|list|show ID] [--json]`. Sources and watch terms are Research settings. **Use topic** opens a prefilled one-shot idea; `POST /api/ideas` takes `source_topic_id` |
@@ -77,14 +77,18 @@ These are requirements, not descriptions; each has a test in
   `SCHEDULER_MODE=live`, `PUBLISH_ENABLED=true`, and the platform is in `PUBLISH_PLATFORMS`.
   Otherwise the scheduler composes nothing on its own and every compose path types only.
   The single submit click lives in `src/autonomedia/publish/browser_flow.py`.
-- **INV-2 — Credentials are profile-only.** Secrets live in the browser profile; no credential
-  file is produced or read.
+- **INV-2 — Credentials stay out of the database and the settings.** A browser platform's
+  sign-in lives in its browser profile. An API platform's secrets (tokens, app passwords,
+  signer and Buffer keys) are read from `.env` only and never go through the settings
+  registry, the database or the API. The only credential files written are the Threads and
+  Lens token stores (`runtime/api_tokens/*.json`, mode `0600`, refreshed by their clients).
 - **INV-3 — Drafts are written once and stored.** The model runs only while generating a missing
   idea/platform row and never in the compose or publish path; preview, compose and publish read
   the same `contents` row, so the composer receives exactly what was reviewed.
   `AUTONOMEDIA_LLM=off` renders the idea verbatim with no network call.
 - **INV-4 — Health is side-effect free.** `GET /api/health` and `GET /api/connections` never
-  launch a browser.
+  launch a browser. Routes that do (`POST /api/connections/health`,
+  `POST /api/schedule/probe`) are POSTs; `GET /api/schedule?probe=true` answers 405.
 - **INV-5 — One version source.** `src/autonomedia/__init__.py:__version__`.
 - **INV-6 — One click, one attempt, one outcome.** A content claim is atomic; the attempt row
   is written before the browser launches; a partial unique index rejects a second `published`
@@ -365,7 +369,11 @@ These are requirements, not descriptions; each has a test in
 - Multi-user operation, RBAC, remote database, broker, container deployment.
 - Automatic handle detection from free text, profile-URL verification, or any network check when
   a brand is marked fresh: the ledger is operator-maintained.
-- Analytics on published performance.
+- Analytics beyond reading back each published post's own numbers. `engagement/` reads the
+  numbers per post (likes, replies, reposts and the like) and a replies inbox through the
+  official APIs of platforms whose credentials are set, on a worker job; the Stats and Inbox
+  pages show them. There is no cross-post modelling, attribution or audience analytics, and
+  nothing reads engagement through a browser.
 
 ## Pointers
 

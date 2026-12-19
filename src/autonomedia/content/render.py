@@ -19,16 +19,8 @@ from collections.abc import Sequence
 from typing import Any
 
 from autonomedia.content.brands import unresolved_warnings
+from autonomedia.core.platform import handler_classes
 from autonomedia.core.platform.base import PlatformHandler
-from autonomedia.platforms.bluesky.task_handler import BlueskyHandler
-from autonomedia.platforms.facebook_pages.task_handler import FacebookPagesHandler
-from autonomedia.platforms.farcaster.task_handler import FarcasterHandler
-from autonomedia.platforms.lens.task_handler import LensHandler
-from autonomedia.platforms.linkedin.task_handler import LinkedInHandler
-from autonomedia.platforms.mastodon.task_handler import MastodonHandler
-from autonomedia.platforms.nostr.task_handler import NostrHandler
-from autonomedia.platforms.threads.task_handler import ThreadsHandler
-from autonomedia.platforms.x.task_handler import XHandler
 
 PROVIDER = "template"
 MODEL = "v1"
@@ -36,17 +28,7 @@ MODEL = "v1"
 DISCLOSURE = "#ad"
 DISCLOSURE_TYPES = frozenset({"SelfPromotion"})
 
-_HANDLERS: dict[str, type[PlatformHandler]] = {
-    "bluesky": BlueskyHandler,
-    "facebook_pages": FacebookPagesHandler,
-    "farcaster": FarcasterHandler,
-    "lens": LensHandler,
-    "linkedin": LinkedInHandler,
-    "mastodon": MastodonHandler,
-    "nostr": NostrHandler,
-    "threads": ThreadsHandler,
-    "x": XHandler,
-}
+_HANDLERS: dict[str, type[PlatformHandler]] = handler_classes()
 
 _LIMIT_KEYS = {
     "bluesky": "post",

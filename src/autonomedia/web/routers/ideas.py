@@ -6,7 +6,7 @@ import logging
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from autonomedia.content import brand_usage
 from autonomedia.content.brands import unknown_brand_keys
@@ -24,7 +24,6 @@ from autonomedia.core.database import (
     async_get_ideas_by_status,
     async_get_post_history,
     async_idea_summary,
-    async_init_db,
     async_latest_contents_for_ideas,
     async_latest_posts_for_ideas,
     async_pause_idea,
@@ -42,6 +41,7 @@ from autonomedia.core.idea_kind import (
     effective_max_gap_days,
 )
 from autonomedia.core.status import PENDING_REWRITE
+from autonomedia.core.targets import idea_targets
 from autonomedia.lifecycle import apply_states, eligible_ids, with_states
 from autonomedia.research.store import get_topic
 from autonomedia.web.validation import require_platform
@@ -50,13 +50,23 @@ logger = logging.getLogger("api_ideas")
 
 router = APIRouter(prefix="/ideas", tags=["ideas"])
 
+# Input bounds (audit A7). Generous: a topic is a short label (the edit form
+# already capped it at 200); the base text is longer than any platform's post
+# limit (Facebook's 63,206 is the largest).
+IDEA_TOPIC_MAX_CHARS = 200
+IDEA_CONTENT_MAX_CHARS = 100_000
+# ``GET /ideas`` page size: the dashboard asks for 500; larger asks are clamped.
+IDEAS_LIST_MAX_LIMIT = 1000
+
 
 class IdeaCreate(BaseModel):
     """Request body for a new idea: topic, base text, targets and repeat policy."""
 
-    topic: str
-    content: str
-    platforms: list[str] | None = None
+    topic: str = Field(max_length=IDEA_TOPIC_MAX_CHARS)
+    content: str = Field(max_length=IDEA_CONTENT_MAX_CHARS)
+    platforms: list[str] | None = Field(
+        default=None, max_length=len(CONNECTABLE_PLATFORMS)
+    )
     cooldown_hours: float = Field(default=168.0, ge=0, le=8760)
     lifetime_days: float | None = Field(default=None, gt=0)
     kind: Literal["one_shot", "recurring"] = ONE_SHOT
@@ -64,12 +74,25 @@ class IdeaCreate(BaseModel):
     # The hot topic this idea was started from (plan Phase 7 lineage).
     source_topic_id: int | None = Field(default=None, gt=0)
 
+    @field_validator("platforms")
+    @classmethod
+    def _connectable(cls, value: list[str] | None) -> list[str] | None:
+        unknown = sorted(set(value or ()) - set(CONNECTABLE_PLATFORMS))
+        if unknown:
+            raise ValueError(
+                f"unknown platform(s): {', '.join(unknown)}; "
+                f"expected any of {', '.join(CONNECTABLE_PLATFORMS)}"
+            )
+        return value
+
 
 class IdeaEdit(BaseModel):
     """Omitted fields stay as they are."""
 
-    topic: str | None = Field(default=None, min_length=1, max_length=200)
-    base_content: str | None = None
+    topic: str | None = Field(
+        default=None, min_length=1, max_length=IDEA_TOPIC_MAX_CHARS
+    )
+    base_content: str | None = Field(default=None, max_length=IDEA_CONTENT_MAX_CHARS)
 
 
 class IdeaKind(BaseModel):
@@ -109,7 +132,7 @@ def _serialize_idea(idea: dict[str, Any]) -> dict[str, Any]:
     """Decode the JSON-encoded columns so clients get usable types."""
     return {
         **idea,
-        "platforms": json.loads(idea.get("platforms") or "[]"),
+        "platforms": idea_targets(idea.get("platforms")),
         "verification_status": json.loads(idea.get("verification_status") or "{}"),
         "hashtags": json.loads(idea.get("hashtags") or "[]"),
         "mentions": json.loads(idea.get("mentions") or "{}"),
@@ -152,8 +175,6 @@ def _coverage(states: list[dict[str, Any]]) -> dict[str, int]:
 @router.post("", status_code=201)
 async def create_idea(payload: IdeaCreate) -> dict[str, Any]:
     """Create a new content idea with status pending_rewrite."""
-    await async_init_db()
-
     target_platforms = payload.platforms or ["mastodon"]
     if payload.source_topic_id is not None and (
         await asyncio.to_thread(get_topic, payload.source_topic_id) is None
@@ -202,9 +223,11 @@ async def list_ideas(
     ``pending_rewrite``). ``q`` searches topic, body and id; ``platform``
     matches targeted platforms and ``batch_id`` groups imported rows. Each
     idea also carries its latest attempt per platform. Archived ideas are
-    left out; ``archived=true`` lists only them.
+    left out; ``archived=true`` lists only them. ``limit`` is clamped to
+    1..``IDEAS_LIST_MAX_LIMIT`` and ``offset`` to 0 or more.
     """
-    await async_init_db()
+    limit = max(1, min(limit, IDEAS_LIST_MAX_LIMIT))
+    offset = max(0, offset)
     ideas = await async_get_ideas_by_status(
         status,
         q=q,
@@ -247,14 +270,12 @@ async def list_ideas(
 @router.get("/summary")
 async def summary() -> dict[str, int]:
     """Header counts for the Ideas and Contents surfaces."""
-    await async_init_db()
     return await async_idea_summary()
 
 
 @router.get("/{idea_id}/posts")
 async def list_post_history(idea_id: str) -> dict[str, Any]:
     """Return every recorded posting attempt for an idea, newest first."""
-    await async_init_db()
     if await async_get_idea(idea_id) is None:
         raise HTTPException(status_code=404, detail="Idea not found")
     return {"idea_id": idea_id, "posts": await async_get_post_history(idea_id)}
@@ -267,7 +288,6 @@ async def approve_latest_drafts(idea_id: str) -> dict[str, Any]:
     Operator-edited rows are skipped; the response names them so the caller
     knows they still need individual review.
     """
-    await async_init_db()
     if await async_get_idea(idea_id) is None:
         raise HTTPException(status_code=404, detail="Idea not found")
     result = await async_approve_latest_contents_for_idea(idea_id)
@@ -286,7 +306,6 @@ async def prepare_platform_draft(idea_id: str, platform: str) -> dict[str, Any]:
     operator add a platform from the publishing column, then the normal
     approval switch remains the only way to make the draft schedulable.
     """
-    await async_init_db()
     platform = platform.lower()
     require_platform(platform, allowed=CONNECTABLE_PLATFORMS, status_code=422)
 
@@ -297,9 +316,12 @@ async def prepare_platform_draft(idea_id: str, platform: str) -> dict[str, Any]:
     try:
         draft = await ensure_draft(idea, platform)
     except Exception as exc:  # noqa: BLE001 - gateway failure is operator-visible
+        # The detail stays generic; the exception (which may quote the
+        # gateway's reply) goes to the log only.
         logger.exception(f"Failed to prepare {platform} draft for idea {idea_id}")
         raise HTTPException(
-            status_code=502, detail=f"draft generation failed: {exc}"
+            status_code=502,
+            detail="draft generation failed; see the server log for details",
         ) from exc
 
     logger.info(f"Added {platform} target and stored its first draft for {idea_id}")
@@ -317,7 +339,6 @@ async def set_platform_publish(
     draft is a conflict, not a server error, because the operator can generate
     drafts and try again.
     """
-    await async_init_db()
     try:
         result = await async_set_platform_publish_state(
             idea_id, platform, payload.enabled
@@ -338,7 +359,6 @@ async def set_platform_publish(
 @router.post("/{idea_id}/pause")
 async def pause_idea(idea_id: str) -> dict[str, Any]:
     """Pause every approved content of one idea without revoking approval."""
-    await async_init_db()
     idea = await async_pause_idea(idea_id)
     if idea is None:
         raise HTTPException(status_code=404, detail="Idea not found")
@@ -348,7 +368,6 @@ async def pause_idea(idea_id: str) -> dict[str, Any]:
 @router.post("/{idea_id}/resume")
 async def resume_idea(idea_id: str) -> dict[str, Any]:
     """Clear the idea-level pause; per-content pauses stay untouched."""
-    await async_init_db()
     idea = await async_resume_idea(idea_id)
     if idea is None:
         raise HTTPException(status_code=404, detail="Idea not found")
@@ -360,7 +379,6 @@ async def set_platform_target(
     idea_id: str, platform: str, payload: PlatformTarget
 ) -> dict[str, Any]:
     """Add or remove a platform target without generating or approving."""
-    await async_init_db()
     platform = platform.lower()
     require_platform(platform, allowed=CONNECTABLE_PLATFORMS, status_code=422)
     if payload.targeted:
@@ -379,7 +397,6 @@ async def archive_idea(idea_id: str) -> dict[str, Any]:
     Drafts and posting history stay whole; it leaves the Ideas list and the
     queue until it is unarchived. Nothing deletes an idea.
     """
-    await async_init_db()
     idea = await async_archive_idea(idea_id)
     if idea is None:
         raise HTTPException(status_code=404, detail="Idea not found")
@@ -396,7 +413,6 @@ async def edit_idea(idea_id: str, payload: IdeaEdit) -> dict[str, Any]:
     /api/contents/{idea}/{platform}/rerender``). ``unknown_brands`` lists
     ``{{brand:key}}`` tokens no brand has: saved, but a draft would block.
     """
-    await async_init_db()
     topic = payload.topic.strip() if payload.topic is not None else None
     if topic == "":
         raise HTTPException(status_code=422, detail="topic must not be empty")
@@ -429,7 +445,6 @@ async def use_brand_tokens(idea_id: str) -> dict[str, Any]:
     Same answer as ``PATCH``: drafts keep their text, ``drafted`` lists the
     platforms to offer a redraft for; ``converted`` lists what changed.
     """
-    await async_init_db()
     result = await asyncio.to_thread(brand_usage.convert_idea, idea_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Idea not found")
@@ -450,7 +465,6 @@ async def use_brand_tokens(idea_id: str) -> dict[str, Any]:
 @router.post("/{idea_id}/unarchive")
 async def unarchive_idea(idea_id: str) -> dict[str, Any]:
     """Bring an archived idea back with its drafts and approvals."""
-    await async_init_db()
     idea = await async_unarchive_idea(idea_id)
     if idea is None:
         raise HTTPException(status_code=404, detail="Idea not found")
@@ -466,7 +480,6 @@ async def set_policy(idea_id: str, payload: IdeaPolicy) -> dict[str, Any]:
     ``lifetime_days`` keeps it evergreen. A policy change never touches
     approvals or stored drafts.
     """
-    await async_init_db()
     idea = await async_set_idea_policy(
         idea_id, payload.cooldown_hours, payload.lifetime_days
     )
@@ -487,7 +500,6 @@ async def set_kind(idea_id: str, payload: IdeaKind) -> dict[str, Any]:
     per ``max_gap_days`` (``null``: the ``recurring_max_gap_days`` setting).
     Approvals, drafts and history are untouched.
     """
-    await async_init_db()
     if "max_gap_days" in payload.model_fields_set:
         idea = await async_set_idea_kind(idea_id, payload.kind, payload.max_gap_days)
     else:
@@ -505,7 +517,6 @@ async def approve_platform(idea_id: str, payload: PlatformApproval) -> dict[str,
     Any verified platform makes the idea schedulable; revoking the last one
     returns it to the rewrite queue. Unknown platforms are rejected.
     """
-    await async_init_db()
     try:
         idea = await async_approve_idea(idea_id, payload.platform, payload.verified)
     except ValueError as exc:

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -29,6 +30,7 @@ from autonomedia.apis import (
     check,
     metrics_row,
 )
+from autonomedia.apis._http import bearer, before_send, gather_limited, missing_env
 from autonomedia.apis.token_store import chunked
 from autonomedia.core.config import settings
 
@@ -130,9 +132,10 @@ class BlueskyClient:
 
     def missing(self) -> str | None:
         """The missing ``.env`` settings (handle, app password), or ``None``."""
-        if not settings.bluesky_handle or not settings.bluesky_app_password:
-            return "BLUESKY_HANDLE and BLUESKY_APP_PASSWORD are not set in .env"
-        return None
+        return missing_env(
+            ("BLUESKY_HANDLE", settings.bluesky_handle),
+            ("BLUESKY_APP_PASSWORD", settings.bluesky_app_password),
+        )
 
     async def _login(
         self, client: httpx.AsyncClient, *, fresh: bool = False
@@ -179,7 +182,8 @@ class BlueskyClient:
         """Post ``text`` as a record through ``com.atproto.repo.createRecord``.
 
         Links, hashtags and resolvable mentions go in as facets (resolving a
-        mention calls the public AppView).
+        mention calls the public AppView). A failure while signing in or
+        resolving mentions posted nothing (:class:`NotSent`).
 
         Args:
             client: the HTTP client to send the requests with.
@@ -194,18 +198,19 @@ class BlueskyClient:
             AuthError: the sign-in or the post was refused.
             ApiError: any other error answer, or no record URI in the answer.
         """
-        session = await self._login(client)
+        with before_send("Bluesky post (before sending)"):
+            session = await self._login(client)
+            rich = await facets(client, text)
         record: dict[str, Any] = {
             "$type": POST,
             "text": text,
             "createdAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         }
-        rich = await facets(client, text)
         if rich:
             record["facets"] = rich
         response = await client.post(
             f"{settings.bluesky_pds_url}/xrpc/com.atproto.repo.createRecord",
-            headers={"Authorization": f"Bearer {session.token}"},
+            headers=bearer(session.token),
             json={"repo": session.did, "collection": POST, "record": record},
         )
         body = check(response, "Bluesky post")
@@ -253,22 +258,25 @@ class BlueskyClient:
             (i if i.startswith("at://") else f"at://{did}/{POST}/{i}"): i
             for i in external_ids
         }
-        found: dict[str, Metrics] = {}
-        batch = list(uris)
-        for uri_batch in chunked(batch, GET_POSTS_BATCH):
+
+        async def read(uri_batch: Sequence[str]) -> list[Any]:
             response = await client.get(
                 f"{PUBLIC_API}/xrpc/app.bsky.feed.getPosts",
                 params=[("uris", uri) for uri in uri_batch],
             )
-            for post in check(response, "Bluesky numbers").get("posts") or []:
-                original = uris.get(str(post.get("uri") or ""))
-                if original is not None:
-                    found[original] = metrics_row(
-                        likes=post.get("likeCount"),
-                        reposts=post.get("repostCount"),
-                        replies=post.get("replyCount"),
-                        quotes=post.get("quoteCount"),
-                    )
+            return list(check(response, "Bluesky numbers").get("posts") or [])
+
+        pages = await gather_limited(list(chunked(list(uris), GET_POSTS_BATCH)), read)
+        found: dict[str, Metrics] = {}
+        for post in (post for page in pages for post in page):
+            original = uris.get(str(post.get("uri") or ""))
+            if original is not None:
+                found[original] = metrics_row(
+                    likes=post.get("likeCount"),
+                    reposts=post.get("repostCount"),
+                    replies=post.get("replyCount"),
+                    quotes=post.get("quoteCount"),
+                )
         return found
 
     async def inbox(
@@ -278,7 +286,7 @@ class BlueskyClient:
         session = await self._login(client)
         response = await client.get(
             f"{settings.bluesky_pds_url}/xrpc/app.bsky.notification.listNotifications",
-            headers={"Authorization": f"Bearer {session.token}"},
+            headers=bearer(session.token),
             params={"limit": 50},
         )
         items: list[InboxItem] = []

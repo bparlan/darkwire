@@ -53,6 +53,10 @@ class PlatformHandler(ABC):
         """The permalink of the post just published, or ``None`` if unseen."""
         return None
 
+    # The platform key (``PLATFORM_META``) when the class name does not give
+    # it: ``FacebookPagesHandler`` is ``facebook_pages``, not ``facebookpages``.
+    PLATFORM: str = ""
+
     # Platform-specific constants (default values, can be overridden)
     CHARACTER_LIMITS: dict[str, int] = {
         "max_length": 280,
@@ -244,9 +248,10 @@ class PlatformHandler(ABC):
         return content
 
     def get_platform_name(self) -> str:
-        """Get the platform name for routing.
+        """Get the platform name for routing, logs and evidence file names.
 
         Returns:
-            Platform name in lowercase
+            ``PLATFORM`` when the class sets it, else the class name without
+            ``Handler``, in lowercase.
         """
-        return self.__class__.__name__.replace("Handler", "").lower()
+        return self.PLATFORM or self.__class__.__name__.replace("Handler", "").lower()

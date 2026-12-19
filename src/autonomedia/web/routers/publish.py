@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 from pydantic import BaseModel
 
-from autonomedia.core.database import async_init_db, get_content, latest_publish_attempt
+from autonomedia.core.database import get_content, latest_publish_attempt
 from autonomedia.publish import (
     PublishError,
     check_publish_ready,
@@ -31,7 +31,6 @@ async def publish_content(
     content_id: str, background: BackgroundTasks
 ) -> dict[str, Any]:
     """Validate the gates and schedule one publish attempt for one content."""
-    await async_init_db()
     try:
         await asyncio.to_thread(check_publish_ready, content_id)
     except PublishError as exc:
@@ -86,7 +85,6 @@ async def retry_content(
             status_code=422,
             detail="retry requires confirm=true",
         )
-    await async_init_db()
     try:
         await asyncio.to_thread(check_publish_ready, content_id)
     except PublishError as exc:

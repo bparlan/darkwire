@@ -1,6 +1,7 @@
 // frontend/static/status.js
 // Header status: health, session, review, approved and schedule indicators.
 
+import { getJSON } from './api.js';
 
 export function indicator(name, status) {
     const row = document.createElement('div');
@@ -15,9 +16,7 @@ export function indicator(name, status) {
 
 export async function updateHealth() {
     try {
-        const response = await fetch('/api/health');
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
+        const data = await getJSON('/api/health');
         // Shape: {version, increment, db, runtime, tests, src}
         setStatusValue('status-version', data.version || 'unknown', 'muted');
     } catch (err) {

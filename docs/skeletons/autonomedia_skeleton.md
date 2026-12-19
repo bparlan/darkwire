@@ -12,6 +12,7 @@ _AI helpers allowed by the AI policy: draft rewriting only._
 ### src/autonomedia/ai/freellmapi/__init__.py
 _Agentic draft rewriting through the FreeLLMAPI gateway._
 ```python
+def _client() -> AsyncOpenAI
 class RewriteError(RuntimeError)
 class Rewrite
 def enabled() -> bool
@@ -48,6 +49,7 @@ _Official-API transports: post, check the sign-in, read back through the API._
 class ApiError(RuntimeError)
     def __init__(self, message: str, status: int | None=None) -> None
 class AuthError(ApiError)
+class NotSent(ApiError)
 class Posted
 class InboxItem
 def metrics_row(**values: Any) -> Metrics
@@ -70,6 +72,17 @@ async def probe(platform: str, *, transport_override: httpx.AsyncBaseTransport |
 async def probe_all(platforms: list[str]) -> list[dict[str, Any]]
 def _evidence(platform: str, payload: dict[str, Any]) -> str
 async def publish(platform: str, text: str, key: str, *, transport_override: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/apis/_http.py
+_Plumbing the API clients share: auth headers, ``.env`` checks, GraphQL_
+```python
+def bearer(token: str) -> dict[str, str]
+def missing_env(*settings: tuple[str, str]) -> str | None
+def graphql_data(response: httpx.Response, what: str, refusal: Callable[[str, str], ApiError]) -> dict[str, Any]
+async def poll(probe: Callable[[], Awaitable[T | None]], tries: int, interval: float, *, wait_first: bool=False) -> T | None
+async def gather_limited(items: Iterable[T], read: Callable[[T], Awaitable[R]], limit: int | None=None) -> list[R]
+def before_send(what: str) -> Iterator[None]
 ```
 
 ### src/autonomedia/apis/bluesky.py
@@ -97,7 +110,9 @@ async def call(client: httpx.AsyncClient, query: str, variables: dict[str, Any],
 class BufferClient
     def __init__(self, platform: str) -> None
     def missing(self) -> str | None
-    async def channel(self, client: httpx.AsyncClient) -> dict[str, Any]
+    def _cache_key(self) -> tuple[str, str, str]
+    async def channel(self, client: httpx.AsyncClient, *, fresh: bool=False) -> dict[str, Any]
+    async def _look_up_channel(self, client: httpx.AsyncClient) -> dict[str, Any]
     def handle(self, channel: dict[str, Any]) -> str
     async def verify(self, client: httpx.AsyncClient) -> str
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
@@ -225,6 +240,7 @@ def _parse(value: Any) -> datetime | None
 def current() -> dict[str, Any]
 def _token() -> str
 async def keep_fresh(client: httpx.AsyncClient) -> None
+async def _keep_fresh(client: httpx.AsyncClient) -> None
 def graph_check(response: httpx.Response, what: str) -> dict[str, Any]
 async def _get(client: httpx.AsyncClient, path: str, params: dict[str, str], what: str) -> dict[str, Any]
 async def _post(client: httpx.AsyncClient, path: str, data: dict[str, str], what: str) -> dict[str, Any]
@@ -306,7 +322,6 @@ _One health read for the rail and ``/api/health``._
 def _quick_check() -> str
 def _db() -> str
 def _dir(path: str) -> str
-def current_increment() -> str
 def get_status_data() -> dict[str, str]
 def _health_status() -> dict[str, str]
 async def get_health_status() -> dict[str, str]
@@ -473,6 +488,7 @@ class Check
 def _comparable(text: str) -> str
 def similarity(a: str, b: str) -> float
 def check_variant(body: str, *, platform: str, link: str | None, earlier: Iterable[str]=(), threshold: float | None=None) -> list[Check]
+def publish_blocker(body: str | None, platform: str, *, ledger: Ledger | None=None) -> str | None
 def failed(checks: Iterable[Check]) -> list[Check]
 def as_dicts(checks: Iterable[Check]) -> list[dict[str, Any]]
 ```
@@ -493,6 +509,7 @@ async def generate_variant(idea: dict[str, Any], platform: str, avoid: list[str]
 ### src/autonomedia/content/generate.py
 _Generate one draft per idea/platform that does not have one yet (M20)._
 ```python
+def _record_failure(idea_id: str, platform: str, outcome: str, exc: BaseException) -> None
 def _platforms(idea: dict[str, Any]) -> list[str]
 async def generate_drafts(*, idea_ids: list[str] | None=None, dry_run: bool=False) -> dict[str, int]
 ```
@@ -605,6 +622,8 @@ def _positive_int(name: str, default: int) -> int
 def project_path(value: str | Path) -> Path
 class Settings
     def host(self) -> str
+    def allow_remote_bind(self) -> bool
+    def api_docs(self) -> bool
     def port(self) -> int
     def allowed_hosts(self) -> set[str]
     def db_path(self) -> Path
@@ -717,6 +736,11 @@ def brand_coverage() -> list[dict[str, Any]]
 ### src/autonomedia/core/database/connection.py
 _The one shared SQLite connection, its lock, and schema bring-up._
 ```python
+class _TxLock
+    def __init__(self) -> None
+    def __enter__(self) -> '_TxLock'
+    def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None) -> None
+def _rollback_open_transaction() -> None
 def _db_path() -> str
 def get_pool() -> sqlite3.Connection
 def close_connection() -> None
@@ -828,6 +852,9 @@ def schedule_snapshot(now: datetime | None=None) -> dict[str, Any]
 _Baseline DDL, shared column lists, and legacy in-place upgrades._
 ```python
 def _post_history_ddl(table: str='post_history') -> str
+def _sqlite_now() -> str
+def _like_needle(text: str) -> str
+def _page_clause(limit: int | None, offset: int, params: list[object]) -> str
 def _spec_number(spec_id: str) -> int
 def _rebuild_post_history_without_unique(conn: sqlite3.Connection) -> None
 def _migrate_schema(conn: sqlite3.Connection) -> None
@@ -837,6 +864,7 @@ def _migrate_legacy_platform_tables(conn: sqlite3.Connection) -> None
 ### src/autonomedia/core/database/settings_store.py
 _Operator settings rows (the registry reads and writes these)._
 ```python
+def _is_missing_table(error: sqlite3.OperationalError) -> bool
 def read_settings() -> dict[str, str]
 def read_setting(key: str) -> str | None
 def write_settings(values: dict[str, str]) -> None
@@ -928,15 +956,27 @@ def _v7_rejected(conn: sqlite3.Connection) -> None
 def _v8_history_indexes(conn: sqlite3.Connection) -> None
 def _v9_research(conn: sqlite3.Connection) -> None
 def _v10_engagement(conn: sqlite3.Connection) -> None
+def _v11_one_approval_format(conn: sqlite3.Connection) -> None
+def _v12_history_platform_index(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
 ```
 
+### src/autonomedia/core/netutil.py
+_Host and URL checks for outbound reads (research feeds): public hosts only._
+```python
+def is_public_address(text: str) -> bool
+def _is_ip(text: str) -> bool
+def public_hostname(raw: str) -> str
+def is_web_url(url: str) -> bool
+def check_public_url(url: str) -> str
+```
+
 ### src/autonomedia/core/platform/__init__.py
 _Browser platform handler registry._
 ```python
-def _get_handlers() -> dict[str, type[PlatformHandler]]
+def handler_classes() -> dict[str, type[PlatformHandler]]
 def _ensure_handlers_registered() -> None
 def get_handler(platform_name: str, browser_data_dir: str, task_id: str | None=None) -> PlatformHandler
 ```
@@ -1008,12 +1048,20 @@ async def ensure_live(platform: str, *, now: datetime | None=None, prober: Probe
 ### src/autonomedia/core/status.py
 _Canonical status values for the Autonomedia posting pipeline._
 
+### src/autonomedia/core/targets.py
+_An idea's target platforms, decoded once from its JSON ``platforms`` column._
+```python
+def idea_targets(raw: Any) -> list[str]
+```
+
 ### src/autonomedia/core/timeutil.py
-_Shared clock helpers: timestamp parsing, the operator's zone, heartbeat age._
+_Shared clock helpers: timestamp parsing, the operator's zone, heartbeat age,_
 ```python
 def parse_utc(value: Any) -> datetime | None
 def local_zone() -> ZoneInfo
 def heartbeat_is_stale(age_seconds: float, tick_seconds: float) -> bool
+def in_rolling_day(value: Any, now: datetime) -> bool
+def daily_due(last: datetime | None, now: datetime) -> bool
 ```
 
 ### src/autonomedia/core/windows.py
@@ -1037,6 +1085,8 @@ def platforms() -> list[str]
 def derive_id(platform: str, url: str | None) -> str | None
 def _explain(exc: Exception) -> str
 async def sync(platform: str, *, transport_override: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
+async def _read(platform: str, result: dict[str, Any], transport_override: httpx.AsyncBaseTransport | None) -> None
+async def _read_metrics(client: httpx.AsyncClient, client_api: apis.Client, platform: str, by_id: dict[str, int], errors: list[str]) -> int
 def _due(platform: str, now: datetime) -> bool
 def plan() -> dict[str, Any]
 def ready() -> bool
@@ -1307,7 +1357,10 @@ def _cache_path(url: str) -> Path
 def _cached(url: str) -> bytes | None
 def _store(url: str, data: bytes) -> None
 def prune_cache() -> int
-def http_getter(client: httpx.AsyncClient) -> Getter
+async def resolve_addresses(host: str) -> list[str]
+async def _vet(url: str, resolve: Resolver) -> None
+async def _read_capped(response: httpx.Response) -> bytes
+def http_getter(client: httpx.AsyncClient, *, resolve: Resolver | None=None) -> Getter
 async def _one(key: str, params: Params, get: Getter, limit: int) -> tuple[list[Item], dict[str, Any]]
 async def fetch_all(keys: Iterable[str], params: Params, *, get: Getter | None=None, limit: int=30) -> tuple[list[Item], dict[str, dict[str, Any]]]
 ```
@@ -1344,6 +1397,7 @@ def _rfc822(text: str | None) -> str | None
 def _iso(text: str | None) -> str | None
 def _number(text: str | None) -> float | None
 def _text(node: Any, tag: str) -> str
+def web_items(items: list[Item]) -> list[Item]
 def parse_feed(data: bytes, source: str) -> list[Item]
 def google_news_urls(params: Params) -> list[str]
 def parse_google_news(data: bytes, url: str) -> list[Item]
@@ -1390,13 +1444,14 @@ def earlier_posts(idea_id: str, platform: str, *, exclude: str | None=None) -> l
 def _still_short(idea_id: str, platform: str) -> bool
 async def handle(job: dict[str, Any]) -> dict[str, Any]
 def draft_checks(content_id: str) -> dict[str, Any] | None
+def checks_for(row: dict[str, Any], idea: dict[str, Any]) -> dict[str, Any]
 def status(now: datetime | None=None) -> dict[str, Any]
 ```
 
 ### src/autonomedia/review.py
 _The review queue (plan P4.3): drafts waiting for the operator, with checks._
 ```python
-def _last_published(idea_id: str, platform: str) -> str | None
+def _last_published(idea_ids: set[str]) -> dict[tuple[str, str], str]
 def queue(idea_id: str | None=None) -> list[dict[str, Any]]
 def approve_passing(idea_id: str) -> dict[str, Any]
 ```
@@ -1467,13 +1522,15 @@ _Who posts next (plan P5.2): overdue first, then seeded turn-taking._
 def turn_seed(day: str, platform: str) -> str
 def _turn_key(seed: str, content_id: str) -> str
 def rank_eligible(rows: list[dict[str, Any]], platform_last: dict[str, datetime], now: datetime) -> None
-def select_next(view: dict[str, Any]) -> dict[str, Any] | None
+def select_next(view: dict[str, Any], *, skip: Collection[str]=()) -> dict[str, Any] | None
 ```
 
 ### src/autonomedia/scheduler/tick.py
 _One scheduling tick: pick the first-ranked draft and publish it._
 ```python
 async def run_tick(*, mode: str | None=None, now: datetime | None=None, health: dict[str, bool] | None=None, publisher: Publisher | None=None) -> dict[str, Any] | None
+def _pass_over(selected: dict[str, Any], outcome: str, error: Any, current: datetime) -> None
+def _stepping_aside(current: datetime) -> set[str]
 def _apply_failure_policy(selected: dict[str, Any], outcome: Any, current: datetime) -> None
 ```
 
@@ -1521,6 +1578,7 @@ async def future(days: int=DEFAULT_DAYS, *, fresh: bool=False) -> dict[str, Any]
 _The FastAPI app: every router under ``/api``, the rail's static files and ``/``._
 ```python
 async def lifespan(app: FastAPI) -> AsyncIterator[None]
+async def api_docs_opt_in(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response
 async def no_cache_dashboard(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response
 def read_root() -> HTMLResponse
 ```
@@ -1639,6 +1697,7 @@ async def health_check() -> dict[str, str]
 _Ideas router for creating content ideas via API._
 ```python
 class IdeaCreate(BaseModel)
+    def _connectable(cls, value: list[str] | None) -> list[str] | None
 class IdeaEdit(BaseModel)
 class IdeaKind(BaseModel)
 class IdeaPolicy(BaseModel)
@@ -1722,7 +1781,9 @@ class ModeRequest(BaseModel)
 def _known_platform(value: str | None) -> str | None
 class HaltRequest(BaseModel)
 class ClearHaltRequest(BaseModel)
-async def get_schedule(probe: bool=Query(False, description='Probe live sessions before deciding')) -> dict[str, Any]
+async def _schedule(*, probe: bool) -> dict[str, Any]
+async def get_schedule(probe: bool=Query(False, description='Refused: probe with POST /probe')) -> dict[str, Any]
+async def probe_schedule() -> dict[str, Any]
 def set_scheduler_mode(payload: ModeRequest) -> dict[str, Any]
 def halt_publishing(payload: HaltRequest | None=None) -> dict[str, Any]
 def clear_halt_flag(payload: ClearHaltRequest | None=None) -> dict[str, Any]

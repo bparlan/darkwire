@@ -12,7 +12,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from autonomedia import __version__
@@ -107,6 +107,24 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.state.run_scheduler = False
+
+# FastAPI's schema and docs pages. Served only with ``AUTONOMEDIA_API_DOCS=1``
+# (the API has no login, audit A15); read per request, because ``.env`` is
+# loaded after this module is imported.
+API_DOC_PATHS = frozenset(
+    {app.docs_url, app.redoc_url, app.openapi_url, app.swagger_ui_oauth2_redirect_url}
+    - {None}
+)
+
+
+@app.middleware("http")
+async def api_docs_opt_in(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Answer 404 for the docs and schema unless the operator turned them on."""
+    if request.url.path in API_DOC_PATHS and not runtime_settings.api_docs:
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    return await call_next(request)
 
 
 @app.middleware("http")

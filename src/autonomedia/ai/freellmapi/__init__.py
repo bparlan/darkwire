@@ -8,7 +8,9 @@ touches the browser, the database or the publish path.
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import weakref
 from dataclasses import dataclass
 
 from openai import AsyncOpenAI
@@ -27,6 +29,35 @@ FRESH_VARIANT_TEMPERATURE = 0.8
 MIN_MAX_TOKENS = 400
 
 logger = logging.getLogger("autonomedia.llm")
+
+# One gateway client per event loop and (base URL, key), reused across
+# rewrites (audit C7). Its connection pool belongs to the loop it ran on, so
+# a loop's clients go when the loop does.
+_clients: weakref.WeakKeyDictionary[
+    asyncio.AbstractEventLoop, dict[tuple[object, str, str], AsyncOpenAI]
+] = weakref.WeakKeyDictionary()
+
+
+def _client() -> AsyncOpenAI:
+    """The running loop's gateway client for the current base URL and key.
+
+    The client class is part of the key, so a replaced class (a test's fake)
+    never gets a client built by another.
+    """
+    per_loop = _clients.setdefault(asyncio.get_running_loop(), {})
+    base_url = settings.freellmapi_base_url
+    api_key = settings.freellmapi_api_key
+    key = (AsyncOpenAI, base_url, api_key)
+    client = per_loop.get(key)
+    if client is None:
+        client = per_loop[key] = AsyncOpenAI(
+            base_url=base_url,
+            api_key=api_key,
+            timeout=REWRITE_TIMEOUT_SECONDS,
+            max_retries=GATEWAY_MAX_RETRIES,
+        )
+    return client
+
 
 GATEWAY_PROVIDER = "freellmapi"
 TEMPLATE_PROVIDER = PROVIDER
@@ -192,15 +223,34 @@ async def rewrite_for_platform(
         {"role": "system", "content": _SYSTEM},
         {"role": "user", "content": prompt},
     ]
-    client = AsyncOpenAI(
-        base_url=settings.freellmapi_base_url,
-        api_key=settings.freellmapi_api_key,
-        timeout=REWRITE_TIMEOUT_SECONDS,
-        max_retries=GATEWAY_MAX_RETRIES,
-    )
+    client = _client()
     resolved = model
     try:
-        try:
+        text, resolved = await _complete(
+            client,
+            model=model,
+            messages=messages,
+            limit=limit,
+            temperature=temperature,
+        )
+        if not text:
+            raise RewriteError(f"FreeLLMAPI returned an empty draft for {platform}")
+        if len(text) > limit:
+            logger.warning(
+                f"FreeLLMAPI draft for {platform} exceeded {limit} characters; "
+                "retrying once"
+            )
+            messages.append({"role": "assistant", "content": text})
+            messages.append(
+                {
+                    "role": "user",
+                    "content": (
+                        f"That draft is {len(text)} characters, over the "
+                        f"{limit}-character limit. Rewrite it shorter and "
+                        "return only the post body."
+                    ),
+                }
+            )
             text, resolved = await _complete(
                 client,
                 model=model,
@@ -208,39 +258,10 @@ async def rewrite_for_platform(
                 limit=limit,
                 temperature=temperature,
             )
-            if not text:
-                raise RewriteError(f"FreeLLMAPI returned an empty draft for {platform}")
-            if len(text) > limit:
-                logger.warning(
-                    f"FreeLLMAPI draft for {platform} exceeded {limit} characters; "
-                    "retrying once"
-                )
-                messages.append({"role": "assistant", "content": text})
-                messages.append(
-                    {
-                        "role": "user",
-                        "content": (
-                            f"That draft is {len(text)} characters, over the "
-                            f"{limit}-character limit. Rewrite it shorter and "
-                            "return only the post body."
-                        ),
-                    }
-                )
-                text, resolved = await _complete(
-                    client,
-                    model=model,
-                    messages=messages,
-                    limit=limit,
-                    temperature=temperature,
-                )
-        except RewriteError:
-            raise
-        except Exception as exc:
-            raise RewriteError(
-                f"FreeLLMAPI rewrite failed for {platform}: {exc}"
-            ) from exc
-    finally:
-        await client.close()
+    except RewriteError:
+        raise
+    except Exception as exc:
+        raise RewriteError(f"FreeLLMAPI rewrite failed for {platform}: {exc}") from exc
 
     if not text:
         raise RewriteError(f"FreeLLMAPI returned an empty draft for {platform}")

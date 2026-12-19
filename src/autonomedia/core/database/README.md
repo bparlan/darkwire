@@ -1,7 +1,15 @@
 # `core/database/`
 
-One shared `sqlite3` connection (WAL) guarded by one `RLock` (`connection.py`).
-Every public function takes the lock, runs its SQL and commits.
+One shared `sqlite3` connection (WAL) guarded by one re-entrant lock,
+`_db_lock` (`connection.py`). Every public function takes the lock, runs its
+SQL and commits. If an exception leaves the outermost `with _db_lock:` block
+while a transaction is open, the lock rolls it back, so a function that fails
+half-way never has its partial writes committed by the next caller.
+
+Timestamps the code writes use `schema._sqlite_now()` (SQLite's
+`CURRENT_TIMESTAMP` format). Searches use `schema._like_needle` with
+`ESCAPE '\'`, and paging uses `schema._page_clause` (bound, clamped to
+`MAX_PAGE_SIZE`).
 
 | Module | Tables / concern |
 |---|---|

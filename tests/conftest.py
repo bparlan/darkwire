@@ -90,6 +90,10 @@ def _no_real_platform(_clean_operator_environment, monkeypatch):
         raise RuntimeError(f"tests must not reach a real Nostr relay ({url})")
 
     monkeypatch.setattr(nostr, "open_relay", no_relay)
+    # Buffer reuses a channel lookup per process; each test starts without one.
+    from autonomedia.apis import buffer
+
+    monkeypatch.setattr(buffer, "_channel_cache", {})
 
 
 @pytest.fixture(autouse=True)

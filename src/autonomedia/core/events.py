@@ -48,6 +48,17 @@ _KINDS: tuple[EventKind, ...] = (
         "a tick selected a content row and said what it did with it",
     ),
     EventKind("scheduler.halted", ERROR, "publishing stopped until reviewed"),
+    EventKind(
+        "scheduler.passed_over",
+        WARNING,
+        "a tick's publish was rejected or skipped; the row steps aside for a while "
+        "so the next eligible row can post",
+    ),
+    EventKind(
+        "scheduler.tick_failed",
+        ERROR,
+        "a scheduler tick crashed; the loop keeps running",
+    ),
     EventKind("scheduler.resumed", INFO, "the operator cleared the halt"),
     EventKind("publish.claimed", INFO, "a publish attempt reserved a content row"),
     EventKind("publish.published", INFO, "a post went out and was verified"),
@@ -102,6 +113,11 @@ _KINDS: tuple[EventKind, ...] = (
         "rewrite.generated", INFO, "the reserve job stored a fresh rewrite for review"
     ),
     EventKind("rewrite.failed", WARNING, "a reserve rewrite could not be written"),
+    EventKind(
+        "draft.failed",
+        WARNING,
+        "writing a missing draft failed; the idea is left for review",
+    ),
     EventKind(
         "rewrite.rejected",
         WARNING,
@@ -215,7 +231,7 @@ def record(
     from autonomedia.core import database
 
     with database._db_lock:
-        conn = database.init_db()
+        conn = database.get_pool()  # opens and migrates once
         event_id = insert(
             conn,
             kind,
@@ -259,7 +275,7 @@ def recent(
         params.append(since.astimezone(UTC).isoformat(timespec="milliseconds"))
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     with database._db_lock:
-        conn = database.init_db()
+        conn = database.get_pool()  # opens and migrates once
         rows = conn.execute(
             f"SELECT * FROM events {where} ORDER BY id DESC LIMIT ?",
             (*params, max(1, limit)),

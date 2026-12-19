@@ -1,11 +1,11 @@
 // frontend/static/contents.js
 // Contents view: drafts, edits, approval, publish now and real links.
 
+import { getJSON, sendJSON } from './api.js';
 import { refreshRail } from './rail.js';
 import { confirmAction, noticeAction, promptAction } from './ui.js';
 import { loadConnections } from './platforms.js';
-import { draftStateAction } from './ideas.js';
-import { PLATFORM_LABELS, PUBLISHABLE_STATES, formatWhen, formatWhenParts, statusChip } from './shared.js';
+import { PLATFORM_LABELS, PUBLISHABLE_STATES, draftStateAction, formatWhen, formatWhenParts, statusChip } from './shared.js';
 import { runComposerCheck } from './composer_check.js';
 import { rerenderDraft, toggleVariants } from './brands.js';
 
@@ -27,12 +27,7 @@ export function contentsQuery() {
 export async function setContentState(contentId, action, button, refresh = loadContents) {
     button.disabled = true;
     try {
-        const response = await fetch(
-            `/api/contents/${encodeURIComponent(contentId)}/${action}`,
-            { method: 'POST' },
-        );
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
+        await sendJSON('POST', `/api/contents/${encodeURIComponent(contentId)}/${action}`);
         await refresh();
     } catch (err) {
         await noticeAction({ title: `${action} failed`, message: err.message });
@@ -131,17 +126,12 @@ export async function saveDraftDialog() {
     }
     save.disabled = true;
     try {
-        const response = await fetch(
+        await sendJSON(
+            'PUT',
             `/api/contents/${encodeURIComponent(draft.idea_id)}/${encodeURIComponent(draft.platform)}`,
-            {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                // Continue this variant's line, not whichever is newest.
-                body: JSON.stringify({ body, replaces: draft.id || null }),
-            },
+            // Continue this variant's line, not whichever is newest.
+            { body, replaces: draft.id || null },
         );
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
         closeDraftDialog();
         if (onSaved) await onSaved();
     } catch (err) {
@@ -259,9 +249,7 @@ export async function publishNow(draft, button, note) {
     note.textContent = 'Publishing…';
     note.dataset.tone = 'muted';
     try {
-        const response = await fetch(`/api/contents/${draft.id}/publish`, { method: 'POST' });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
+        await sendJSON('POST', `/api/contents/${draft.id}/publish`);
         await followPublish(draft, note);
     } catch (err) {
         note.textContent = '';
@@ -277,9 +265,13 @@ export async function followPublish(draft, note) {
     let seenAttempt = null;
     while (Date.now() - started < PUBLISH_WAIT_MS) {
         await new Promise((resolve) => setTimeout(resolve, PUBLISH_POLL_MS));
-        const response = await fetch(`/api/contents/${draft.id}/publish`);
-        if (!response.ok) continue;
-        const { attempt } = await response.json();
+        let attempt = null;
+        try {
+            ({ attempt } = await getJSON(`/api/contents/${draft.id}/publish`));
+        } catch (err) {
+            if (err.status) continue; // refused: ask again; unreachable: give up
+            throw err;
+        }
         if (!attempt) continue;
         if (seenAttempt === null) seenAttempt = attempt.id;
         if (attempt.status === 'attempting') {
@@ -312,10 +304,10 @@ export const LINKABLE_ATTEMPTS = new Set(['published', 'needs_review']);
 export async function renderLastAttempt(draft, host) {
     let attempt = null;
     try {
-        const response = await fetch(`/api/contents/${draft.id}/publish`);
-        if (response.ok) ({ attempt } = await response.json());
-    } catch (_err) {
-        return;
+        ({ attempt } = await getJSON(`/api/contents/${draft.id}/publish`));
+    } catch (err) {
+        // A refused answer shows no attempt; an unreachable server leaves the host.
+        if (!err.status) return;
     }
     host.replaceChildren();
     if (!attempt) return;
@@ -357,16 +349,11 @@ export async function recordRealLink(draft, attempt, host) {
     });
     if (url == null || !url.trim()) return;
     try {
-        const response = await fetch(
+        const result = await sendJSON(
+            'POST',
             `/api/contents/${draft.id}/attempts/${attempt.id}/link`,
-            {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ url: url.trim() }),
-            },
+            { url: url.trim() },
         );
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
         if (result.was_status === 'needs_review') {
             await noticeAction({
                 title: 'Link recorded',
@@ -449,9 +436,7 @@ export async function loadContents() {
     try {
         const params = contentsQuery();
         const suffix = params.toString() ? `?${params}` : '';
-        const response = await fetch(`/api/contents${suffix}`);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const rows = await response.json();
+        const rows = await getJSON(`/api/contents${suffix}`);
         if (!rows.length) {
             const row = document.createElement('tr');
             const cell = document.createElement('td');

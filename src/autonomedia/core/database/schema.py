@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from datetime import UTC, datetime
 
 from autonomedia.browser.session import connection_status
 from autonomedia.core.config import PLATFORMS, settings
@@ -159,6 +160,48 @@ CREATE TABLE IF NOT EXISTS brand_handles (
     PRIMARY KEY (brand_key, platform)
 )
 """.replace("__POST_HISTORY_DDL__", POST_HISTORY_DDL)
+
+
+# --- Timestamps --------------------------------------------------------------
+# SQLite's ``CURRENT_TIMESTAMP`` format (UTC, no offset). Every timestamp column
+# that ``CURRENT_TIMESTAMP`` also writes uses it, so one column never mixes two
+# formats (audit item B6).
+SQLITE_TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
+
+
+def _sqlite_now() -> str:
+    """Now in UTC, formatted as SQLite's ``CURRENT_TIMESTAMP`` writes it."""
+    return datetime.now(UTC).strftime(SQLITE_TIMESTAMP_FORMAT)
+
+
+# --- Paging and search (audit item A16) --------------------------------------
+MAX_PAGE_SIZE = 500
+LIKE_ESCAPE = "\\"
+
+
+def _like_needle(text: str) -> str:
+    """``%text%`` with ``%``, ``_`` and the escape character taken literally.
+
+    Use with ``LIKE ? ESCAPE '\\'``.
+    """
+    escaped = (
+        text.replace(LIKE_ESCAPE, LIKE_ESCAPE * 2)
+        .replace("%", LIKE_ESCAPE + "%")
+        .replace("_", LIKE_ESCAPE + "_")
+    )
+    return f"%{escaped}%"
+
+
+def _page_clause(limit: int | None, offset: int, params: list[object]) -> str:
+    """A bound ``LIMIT ? OFFSET ?`` clause (appending its values to ``params``).
+
+    ``limit`` is clamped to ``0..MAX_PAGE_SIZE`` and ``offset`` to ``>= 0``;
+    ``None`` means no limit and returns an empty clause.
+    """
+    if limit is None:
+        return ""
+    params.extend([max(0, min(int(limit), MAX_PAGE_SIZE)), max(0, int(offset))])
+    return " LIMIT ? OFFSET ?"
 
 
 # --- Contents: one draft per idea, platform and spec ------------------------

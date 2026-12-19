@@ -69,7 +69,7 @@
   publish clicks nothing and halts nothing; the platform turns red until you
   reconnect. Browsers on one profile take turns inside the process.
 - A real liveness check is explicit: `just health` (or
-  `GET /api/connections/health`) launches each connected profile headless, four
+  `POST /api/connections/health`) launches each connected profile headless, four
   at a time, and reads one authenticated-only endpoint with that profile's own
   cookies (`200` -> `live`, a login redirect -> `needs refresh`, a blocked
   probe -> `unknown`). Bluesky reads its signed-in shell (session lives in

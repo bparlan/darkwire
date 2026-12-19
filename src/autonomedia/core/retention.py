@@ -24,19 +24,19 @@ from typing import Any
 
 from autonomedia.core import database, events
 from autonomedia.core.config import PROJECT_ROOT, project_path, settings
+from autonomedia.core.timeutil import daily_due
 
 logger = logging.getLogger("autonomedia.retention")
 
 SCREENSHOT_DIR = PROJECT_ROOT / "storage" / "screenshots"
 ARCHIVE_DIR = PROJECT_ROOT / "storage" / "archive" / "events"
 SCREENSHOT_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".html"})
-DAILY_AFTER = timedelta(hours=20)
 LAST_RUN_FLAG = "retention_at"
 
 
 def due(last: datetime | None, now: datetime) -> bool:
-    """True when retention never ran or last ran ``DAILY_AFTER`` (20 h) ago."""
-    return last is None or now - last >= DAILY_AFTER
+    """True when retention never ran or last ran ``timeutil.DAILY_AFTER`` (20 h) ago."""
+    return daily_due(last, now)
 
 
 def last_run() -> datetime | None:

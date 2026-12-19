@@ -64,6 +64,25 @@ class Settings:
         return os.getenv("AUTONOMEDIA_HOST", "127.0.0.1").strip() or "127.0.0.1"
 
     @property
+    def allow_remote_bind(self) -> bool:
+        """``AUTONOMEDIA_ALLOW_REMOTE_BIND=1``: serve on a non-loopback host.
+
+        The API has no login, so without this opt-in ``autonomedia`` refuses
+        to bind beyond loopback.
+        """
+        word = os.getenv("AUTONOMEDIA_ALLOW_REMOTE_BIND", "").strip().lower()
+        return word in registry.TRUE_WORDS
+
+    @property
+    def api_docs(self) -> bool:
+        """``AUTONOMEDIA_API_DOCS=1`` serves ``/docs`` and ``/openapi.json``.
+
+        Off by default: the schema maps every route of a login-less API.
+        """
+        word = os.getenv("AUTONOMEDIA_API_DOCS", "").strip().lower()
+        return word in registry.TRUE_WORDS
+
+    @property
     def port(self) -> int:
         """API port from ``AUTONOMEDIA_PORT``; default 8000."""
         return int(os.getenv("AUTONOMEDIA_PORT", "8000"))
@@ -467,8 +486,20 @@ class Settings:
 
     @property
     def freellmapi_api_key(self) -> str:
-        """Gateway key: ``FREELLMAPI_API_KEY``, else ``OPENAI_API_KEY``, else empty."""
-        return os.getenv("FREELLMAPI_API_KEY") or os.getenv("OPENAI_API_KEY") or ""
+        """Gateway key: ``FREELLMAPI_API_KEY``; empty when unset.
+
+        ``OPENAI_API_KEY`` is used only as a pair with ``OPENAI_BASE_URL``:
+        when the gateway URL comes from ``OPENAI_BASE_URL`` (and
+        ``FREELLMAPI_BASE_URL`` is unset), the operator chose the standard
+        OpenAI-style variables on purpose. Otherwise a shell's
+        ``OPENAI_API_KEY`` is never sent to the local gateway (audit A15).
+        """
+        own = os.getenv("FREELLMAPI_API_KEY")
+        if own:
+            return own
+        if not os.getenv("FREELLMAPI_BASE_URL") and os.getenv("OPENAI_BASE_URL"):
+            return os.getenv("OPENAI_API_KEY") or ""
+        return ""
 
     @property
     def freellmapi_model(self) -> str:

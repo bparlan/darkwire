@@ -500,3 +500,61 @@ def test_api_endpoints(monkeypatch):
 
     refresh = client.post("/api/engagement/refresh")
     assert refresh.status_code == 202 and refresh.json()["queued"] == ["mastodon"]
+
+
+# --- failures stay contained (audit B10) ------------------------------------------
+def test_one_bad_id_costs_only_its_own_numbers(monkeypatch):
+    monkeypatch.setenv("MASTODON_ACCESS_TOKEN", "tok")
+    good = _published("mastodon", "https://social.example/@me/111", "111")
+    _published("mastodon", "https://social.example/@me/222", "222")
+    transport, _ = _transport(
+        {
+            "/api/v1/statuses/111": httpx.Response(200, json=MASTODON_STATUS),
+            "/api/v1/statuses/222": httpx.Response(500, json={"error": "boom"}),
+            "/api/v1/notifications": httpx.Response(200, json=[]),
+        }
+    )
+
+    result = asyncio.run(collect.sync("mastodon", transport_override=transport))
+
+    assert _metrics(good)["likes"] == 5
+    assert result["metrics"] == 1
+    assert len(result["errors"]) == 1
+    assert result["errors"][0].startswith("numbers: 1 of 2 post(s) unreadable (222)")
+    assert result["inbox_new"] == 0
+
+
+def test_sync_never_raises_and_still_records_the_read(monkeypatch):
+    monkeypatch.setenv("MASTODON_ACCESS_TOKEN", "tok")
+
+    def broken(_platform, _days):
+        raise RuntimeError("database gone")
+
+    monkeypatch.setattr(store, "recent_posts", broken)
+
+    result = asyncio.run(collect.sync("mastodon"))
+
+    assert result["errors"] == ["read: RuntimeError: database gone"]
+    assert store.last_sync("mastodon")["errors"] == result["errors"]
+
+
+def test_threads_keep_fresh_never_raises(monkeypatch):
+    monkeypatch.setenv("THREADS_ACCESS_TOKEN", "tok")
+    threads.current()
+    saved = threads._read_store()
+    saved["since"] = (datetime.now(UTC) - timedelta(days=30)).isoformat()
+    saved["exchanged"] = True
+    threads._write_store(saved)
+
+    def unreachable(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("no route", request=request)
+
+    async def refresh() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(unreachable)
+        ) as client:
+            await threads.keep_fresh(client)
+
+    asyncio.run(refresh())  # logged, not raised
+
+    assert threads._read_store()["access_token"] == "tok"

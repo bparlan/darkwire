@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page
 
 from autonomedia.browser.provider import BrowserProvider
@@ -195,8 +196,10 @@ async def _confirm_publish(
             }
         try:
             present = await _composer_present(page, handler)
-        except Exception:
-            # A navigation is in flight; poll again once it settles.
+        except PlaywrightError:
+            # A navigation is in flight (the execution context was destroyed,
+            # or a locator timed out mid-load); poll again once it settles.
+            # Any other error is a bug and ends the attempt as needs_review.
             present = True
         if not present:
             break

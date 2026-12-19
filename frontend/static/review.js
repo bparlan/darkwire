@@ -5,6 +5,7 @@
 // between drafts, a approves, r rejects. "Approve all passing" approves every
 // draft of one idea whose checks all pass. Nothing here publishes.
 
+import { getJSON, sendJSON } from './api.js';
 import { noticeAction } from './ui.js';
 
 const PLATFORM_NAMES = {
@@ -30,11 +31,8 @@ function cards() {
     return Array.from(document.querySelectorAll('#review-list .review-card'));
 }
 
-async function post(url) {
-    const response = await fetch(url, { method: 'POST' });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
-    return result;
+function post(url) {
+    return sendJSON('POST', url);
 }
 
 // Act on one draft, then reload and keep the focus at the same position.
@@ -145,9 +143,7 @@ export async function loadReview() {
     const summary = document.getElementById('review-summary');
     let data;
     try {
-        const response = await fetch('/api/review');
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        data = await response.json();
+        data = await getJSON('/api/review');
     } catch (err) {
         summary.textContent = `Could not load the review queue: ${err.message}`;
         return;

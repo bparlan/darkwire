@@ -6,6 +6,8 @@
 // the selected run's topics, each with the items it cites. "Use topic" hands
 // the topic to the New idea dialog (event `autonomedia:use-topic`).
 
+import { getJSON, sendJSON } from './api.js';
+
 const SOURCE_LABELS = {
     google_news: 'Google News',
     google_trends: 'Google Trends',
@@ -62,13 +64,6 @@ function safeLink(url, text) {
 
 function statusTone(status) {
     return { done: 'ok', partial: 'warn', failed: 'error', queued: 'muted', running: 'warn' }[status] || 'muted';
-}
-
-async function getJson(url, options) {
-    const response = await fetch(url, options);
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.detail || `HTTP ${response.status}`);
-    return body;
 }
 
 function sourceLine(stats) {
@@ -193,7 +188,7 @@ async function selectRun(runId) {
     }
     const ticket = ++loadTicket;
     try {
-        const run = await getJson(`/api/research/runs/${runId}`);
+        const run = await getJSON(`/api/research/runs/${runId}`);
         if (ticket === loadTicket) renderRun(run);
     } catch (err) {
         if (ticket === loadTicket) document.getElementById('topics-run-meta').textContent = err.message;
@@ -212,8 +207,8 @@ export async function loadTopics({ keepSelection = false } = {}) {
     const summary = document.getElementById('topics-summary');
     try {
         const [{ runs }, sources] = await Promise.all([
-            getJson('/api/research/runs'),
-            getJson('/api/research/sources'),
+            getJSON('/api/research/runs'),
+            getJSON('/api/research/sources'),
         ]);
         const on = sources.sources.filter((source) => source.enabled).map((source) => source.label);
         const terms = sources.terms.length ? `watching ${sources.terms.join(', ')}` : 'no watch terms or brands yet';
@@ -239,7 +234,7 @@ export async function loadTopics({ keepSelection = false } = {}) {
 async function startResearch(button) {
     button.disabled = true;
     try {
-        const { run } = await getJson('/api/research/runs', { method: 'POST' });
+        const { run } = await sendJSON('POST', '/api/research/runs');
         selectedRun = run.id;
         await loadTopics({ keepSelection: true });
     } catch (err) {

@@ -34,6 +34,7 @@ from autonomedia.apis import (
     Posted,
     metrics_row,
 )
+from autonomedia.apis._http import missing_env
 from autonomedia.core.config import settings
 
 #: Reactions, reposts and replies read per metrics query.
@@ -317,9 +318,7 @@ class NostrClient:
 
     def missing(self) -> str | None:
         """The missing ``.env`` setting (the secret key), or ``None``."""
-        if not settings.nostr_secret_key:
-            return "NOSTR_SECRET_KEY is not set in .env"
-        return None
+        return missing_env(("NOSTR_SECRET_KEY", settings.nostr_secret_key))
 
     async def verify(self, client: httpx.AsyncClient) -> str:
         """Derive the public key and look up its newest profile (kind 0) on the relays.

@@ -1,6 +1,7 @@
 // frontend/static/composer_check.js
 // Composer check: type a draft into a platform's post box, never submit.
 
+import { sendJSON } from './api.js';
 
 // Composer check: type one stored draft into the real post box, never submit.
 export function resetComposerPanel(platform) {
@@ -20,13 +21,11 @@ export async function runComposerCheck(ideaId, platform, button) {
     note.textContent = `Typing the stored draft into ${platform}'s composer. Nothing is submitted.`;
     button.disabled = true;
     try {
-        const response = await fetch(`/api/ideas/${encodeURIComponent(ideaId)}/compose`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ platform }),
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
+        const result = await sendJSON(
+            'POST',
+            `/api/ideas/${encodeURIComponent(ideaId)}/compose`,
+            { platform },
+        );
         renderComposerCheck(result);
     } catch (err) {
         note.className = 'composer-note error';

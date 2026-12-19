@@ -167,3 +167,11 @@ export const PLATFORM_ORDER = [
     'nostr',
     'lens',
 ];
+
+// The action follows the row's own facts (an idea-level pause is resumed on
+// the idea, not here); the chip shows the one state (plan D1).
+export function draftStateAction(draft) {
+    if (draft.paused_at) return 'resume';
+    if (!draft.approved_at) return 'approve';
+    return 'pause';
+}

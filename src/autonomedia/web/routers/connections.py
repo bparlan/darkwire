@@ -98,9 +98,13 @@ async def list_connections() -> list[dict[str, Any]]:
     return await _roster()
 
 
-@router.get("/health")
+@router.post("/health")
 async def connection_health() -> dict[str, Any]:
-    """Probe the connected profiles against their platforms; read-only."""
+    """Probe the connected profiles against their platforms.
+
+    A POST: each probe launches a headless browser (read-only on the
+    platform, but not free of effects here), so a GET must not trigger it.
+    """
     results = await check_all()
     await asyncio.to_thread(sessions.record_probes, results)
     return {"checked_at": datetime.now(UTC).isoformat(), "results": results}

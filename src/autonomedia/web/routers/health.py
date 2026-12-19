@@ -18,7 +18,6 @@ async def health_check() -> dict[str, str]:
     """System health for the rail; a failing section degrades, never 500s."""
     payload = {
         "version": __version__,
-        "increment": UNKNOWN,
         **dict.fromkeys(SECTIONS, UNKNOWN),
     }
     try:

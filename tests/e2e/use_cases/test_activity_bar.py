@@ -1,7 +1,8 @@
 """Use-case: the activity bar says what the app is doing right now.
 
-Any action (a non-GET request) shows its label while it runs, then how it
-ended. The right side shows background work from the left panel's poll.
+Any action (a non-GET request made through api.js) shows its label while it
+runs, then how it ended. The right side shows background work from the left
+panel's poll.
 """
 
 from __future__ import annotations
@@ -31,9 +32,11 @@ def test_an_action_shows_while_it_runs_then_how_it_ended(
         re.compile(r"(OFF|DRY|LIVE) · scheduler")
     )
 
+    # Every request goes through api.js, whose hook feeds the bar (no
+    # patched window.fetch).
     page.evaluate(
-        "() => { window.__done = fetch('/api/contents/i1/mastodon/rerender',"
-        " {method: 'POST'}); }"
+        "() => { window.__done = import('/static/api.js').then((api) =>"
+        " api.request('/api/contents/i1/mastodon/rerender', {method: 'POST'})); }"
     )
     expect(now).to_have_attribute("data-tone", "busy")
     expect(now).to_contain_text("Redrafting mastodon")

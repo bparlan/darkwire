@@ -1,3 +1,4 @@
+import { getJSON } from './api.js';
 import { loadEngagement, refreshEngagement } from './inbox.js';
 // frontend/static/stats.js
 //
@@ -123,9 +124,7 @@ export async function loadStats() {
     summary.textContent = 'Loading…';
     summary.dataset.tone = 'muted';
     try {
-        const response = await fetch(`/api/stats?days=${encodeURIComponent(days)}`);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
+        const data = await getJSON(`/api/stats?days=${encodeURIComponent(days)}`);
         renderSummary(data);
         renderPlatforms(data);
         renderOverdue(data);

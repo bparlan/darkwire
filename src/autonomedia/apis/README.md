@@ -7,6 +7,11 @@ Official-API clients. Each implements the `Client` protocol in `__init__.py`
 - `buffer.py`: X, LinkedIn and Facebook Pages through Buffer.
 - `farcaster.py` (Neynar), `nostr.py` (relays), `lens.py` (GraphQL): API only.
 - `token_store.py`: the private token files Threads and Lens renew into.
+- `_http.py`: shared plumbing: bearer headers, `missing_env`, GraphQL
+  answers (`graphql_data`), `poll`, bounded concurrent reads
+  (`gather_limited`, `READ_CONCURRENCY`) and `before_send`, which makes a
+  failure before the post request a definite `NotSent` (outcome `failed`)
+  instead of `needs_review`.
 
 `transport(platform)` decides API or browser. Credentials come only from the
 environment (`.env`, plus documented names from `~/.env`). Tests may never reach

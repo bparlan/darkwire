@@ -35,8 +35,12 @@ def write_private_json(path: Path, data: dict[str, Any]) -> None:
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    os.chmod(tmp, PRIVATE_FILE_MODE)
+    # Created 0600 from the start, so the tokens are never readable by others,
+    # not even for a moment; fchmod covers a leftover temp file.
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, PRIVATE_FILE_MODE)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        os.fchmod(handle.fileno(), PRIVATE_FILE_MODE)
+        handle.write(json.dumps(data, indent=2))
     tmp.replace(path)
 
 

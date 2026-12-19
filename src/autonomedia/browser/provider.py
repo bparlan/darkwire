@@ -6,6 +6,7 @@ when a task id is set, then closes the browser within a bounded timeout.
 
 import asyncio
 import logging
+import weakref
 from pathlib import Path
 from types import TracebackType
 from typing import Any
@@ -26,16 +27,21 @@ CLOSE_TIMEOUT_SECONDS = 10.0
 
 # One browser per profile at a time inside this process: a background session
 # check must wait for a publish on the same profile instead of failing on
-# Chromium's profile lock. Keyed by event loop, since a lock belongs to one.
-_profile_locks: dict[tuple[int, str], asyncio.Lock] = {}
+# Chromium's profile lock. Held per event loop, since a lock belongs to one;
+# a loop's locks go when the loop does (audit C7: keyed by ``id(loop)`` the
+# map only grew, and a new loop could reuse a dead one's id and its lock).
+_profile_locks: weakref.WeakKeyDictionary[
+    asyncio.AbstractEventLoop, dict[str, asyncio.Lock]
+] = weakref.WeakKeyDictionary()
 
 
 def profile_lock(browser_data_dir: str | Path) -> asyncio.Lock:
     """The lock that serialises browsers on one profile in the running loop."""
-    key = (id(asyncio.get_running_loop()), str(Path(browser_data_dir).resolve()))
-    lock = _profile_locks.get(key)
+    locks = _profile_locks.setdefault(asyncio.get_running_loop(), {})
+    key = str(Path(browser_data_dir).resolve())
+    lock = locks.get(key)
     if lock is None:
-        lock = _profile_locks[key] = asyncio.Lock()
+        lock = locks[key] = asyncio.Lock()
     return lock
 
 

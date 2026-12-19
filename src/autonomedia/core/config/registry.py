@@ -23,12 +23,14 @@ from __future__ import annotations
 import json
 import logging
 import os
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from autonomedia.core.netutil import public_hostname
 
 from .platforms import DEFAULT_MASTODON_INSTANCE, PLATFORM_META, PLATFORMS
 
@@ -116,6 +118,9 @@ class SettingSpec:
     unit: str = ""
     # ``options`` kind: a label per choice, shown on the Settings page.
     choice_labels: tuple[tuple[str, str], ...] = ()
+    # ``text`` kind: an extra check that returns the cleaned value or raises
+    # ``ValueError`` (for example ``netutil.public_hostname``).
+    check: Callable[[str], str] | None = None
 
 
 REGISTRY: tuple[SettingSpec, ...] = (
@@ -425,9 +430,11 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "research_mastodon_instance",
         "Research",
         "Mastodon instance",
-        "Host whose public trends are read, such as mastodon.social. No sign-in.",
+        "Host whose public trends are read, such as mastodon.social. No sign-in. "
+        "A bare public host name: no port, path, or private address.",
         "text",
         DEFAULT_MASTODON_INSTANCE,
+        check=public_hostname,
     ),
     SettingSpec(
         "research_items_per_source",
@@ -617,7 +624,7 @@ def coerce(spec: SettingSpec, raw: Any) -> Any:
     if spec.kind == "text":
         if not isinstance(raw, str) or not raw.strip():
             raise ValueError("must be non-empty text")
-        return raw.strip()
+        return spec.check(raw.strip()) if spec.check else raw.strip()
     if spec.kind == "timezone":
         if not isinstance(raw, str) or not raw.strip():
             raise ValueError("must be an IANA timezone name such as Europe/Istanbul")

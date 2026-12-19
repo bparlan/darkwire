@@ -11,13 +11,17 @@ permissions). Generate a token for your account and put it in ``.env`` as
 
 A long-lived token is refreshed here, at most once a week, and kept in
 ``runtime/api_tokens/threads.json`` (never in git); a new token in ``.env``
-replaces it. A post is a container created first, then published: until the
-publish call, nothing is visible, so any refusal before it posted nothing.
+replaces it. Graph requests carry the token in the ``Authorization`` header,
+never in the URL; only the token exchange and refresh endpoints take it (and
+the app secret) as query parameters, as Meta documents them, and ``httpx``'s
+request log is quieted (``core.logging``) so those URLs are never written.
+
+A post is a container created first, then published: until the publish call,
+nothing is visible, so any failure before it posted nothing.
 """
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import logging
 from datetime import UTC, datetime, timedelta
@@ -33,6 +37,13 @@ from autonomedia.apis import (
     Metrics,
     Posted,
     metrics_row,
+)
+from autonomedia.apis._http import (
+    bearer,
+    before_send,
+    gather_limited,
+    missing_env,
+    poll,
 )
 from autonomedia.apis.token_store import read_private_json, write_private_json
 from autonomedia.core.config import settings
@@ -108,6 +119,18 @@ async def keep_fresh(client: httpx.AsyncClient) -> None:
     Failures are logged, never raised: the token in hand may still work, and
     the call that follows reports whether it does.
     """
+    try:
+        await _keep_fresh(client)
+    except Exception as exc:  # noqa: BLE001 - the docstring's promise (audit B10)
+        # Only the type: an httpx error can carry the URL, and with it the
+        # token sent as a query parameter (audit A2).
+        logger.warning(
+            "threads token refresh failed", extra={"error": type(exc).__name__}
+        )
+
+
+async def _keep_fresh(client: httpx.AsyncClient) -> None:
+    """:func:`keep_fresh` without the catch: the exchange or weekly refresh."""
     store = current()
     secret = settings.threads_app_secret
     if secret and not store.get("exchanged"):
@@ -181,7 +204,7 @@ async def _get(
     client: httpx.AsyncClient, path: str, params: dict[str, str], what: str
 ) -> dict[str, Any]:
     response = await client.get(
-        f"{BASE}/{VERSION}/{path}", params={**params, "access_token": _token()}
+        f"{BASE}/{VERSION}/{path}", params=params, headers=bearer(_token())
     )
     return graph_check(response, what)
 
@@ -190,7 +213,7 @@ async def _post(
     client: httpx.AsyncClient, path: str, data: dict[str, str], what: str
 ) -> dict[str, Any]:
     response = await client.post(
-        f"{BASE}/{VERSION}/{path}", data={**data, "access_token": _token()}
+        f"{BASE}/{VERSION}/{path}", data=data, headers=bearer(_token())
     )
     return graph_check(response, what)
 
@@ -200,9 +223,7 @@ class ThreadsClient:
 
     def missing(self) -> str | None:
         """The missing ``.env`` setting (the access token), or ``None``."""
-        if not settings.threads_access_token:
-            return "THREADS_ACCESS_TOKEN is not set in .env"
-        return None
+        return missing_env(("THREADS_ACCESS_TOKEN", settings.threads_access_token))
 
     async def _me(self, client: httpx.AsyncClient) -> dict[str, Any]:
         await keep_fresh(client)
@@ -245,19 +266,21 @@ class ThreadsClient:
                 ready (status 422, nothing posted), or the publish call failed or
                 returned no post id.
         """
-        me = await self._me(client)
-        user = str(me["id"])
-        container = await _post(
-            client,
-            f"{user}/threads",
-            {"media_type": "TEXT", "text": text},
-            "Threads post (create)",
-        )
-        creation_id = str(container.get("id") or "")
-        if not creation_id:
-            # No container: nothing can have been published.
-            raise ApiError("Threads post (create): the answer has no id", 422)
-        await self._wait_ready(client, creation_id)
+        # Until the publish call nothing is visible: any failure posted nothing.
+        with before_send("Threads post (before publishing)"):
+            me = await self._me(client)
+            user = str(me["id"])
+            container = await _post(
+                client,
+                f"{user}/threads",
+                {"media_type": "TEXT", "text": text},
+                "Threads post (create)",
+            )
+            creation_id = str(container.get("id") or "")
+            if not creation_id:
+                # No container: nothing can have been published.
+                raise ApiError("Threads post (create): the answer has no id", 422)
+            await self._wait_ready(client, creation_id)
         # From here the post may go live: a lost answer is unclear, not failed.
         published = await _post(
             client,
@@ -289,24 +312,29 @@ class ThreadsClient:
         )
 
     async def _wait_ready(self, client: httpx.AsyncClient, creation_id: str) -> None:
-        status = ""
-        for attempt in range(READY_TRIES):
+        last = {"status": ""}
+
+        async def ready() -> bool | None:
             info = await _get(
                 client,
                 creation_id,
                 {"fields": "status,error_message"},
                 "Threads post (status)",
             )
-            status = str(info.get("status") or "")
+            status = last["status"] = str(info.get("status") or "")
             if status in ("FINISHED", "PUBLISHED"):
-                return
+                return True
             if status in ("ERROR", "EXPIRED"):
                 reason = info.get("error_message") or status
                 raise ApiError(f"Threads refused the post: {reason}", 422)
-            if attempt < READY_TRIES - 1:
-                await asyncio.sleep(READY_INTERVAL)
+            return None
+
+        if await poll(ready, READY_TRIES, READY_INTERVAL):
+            return
         # Never published: the container expires by itself within a day.
-        raise ApiError(f"Threads post not ready to publish (still {status!r})", 422)
+        raise ApiError(
+            f"Threads post not ready to publish (still {last['status']!r})", 422
+        )
 
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str:
         """Read the post's text back from the Graph API.
@@ -321,10 +349,13 @@ class ThreadsClient:
     async def metrics(
         self, client: httpx.AsyncClient, external_ids: list[str]
     ) -> dict[str, Metrics]:
-        """Post insights; needs the ``threads_manage_insights`` permission."""
+        """Post insights; needs the ``threads_manage_insights`` permission.
+
+        One request per post, a few at once.
+        """
         await keep_fresh(client)
-        found: dict[str, Metrics] = {}
-        for media_id in external_ids:
+
+        async def read(media_id: str) -> Metrics:
             body = await _get(
                 client, f"{media_id}/insights", {"metric": INSIGHTS}, "Threads numbers"
             )
@@ -334,23 +365,33 @@ class ThreadsClient:
                 if total is None and entry.get("values"):
                     total = entry["values"][-1].get("value")
                 values[str(entry.get("name"))] = total
-            found[media_id] = metrics_row(**values)
-        return found
+            return metrics_row(**values)
+
+        rows = await gather_limited(external_ids, read)
+        return dict(zip(external_ids, rows, strict=True))
 
     async def inbox(
         self, client: httpx.AsyncClient, own_ids: list[str]
     ) -> list[InboxItem]:
-        """Direct replies to the account's recent posts (``threads_read_replies``)."""
+        """Direct replies to the account's recent posts (``threads_read_replies``).
+
+        One request per post, a few at once; items keep the order of ``own_ids``.
+        """
         await keep_fresh(client)
-        items: list[InboxItem] = []
-        for media_id in own_ids:
+
+        async def read(media_id: str) -> list[Any]:
             body = await _get(
                 client,
                 f"{media_id}/replies",
                 {"fields": REPLY_FIELDS},
                 "Threads replies",
             )
-            for reply in body.get("data") or []:
+            return list(body.get("data") or [])
+
+        pages = await gather_limited(own_ids, read)
+        items: list[InboxItem] = []
+        for media_id, replies in zip(own_ids, pages, strict=True):
+            for reply in replies:
                 if not reply.get("id"):
                     continue
                 items.append(

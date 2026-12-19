@@ -219,3 +219,66 @@ def test_x_stays_on_the_browser_when_not_switched():
     registry.save({"api_platforms": []})
     assert not apis.uses_api("x")
     assert sessions.session_state("x").get("transport", apis.BROWSER) == apis.BROWSER
+
+
+# --- failures before sending (A6) ----------------------------------------------------
+def _failing(on: str, inner: httpx.MockTransport) -> httpx.MockTransport:
+    """``inner``, except that the first request whose query contains ``on`` is lost."""
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if on in json.loads(request.content)["query"]:
+            raise httpx.ReadTimeout("slow", request=request)
+        return inner.handle_request(request)
+
+    return httpx.MockTransport(route)
+
+
+def test_a_lost_channel_lookup_failed_and_sent_nothing():
+    inner, seen = _buffer(create={"__typename": "PostActionSuccess", "post": SENT})
+    result = _publish(_failing("organizations", inner))
+    assert result["status"] == FAILED
+    assert "nothing was sent" in result["error"]
+    assert not any("createPost" in s["query"] for s in seen)
+
+
+def test_an_unexpected_channel_lookup_error_failed_and_sent_nothing():
+    def route(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "errors": [{"message": "boom", "extensions": {"code": "UNEXPECTED"}}]
+            },
+        )
+
+    result = _publish(httpx.MockTransport(route))
+    assert result["status"] == FAILED and "nothing was sent" in result["error"]
+
+
+def test_a_lost_answer_to_the_post_itself_needs_review():
+    inner, _ = _buffer(create={"__typename": "PostActionSuccess", "post": SENT})
+    assert _publish(_failing("createPost", inner))["status"] == NEEDS_REVIEW
+
+
+# --- the channel lookup is reused (C4) -----------------------------------------------
+def test_the_channel_lookup_is_reused_until_it_expires(monkeypatch):
+    transport, seen = _buffer(
+        create={"__typename": "PostActionSuccess", "post": SENT}, reads=[SENT]
+    )
+
+    def lookups() -> int:
+        return sum("organizations" in s["query"] for s in seen)
+
+    assert _publish(transport)["status"] == PUBLISHED
+    assert _publish(transport)["status"] == PUBLISHED
+    assert lookups() == 1
+    # A probe always asks Buffer afresh.
+    asyncio.run(apis.probe("x", transport_override=transport))
+    assert lookups() == 2
+    # Another BUFFER_CHANNELS choice is another lookup.
+    monkeypatch.setenv("BUFFER_CHANNELS", "x=ch-x")
+    assert _publish(transport)["status"] == PUBLISHED
+    assert lookups() == 3
+    # And so is one past the cache's lifetime.
+    monkeypatch.setattr(buffer, "CHANNEL_CACHE_SECONDS", 0)
+    assert _publish(transport)["status"] == PUBLISHED
+    assert lookups() == 4

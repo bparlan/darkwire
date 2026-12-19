@@ -11,10 +11,12 @@ text is stored verbatim (through the formatter when the platform has one).
 """
 
 import json
+import logging
 from typing import Any
 
 from autonomedia.ai.freellmapi import RewriteError
 from autonomedia.content.drafts import ensure_draft
+from autonomedia.core import events
 from autonomedia.core.database import (
     get_ideas_by_status,
     init_db,
@@ -24,6 +26,24 @@ from autonomedia.core.database import (
 from autonomedia.core.status import NEEDS_REVIEW
 
 __all__ = ["generate_drafts"]
+
+logger = logging.getLogger("autonomedia.generate")
+
+
+def _record_failure(
+    idea_id: str, platform: str, outcome: str, exc: BaseException
+) -> None:
+    """Record one failed draft (``draft.failed``); never masks the failure itself."""
+    try:
+        events.record(
+            "draft.failed",
+            idea_id=idea_id,
+            platform=platform,
+            outcome=outcome,
+            error=f"{type(exc).__name__}: {exc}",
+        )
+    except Exception:  # noqa: BLE001 - already handling a failure
+        logger.exception("Could not record draft.failed for %s", idea_id)
 
 
 def _platforms(idea: dict[str, Any]) -> list[str]:
@@ -40,8 +60,10 @@ async def generate_drafts(
 ) -> dict[str, int]:
     """Write missing drafts across the whole backlog, or a chosen subset.
 
-    A failure on one platform marks the idea ``needs_review`` and moves on; the
-    earlier successes stay stored. Nothing is approved and nothing is posted.
+    A failure on one platform marks the idea ``needs_review``, records
+    ``draft.failed`` and moves on; the earlier successes stay stored. An
+    unexpected error is recorded too, then raised: it is a bug, not a draft
+    to review. Nothing is approved and nothing is posted.
     """
     if not dry_run:
         init_db()
@@ -75,17 +97,22 @@ async def generate_drafts(
 
             try:
                 await ensure_draft(idea, platform)
-            except RewriteError:
+            except RewriteError as exc:
+                _record_failure(idea["id"], platform, "failed", exc)
                 update_idea_status(idea["id"], NEEDS_REVIEW)
                 report["failed"] += 1
                 continue
-            except ValueError:
+            except ValueError as exc:
                 # An empty or oversize body is rejected before compose; leave
                 # the idea for editorial review instead of storing text the
                 # platform would cut.
+                _record_failure(idea["id"], platform, NEEDS_REVIEW, exc)
                 update_idea_status(idea["id"], NEEDS_REVIEW)
                 report["needs_review"] += 1
                 continue
+            except Exception as exc:
+                _record_failure(idea["id"], platform, "error", exc)
+                raise
             report["created"] += 1
 
     return report

@@ -281,3 +281,27 @@ def test_refresh_checks_the_platform_and_stores_the_verdict(monkeypatch):
     assert prober.calls == [["mastodon"]]
     assert row["status"] == "green"
     assert row["state_source"] == "probe"
+
+
+def test_profile_locks_go_with_their_event_loop():
+    """Audit C7: the lock map does not keep a finished loop (or its locks)."""
+    import gc
+    import weakref
+
+    from autonomedia.browser import provider
+
+    path = settings.profile_dir("mastodon")
+
+    async def twice() -> bool:
+        return profile_lock(path) is profile_lock(path)
+
+    loop = asyncio.new_event_loop()
+    try:
+        assert loop.run_until_complete(twice())
+        assert loop in provider._profile_locks
+    finally:
+        loop.close()
+    gone = weakref.ref(loop)
+    del loop
+    gc.collect()
+    assert gone() is None

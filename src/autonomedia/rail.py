@@ -26,7 +26,7 @@ from autonomedia.core.config import settings as runtime_settings
 from autonomedia.core.content_state import DRAFT, PAUSED, content_state
 from autonomedia.core.database import list_contents, runtime_flag, schedule_snapshot
 from autonomedia.core.status import EXPIRED, GREEN, UNINITIALIZED
-from autonomedia.core.timeutil import heartbeat_is_stale, parse_utc
+from autonomedia.core.timeutil import heartbeat_is_stale, in_rolling_day, parse_utc
 from autonomedia.engagement import store as engagement_store
 from autonomedia.scheduler import schedule_view
 
@@ -65,13 +65,11 @@ def scheduler_state(raw: str | None, now: datetime) -> dict[str, Any]:
 
 def _today(publishes: list[dict[str, Any]], platform: str, now: datetime) -> int:
     """Posts in the rolling 24 h the daily cap counts, as the scheduler does."""
-    since = now - timedelta(hours=24)
     return sum(
         1
         for publish in publishes
         if publish["platform"] == platform
-        and (at := parse_utc(publish.get("last_posted_at"))) is not None
-        and at >= since
+        and in_rolling_day(publish.get("last_posted_at"), now)
     )
 
 

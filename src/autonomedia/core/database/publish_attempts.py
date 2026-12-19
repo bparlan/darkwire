@@ -203,14 +203,12 @@ def mark_stale_attempts(stale_minutes: int = 10) -> int:
     """
     with _db_lock:
         conn = get_pool()
-        stale = [
-            int(row[0])
-            for row in conn.execute(
-                "SELECT id FROM post_history WHERE status = ? "
-                "AND created_at <= datetime('now', ?)",
-                (ATTEMPTING, f"-{max(1, stale_minutes)} minutes"),
-            ).fetchall()
-        ]
+        stale_rows = conn.execute(
+            "SELECT id, platform FROM post_history WHERE status = ? "
+            "AND created_at <= datetime('now', ?)",
+            (ATTEMPTING, f"-{max(1, stale_minutes)} minutes"),
+        ).fetchall()
+        stale = [int(row["id"]) for row in stale_rows]
         # Update exactly the rows selected above: reading the clock twice could
         # park a row that crossed the threshold in between without its event.
         conn.executemany(
@@ -224,14 +222,11 @@ def mark_stale_attempts(stale_minutes: int = 10) -> int:
                 for attempt_id in stale
             ],
         )
-        for attempt_id in stale:
-            _event_for_attempt(conn, "publish.interrupted", attempt_id)
-            row = conn.execute(
-                "SELECT platform FROM post_history WHERE id = ?", (attempt_id,)
-            ).fetchone()
+        for row in stale_rows:
+            _event_for_attempt(conn, "publish.interrupted", int(row["id"]))
             _set_runtime_flag(
                 conn,
-                halt_flag(row["platform"]) if row else "halt",
+                halt_flag(row["platform"]) if row["platform"] else "halt",
                 "an interrupted publish attempt needs review",
             )
         conn.commit()

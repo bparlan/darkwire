@@ -79,6 +79,8 @@ def configure_logging(
         old.close()  # a StreamHandler leaves its stream open; a file closes
     root.handlers[:] = handlers
     root.setLevel(level)
+    for name in ("httpx", "httpcore"):  # request URLs can carry tokens: no INFO
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 def runtime_logging(level: int = logging.INFO) -> None:

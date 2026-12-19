@@ -5,6 +5,8 @@
 // simulated clock over a copy of the database (nothing is posted). Times are
 // shown in the operator's timezone.
 
+import { getJSON } from './api.js';
+
 const PLATFORM_NAMES = {
     x: 'X',
     linkedin: 'LinkedIn',
@@ -75,10 +77,7 @@ export async function loadTimeline(fresh = false) {
     summary.textContent = 'Working out the forecast…';
     let data;
     try {
-        const response = await fetch(`/api/timeline?days=${days}${fresh ? '&fresh=true' : ''}`);
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.detail || `HTTP ${response.status}`);
-        data = result;
+        data = await getJSON(`/api/timeline?days=${days}${fresh ? '&fresh=true' : ''}`);
     } catch (err) {
         summary.textContent = `Could not load the timeline: ${err.message}`;
         return;

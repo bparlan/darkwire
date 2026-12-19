@@ -11,7 +11,13 @@ from autonomedia.core.platform.base import PlatformHandler
 
 
 # Lazy imports to avoid circular dependencies
-def _get_handlers() -> dict[str, type[PlatformHandler]]:
+def handler_classes() -> dict[str, type[PlatformHandler]]:
+    """The one map of platform key -> Playwright handler class (audit B4).
+
+    ``scheduler.compose``, ``content.render`` and ``get_handler`` all read it;
+    adding a platform means adding its handler here (and its
+    ``core/config/platforms.py`` entry).
+    """
     from autonomedia.platforms.bluesky.task_handler import BlueskyHandler
     from autonomedia.platforms.facebook_pages.task_handler import (
         FacebookPagesHandler,
@@ -37,6 +43,9 @@ def _get_handlers() -> dict[str, type[PlatformHandler]]:
     }
 
 
+_get_handlers = handler_classes  # the old private name
+
+
 logger = logging.getLogger("platform_abstraction")
 
 
@@ -49,7 +58,7 @@ def _ensure_handlers_registered() -> None:
     """Register handlers if not already registered."""
     global HANDLERS, _registered
     if not _registered:
-        handlers_dict = _get_handlers()
+        handlers_dict = handler_classes()
         HANDLERS.update(handlers_dict)
         _registered = True
 

@@ -4,6 +4,7 @@
 // that type a brand handle by hand (convert them to tokens) and mentions no
 // brand matches (add them as brands; until then they are never tagged).
 
+import { getJSON, sendJSON } from './api.js';
 import { useBrandTokens } from './idea_edit.js';
 import { confirmAction, noticeAction } from './ui.js';
 
@@ -24,8 +25,7 @@ function button(label, aria, onClick) {
 
 export async function loadBrandUsage() {
     try {
-        const response = await fetch('/api/brands/usage');
-        return response.ok ? await response.json() : null;
+        return await getJSON('/api/brands/usage');
     } catch {
         return null;
     }
@@ -59,10 +59,11 @@ async function convertAll(ideas, onChanged) {
     if (!yes) return;
     const failed = [];
     for (const idea of ideas) {
-        const response = await fetch(`/api/ideas/${encodeURIComponent(idea.idea_id)}/brand-tokens`, {
-            method: 'POST',
-        }).catch(() => null);
-        if (!response?.ok) failed.push(idea.topic || idea.idea_id);
+        try {
+            await sendJSON('POST', `/api/ideas/${encodeURIComponent(idea.idea_id)}/brand-tokens`);
+        } catch {
+            failed.push(idea.topic || idea.idea_id);
+        }
     }
     if (failed.length) {
         await noticeAction({ title: 'Some ideas were not converted', message: failed.join(', ') });

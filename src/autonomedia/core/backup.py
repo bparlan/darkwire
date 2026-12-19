@@ -25,10 +25,10 @@ from typing import Any
 
 from autonomedia.core import database, events
 from autonomedia.core.config import settings
+from autonomedia.core.timeutil import daily_due
 
 logger = logging.getLogger("autonomedia.backup")
 
-DAILY_AFTER = timedelta(hours=20)  # "daily" for a laptop that is not always open
 _STAMP = "%Y%m%dT%H%M%S"
 _NAME = re.compile(r"^autonomedia-(\d{8}T\d{6})(\d{3})Z-[a-z0-9-]+\.db$")
 
@@ -163,8 +163,8 @@ def restore(source: Path) -> Path:
 
 
 def backup_due(last: datetime | None, now: datetime) -> bool:
-    """True when no backup exists or the last is ``DAILY_AFTER`` (20 h) old."""
-    return last is None or now - last >= DAILY_AFTER
+    """True when no backup exists or the last is ``timeutil.DAILY_AFTER`` (20 h) old."""
+    return daily_due(last, now)
 
 
 async def run_maintenance(stop: asyncio.Event, *, interval: float = 3600) -> None:

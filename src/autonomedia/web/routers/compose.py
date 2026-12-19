@@ -21,7 +21,6 @@ from autonomedia.core.config import PLATFORMS, project_path
 from autonomedia.core.database import (
     async_get_content,
     async_get_idea,
-    async_init_db,
     async_latest_compose_attempt,
 )
 from autonomedia.core.platform.base import EVIDENCE_DIR
@@ -113,7 +112,6 @@ async def compose_state(idea_id: str, platform: str) -> dict[str, Any]:
 @router.post("/{idea_id}/compose")
 async def compose_idea(idea_id: str, payload: ComposeRequest) -> dict[str, Any]:
     """Type the idea's stored draft into one composer; never submit."""
-    await async_init_db()
     platform = _require_platform(payload.platform)
     idea = await async_get_idea(idea_id)
     if idea is None:

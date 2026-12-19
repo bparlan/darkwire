@@ -5,7 +5,7 @@
 import asyncio
 from typing import Any, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, field_validator
 
 from autonomedia.browser.health import check_all
@@ -51,11 +51,7 @@ class ClearHaltRequest(BaseModel):
     _platform = field_validator("platform")(_known_platform)
 
 
-@router.get("/schedule")
-async def get_schedule(
-    probe: bool = Query(False, description="Probe live sessions before deciding"),
-) -> dict[str, Any]:
-    """Return the approved queue, next due instants and blocking reasons."""
+async def _schedule(*, probe: bool) -> dict[str, Any]:
     health = None
     if probe:
         results = await check_all()
@@ -67,6 +63,30 @@ async def get_schedule(
         "health_probed": probe,
         "selected": select_next(view),
     }
+
+
+@router.get("/schedule")
+async def get_schedule(
+    probe: bool = Query(False, description="Refused: probe with POST /probe"),
+) -> dict[str, Any]:
+    """Return the approved queue, next due instants and blocking reasons.
+
+    Raises:
+        HTTPException: 405 for ``probe=true``: a probe launches browsers, so
+            it is ``POST /api/schedule/probe`` (a GET must not have effects).
+    """
+    if probe:
+        raise HTTPException(
+            status_code=405,
+            detail="probing launches browsers; use POST /api/schedule/probe",
+        )
+    return await _schedule(probe=False)
+
+
+@router.post("/schedule/probe")
+async def probe_schedule() -> dict[str, Any]:
+    """Probe the live sessions, then return the schedule decided with them."""
+    return await _schedule(probe=True)
 
 
 @router.post("/schedule/mode")

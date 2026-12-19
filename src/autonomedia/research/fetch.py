@@ -4,6 +4,14 @@ Each source gets ``SOURCE_TIMEOUT`` seconds for all its URLs. A response is
 cached by the hash of its URL for ``CACHE_MINUTES`` (``runtime/research_cache``
 beside the database), so two clicks in a row do not hit the feeds twice. Only
 GET requests with a plain, descriptive User-Agent and no cookies are made.
+
+Every URL, and every redirect target, is checked before it is requested: it
+must be http(s) and its host must resolve only to public addresses
+(``core/netutil``), so a feed or a setting cannot point the reader at the
+operator's own machine or network. Redirects are followed by hand, at most
+``MAX_REDIRECTS``. A body is read as a stream and abandoned once it passes
+``MAX_BYTES``. (A host that changes its DNS answer between the check and the
+request is not caught; the reader only sends plain GETs and keeps no cookies.)
 """
 
 from __future__ import annotations
@@ -11,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import socket
 import time
 from collections.abc import Awaitable, Callable, Iterable
 from pathlib import Path
@@ -19,6 +28,7 @@ from typing import Any
 import httpx
 
 from autonomedia.core.config import settings
+from autonomedia.core.netutil import check_public_url, is_public_address
 from autonomedia.research.sources import SOURCES, Item, Params
 
 logger = logging.getLogger("autonomedia.research")
@@ -26,9 +36,11 @@ logger = logging.getLogger("autonomedia.research")
 SOURCE_TIMEOUT = 20.0
 CACHE_MINUTES = 30
 MAX_BYTES = 2_000_000
+MAX_REDIRECTS = 5
 USER_AGENT = "desktop-feed-reader/1.0 (personal use; a few requests a day)"
 
 Getter = Callable[[str], Awaitable[bytes]]
+Resolver = Callable[[str], Awaitable[list[str]]]
 
 
 def cache_dir() -> Path:
@@ -72,32 +84,79 @@ def prune_cache() -> int:
     return removed
 
 
-def http_getter(client: httpx.AsyncClient) -> Getter:
+async def resolve_addresses(host: str) -> list[str]:
+    """Return the IP addresses ``host`` resolves to (without blocking the loop)."""
+    loop = asyncio.get_running_loop()
+    infos = await loop.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    return [str(info[4][0]) for info in infos]
+
+
+async def _vet(url: str, resolve: Resolver) -> None:
+    """Raise ``ValueError`` unless ``url`` is http(s) to a public host."""
+    host = check_public_url(url)
+    addresses = [host] if is_public_address(host) else await resolve(host)
+    if not addresses or not all(is_public_address(a) for a in addresses):
+        raise ValueError(f"refusing {host}: it resolves to a non-public address")
+
+
+async def _read_capped(response: httpx.Response) -> bytes:
+    """Read the body as a stream; raise ``ValueError`` once it passes the cap."""
+    declared = response.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_BYTES:
+        raise ValueError(f"response over {MAX_BYTES} bytes")
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in response.aiter_bytes():
+        size += len(chunk)
+        if size > MAX_BYTES:
+            raise ValueError(f"response over {MAX_BYTES} bytes")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def http_getter(
+    client: httpx.AsyncClient, *, resolve: Resolver | None = None
+) -> Getter:
     """Build a ``Getter`` that fetches through ``client`` with a disk cache.
 
     A response cached less than ``CACHE_MINUTES`` ago is returned without a
-    request; otherwise the fresh body is cached before it is returned.
+    request; otherwise the fresh body is cached before it is returned. The
+    client must not follow redirects itself: the getter follows them, vetting
+    each target like the first URL.
 
     Args:
         client: The HTTP client the getter sends its requests with.
+        resolve: Host-to-addresses lookup (default ``resolve_addresses``);
+            tests pass a fake one.
 
     Returns:
         An async function from URL to response bytes. It raises
         ``httpx.HTTPStatusError`` on an error status and ``ValueError`` when
-        the body is larger than ``MAX_BYTES``.
+        a URL or redirect target is not a public http(s) URL, there are more
+        than ``MAX_REDIRECTS`` redirects, or the body is larger than
+        ``MAX_BYTES``.
     """
+    lookup = resolve or resolve_addresses
 
     async def get(url: str) -> bytes:
         cached = _cached(url)
         if cached is not None:
             return cached
-        response = await client.get(url)
-        response.raise_for_status()
-        data = response.content
-        if len(data) > MAX_BYTES:
-            raise ValueError(f"response over {MAX_BYTES} bytes")
-        _store(url, data)
-        return data
+        target = url
+        for _ in range(MAX_REDIRECTS + 1):
+            await _vet(target, lookup)
+            async with client.stream("GET", target) as response:
+                if response.is_redirect:
+                    location = response.headers.get("location", "")
+                    if not location:
+                        raise ValueError("redirect without a Location header")
+                    target = str(response.url.join(location))
+                    continue
+                response.raise_for_status()
+                data = await _read_capped(response)
+            _store(url, data)
+            return data
+        raise ValueError(f"more than {MAX_REDIRECTS} redirects")
 
     return get
 
@@ -147,7 +206,7 @@ async def fetch_all(
         async with httpx.AsyncClient(
             headers={"User-Agent": USER_AGENT},
             timeout=httpx.Timeout(SOURCE_TIMEOUT / 2),
-            follow_redirects=True,
+            follow_redirects=False,  # http_getter follows and vets them
         ) as client:
             results = await run(http_getter(client))
     else:
@@ -170,4 +229,13 @@ async def fetch_all(
     return items, stats
 
 
-__all__ = ["CACHE_MINUTES", "USER_AGENT", "fetch_all", "prune_cache"]
+__all__ = [
+    "CACHE_MINUTES",
+    "MAX_BYTES",
+    "MAX_REDIRECTS",
+    "USER_AGENT",
+    "fetch_all",
+    "http_getter",
+    "prune_cache",
+    "resolve_addresses",
+]

@@ -29,6 +29,7 @@ from autonomedia.apis import (
     check,
     metrics_row,
 )
+from autonomedia.apis._http import before_send, missing_env
 from autonomedia.apis.token_store import chunked
 from autonomedia.core.config import settings
 
@@ -107,17 +108,10 @@ class FarcasterClient:
 
     def missing(self) -> str | None:
         """The missing ``.env`` settings (API key, signer uuid), or ``None``."""
-        gaps = [
-            name
-            for name, value in (
-                ("NEYNAR_API_KEY", settings.neynar_api_key),
-                ("NEYNAR_SIGNER_UUID", settings.neynar_signer_uuid),
-            )
-            if not value
-        ]
-        if gaps:
-            return " and ".join(gaps) + " not set in .env"
-        return None
+        return missing_env(
+            ("NEYNAR_API_KEY", settings.neynar_api_key),
+            ("NEYNAR_SIGNER_UUID", settings.neynar_signer_uuid),
+        )
 
     async def account(self, client: httpx.AsyncClient) -> dict[str, Any]:
         """The signer's account; :class:`AuthError` unless it is approved."""
@@ -179,7 +173,8 @@ class FarcasterClient:
                 f"a cast holds {CAST_BYTES}",
                 422,
             )
-        me = await self.account(client)
+        with before_send("Farcaster signer lookup"):
+            me = await self.account(client)
         response = await client.post(
             f"{BASE}/cast/",
             headers=_headers(),

@@ -25,8 +25,8 @@ from dataclasses import asdict, dataclass
 from difflib import SequenceMatcher
 from typing import Any
 
-from autonomedia.content.brands import UNRESOLVED_MARKER
-from autonomedia.content.mentions import stray_mentions
+from autonomedia.content.brands import UNRESOLVED_CLOSE, UNRESOLVED_MARKER
+from autonomedia.content.mentions import Ledger, stray_mentions
 from autonomedia.content.render import draft_limit
 from autonomedia.core.config import settings
 
@@ -105,6 +105,35 @@ def check_variant(
     return checks
 
 
+def publish_blocker(
+    body: str | None, platform: str, *, ledger: Ledger | None = None
+) -> str | None:
+    """Why a stored draft must not be posted as it is, or ``None``.
+
+    The one body rule set both the publish preflight and the schedule view
+    apply (audit A3): an empty body, an unresolved brand token, or a mention
+    that is not an official handle on ``platform``. ``ledger`` lets a caller
+    that checks many rows read the Brand Ledger once.
+    """
+    text = body or ""
+    if not text.strip():
+        return "stored draft is empty"
+    if UNRESOLVED_MARKER in text:
+        key = text.split(UNRESOLVED_MARKER, 1)[1].split(UNRESOLVED_CLOSE, 1)[0]
+        return (
+            f"{platform} draft still contains an unresolved brand token "
+            f"{UNRESOLVED_MARKER}{key}{UNRESOLVED_CLOSE}; "
+            "fix the handle and re-render"
+        )
+    strays = stray_mentions(text, platform, ledger)
+    if strays:
+        return (
+            f"{platform} draft tags accounts that are not in the Brand Ledger "
+            f"for {platform}: {', '.join(strays)}; redraft it"
+        )
+    return None
+
+
 def failed(checks: Iterable[Check]) -> list[Check]:
     """Return the checks that did not pass, in order."""
     return [check for check in checks if not check.ok]
@@ -115,4 +144,11 @@ def as_dicts(checks: Iterable[Check]) -> list[dict[str, Any]]:
     return [asdict(check) for check in checks]
 
 
-__all__ = ["Check", "as_dicts", "check_variant", "failed", "similarity"]
+__all__ = [
+    "Check",
+    "as_dicts",
+    "check_variant",
+    "failed",
+    "publish_blocker",
+    "similarity",
+]
