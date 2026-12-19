@@ -8,6 +8,7 @@ in; the attempt becomes ``published`` with it, nothing else is touched.
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -80,8 +81,10 @@ def test_a_needs_review_attempt_becomes_published_with_the_real_link(db):
     assert (result["status"], result["was_status"]) == (PUBLISHED, NEEDS_REVIEW)
     (row,) = get_post_history(idea_id)
     assert (row["status"], row["published_url"]) == (PUBLISHED, FACEBOOK_POST)
-    # Paced from when it went out, not from when the link was typed in.
-    assert row["last_posted_at"] == before["created_at"]
+    # Paced from when it went out, not from when the link was typed in, and
+    # stored as ISO-8601 like every other publish time (audit v2.0 D1).
+    created = datetime.fromisoformat(before["created_at"]).replace(tzinfo=UTC)
+    assert row["last_posted_at"] == created.isoformat()
     (event,) = events("publish.link_recorded")
     assert event == {
         "attempt_id": attempt_id,

@@ -3,11 +3,11 @@
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from autonomedia.core import first_post
 from autonomedia.core.config import CONNECTABLE_PLATFORMS
-from autonomedia.web.validation import require_platform
+from autonomedia.web.validation import REASON_MAX_CHARS, require_platform
 
 router = APIRouter(prefix="/first-post", tags=["first-post"])
 
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/first-post", tags=["first-post"])
 class UnconfirmRequest(BaseModel):
     """Request body for withdrawing a first-post confirmation: an optional reason."""
 
-    reason: str = ""
+    reason: str = Field(default="", max_length=REASON_MAX_CHARS)
 
 
 @router.get("")

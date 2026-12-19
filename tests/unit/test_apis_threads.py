@@ -258,3 +258,93 @@ def test_the_token_store_is_private_from_the_start(tmp_path):
     path = threads.store_path()
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
     assert not path.with_suffix(".tmp").exists()
+
+
+# --- audit v2.0: after-send reads, token exchange, renewal lock, inbox --------------
+def test_a_crashing_read_after_publishing_still_reports_the_post(monkeypatch):
+    """A2: the post is live; a failed permalink read never hides it."""
+    transport, _ = _threads()
+    real_get = threads._get
+
+    async def get(client, path, params, what):
+        if path == "m-1":
+            raise RuntimeError("odd answer")
+        return await real_get(client, path, params, what)
+
+    monkeypatch.setattr(threads, "_get", get)
+    result = _publish(transport)
+    assert result["status"] == PUBLISHED
+    assert result["url"] == "https://www.threads.com/@bparlan"
+
+
+def test_a_failed_exchange_is_tried_again_later(monkeypatch):
+    """B8: a wrong secret or a server error leaves the token unexchanged."""
+    monkeypatch.setenv("THREADS_APP_SECRET", "sec")
+    transport, seen = _threads(refresh=httpx.Response(500, json={"error": {}}))
+    assert _publish(transport)["status"] == PUBLISHED
+    store = threads._read_store()
+    assert store["exchanged"] is False and store["access_token"] == "tok-1"
+    # Not again within the retry interval...
+    _publish(transport)
+    assert sum(r.url.path == "/access_token" for r in seen) == 1
+    # ...but after it, and a success ends the exchange.
+    store["exchange_tried_at"] = (
+        threads._now() - threads.EXCHANGE_RETRY_AFTER
+    ).isoformat()
+    threads._write_store(store)
+    ok, _ = _threads()
+    assert _publish(ok)["status"] == PUBLISHED
+    store = threads._read_store()
+    assert store["exchanged"] is True and store["access_token"] == "tok-2"
+
+
+def test_a_refusal_saying_long_lived_ends_the_exchange(monkeypatch):
+    monkeypatch.setenv("THREADS_APP_SECRET", "sec")
+    refusal = httpx.Response(
+        400, json={"error": {"message": "This is a long-lived token already"}}
+    )
+    transport, _ = _threads(refresh=refusal)
+    assert _publish(transport)["status"] == PUBLISHED
+    store = threads._read_store()
+    assert store["exchanged"] is True and store["access_token"] == "tok-1"
+
+
+def test_concurrent_callers_exchange_the_token_once(monkeypatch):
+    """B9: the second caller waits and finds the exchanged token."""
+    monkeypatch.setenv("THREADS_APP_SECRET", "sec")
+    transport, seen = _threads()
+
+    async def both() -> None:
+        async with apis.http_client(transport) as client:
+            await asyncio.gather(threads.keep_fresh(client), threads.keep_fresh(client))
+
+    asyncio.run(both())
+    assert sum(r.url.path == "/access_token" for r in seen) == 1
+    assert threads._read_store()["access_token"] == "tok-2"
+
+
+def _replies(failing: set[str], status: int = 500):
+    def route(request: httpx.Request) -> httpx.Response:
+        media_id = request.url.path.split("/")[-2]
+        if media_id in failing:
+            return httpx.Response(status, json={"error": {"message": "no", "code": 1}})
+        return httpx.Response(200, json={"data": [{"id": f"r-{media_id}"}]})
+
+    async def read(ids: list[str]):
+        async with apis.http_client(httpx.MockTransport(route)) as client:
+            return await threads.CLIENT.inbox(client, ids)
+
+    return read
+
+
+def test_one_unreadable_post_does_not_break_the_inbox():
+    """B7: the failing post is skipped; the others are read."""
+    replies = asyncio.run(_replies({"bb"})(["a", "bb", "ccc"]))
+    assert [r.external_id for r in replies] == ["r-a", "r-ccc"]
+
+
+def test_an_inbox_where_every_post_fails_or_the_token_is_refused_raises():
+    with pytest.raises(apis.ApiError):
+        asyncio.run(_replies({"a", "bb"})(["a", "bb"]))
+    with pytest.raises(apis.AuthError):
+        asyncio.run(_replies({"bb"}, status=401)(["a", "bb", "ccc"]))

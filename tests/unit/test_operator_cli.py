@@ -784,6 +784,11 @@ async def test_run_manual_composes_with_the_settings_profile(
     settings = settings_module.Settings()
     monkeypatch.setattr(scheduler.compose, "settings", settings)
     idea_id = run_db.store_idea("topic", "Base content.", ["linkedin"])
+    # The database recorded the profile before this root was set; point the
+    # row at it, then sign in there (never the operator's real profiles).
+    run_db.upsert_connection(
+        "linkedin", str(settings.profile_dir("linkedin")), status=UNINITIALIZED
+    )
     session_module.write_session(settings.profile_dir("linkedin"), "@operator")
 
     captured = {}

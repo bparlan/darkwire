@@ -4,7 +4,7 @@ import asyncio
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from autonomedia.content.drafts import rerender_draft
 from autonomedia.content.render import decorate_draft
@@ -22,7 +22,7 @@ from autonomedia.core.database import (
     async_save_content,
 )
 from autonomedia.lifecycle import filter_state, with_states
-from autonomedia.web.validation import require_platform
+from autonomedia.web.validation import DRAFT_BODY_MAX_CHARS, require_platform
 
 router = APIRouter(prefix="/contents", tags=["contents"])
 
@@ -30,7 +30,7 @@ router = APIRouter(prefix="/contents", tags=["contents"])
 class ContentEdit(BaseModel):
     """``replaces`` names the variant being edited; empty means the newest."""
 
-    body: str
+    body: str = Field(max_length=DRAFT_BODY_MAX_CHARS)
     replaces: str | None = None
 
 

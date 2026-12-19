@@ -153,9 +153,12 @@ async def _dom_probe(
         if state is False:
             return False, "signed-out shell"
         if time.monotonic() >= deadline:
+            # A shell that never settled proves nothing either way (a slow
+            # page, a stalled script): inconclusive, so the session is probed
+            # again instead of being stored as expired (audit B14).
             if platform in HTTP_PROBES:
                 return None, f"shell unclear after {budget:.0f}s"
-            return False, f"signed-in shell not detected within {budget:.0f}s"
+            return None, f"signed-in shell not detected within {budget:.0f}s"
         await asyncio.sleep(poll)
 
 

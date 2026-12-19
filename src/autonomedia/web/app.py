@@ -130,14 +130,23 @@ async def api_docs_opt_in(
     return await call_next(request)
 
 
+# The dashboard may never be framed (clickjacking, audit v2.0 C1): a framed
+# page's own requests are same-origin, so lured clicks could publish or halt.
+DASHBOARD_FRAME_HEADERS = {
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+}
+
+
 @app.middleware("http")
 async def no_cache_dashboard(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
-    """Keep the local rail's HTML and JS fresh after each edit."""
+    """Keep the local rail's HTML and JS fresh after each edit, and unframeable."""
     response = await call_next(request)
     if request.url.path == "/" or request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-store"
+        response.headers.update(DASHBOARD_FRAME_HEADERS)
     return response
 
 

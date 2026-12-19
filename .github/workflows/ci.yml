@@ -2,9 +2,9 @@ name: CI
 
 # The gate is defined once, in the `justfile`: this workflow provisions the
 # runner and invokes `just verify`, so a local green and a CI green run the
-# same commands. The graph scope gate stays local: it needs the gitignored
-# `.omp/graph/*.lbug` artifact and the `lbug` CLI, neither of which exists on
-# hosted runners.
+# same commands. The scope gate (`just graph-scope-check`) stays local: it
+# checks a working tree against the scope a task declared, which a CI checkout
+# of a finished commit does not have.
 
 on:
   push:

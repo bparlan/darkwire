@@ -282,3 +282,69 @@ def test_the_channel_lookup_is_reused_until_it_expires(monkeypatch):
     monkeypatch.setattr(buffer, "CHANNEL_CACHE_SECONDS", 0)
     assert _publish(transport)["status"] == PUBLISHED
     assert lookups() == 4
+
+
+# --- failures after sending (audit v2.0 A2, A5, B16) ----------------------------------
+SENDING = {
+    "__typename": "PostActionSuccess",
+    "post": {"id": "p-5", "status": "sending"},
+}
+
+
+def _lost(request: httpx.Request) -> httpx.Response:
+    raise httpx.ConnectError("gone", request=request)
+
+
+@pytest.mark.parametrize(
+    "status_read",
+    [
+        _lost,
+        lambda request: httpx.Response(401, json={"errors": [{"message": "no"}]}),
+        lambda request: httpx.Response(429, json={"errors": [{"message": "slow"}]}),
+    ],
+    ids=["connect-error", "401", "429"],
+)
+def test_a_failed_status_read_after_the_post_needs_review(status_read):
+    """Buffer created the post: a failed poll is unclear, never 'nothing sent'."""
+    inner, _ = _buffer(create=SENDING)
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if "query Post(" in json.loads(request.content)["query"]:
+            return status_read(request)
+        return inner.handle_request(request)
+
+    result = _publish(httpx.MockTransport(route))
+    assert result["status"] == NEEDS_REVIEW
+    assert "nothing was sent" not in result["error"]
+    assert "after sending" in result["error"]
+
+
+def test_errors_beside_a_created_post_are_not_a_refusal():
+    """A5: a mutation result next to GraphQL errors means the post was made."""
+    inner, _ = _buffer(reads=[SENT])
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if "createPost" in json.loads(request.content)["query"]:
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "createPost": {"__typename": "PostActionSuccess", "post": SENT}
+                    },
+                    "errors": [
+                        {"message": "a field failed", "extensions": {"code": "X"}}
+                    ],
+                },
+            )
+        return inner.handle_request(request)
+
+    assert _publish(httpx.MockTransport(route))["status"] == PUBLISHED
+
+
+def test_a_refused_post_drops_the_cached_channel():
+    """B16: the next post looks the channel up again after a refusal."""
+    transport, seen = _buffer(create={"__typename": "NotFoundError", "message": "gone"})
+    assert _publish(transport)["status"] == FAILED
+    assert buffer._channel_cache == {}
+    assert _publish(transport)["status"] == FAILED
+    assert sum("organizations" in s["query"] for s in seen) == 2

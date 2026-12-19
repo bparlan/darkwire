@@ -361,7 +361,7 @@ def test_compose_endpoints_never_reach_the_publish_path(client, composer, monkey
         raise AssertionError("composing must never publish")
 
     monkeypatch.setattr(publish_module, "run_publish", forbidden)
-    monkeypatch.setattr(browser_flow, "_click_publish", forbidden)
+    monkeypatch.setattr(browser_flow, "_publish_button", forbidden)
     idea_id = _seed_idea()
     _seed_attempt(idea_id)
 

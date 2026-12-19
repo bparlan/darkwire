@@ -82,7 +82,7 @@ test-e2e:
 # handled. No graph artifact is involved; declare directories you own.
 graph-scope-check scope:
 	@if [ -z "{{scope}}" ]; then echo 'Usage: just graph-scope-check file1.py,src/dir/'; exit 1; fi
-	@python3 scripts/checks/scope_gate.py --scope="{{scope}}"
+	@uv run python scripts/checks/scope_gate.py --scope="{{scope}}"
 
 # --- One command each: test, lint, typecheck, format ---------------------------
 # Fast tests: unit + AI-contract tests (no browser, no network).

@@ -483,6 +483,7 @@ def archive_idea(idea_id: str) -> dict[str, Any] | None:
             (idea_id,),
         )
         if cursor.rowcount == 0:
+            conn.rollback()
             return None
         _event(conn, "idea.archived", idea_id=idea_id)
         conn.commit()
@@ -535,6 +536,7 @@ def unarchive_idea(idea_id: str) -> dict[str, Any] | None:
             "UPDATE ideas SET archived_at = NULL WHERE id = ?", (idea_id,)
         )
         if cursor.rowcount == 0:
+            conn.rollback()
             return None
         _event(conn, "idea.unarchived", idea_id=idea_id)
         conn.commit()
@@ -598,7 +600,9 @@ def set_platform_publish_state(
 
     The switch acts on the newest stored draft, because approval is
     content-targeted. Enabling approves that draft and clears its pause and
-    any rejection, as approving it one by one does (audit item B5);
+    any rejection, as approving it one by one does (audit v1.0 B5), and
+    revokes approval from rows a later row replaced; other live variants keep
+    theirs (audit v2.0 D2);
     disabling revokes approval from every draft of the pair so no older,
     hidden version can still be scheduled. The idea's legacy
     ``verification_status`` map is kept in sync, while its status follows the
@@ -636,9 +640,12 @@ def set_platform_publish_state(
                 "paused_at = NULL, rejected_at = NULL WHERE id = ?",
                 (now, latest["id"]),
             )
+            # Only superseded rows lose approval: other live variants (reserve
+            # lines) keep theirs (audit v2.0 D2).
             conn.execute(
                 "UPDATE contents SET approved_at = NULL "
-                "WHERE idea_id = ? AND platform = ? AND id != ?",
+                "WHERE idea_id = ? AND platform = ? AND id != ? "
+                "AND EXISTS (SELECT 1 FROM contents x WHERE x.replaces = contents.id)",
                 (idea_id, platform, latest["id"]),
             )
         else:

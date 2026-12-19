@@ -205,6 +205,29 @@ def test_bluesky_reuses_its_session_and_a_refused_password_needs_auth():
     assert refused["status"] == NEEDS_AUTH
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(200, content=b"<html>not json</html>"),
+        httpx.Response(200, json=["not", "an", "object"]),
+    ],
+    ids=["not-json", "a-list"],
+)
+def test_an_unreadable_mention_lookup_failed_and_sent_nothing(answer):
+    """Audit v2.0 B17: a bad answer before the post is FAILED, not a halt."""
+    calls: list[httpx.Request] = []
+    inner = _bluesky_transport(calls)
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("resolveHandle"):
+            return answer
+        return inner.handle_request(request)
+
+    result = _publish("bluesky", httpx.MockTransport(route), "Hi @someone.bsky.social")
+    assert result["status"] == FAILED and "nothing was sent" in result["error"]
+    assert not any(c.url.path.endswith("createRecord") for c in calls)
+
+
 # --- session truth -------------------------------------------------------------
 def test_an_api_platform_session_comes_from_its_credentials_and_api_check(monkeypatch):
     monkeypatch.delenv("BLUESKY_APP_PASSWORD")
@@ -253,7 +276,8 @@ def test_run_publish_goes_through_the_api_and_records_the_proof(monkeypatch):
     result = asyncio.run(publish_module.run_publish(content_id))
 
     assert result["outcome"] == PUBLISHED, result
-    assert sent and sent[0][2].startswith(f"darkwire-{content_id}-")
+    # Audit A4: one key per draft, so a retry is deduplicated by the API.
+    assert sent and sent[0][2] == f"darkwire-{content_id}"
     [row] = [h for h in get_post_history(idea_id) if h["content_id"] == content_id]
     assert row["published_url"] == "https://social.example/@me/111"
     from autonomedia.core.database import get_pool

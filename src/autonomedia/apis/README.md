@@ -9,9 +9,11 @@ Official-API clients. Each implements the `Client` protocol in `__init__.py`
 - `token_store.py`: the private token files Threads and Lens renew into.
 - `_http.py`: shared plumbing: bearer headers, `missing_env`, GraphQL
   answers (`graphql_data`), `poll`, bounded concurrent reads
-  (`gather_limited`, `READ_CONCURRENCY`) and `before_send`, which makes a
+  (`gather_limited`, `READ_CONCURRENCY`; the first error cancels the rest),
+  `renewal_lock` (one token renewal at a time), `before_send`, which makes a
   failure before the post request a definite `NotSent` (outcome `failed`)
-  instead of `needs_review`.
+  instead of `needs_review`, and `after_send`, which makes every failure after
+  it unclear (`ApiError` with status `None`, outcome `needs_review`).
 
 `transport(platform)` decides API or browser. Credentials come only from the
 environment (`.env`, plus documented names from `~/.env`). Tests may never reach

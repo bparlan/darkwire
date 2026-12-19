@@ -9,6 +9,11 @@ the draft is stored, whoever wrote it (the operator, an import or the model):
   hashtag is already in the post), the same fallback as a ``{{brand:key}}``;
 * a mention no brand matches loses its ``@`` and stays as a plain word.
 
+An archived brand is no longer in use: none of its handles is official, so a
+mention of it gets its hashtag, as for a brand without a handle here (audit
+v2.0 D9). It still names its brand, so an old ``@handle`` is recognised and
+not mistaken for a stranger.
+
 The imported ``Mentions`` field is folded in the same way
 (:func:`ledger_mentions`): each entry is looked up in the ledger per
 platform, so ``@BariaDAO`` becomes the X handle on X and ``#BariaDAO``
@@ -38,20 +43,28 @@ class Ledger:
             brands if brands is not None else list_brands(include_archived=True)
         )
         self.by_key = {brand["key"].casefold(): brand for brand in self.brands}
-        self.aliases = _aliases(self.brands)
+        active = [brand for brand in self.brands if not brand.get("archived_at")]
+        archived = [brand for brand in self.brands if brand.get("archived_at")]
+        # An active brand wins an alias an archived one also claims.
+        self.aliases = {**_aliases(archived), **_aliases(active)}
 
     def handle(self, key: str, platform: str) -> str | None:
         """Return the brand's stored handle on ``platform``, or ``None``.
 
+        An archived brand has no official handle anywhere.
+
         Raises:
             KeyError: No brand in the ledger has the key ``key``.
         """
-        entry = (self.by_key[key.casefold()].get("handles") or {}).get(platform)
+        brand = self.by_key[key.casefold()]
+        if brand.get("archived_at"):
+            return None
+        entry = (brand.get("handles") or {}).get(platform)
         username = entry.get("username") if isinstance(entry, dict) else entry
         return str(username) if username else None
 
     def official(self, platform: str) -> set[str]:
-        """Return every brand handle on ``platform``, casefolded and without ``@``."""
+        """Every active brand's handle on ``platform``, casefolded, without ``@``."""
         return {
             _bare(handle)
             for key in self.by_key

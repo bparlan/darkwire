@@ -18,9 +18,31 @@ from pathlib import Path
 
 import pytest
 
+from autonomedia.core.config.settings import documented_names
+
 # `pytest-playwright` registers itself through its entry point; declaring it in
 # a non-root conftest is rejected by pytest 9.
 REPO_ROOT = Path(__file__).resolve().parents[3]
+# Never inherited from the shell that runs pytest (audit v2.0 F1): anything
+# that looks like a credential, besides every documented Darkwire setting.
+SECRET_MARKERS = ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "SIGNER")
+
+
+def _server_env(profiles: Path) -> dict[str, str]:
+    """The shell's environment without the operator's settings or secrets."""
+    documented = documented_names()
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in documented
+        and not name.endswith("_BROWSER_DATA_DIR")
+        and not any(marker in name for marker in SECRET_MARKERS)
+    }
+    # Signed-in browser profiles stay the operator's: the server gets an empty
+    # temp root, and never reads the home env file either.
+    env["BROWSER_DATA_DIR"] = str(profiles)
+    env["AUTONOMEDIA_HOME_ENV"] = "/nonexistent/darkwire-e2e.env"
+    return env
 
 
 def _free_port() -> int:
@@ -46,11 +68,11 @@ def _wait_for_health(port: int, timeout: float = 20.0) -> str:
 
 
 @pytest.fixture(scope="session")
-def dashboard_base_url() -> Iterator[str]:
+def dashboard_base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     """Launch uvicorn in a subprocess; yield base URL; terminate after."""
     port = _free_port()
     db_path = REPO_ROOT / "runtime" / "tmp" / f"e2e-{port}.db"
-    env = os.environ.copy()
+    env = _server_env(tmp_path_factory.mktemp("e2e-profiles"))
     env["PYTHONPATH"] = str(REPO_ROOT / "src")
     env["AUTONOMEDIA_DB_PATH"] = str(db_path)
     # The session-scoped server starts before function-scoped autouse fixtures,

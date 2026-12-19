@@ -48,7 +48,7 @@ async def compose_platform(
     if not handler_class:
         logger.error(f"No handler for platform {platform}")
         return False
-    state = sessions.session_state(platform)
+    state = await asyncio.to_thread(sessions.session_state, platform)
     if not sessions.usable(state):
         logger.warning(
             f"Idea {idea_id} skipped {platform}: session is {state['status']} "

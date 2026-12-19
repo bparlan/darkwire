@@ -6,7 +6,9 @@ switch is forced off unless a test overrides it.
 
 import logging
 import os
+from pathlib import Path
 
+import httpx
 import pytest
 
 from autonomedia.core.database import close_connection
@@ -97,6 +99,62 @@ def _no_real_platform(_clean_operator_environment, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolated_browser_profiles(_clean_operator_environment, tmp_path, monkeypatch):
+    # Never read the operator's signed-in profiles or their session.json
+    # (audit v2.0 F1): every profile lives under this test's tmp dir, and no
+    # per-platform override from the shell points back at the real ones.
+    from autonomedia.core.config import PLATFORMS
+
+    monkeypatch.setenv("BROWSER_DATA_DIR", str(tmp_path / "browser_profiles"))
+    for platform in PLATFORMS:
+        monkeypatch.delenv(f"{platform.upper()}_BROWSER_DATA_DIR", raising=False)
+
+
+TESTS_DIR = Path(__file__).parent
+# The fast suites may never touch the network or a real browser; simulation,
+# integration and e2e start their own servers and browsers on purpose.
+OFFLINE_SUITES = frozenset({"unit", "ai"})
+# The transport httpx uses when a test passes none: the real network.
+NETWORK_TRANSPORT = httpx.AsyncHTTPTransport
+
+
+def _offline_suite(request) -> bool:
+    try:
+        relative = Path(request.node.path).relative_to(TESTS_DIR)
+    except ValueError:
+        return False
+    return relative.parts[0] in OFFLINE_SUITES
+
+
+@pytest.fixture(autouse=True)
+def _no_network_or_browser(request, monkeypatch):
+    # Audit v2.0 F2: every httpx.AsyncClient (research fetch, the AI client,
+    # anything new) may only send through a transport the test supplied
+    # (MockTransport, ASGITransport, a fake), and no test in the fast suites
+    # may launch Chromium.
+    if not _offline_suite(request):
+        return
+    real_send = httpx.AsyncClient.send
+
+    async def in_process_only(self, request, *args, **kwargs):
+        if isinstance(self._transport_for_url(request.url), NETWORK_TRANSPORT):
+            raise RuntimeError(f"tests must not reach the network ({request.url})")
+        return await real_send(self, request, *args, **kwargs)
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", in_process_only)
+
+    from playwright.async_api import BrowserType as AsyncBrowserType
+    from playwright.sync_api import BrowserType as SyncBrowserType
+
+    def no_browser(*args, **kwargs):
+        raise RuntimeError("tests must not launch a real browser")
+
+    for browser_type in (AsyncBrowserType, SyncBrowserType):
+        for name in ("launch", "launch_persistent_context", "connect_over_cdp"):
+            monkeypatch.setattr(browser_type, name, no_browser)
+
+
+@pytest.fixture(autouse=True)
 def _isolated_log_file(_clean_operator_environment, tmp_path, monkeypatch):
     # An entry point under test (``web.main.main``) installs the runtime log
     # file; it must land in tmp, and its handler must not outlive the test.
@@ -142,3 +200,67 @@ def _testclient_host(_clean_operator_environment, monkeypatch):
     # TestClient sends ``Host: testserver``; the request guard serves loopback
     # names only. test_request_guard.py clears this to test the real allowlist.
     monkeypatch.setenv("AUTONOMEDIA_ALLOWED_HOSTS", "testserver")
+
+
+# --- the event loop never waits on the database lock (audit v2.0 E1) -----------
+_SRC_MARKER = f"{os.sep}autonomedia{os.sep}"
+#: A command-line run owns its whole process, so blocking there stalls nothing.
+_LOOP_LOCK_ALLOWED = (f"{_SRC_MARKER}cli{os.sep}",)
+
+
+def _project_coroutine(frame) -> str | None:
+    """The innermost project coroutine on the stack, or ``None``."""
+    import inspect
+
+    callee = None
+    while frame is not None:
+        name = frame.f_code.co_filename
+        if f"{os.sep}tests{os.sep}" in name:
+            return None  # a test double or the test itself made the call
+        if _SRC_MARKER in name and frame.f_code.co_flags & inspect.CO_COROUTINE:
+            if any(allowed in name for allowed in _LOOP_LOCK_ALLOWED):
+                return None
+            where = f"{name.split(_SRC_MARKER)[-1]}:{frame.f_lineno}"
+            return f"{where} {frame.f_code.co_name} -> {callee}"
+        callee = frame.f_code.co_name
+        frame = frame.f_back
+    return None
+
+
+@pytest.fixture(autouse=True)
+def _no_database_lock_on_the_event_loop(monkeypatch):
+    """Fail a test in which project async code takes ``_db_lock`` on the loop.
+
+    While a worker thread holds the lock (a backup's VACUUM, retention), such a
+    call would stall the web app, scheduler and worker together. Sync work in
+    async code goes through ``asyncio.to_thread`` or an ``async_*`` wrapper.
+    A test's own async code may call the database directly.
+    """
+    import asyncio
+    import sys
+
+    from autonomedia.core.database import connection
+
+    found: list[str] = []
+    original = connection._TxLock.__enter__
+
+    def checked_enter(self):
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return original(self)
+        if connection._conn is None:
+            # The first open of the process: the app does it in a worker
+            # thread at startup; a test may first touch the database here.
+            return original(self)
+        where = _project_coroutine(sys._getframe(1))
+        if where is not None and where not in found:
+            found.append(where)
+        return original(self)
+
+    monkeypatch.setattr(connection._TxLock, "__enter__", checked_enter)
+    yield
+    if found:
+        pytest.fail(
+            "the database lock was taken on the event loop by: " + ", ".join(found)
+        )

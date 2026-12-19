@@ -38,6 +38,7 @@ def _check_overdue(facts: Facts) -> list[Alert]
 def _check_due_soon(facts: Facts) -> list[Alert]
 def _check_runway(facts: Facts) -> list[Alert]
 def _check_backup(facts: Facts) -> list[Alert]
+def _check_backup_overdue(facts: Facts) -> list[Alert]
 def gather(now: datetime | None=None, *, view: dict[str, Any] | None=None, stats_payload: dict[str, Any] | None=None, states: dict[str, dict[str, Any]] | None=None) -> Facts
 def evaluate(facts: Facts) -> list[Alert]
 def active(now: datetime | None=None) -> list[Alert]
@@ -70,6 +71,7 @@ def http_client(transport: httpx.AsyncBaseTransport | None=None) -> httpx.AsyncC
 def check(response: httpx.Response, what: str) -> dict[str, Any]
 def check_json(response: httpx.Response, what: str) -> Any
 async def probe(platform: str, *, transport_override: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
+def _record_api_check(platform: str, handle: str, result: dict[str, Any]) -> None
 async def probe_all(platforms: list[str]) -> list[dict[str, Any]]
 def _evidence(platform: str, payload: dict[str, Any]) -> str
 async def publish(platform: str, text: str, key: str, *, transport_override: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
@@ -78,12 +80,14 @@ async def publish(platform: str, text: str, key: str, *, transport_override: htt
 ### src/autonomedia/apis/_http.py
 _Plumbing the API clients share: auth headers, ``.env`` checks, GraphQL_
 ```python
+def renewal_lock(name: str) -> asyncio.Lock
 def bearer(token: str) -> dict[str, str]
 def missing_env(*settings: tuple[str, str]) -> str | None
-def graphql_data(response: httpx.Response, what: str, refusal: Callable[[str, str], ApiError]) -> dict[str, Any]
+def graphql_data(response: httpx.Response, what: str, refusal: Callable[[str, str], ApiError], mutation: str | None=None) -> dict[str, Any]
 async def poll(probe: Callable[[], Awaitable[T | None]], tries: int, interval: float, *, wait_first: bool=False) -> T | None
 async def gather_limited(items: Iterable[T], read: Callable[[T], Awaitable[R]], limit: int | None=None) -> list[R]
 def before_send(what: str) -> Iterator[None]
+def after_send(what: str) -> Iterator[None]
 ```
 
 ### src/autonomedia/apis/bluesky.py
@@ -107,11 +111,12 @@ class BlueskyClient
 _Buffer's API: post to X, LinkedIn or a Facebook Page through Buffer._
 ```python
 def channel_overrides() -> dict[str, str]
-async def call(client: httpx.AsyncClient, query: str, variables: dict[str, Any], what: str) -> dict[str, Any]
+async def call(client: httpx.AsyncClient, query: str, variables: dict[str, Any], what: str, mutation: str | None=None) -> dict[str, Any]
 class BufferClient
     def __init__(self, platform: str) -> None
     def missing(self) -> str | None
     def _cache_key(self) -> tuple[str, str, str]
+    def forget_channel(self) -> None
     async def channel(self, client: httpx.AsyncClient, *, fresh: bool=False) -> dict[str, Any]
     async def _look_up_channel(self, client: httpx.AsyncClient) -> dict[str, Any]
     def handle(self, channel: dict[str, Any]) -> str
@@ -134,7 +139,7 @@ async def signer(client: httpx.AsyncClient, signer_uuid: str) -> dict[str, Any]
 async def user(client: httpx.AsyncClient, fid: int) -> dict[str, Any]
 class FarcasterClient
     def missing(self) -> str | None
-    async def account(self, client: httpx.AsyncClient) -> dict[str, Any]
+    async def account(self, client: httpx.AsyncClient, *, fresh: bool=False) -> dict[str, Any]
     async def verify(self, client: httpx.AsyncClient) -> str
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
@@ -155,8 +160,10 @@ def write_store(data: dict[str, Any]) -> None
 def app_address() -> str
 def token_expiry(token: str) -> datetime
 def save_tokens(tokens: dict[str, Any], **identity: Any) -> dict[str, Any]
-async def gql(client: httpx.AsyncClient, query: str, variables: dict[str, Any] | None, what: str, token: str | None=None) -> dict[str, Any]
+async def gql(client: httpx.AsyncClient, query: str, variables: dict[str, Any] | None, what: str, token: str | None=None, *, mutation: str | None=None) -> dict[str, Any]
 async def refresh(client: httpx.AsyncClient, store: dict[str, Any]) -> dict[str, Any]
+def _signed_in_store() -> dict[str, Any]
+def _renewal_due(store: dict[str, Any]) -> bool
 async def access_token(client: httpx.AsyncClient) -> str
 def handle(username: Any) -> str
 def post_url(slug: str) -> str
@@ -242,6 +249,10 @@ def current() -> dict[str, Any]
 def _token() -> str
 async def keep_fresh(client: httpx.AsyncClient) -> None
 async def _keep_fresh(client: httpx.AsyncClient) -> None
+def _exchange_due(store: dict[str, Any]) -> bool
+def _says_long_lived(response: httpx.Response) -> bool
+async def _exchange(client: httpx.AsyncClient, store: dict[str, Any]) -> None
+async def _renew(client: httpx.AsyncClient) -> None
 def graph_check(response: httpx.Response, what: str) -> dict[str, Any]
 async def _get(client: httpx.AsyncClient, path: str, params: dict[str, str], what: str) -> dict[str, Any]
 async def _post(client: httpx.AsyncClient, path: str, data: dict[str, str], what: str) -> dict[str, Any]
@@ -294,7 +305,7 @@ _Launch a persistent Chromium context per platform profile, one at a time._
 ```python
 def profile_lock(browser_data_dir: str | Path) -> asyncio.Lock
 class BrowserProvider
-    def __init__(self, browser_data_dir: str, task_id: str | None=None, user_agent: str | None=None, viewport: dict[str, int] | None=None, headless: bool | None=None)
+    def __init__(self, browser_data_dir: str, task_id: str | None=None, user_agent: str | None=None, viewport: dict[str, int] | None=None, headless: bool | None=None, *, lock_held: bool=False)
     def _descriptor(self) -> dict[str, Any]
     async def __aenter__(self) -> BrowserContext
     def _release(self) -> None
@@ -502,6 +513,8 @@ class VariantUnavailable(RuntimeError)
 class VariantRejected(VariantUnavailable)
     def __init__(self, platform: str, checks: list[Check]) -> None
 async def _generate_draft(idea: dict[str, Any], platform: str, *, avoid: list[str] | None=None, new_line: bool=False, earlier: list[str] | None=None, replaces: str | None=None) -> dict[str, Any]
+def _prepare(idea: dict[str, Any], platform: str) -> _Prepared
+def _finish(idea: dict[str, Any], platform: str, rewrite: Any, prepared: _Prepared, *, replaces: str | None, new_line: bool, earlier: list[str]) -> dict[str, Any]
 async def ensure_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]
 async def rerender_draft(idea: dict[str, Any], platform: str, *, replaces: str | None=None) -> dict[str, Any]
 async def generate_variant(idea: dict[str, Any], platform: str, avoid: list[str], earlier: list[str] | None=None) -> dict[str, Any]
@@ -513,6 +526,7 @@ _Generate one draft per idea/platform that does not have one yet (M20)._
 def _record_failure(idea_id: str, platform: str, outcome: str, exc: BaseException) -> None
 def _platforms(idea: dict[str, Any]) -> list[str]
 async def generate_drafts(*, idea_ids: list[str] | None=None, dry_run: bool=False) -> dict[str, int]
+def _review(idea_id: str, platform: str, outcome: str, exc: Exception) -> None
 ```
 
 ### src/autonomedia/content/mentions.py
@@ -741,7 +755,7 @@ class _TxLock
     def __init__(self) -> None
     def __enter__(self) -> '_TxLock'
     def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None) -> None
-def _rollback_open_transaction() -> None
+def _rollback_open_transaction(*, failed: bool) -> None
 def _db_path() -> str
 def get_pool() -> sqlite3.Connection
 def close_connection() -> None
@@ -818,12 +832,13 @@ def recent_failed_attempts(content_id: str, *, since: datetime) -> int
 ### src/autonomedia/core/database/publish_attempts.py
 _The publish transaction: claim, finish, link, stale attempts._
 ```python
-def claim_content_for_publish(content_id: str) -> int | None
+def claim_content_for_publish(content_id: str, *, repost: bool=False, retry_review: bool=False) -> int | None
 def _event_for_attempt(conn: sqlite3.Connection, kind: str, attempt_id: int, **data: Any) -> None
-def finish_publish_attempt(attempt_id: int, content_id: str, status: str, *, url: str | None=None, observed_text: str | None=None, evidence_path: str | None=None, error: str | None=None, external_id: str | None=None) -> None
+def finish_publish_attempt(attempt_id: int, content_id: str, status: str, *, url: str | None=None, observed_text: str | None=None, evidence_path: str | None=None, error: str | None=None, external_id: str | None=None) -> bool
 class AttemptNotLinkable(ValueError)
+def _iso_utc(value: str) -> str
 def record_publish_link(content_id: str, attempt_id: int, url: str) -> dict[str, Any]
-def mark_stale_attempts(stale_minutes: int=10) -> int
+def mark_stale_attempts(stale_minutes: int=STALE_ATTEMPT_MINUTES) -> int
 ```
 
 ### src/autonomedia/core/database/runtime_flags.py
@@ -866,9 +881,15 @@ def _migrate_legacy_platform_tables(conn: sqlite3.Connection) -> None
 _Operator settings rows (the registry reads and writes these)._
 ```python
 def _is_missing_table(error: sqlite3.OperationalError) -> bool
+def _on_event_loop() -> bool
+def _query_all() -> dict[str, str]
+def _refresh() -> dict[str, str]
+def forget_cache() -> None
+def load_cache(conn: sqlite3.Connection) -> None
+def _saved() -> dict[str, str]
 def read_settings() -> dict[str, str]
 def read_setting(key: str) -> str | None
-def write_settings(values: dict[str, str]) -> None
+def write_settings(values: dict[str, str], *, changes: list[dict[str, Any]] | None=None) -> None
 def delete_setting(key: str) -> None
 ```
 
@@ -929,7 +950,7 @@ def enqueue(kind: str, key: str, payload: dict[str, Any] | None=None, *, now: da
 def claim_next(kind: str, *, now: datetime | None=None) -> dict[str, Any] | None
 def finish(job_id: int, *, now: datetime | None=None) -> None
 def fail(job_id: int, error: str, *, now: datetime | None=None) -> str
-def recover() -> int
+def recover(*, now: datetime | None=None) -> int
 def active(kind: str | None=None) -> list[dict[str, Any]]
 ```
 
@@ -949,6 +970,7 @@ _Numbered schema migrations, recorded in ``PRAGMA user_version``._
 ```python
 class SchemaTooNew(RuntimeError)
 class Migration
+def _script(conn: sqlite3.Connection, sql: str) -> None
 def _v1_baseline(conn: sqlite3.Connection) -> None
 def _v2_events(conn: sqlite3.Connection) -> None
 def _v3_idea_kinds(conn: sqlite3.Connection) -> None
@@ -961,6 +983,7 @@ def _v9_research(conn: sqlite3.Connection) -> None
 def _v10_engagement(conn: sqlite3.Connection) -> None
 def _v11_one_approval_format(conn: sqlite3.Connection) -> None
 def _v12_history_platform_index(conn: sqlite3.Connection) -> None
+def _v13_one_posted_format(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -970,6 +993,7 @@ def migrate(conn: sqlite3.Connection) -> list[int]
 _Host and URL checks for outbound reads (research feeds): public hosts only._
 ```python
 def is_public_address(text: str) -> bool
+def _embedded_ipv4(address: ipaddress.IPv6Address) -> ipaddress.IPv4Address | None
 def _is_ip(text: str) -> bool
 def public_hostname(raw: str) -> str
 def is_web_url(url: str) -> bool
@@ -992,7 +1016,7 @@ class PostingDisabled(RuntimeError)
 class IdentityMismatch(ValueError)
 class PlatformHandler(ABC)
     def start_url(self, handle: str | None) -> str
-    async def published_link(self, page: Any, handle: str, body: str) -> str | None
+    async def published_link(self, page: Any, handle: str, body: str, *, not_before: datetime | None=None) -> str | None
     def __init__(self, browser_data_dir: str, task_id: str | None=None)
     def log_event(self, message: str, level: str='info', **kwargs: Any) -> None
     def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
@@ -1010,10 +1034,11 @@ class PlatformHandler(ABC)
 ```
 
 ### src/autonomedia/core/platform/proof.py
-_Find a just-published post on the account's own page, by its opening words._
+_Find a just-published post on the account's own page, by its whole text._
 ```python
-def opening_words(body: str, length: int=60) -> str
-async def find_post_link(page: Any, url: str, body: str, link_pattern: str, *, attempts: int=6, wait_ms: int=2500, settle_ms: int=2500, container: str | None=None) -> str | None
+def post_texts(body: str) -> list[str]
+def not_before_ms(not_before: datetime | None) -> float | None
+async def find_post_link(page: Any, url: str, body: str, link_pattern: str, *, attempts: int=6, wait_ms: int=2500, settle_ms: int=2500, container: str | None=None, not_before: datetime | None=None) -> str | None
 async def find_post_link_hovering(page: Any, url: str, body: str, link_pattern: str, *, attempts: int=4, scrolls: int=8, levels: int=14, settle_ms: int=3000, hover_ms: int=400) -> str | None
 async def _read_marked_links(page: Any, rx: re.Pattern[str], levels: int, hover_ms: int) -> str | None
 def absolute(base: str, href: str) -> str
@@ -1025,6 +1050,8 @@ _Daily retention: keep the runtime bounded without losing history (F12, D9)._
 def due(last: datetime | None, now: datetime) -> bool
 def last_run() -> datetime | None
 def _cutoff(now: datetime, days: int) -> datetime
+def _archived_ids(path: Path) -> tuple[list[str], set[int]]
+def _write_month(path: Path, items: list[dict[str, Any]]) -> None
 def _archive_events(cutoff: datetime, *, dry_run: bool) -> tuple[int, list[str]]
 def _proof_paths() -> set[Path]
 def _prune_screenshots(cutoff: datetime, *, dry_run: bool) -> dict[str, int]
@@ -1046,6 +1073,9 @@ def probe_due(state: dict[str, Any], now: datetime) -> bool
 async def run_probe_job(*, now: datetime | None=None, prober: Prober | None=None) -> list[dict[str, Any]]
 async def check_now(platform: str, *, prober: Prober | None=None) -> dict[str, Any]
 async def ensure_live(platform: str, *, now: datetime | None=None, prober: Prober | None=None) -> dict[str, Any]
+def _due_platforms(current: datetime) -> list[str]
+def _record_then_state(results: list[dict[str, Any]], platform: str) -> dict[str, Any]
+def _state_and_wake(platform: str, current: datetime) -> tuple[dict[str, Any], Any]
 ```
 
 ### src/autonomedia/core/status.py
@@ -1090,6 +1120,8 @@ def _explain(exc: Exception) -> str
 async def sync(platform: str, *, transport_override: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
 async def _read(platform: str, result: dict[str, Any], transport_override: httpx.AsyncBaseTransport | None) -> None
 async def _read_metrics(client: httpx.AsyncClient, client_api: apis.Client, platform: str, by_id: dict[str, int], errors: list[str]) -> int
+def _before_read(platform: str) -> tuple[bool, list[dict[str, Any]]]
+def _save_inbox(platform: str, items: Any, by_id: dict[str, int], first_read: bool) -> int
 def _due(platform: str, now: datetime) -> bool
 def plan() -> dict[str, Any]
 def ready() -> bool
@@ -1108,6 +1140,8 @@ def save_metrics(history_id: int, platform: str, metrics: Metrics) -> None
 def save_inbox(platform: str, items: list[InboxItem], history_by_id: dict[str, int], *, as_read: bool=False) -> int
 def record_sync(platform: str, result: dict[str, Any]) -> None
 def last_sync(platform: str) -> dict[str, Any] | None
+def inbox_read_before(platform: str) -> bool
+def mark_inbox_read(platform: str) -> None
 def posts_with_metrics(days: int, platform: str | None=None) -> list[dict[str, Any]]
 def totals(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]
 def inbox(*, unread_only: bool=False, platform: str | None=None, limit: int=100) -> list[dict[str, Any]]
@@ -1155,7 +1189,7 @@ _Bluesky composer handler._
 class BlueskyHandler(PlatformHandler)
     def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
     async def find_composer(self, page: Any) -> Any
-    async def published_link(self, page: Any, handle: str, body: str) -> str | None
+    async def published_link(self, page: Any, handle: str, body: str, *, not_before: datetime | None=None) -> str | None
     async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
 ```
 
@@ -1169,7 +1203,7 @@ class FacebookPagesHandler(PlatformHandler)
     def start_url(self, handle: str | None) -> str
     def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
     async def find_composer(self, page: Any) -> Any
-    async def published_link(self, page: Any, handle: str, body: str) -> str | None
+    async def published_link(self, page: Any, handle: str, body: str, *, not_before: datetime | None=None) -> str | None
     async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
 ```
 
@@ -1206,7 +1240,7 @@ def _get_settings() -> Settings
 def get_settings() -> Settings
 def _split_title(content: str) -> tuple[str, str]
 class LinkedInHandler(PlatformHandler)
-    async def published_link(self, page: Any, handle: str, body: str) -> str | None
+    async def published_link(self, page: Any, handle: str, body: str, *, not_before: datetime | None=None) -> str | None
     def __init__(self, browser_data_dir: str, task_id: str | None=None)
     def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
     async def _visible_composer(self, page: Any) -> Any | None
@@ -1251,7 +1285,7 @@ _Threads composer handler._
 class ThreadsHandler(PlatformHandler)
     def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
     async def find_composer(self, page: Any) -> Any
-    async def published_link(self, page: Any, handle: str, body: str) -> str | None
+    async def published_link(self, page: Any, handle: str, body: str, *, not_before: datetime | None=None) -> str | None
     async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
 ```
 
@@ -1265,7 +1299,7 @@ class XHandler(PlatformHandler)
     def __init__(self, browser_data_dir: str, task_id: str | None=None)
     def truncate_tweet(self, content: str, article_link: str | None=None, tags: list[str] | None=None) -> str
     def preserve_hook(self, content: str) -> str
-    async def published_link(self, page: Any, handle: str, body: str) -> str | None
+    async def published_link(self, page: Any, handle: str, body: str, *, not_before: datetime | None=None) -> str | None
     async def find_composer(self, page: Any) -> Any
     def format_post(self, content: str, tags: list[str], link: str | None=None) -> str
     async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
@@ -1281,12 +1315,16 @@ def _screenshot_path(platform: str, kind: str) -> Path
 async def _screenshot(page: Page, platform: str, kind: str='evidence') -> str
 def _plain(text: str) -> str
 async def _composer_present(page: Page, handler: Any) -> bool
-async def _click_publish(page: Page, composer: Any, platform: str) -> None
+async def _publish_button(page: Page, composer: Any, platform: str) -> Any
 async def _scoped_button(page: Page, composer: Any, name: re.Pattern[str]) -> Any
-async def _status_from_profile(page: Page, base_url: str, handle: str, body: str, platform: str) -> str | None
+async def _status_from_profile(page: Page, base_url: str, handle: str, body: str, platform: str, *, not_before: datetime | None=None) -> str | None
+async def _posted_before(article: Any, not_before: datetime | None) -> bool
 async def _toast_permalink(page: Page, platform: str) -> str | None
-async def _confirm_publish(page: Page, handler: Any, body: str, profile_dir: str, platform: str) -> dict[str, Any]
-async def _publish_one(handler: Any, profile_dir: str, content_id: str, body: str, platform: str) -> dict[str, Any]
+async def _confirm_publish(page: Page, handler: Any, body: str, profile_dir: str, platform: str, *, clicked_at: datetime | None=None) -> dict[str, Any]
+async def _publish_one(handler: Any, profile_dir: str, content_id: str, body: str, platform: str, *, lock_held: bool=False) -> dict[str, Any]
+class _Attempt
+async def _not_clicked(exc: Exception, platform: str, page: Page | None) -> dict[str, Any]
+async def _type_click_confirm(page: Page, handler: Any, handle: str | None, body: str, profile_dir: str, platform: str, attempt: _Attempt) -> dict[str, Any]
 ```
 
 ### src/autonomedia/publish/errors.py
@@ -1313,14 +1351,18 @@ def record_link(content_id: str, attempt_id: int, url: str) -> dict[str, Any]
 _Every check a publish request must pass before anything is claimed._
 ```python
 def _age_seconds(stamp: Any) -> float | None
-def _ignore_manual_blocks(block: str) -> bool
-def check_publish_ready(content_id: str, *, repost: bool=False) -> tuple[dict[str, Any], dict[str, Any]]
+def _ignore_manual_blocks(block: str, *, retry_review: bool=False) -> bool
+def check_publish_ready(content_id: str, *, repost: bool=False, trigger: str='manual', retry_review: bool | None=None) -> tuple[dict[str, Any], dict[str, Any]]
 ```
 
 ### src/autonomedia/publish/run.py
 _One publish attempt end to end: preflight, claim, API or browser, finish._
 ```python
+def idempotency_key(content_id: str, attempt_id: int, *, repost: bool) -> str
+def _scheduler_stop_reason(platform: str) -> str | None
 async def run_publish(content_id: str, trigger: str='manual', *, repost: bool=False) -> dict[str, Any]
+def _rejected(content_id: str, platform: str | None, error: str) -> dict[str, Any]
+async def _claim_and_publish(content: dict[str, Any], trigger: str, profile_dir: str, *, repost: bool, retry_review: bool, lock_held: bool=False) -> dict[str, Any]
 ```
 
 ### src/autonomedia/rail.py
@@ -1380,7 +1422,11 @@ def related_ideas(brand_keys: list[str]) -> list[str]
 def watch_terms() -> tuple[str, ...]
 def params() -> Params
 async def run(run_id: int, *, get: Any=None, ask: Any=None) -> dict[str, Any]
+def _record_failed_run(run_id: int, error: str) -> None
 async def _run(run_id: int, *, get: Any, ask: Any) -> dict[str, Any]
+def _inputs() -> tuple[list[str], Params, int]
+def _store_items(run_id: int, fetched: list[Any], stats: dict[str, Any]) -> tuple[list[dict[str, Any]], list[int], list[dict[str, Any]]]
+def _finish(run_id: int, rows: list[dict[str, Any]], ids: list[int], kept: list[dict[str, Any]], result: Any, stats: dict[str, Any]) -> dict[str, Any]
 def queue_run() -> tuple[dict[str, Any], bool]
 def plan() -> dict[str, Any]
 def ready() -> bool
@@ -1490,6 +1536,7 @@ _The scheduler loop, its heartbeat, session checks and entry points._
 ```python
 async def _pause(stop: asyncio.Event | None, seconds: float) -> None
 async def run_scheduler(*, mode: str | None=None, publisher: Publisher | None=None, prober: Prober | None=None, stop: asyncio.Event | None=None) -> None
+async def _beat_async(state: str, mode: str | None) -> None
 def _now() -> datetime
 def woke_from_sleep(last_pass: datetime | None, now: datetime) -> bool
 async def _check_sessions(prober: Prober | None) -> None
@@ -1527,15 +1574,16 @@ _Who posts next (plan P5.2): overdue first, then seeded turn-taking._
 def turn_seed(day: str, platform: str) -> str
 def _turn_key(seed: str, content_id: str) -> str
 def rank_eligible(rows: list[dict[str, Any]], platform_last: dict[str, datetime], now: datetime) -> None
-def select_next(view: dict[str, Any], *, skip: Collection[str]=()) -> dict[str, Any] | None
+def select_next(view: dict[str, Any]) -> dict[str, Any] | None
 ```
 
 ### src/autonomedia/scheduler/tick.py
 _One scheduling tick: pick the first-ranked draft and publish it._
 ```python
 async def run_tick(*, mode: str | None=None, now: datetime | None=None, health: dict[str, bool] | None=None, publisher: Publisher | None=None) -> dict[str, Any] | None
+def _choose(mode: str | None, current: datetime, health: dict[str, bool] | None, has_publisher: bool) -> tuple[dict[str, Any] | None, str | None]
+def _after_publish(selected: dict[str, Any], result: dict[str, Any], current: datetime) -> None
 def _pass_over(selected: dict[str, Any], outcome: str, error: Any, current: datetime) -> None
-def _stepping_aside(current: datetime) -> set[str]
 def _apply_failure_policy(selected: dict[str, Any], outcome: Any, current: datetime) -> None
 ```
 
@@ -1548,6 +1596,7 @@ def schedule_view(now: datetime | None=None, *, health: dict[str, bool] | None=N
 class ViewFacts
 class RowVerdict
 def _gather_facts(current: datetime, *, health: dict[str, bool] | None, check_session: bool, mode: str | None) -> ViewFacts
+def _stepping_aside(current: datetime) -> dict[str, datetime]
 def _claims_link(facts: ViewFacts, publish: dict[str, Any], content: dict[str, Any]) -> bool
 def _held_for(facts: ViewFacts, content: dict[str, Any]) -> str | None
 def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict
@@ -1561,14 +1610,15 @@ def _window_view(window: dict[str, Any]) -> dict[str, Any]
 _Operating statistics: what was posted, how publishing went, what is left._
 ```python
 def _parse(value: Any) -> datetime | None
-def _published_rows() -> list[dict[str, Any]]
+def _published_rows(since: datetime) -> list[dict[str, Any]]
+def _last_recurring_publishes() -> list[dict[str, Any]]
 def _recurring_ideas() -> list[dict[str, Any]]
 def _daily(published: list[dict[str, Any]], days: int, now: datetime) -> dict[str, Any]
 def _outcomes(since: datetime) -> tuple[dict[str, Counter[str]], dict[str, list[float]]]
 def recurring_pairs(published: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]
 def recurring_due(now: datetime | None=None) -> list[dict[str, Any]]
 def _recurring(published: list[dict[str, Any]], now: datetime) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]
-def collect(days: int=DEFAULT_DAYS, now: datetime | None=None) -> dict[str, Any]
+def collect(days: int=DEFAULT_DAYS, now: datetime | None=None, *, view: dict[str, Any] | None=None) -> dict[str, Any]
 def rail_counts(payload: dict[str, Any]) -> dict[str, Any]
 ```
 
@@ -1577,6 +1627,7 @@ _The timeline (plan P5.4): what happened, now, and what would happen next._
 ```python
 def past(days: int, now: datetime | None=None) -> list[dict[str, Any]]
 async def future(days: int=DEFAULT_DAYS, *, fresh: bool=False) -> dict[str, Any]
+def _fill_lock() -> asyncio.Lock
 ```
 
 ### src/autonomedia/web/app.py
@@ -1656,6 +1707,7 @@ async def connection_health() -> dict[str, Any]
 async def connect_platform(platform: str, request: ConnectRequest) -> dict[str, Any]
 async def refresh_platform(platform: str) -> dict[str, Any]
 async def remove_platform(platform: str, confirm: bool=False) -> dict[str, Any]
+def removable_profile(platform: str, path: Path) -> bool
 ```
 
 ### src/autonomedia/web/routers/contents.py
@@ -1813,6 +1865,7 @@ def get_stats(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS, description='Wind
 ### src/autonomedia/web/routers/timeline.py
 _The Timeline (P5.4): past events and the 7-day forecast._
 ```python
+async def _forecast(days: int, *, fresh: bool) -> dict[str, Any]
 async def get_forecast(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS), fresh: bool=False) -> dict[str, Any]
 async def get_timeline(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS), fresh: bool=False) -> dict[str, Any]
 ```

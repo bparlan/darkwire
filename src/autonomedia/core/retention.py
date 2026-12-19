@@ -14,9 +14,11 @@ The maintenance loop calls :func:`run` when :func:`due` says a day has passed.
 
 from __future__ import annotations
 
+import contextlib
 import gzip
 import json
 import logging
+import os
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -52,34 +54,76 @@ def _cutoff(now: datetime, days: int) -> datetime:
     return now - timedelta(days=days)
 
 
+def _archived_ids(path: Path) -> tuple[list[str], set[int]]:
+    """The lines of a month's archive and the event ids it already holds.
+
+    An unreadable tail (a crash mid-write before this was atomic) keeps the
+    lines read so far; the rows it lost are still in the database.
+    """
+    lines: list[str] = []
+    ids: set[int] = set()
+    if not path.exists():
+        return lines, ids
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as handle:
+            for line in handle:
+                lines.append(line if line.endswith("\n") else line + "\n")
+                with contextlib.suppress(ValueError, KeyError, TypeError):
+                    ids.add(int(json.loads(line)["id"]))
+    except (OSError, EOFError):
+        logger.warning("archive has an unreadable tail", extra={"path": str(path)})
+    return lines, ids
+
+
+def _write_month(path: Path, items: list[dict[str, Any]]) -> None:
+    """Rewrite one month's archive with ``items`` added, atomically.
+
+    Rows already in the file are skipped, so a run that crashed after writing
+    but before deleting never duplicates them (audit v2.0 B15); the new file
+    replaces the old one only once it is complete.
+    """
+    lines, ids = _archived_ids(path)
+    lines += [
+        json.dumps(item, sort_keys=True, default=str) + "\n"
+        for item in items
+        if int(item["id"]) not in ids
+    ]
+    partial = path.with_name(path.name + ".partial")
+    with gzip.open(partial, "wt", encoding="utf-8") as handle:
+        handle.writelines(lines)
+    os.replace(partial, path)
+
+
 def _archive_events(cutoff: datetime, *, dry_run: bool) -> tuple[int, list[str]]:
     stamp = cutoff.astimezone(UTC).isoformat(timespec="milliseconds")
     with database._db_lock:
+        rows = (
+            database.get_pool()
+            .execute("SELECT * FROM events WHERE ts < ? ORDER BY id", (stamp,))
+            .fetchall()
+        )
+    if dry_run or not rows:
+        return len(rows), []
+    by_month: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        item = dict(row)
+        item["data"] = json.loads(item["data"] or "{}")
+        by_month[str(item["ts"])[:7]].append(item)
+    ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
+    written: list[str] = []
+    # Old events never change, so the files are written without the lock.
+    for month, items in sorted(by_month.items()):
+        path = ARCHIVE_DIR / f"events-{month}.jsonl.gz"
+        _write_month(path, items)
+        written.append(str(path))
+    # Delete exactly the rows written above, only after every file is in place.
+    with database._db_lock:
         conn = database.get_pool()
-        rows = conn.execute(
-            "SELECT * FROM events WHERE ts < ? ORDER BY id", (stamp,)
-        ).fetchall()
-        if dry_run or not rows:
-            return len(rows), []
-        by_month: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        for row in rows:
-            item = dict(row)
-            item["data"] = json.loads(item["data"] or "{}")
-            by_month[str(item["ts"])[:7]].append(item)
-        ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
-        written: list[str] = []
-        for month, items in sorted(by_month.items()):
-            path = ARCHIVE_DIR / f"events-{month}.jsonl.gz"
-            with gzip.open(path, "at", encoding="utf-8") as handle:
-                for item in items:
-                    handle.write(json.dumps(item, sort_keys=True, default=str) + "\n")
-            written.append(str(path))
-        # Delete exactly the rows written above, only after every file closed.
         conn.executemany(
             "DELETE FROM events WHERE id = ?", [(row["id"],) for row in rows]
         )
         conn.commit()
-        return len(rows), written
+    return len(rows), written
 
 
 def _proof_paths() -> set[Path]:

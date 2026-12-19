@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import pytest
 
+from autonomedia.content.brand_usage import MENTION
 from autonomedia.content.checks import check_variant
 from autonomedia.content.drafts import ensure_draft
 from autonomedia.content.mentions import (
@@ -20,6 +21,7 @@ from autonomedia.content.mentions import (
     stray_mentions,
 )
 from autonomedia.core.database import (
+    archive_brand,
     create_brand,
     get_idea,
     get_pool,
@@ -142,3 +144,61 @@ def test_redraft_strays_redrafts_every_live_variant(monkeypatch, capsys):
     }
     assert replaced == {older, newer}  # each exact variant, not only the newest
     assert "redrafted 2, failed 0" in capsys.readouterr().out
+
+
+# --- handle grammars (audit v2.0 D3) -----------------------------------------
+@pytest.mark.parametrize(
+    ("platform", "handle"),
+    [
+        ("bluesky", "@acme-labs.bsky.social"),  # domain labels allow "-"
+        ("bluesky", "@news.acme-labs.org"),  # a custom domain handle
+        ("farcaster", "@acme-labs"),  # fnames: lowercase, digits, "-"
+        ("farcaster", "@acme.eth"),
+        ("mastodon", "@acme_labs@social.acme-labs.org"),  # user@instance
+        ("x", "@Acme_Labs1"),  # letters, digits, "_"
+    ],
+)
+def test_each_platforms_handle_grammar_is_one_whole_mention(platform, handle):
+    create_brand("acme", "Acme", None)
+    set_brand_handle("acme", platform, handle)
+
+    body = f"Thanks {handle}. More soon"
+
+    assert [m.group(0) for m in MENTION.finditer(body)] == [handle]
+    assert stray_mentions(body, platform) == []
+    assert guard_mentions(body, platform) == (body, [])
+
+
+def test_a_hyphenated_handle_is_rewritten_whole_on_another_platform():
+    create_brand("acme", "Acme Labs", "#AcmeLabs")
+    set_brand_handle("acme", "bluesky", "@acme-labs.bsky.social")
+
+    body, _ = guard_mentions("Thanks @acme-labs.bsky.social!", "x")
+
+    assert body == "Thanks #AcmeLabs!"
+
+
+def test_a_trailing_dash_or_stop_is_not_part_of_the_handle():
+    assert [m.group(0) for m in MENTION.finditer("ask @acme- or @acme.")] == [
+        "@acme",
+        "@acme",
+    ]
+
+
+# --- archived brands (audit v2.0 D9) -----------------------------------------
+def test_an_archived_brand_has_no_official_handle():
+    archive_brand("bariadao")
+
+    assert Ledger().official("x") == set()
+    assert stray_mentions("Hi @BariaDAO", "x") == ["@BariaDAO"]
+    # Still recognised as the brand: its hashtag, never a plain stranger.
+    assert guard_mentions("Hi @BariaDAO", "x")[0] == "Hi #BariaDAO"
+
+
+def test_an_active_brand_wins_an_alias_an_archived_one_also_claims():
+    create_brand("acme", "Acme", None)
+    set_brand_handle("acme", "x", "@BariaDAO")
+    archive_brand("bariadao")
+
+    assert Ledger().brand_for("@BariaDAO") == "acme"
+    assert guard_mentions("Hi @BariaDAO", "x")[0] == "Hi @BariaDAO"

@@ -1,5 +1,6 @@
 """The one shared SQLite connection, its lock, and schema bring-up."""
 
+import logging
 import sqlite3
 import threading
 from contextlib import suppress
@@ -10,17 +11,26 @@ from types import TracebackType
 # ``config.settings`` submodule while checking the config <-> database cycle.
 from autonomedia.core.config.settings import settings
 
+logger = logging.getLogger("autonomedia.database")
+
 
 class _TxLock:
     """A re-entrant lock that rolls back a failed block's open transaction.
 
     Every function that touches the shared connection runs inside
-    ``with _db_lock:``. If an exception leaves the outermost block while a
-    transaction is open, its uncommitted writes are rolled back here, so the
-    next caller's ``commit()`` cannot persist half of a failed function
-    (audit item B1). Nested blocks (one public function calling another)
-    roll back only when the outermost block exits, so an inner failure that
-    an outer function catches does not undo the outer function's work.
+    ``with _db_lock:``. When the outermost block exits with a transaction
+    still open, its uncommitted writes are rolled back here, so the next
+    caller's ``commit()`` cannot persist them:
+
+    - after an exception, the partial writes of a failed function (audit
+      v1.0 B1);
+    - after a normal exit, writes a function forgot to commit, for example an
+      early ``return`` after an UPDATE that matched nothing (audit v2.0 B3).
+      That case is logged as a warning: it is a bug in the function.
+
+    Nested blocks (one public function calling another) act only when the
+    outermost block exits, so an inner failure that an outer function catches
+    does not undo the outer function's work.
     """
 
     def __init__(self) -> None:
@@ -40,16 +50,18 @@ class _TxLock:
     ) -> None:
         try:
             self._depth -= 1
-            if exc_type is not None and self._depth == 0:
-                _rollback_open_transaction()
+            if self._depth == 0:
+                _rollback_open_transaction(failed=exc_type is not None)
         finally:
             self._lock.release()
 
 
-def _rollback_open_transaction() -> None:
+def _rollback_open_transaction(*, failed: bool) -> None:
     conn = _conn
     if conn is not None and conn.in_transaction:
-        # The original exception is the one worth raising.
+        if not failed:
+            logger.warning("rolled back writes a function left uncommitted")
+        # On failure the original exception is the one worth raising.
         with suppress(sqlite3.Error):
             conn.rollback()
 
@@ -110,12 +122,18 @@ def get_pool() -> sqlite3.Connection:
             conn.close()
             raise
         conn.commit()
+        from autonomedia.core.database import settings_store  # imports this module
+
+        settings_store.load_cache(conn)
         return conn
 
 
 def close_connection() -> None:
     """Close the shared connection, if open, so the next use reopens it."""
     global _conn
+    from autonomedia.core.database import settings_store  # imports this module
+
+    settings_store.forget_cache()
     if _conn is not None:
         _conn.close()
         _conn = None
@@ -123,10 +141,12 @@ def close_connection() -> None:
 
 def init_db() -> sqlite3.Connection:
     """Bring the schema to the latest numbered migration (cheap when current)."""
+    from autonomedia.core.database import settings_store  # imports this module
     from autonomedia.core.migrations import migrate  # local: it imports this module
 
     with _db_lock:
         conn = get_pool()
-        migrate(conn)
+        if migrate(conn):
+            settings_store.load_cache(conn)  # a migration may move settings
         conn.commit()
         return conn

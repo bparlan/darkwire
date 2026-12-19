@@ -15,6 +15,8 @@ logger = logging.getLogger("api_preview")
 
 router = APIRouter(prefix="/ideas", tags=["preview"])
 
+PREVIEW_FAILED_DETAIL = "Draft generation failed; see the runtime log for details."
+
 
 class PreviewRequest(BaseModel):
     """Request body naming platforms to preview; omitted: the idea's targets."""
@@ -58,10 +60,11 @@ async def preview_rewrites(
                 "model": draft["model"],
             }
 
-        except Exception as e:
-            err_msg = str(e)
-            logger.exception("Error rendering idea %s for %s: %s", idea_id, platform, e)
-            results[platform] = {"status": FAILED, "error": err_msg}
+        except Exception:
+            # The gateway's message can carry URLs and internals; the log has
+            # it, the page gets a generic line (audit v2.0 C3).
+            logger.exception("Error rendering idea %s for %s", idea_id, platform)
+            results[platform] = {"status": FAILED, "error": PREVIEW_FAILED_DETAIL}
 
     return {
         "idea_id": idea_id,

@@ -32,6 +32,7 @@ from autonomedia.apis import (
     metrics_row,
 )
 from autonomedia.apis._http import (
+    after_send,
     bearer,
     before_send,
     graphql_data,
@@ -123,9 +124,17 @@ def channel_overrides() -> dict[str, str]:
 
 
 async def call(
-    client: httpx.AsyncClient, query: str, variables: dict[str, Any], what: str
+    client: httpx.AsyncClient,
+    query: str,
+    variables: dict[str, Any],
+    what: str,
+    mutation: str | None = None,
 ) -> dict[str, Any]:
-    """One GraphQL request; the ``data`` object, or the matching error."""
+    """One GraphQL request; the ``data`` object, or the matching error.
+
+    ``mutation`` names a mutation's result field: errors beside a non-null
+    result there are not a refusal (see :func:`graphql_data`).
+    """
     response = await client.post(
         ENDPOINT,
         headers=bearer(settings.buffer_api_key),
@@ -145,7 +154,7 @@ async def call(
         # UNEXPECTED or unknown: Buffer may or may not have acted.
         return ApiError(f"{what}: {code or 'error'}: {message}", None)
 
-    return graphql_data(response, what, refusal)
+    return graphql_data(response, what, refusal, mutation)
 
 
 class BufferClient:
@@ -163,6 +172,10 @@ class BufferClient:
     def _cache_key(self) -> tuple[str, str, str]:
         key = hashlib.sha256(settings.buffer_api_key.encode()).hexdigest()[:16]
         return key, self.platform, channel_overrides().get(self.platform, "")
+
+    def forget_channel(self) -> None:
+        """Drop the cached channel, so the next use looks it up afresh."""
+        _channel_cache.pop(self._cache_key(), None)
 
     async def channel(
         self, client: httpx.AsyncClient, *, fresh: bool = False
@@ -267,27 +280,36 @@ class BufferClient:
         # Buffer has no idempotency key; ``key`` stays in Darkwire's own record.
         with before_send("Buffer channel lookup"):
             channel = await self.channel(client)
-        data = await call(
-            client,
-            CREATE_POST,
-            {
-                "input": {
-                    "channelId": channel["id"],
-                    "text": text,
-                    "schedulingType": "automatic",
-                    "mode": "shareNow",
-                    "source": "darkwire",
-                }
-            },
-            "Buffer post",
-        )
+        try:
+            data = await call(
+                client,
+                CREATE_POST,
+                {
+                    "input": {
+                        "channelId": channel["id"],
+                        "text": text,
+                        "schedulingType": "automatic",
+                        "mode": "shareNow",
+                        "source": "darkwire",
+                    }
+                },
+                "Buffer post",
+                mutation="createPost",
+            )
+        except ApiError as exc:
+            if exc.status is not None and exc.status < 500:
+                self.forget_channel()  # the channel may be why it was refused
+            raise
         result = data.get("createPost") or {}
         kind = str(result.get("__typename") or "")
         message = str(result.get("message") or "")[:200]
         if kind == "UnauthorizedError":
+            self.forget_channel()
             raise AuthError(f"Buffer post: {message or 'unauthorized'}", 401)
         if kind in ("InvalidInputError", "LimitReachedError", "NotFoundError"):
-            # Refused before anything was created: nothing was posted.
+            # Refused before anything was created: nothing was posted. The
+            # channel may be gone or locked since it was cached: look it up anew.
+            self.forget_channel()
             raise ApiError(f"Buffer post refused ({kind}): {message}", 422)
         if kind != "PostActionSuccess":
             raise ApiError(f"Buffer post: {kind or 'unknown answer'}: {message}", None)
@@ -335,9 +357,15 @@ class BufferClient:
             return None
 
         async def read() -> dict[str, Any] | None:
-            data = await call(client, READ_POST, {"id": post_id}, "Buffer post status")
-            latest["post"] = data.get("post") or latest["post"]
-            return settled(latest["post"])
+            # The post exists in Buffer: a failed status read is unclear, never
+            # "nothing was sent" (audit v2.0 A2).
+            with after_send("Buffer post status"):
+                data = await call(
+                    client, READ_POST, {"id": post_id}, "Buffer post status"
+                )
+                current = data.get("post") or latest["post"]
+            latest["post"] = current
+            return settled(current)
 
         done = settled(post) or await poll(
             read, POLL_TRIES, POLL_INTERVAL, wait_first=True

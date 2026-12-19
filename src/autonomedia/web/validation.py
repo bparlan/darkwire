@@ -13,6 +13,10 @@ from collections.abc import Container
 from fastapi import HTTPException
 
 UNKNOWN_PLATFORM_STATUS = 404
+# Input bounds for free text the API stores (audit v2.0 D5). A reason is a
+# short operator note; a draft body is as long as an idea's base text.
+REASON_MAX_CHARS = 500
+DRAFT_BODY_MAX_CHARS = 100_000
 
 
 def require_platform(

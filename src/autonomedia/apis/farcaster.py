@@ -113,14 +113,21 @@ class FarcasterClient:
             ("NEYNAR_SIGNER_UUID", settings.neynar_signer_uuid),
         )
 
-    async def account(self, client: httpx.AsyncClient) -> dict[str, Any]:
-        """The signer's account; :class:`AuthError` unless it is approved."""
+    async def account(
+        self, client: httpx.AsyncClient, *, fresh: bool = False
+    ) -> dict[str, Any]:
+        """The signer's account; :class:`AuthError` unless it is approved.
+
+        Returns a copy of the cached lookup; ``fresh`` asks Neynar again. A new
+        lookup replaces the cache only once it succeeded.
+        """
         key = settings.neynar_signer_uuid
         if (
-            _account.get("signer") == key
+            not fresh
+            and _account.get("signer") == key
             and time.monotonic() - _account["at"] < ACCOUNT_CACHE_SECONDS
         ):
-            return _account
+            return dict(_account)
         found = await signer(client, key)
         status = found.get("status")
         if status != "approved" or not found.get("fid"):
@@ -129,13 +136,15 @@ class FarcasterClient:
                 "run `autonomedia-ideas farcaster-signer` and approve it"
             )
         profile = await user(client, int(found["fid"]))
-        _account.update(
-            signer=key,
-            fid=int(found["fid"]),
-            username=str(profile.get("username") or ""),
-            at=time.monotonic(),
-        )
-        return _account
+        looked_up = {
+            "signer": key,
+            "fid": int(found["fid"]),
+            "username": str(profile.get("username") or ""),
+            "at": time.monotonic(),
+        }
+        _account.clear()
+        _account.update(looked_up)
+        return dict(looked_up)
 
     async def verify(self, client: httpx.AsyncClient) -> str:
         """Look the signer and its account up afresh, ignoring the cached account.
@@ -147,8 +156,9 @@ class FarcasterClient:
             AuthError: the API key was refused, or the signer is not approved.
             ApiError: any other error answer.
         """
-        _account.clear()  # a check always asks Neynar afresh
-        return f"@{(await self.account(client))['username']}"
+        # A check always asks Neynar afresh; the cache is replaced, never
+        # emptied, so a publish running meanwhile keeps its account.
+        return f"@{(await self.account(client, fresh=True))['username']}"
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
         """Cast ``text`` with ``POST /cast/`` through the approved signer.

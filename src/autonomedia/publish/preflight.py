@@ -21,7 +21,13 @@ from autonomedia.publish.errors import (
     PublishNotFound,
     PublishRateLimited,
 )
-from autonomedia.scheduler import SPENT_REASON, WINDOW_REASON, schedule_view
+from autonomedia.scheduler import (
+    NEEDS_REVIEW_REASON,
+    PASSED_OVER_REASON,
+    SPENT_REASON,
+    WINDOW_REASON,
+    schedule_view,
+)
 
 # Every registered handler has a composer and a publish path. The per-platform
 # ``PUBLISH_PLATFORMS`` allowlist still decides which may run; it defaults to
@@ -43,21 +49,35 @@ def _age_seconds(stamp: Any) -> float | None:
     return (datetime.now(UTC) - moment).total_seconds()
 
 
-def _ignore_manual_blocks(block: str) -> bool:
+def _ignore_manual_blocks(block: str, *, retry_review: bool = False) -> bool:
     """Halts (global or per platform) and the repeat interval are the loop's.
 
-    An explicit operator publish is the operator's own call over them.
+    An explicit operator publish is the operator's own call over them. A
+    draft whose last attempt needs review is let through only for an
+    operator's retry (``retry_review``): the post may already be live, so the
+    scheduler and the CLI never post it again by themselves (audit A1).
     """
-    return block.startswith(("halted:", "platform halted:")) or block in (
-        "repeat not due",
-        "first post not confirmed",  # a manual publish is how the first one happens
-        SPENT_REASON,  # the already-published check below names the CLI override
-        WINDOW_REASON,  # windows pace the loop; an operator posts when they choose
-    )
+    if block.startswith(NEEDS_REVIEW_REASON):
+        return retry_review
+    return (
+        block.startswith(("halted:", "platform halted:"))
+        or block
+        in (
+            "repeat not due",
+            "first post not confirmed",  # a manual publish is how the first one happens
+            SPENT_REASON,  # the already-published check below names the CLI override
+            WINDOW_REASON,  # windows pace the loop; an operator posts when they choose
+        )
+        or block.startswith(PASSED_OVER_REASON)
+    )  # the loop's own step-aside
 
 
 def check_publish_ready(
-    content_id: str, *, repost: bool = False
+    content_id: str,
+    *,
+    repost: bool = False,
+    trigger: str = "manual",
+    retry_review: bool | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Validate every manual gate with no side effects.
 
@@ -68,7 +88,16 @@ def check_publish_ready(
     ``repost`` is set: a repeat is a fresh rewrite (D3), so posting the same
     row twice is a stray click, not a plan. The override is CLI-only
     (``autonomedia-ideas publish --repost``).
+
+    A draft whose latest attempt needs review is refused unless
+    ``retry_review`` (default: any trigger but ``"scheduler"``, so the
+    dashboard's Retry still works; ``run_publish`` narrows it). A draft the
+    schedule view does not list (its idea archived, the draft replaced or
+    rejected, or its platform dropped from the idea) is refused (audit A8):
+    every pacing gate is read from that row.
     """
+    if retry_review is None:
+        retry_review = repost or trigger != "scheduler"
     if not settings.publish_enabled:
         raise PublishDisabled("publishing is disabled (PUBLISH_ENABLED=false)")
     content = get_content(content_id)
@@ -87,6 +116,8 @@ def check_publish_ready(
         raise PublishNotFound(f"idea {content['idea_id']} not found")
     if not content.get("approved_at"):
         raise PublishConflict("content is not approved; approve it on the rail first")
+    if idea.get("archived_at"):
+        raise PublishConflict("idea is archived; unarchive it first")
     if content.get("paused_at"):
         raise PublishConflict("content is paused; resume it first")
     if idea.get("paused_at"):
@@ -105,13 +136,21 @@ def check_publish_ready(
     row = next(
         (item for item in view["rows"] if item["content_id"] == content_id), None
     )
-    if row is not None:
-        blocks = [b for b in row["blocks"] if not _ignore_manual_blocks(b)]
-        if blocks:
-            reason = blocks[0]
-            if "cap" in reason or "gap" in reason:
-                raise PublishRateLimited(reason)
-            raise PublishConflict(reason)
+    if row is None:
+        raise PublishConflict(
+            "draft is not in the queue: it was replaced by a newer edit, "
+            f"rejected, or {platform} is no longer one of its idea's platforms"
+        )
+    blocks = [
+        b
+        for b in row["blocks"]
+        if not _ignore_manual_blocks(b, retry_review=retry_review or repost)
+    ]
+    if blocks:
+        reason = blocks[0]
+        if "cap" in reason or "gap" in reason:
+            raise PublishRateLimited(reason)
+        raise PublishConflict(reason)
 
     history = [
         entry

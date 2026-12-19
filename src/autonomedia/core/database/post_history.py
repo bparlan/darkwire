@@ -5,6 +5,7 @@ from typing import Any
 
 from autonomedia.core.database.connection import _db_lock, get_pool
 from autonomedia.core.database.ideas import _verified_platforms
+from autonomedia.core.events import PUBLISH_OUTCOME_KINDS
 from autonomedia.core.events import insert as _event
 from autonomedia.core.status import (
     ATTEMPTING,
@@ -16,6 +17,9 @@ from autonomedia.core.status import (
     PUBLISHED,
     READY_TO_POST,
 )
+
+#: The event a failed publish attempt writes (never a failed compose).
+PUBLISH_FAILED_EVENT = PUBLISH_OUTCOME_KINDS[FAILED]
 
 # Retry policy shared by the scheduler loop and manual one-shot posting.
 MAX_ATTEMPTS = 3
@@ -318,17 +322,24 @@ def latest_posts_for_ideas(
 
 
 def recent_failed_attempts(content_id: str, *, since: datetime) -> int:
-    """Count failed publish attempts for one content since an injected time."""
+    """Count failed publish attempts for one content since an injected time.
+
+    Only publish attempts count (audit B10): a failed compose writes a
+    ``failed`` history row too, but it clicked nothing and must not move the
+    draft toward the three-failure halt. A publish attempt's failure is the
+    ``publish.failed`` event ``finish_publish_attempt`` writes with it, in the
+    same transaction; a compose failure writes ``compose.failed`` instead.
+    """
     with _db_lock:
         row = (
             get_pool()
             .execute(
                 """
-            SELECT COUNT(*) FROM post_history
-            WHERE content_id = ? AND status = ?
-              AND julianday(created_at) >= julianday(?)
+            SELECT COUNT(*) FROM events
+            WHERE kind = ? AND content_id = ?
+              AND julianday(ts) >= julianday(?)
             """,
-                (content_id, FAILED, since.isoformat()),
+                (PUBLISH_FAILED_EVENT, content_id, since.isoformat()),
             )
             .fetchone()
         )

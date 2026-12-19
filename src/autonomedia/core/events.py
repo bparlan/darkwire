@@ -51,8 +51,8 @@ _KINDS: tuple[EventKind, ...] = (
     EventKind(
         "scheduler.passed_over",
         WARNING,
-        "a tick's publish was rejected or skipped; the row steps aside for a while "
-        "so the next eligible row can post",
+        "a tick's publish was rejected, skipped or raised; the row steps aside for "
+        "a while so the next eligible row can post",
     ),
     EventKind(
         "scheduler.tick_failed",
@@ -75,6 +75,18 @@ _KINDS: tuple[EventKind, ...] = (
         "publish.interrupted",
         ERROR,
         "an attempt was cut off before its outcome was recorded",
+    ),
+    EventKind(
+        "publish.unparked",
+        WARNING,
+        "an attempt parked as interrupted finished after all; its real outcome "
+        "replaced the park",
+    ),
+    EventKind(
+        "publish.finish_refused",
+        ERROR,
+        "an attempt's outcome arrived after the row was already closed; it was not "
+        "written over",
     ),
     EventKind(
         "publish.link_recorded",

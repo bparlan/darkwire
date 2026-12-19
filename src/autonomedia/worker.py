@@ -47,12 +47,26 @@ KINDS: dict[str, JobKind] = {
 # Set by a request that queued work the operator is waiting for (a research
 # click), so the worker runs it now instead of at the next interval.
 _wake: asyncio.Event | None = None
+_wake_loop: asyncio.AbstractEventLoop | None = None
 
 
 def wake() -> None:
-    """Run the next cycle now; a no-op when no worker runs in this process."""
-    if _wake is not None:
-        _wake.set()
+    """Run the next cycle now; a no-op when no worker runs in this process.
+
+    Safe from any thread: sync routes run on a threadpool, and an
+    ``asyncio.Event`` must be set on its own loop (audit v2.0 B16).
+    """
+    event, loop = _wake, _wake_loop
+    if event is None or loop is None:
+        return
+    try:
+        running_loop = asyncio.get_running_loop()
+    except RuntimeError:
+        running_loop = None
+    if running_loop is loop:
+        event.set()
+    else:
+        loop.call_soon_threadsafe(event.set)
 
 
 def running() -> bool:
@@ -61,8 +75,13 @@ def running() -> bool:
 
 
 async def run_cycle() -> int:
-    """Plan every kind, then run due jobs; return how many ran."""
+    """Plan every kind, then run due jobs; return how many ran.
+
+    Jobs run one at a time, so a job still ``running`` when a cycle starts was
+    left there by a failed finish; it is queued again (audit v2.0 B13).
+    """
     ran = 0
+    await asyncio.to_thread(jobs.recover)
     for name, kind in KINDS.items():
         try:
             await asyncio.to_thread(kind.plan)
@@ -76,14 +95,22 @@ async def run_cycle() -> int:
             try:
                 result = await kind.handle(job)
             except Exception as exc:  # noqa: BLE001 - recorded and retried
-                status = await asyncio.to_thread(
-                    jobs.fail, job["id"], f"{type(exc).__name__}: {exc}"
-                )
+                try:
+                    status = await asyncio.to_thread(
+                        jobs.fail, job["id"], f"{type(exc).__name__}: {exc}"
+                    )
+                except Exception:  # noqa: BLE001 - the next cycle re-queues it
+                    logger.exception("could not record a job failure")
+                    continue
                 logger.warning(
                     "job failed", extra={"job": name, "key": job["key"], "now": status}
                 )
                 continue
-            await asyncio.to_thread(jobs.finish, job["id"])
+            try:
+                await asyncio.to_thread(jobs.finish, job["id"])
+            except Exception:  # noqa: BLE001 - the next cycle re-queues it
+                logger.exception("could not record a finished job")
+                continue
             logger.info("job done", extra={"job": name, "key": job["key"], **result})
     return ran
 
@@ -93,8 +120,9 @@ async def run_worker(stop: asyncio.Event, *, interval: float = 60) -> None:
 
     :func:`wake` starts the next cycle early.
     """
-    global _wake
+    global _wake, _wake_loop
     _wake = asyncio.Event()
+    _wake_loop = asyncio.get_running_loop()
     recovered = await asyncio.to_thread(jobs.recover)
     await asyncio.to_thread(research.recover_interrupted)
     if recovered:
@@ -121,6 +149,7 @@ async def run_worker(stop: asyncio.Event, *, interval: float = 60) -> None:
             _wake.clear()
     finally:
         _wake = None
+        _wake_loop = None
 
 
 __all__ = [

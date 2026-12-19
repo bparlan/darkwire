@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from autonomedia.core.config import settings
-from autonomedia.core.idea_kind import effective_max_gap_days
+from autonomedia.core.idea_kind import LIFETIME_DAYS_LIMIT, effective_max_gap_days
 
 # Stable jitter keeps a large queue from firing at the same midnight instant.
 JITTER_MAX_SECONDS = 900
@@ -75,13 +75,18 @@ def lifetime_expires_at(content: dict[str, Any]) -> datetime | None:
     """When an idea's repeat window closes; ``None`` is evergreen.
 
     The clock starts at the idea's first published appearance, not at
-    approval, so a draft waiting for review cannot burn its window.
+    approval, so a draft waiting for review cannot burn its window. A stored
+    value past ``LIFETIME_DAYS_LIMIT`` (or not finite) is clamped to it, so one
+    bad row can never overflow and break every schedule view.
     """
     days = content.get("lifetime_days")
     first = _parse_timestamp(content.get("idea_first_published_at"))
     if days is None or first is None:
         return None
-    return first + timedelta(days=float(days))
+    window = float(days)
+    if not window <= LIFETIME_DAYS_LIMIT:  # also catches NaN
+        window = LIFETIME_DAYS_LIMIT
+    return first + timedelta(days=window)
 
 
 def _in_window(publish: dict[str, Any], now: datetime, hours: float) -> bool:

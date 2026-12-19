@@ -172,22 +172,25 @@ async def run_maintenance(stop: asyncio.Event, *, interval: float = 3600) -> Non
     from autonomedia.core import retention  # local: retention is optional here
 
     while not stop.is_set():
-        if backup_due(latest_backup_at(), datetime.now(UTC)):
-            try:
+        # Any error ends one pass, never the loop (audit v2.0 B1): a locked
+        # database or a failed settings read used to kill this task silently.
+        try:
+            if backup_due(latest_backup_at(), datetime.now(UTC)):
                 await asyncio.to_thread(create, "daily")
-            except (BackupError, OSError) as exc:
-                logger.error("daily backup failed", extra={"error": str(exc)})
+        except Exception as exc:  # noqa: BLE001 - never end the maintenance loop
+            logger.exception("daily backup failed")
+            with suppress(Exception):
                 await asyncio.to_thread(events.record, "backup.failed", error=str(exc))
-        if retention.due(
-            await asyncio.to_thread(retention.last_run), datetime.now(UTC)
-        ):
-            try:
+        try:
+            if retention.due(
+                await asyncio.to_thread(retention.last_run), datetime.now(UTC)
+            ):
                 await asyncio.to_thread(retention.run)
-            except Exception as exc:  # noqa: BLE001 - never end the maintenance loop
-                logger.exception("retention run failed")
-                with suppress(Exception):
-                    await asyncio.to_thread(
-                        events.record, "retention.failed", error=str(exc)
-                    )
+        except Exception as exc:  # noqa: BLE001 - never end the maintenance loop
+            logger.exception("retention run failed")
+            with suppress(Exception):
+                await asyncio.to_thread(
+                    events.record, "retention.failed", error=str(exc)
+                )
         with suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=interval)

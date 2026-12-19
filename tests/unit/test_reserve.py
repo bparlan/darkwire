@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -160,6 +161,65 @@ def test_a_job_a_crash_left_running_is_queued_again(db):
     assert jobs.claim_next("rewrite") is not None
     assert jobs.recover() == 1
     assert jobs.claim_next("rewrite") is not None
+
+
+def test_a_job_that_keeps_crashing_fails_instead_of_looping(db):
+    """Audit v2.0 B13: recover gives up after MAX_ATTEMPTS."""
+    jobs.enqueue("rewrite", "a:x")
+    for _ in range(jobs.MAX_ATTEMPTS):
+        assert jobs.claim_next("rewrite") is not None
+        jobs.recover()  # a crash left it running
+    assert jobs.claim_next("rewrite") is None
+    assert jobs.active("rewrite") == []
+
+
+async def test_a_failed_finish_is_queued_again_next_cycle(db, monkeypatch):
+    """Audit v2.0 B13: a job never stays ``running`` until the next restart."""
+    calls: list[str] = []
+
+    async def handle(job):
+        calls.append(job["key"])
+        return {}
+
+    def broken_finish(_job_id, **_):
+        raise sqlite3.OperationalError("database is locked")
+
+    kind = worker.JobKind(lambda: None, lambda: True, handle)
+    monkeypatch.setattr(worker, "KINDS", {"rewrite": kind})
+    monkeypatch.setattr(worker.jobs, "finish", broken_finish)
+    jobs.enqueue("rewrite", "a:x")
+
+    await worker.run_cycle()  # handled, but the finish failed
+    [left] = jobs.active("rewrite")
+    assert left["status"] == "running"
+    monkeypatch.undo()
+    monkeypatch.setattr(worker, "KINDS", {"rewrite": kind})
+
+    await worker.run_cycle()  # re-queued at the start, then run again
+    assert calls == ["a:x", "a:x"]
+
+
+async def test_wake_from_another_thread_sets_the_event_on_its_loop():
+    """Audit v2.0 B16: sync routes call ``wake`` from a threadpool thread."""
+    import asyncio
+
+    stop = asyncio.Event()
+    monkey_kinds: dict = {}
+    original = worker.KINDS
+    worker.KINDS = monkey_kinds
+    try:
+        task = asyncio.create_task(worker.run_worker(stop, interval=60))
+        for _ in range(100):  # let the worker start and publish its event
+            if worker._wake is not None:
+                break
+            await asyncio.sleep(0)
+        await asyncio.to_thread(worker.wake)
+        await asyncio.wait_for(worker._wake.wait(), timeout=1)
+        stop.set()
+        worker.wake()
+        await asyncio.wait_for(task, timeout=2)
+    finally:
+        worker.KINDS = original
 
 
 # --- what is short ---------------------------------------------------------------

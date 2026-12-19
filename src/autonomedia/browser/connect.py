@@ -163,7 +163,8 @@ async def connect(
 
     session = write_session(profile_dir, handle, now=now)
     status = connection_status(profile_dir, now=now)
-    upsert_connection(
+    await asyncio.to_thread(
+        upsert_connection,
         platform,
         str(profile_dir),
         status=status,

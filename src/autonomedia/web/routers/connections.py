@@ -9,7 +9,9 @@ are the operator actions the Platforms page drives.
 """
 
 import asyncio
+import logging
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
@@ -24,6 +26,7 @@ from autonomedia.core.status import PLANNED
 from autonomedia.web.validation import require_platform
 
 router = APIRouter(prefix="/connections", tags=["connections"])
+logger = logging.getLogger(__name__)
 
 
 class ConnectRequest(BaseModel):
@@ -144,7 +147,30 @@ async def remove_platform(platform: str, confirm: bool = False) -> dict[str, Any
     if not confirm:
         raise HTTPException(status_code=400, detail="removal requires confirm=true")
     rows = await async_list_connections()
-    paths = {row["platform"]: row["profile_path"] for row in rows}
-    profile_path = paths.get(platform) or str(settings.profile_dir(platform))
+    row = next((r for r in rows if r["platform"] == platform), None)
+    # Anchored at the project like the path the UI shows (audit v2.0 C2): a
+    # bare relative path would be read against the cwd (``/`` under launchd).
+    profile_path = sessions.profile_path(platform, row)
+    if not removable_profile(platform, profile_path):
+        logger.warning("refused to remove %s profile at %s", platform, profile_path)
+        raise HTTPException(
+            status_code=409,
+            detail="the recorded profile is outside the browser data directory",
+        )
     await asyncio.to_thread(revoke, platform, profile_path)  # rmtree
     return await asyncio.to_thread(_row, platform)
+
+
+def removable_profile(platform: str, path: Path) -> bool:
+    """Whether ``path`` is safe to wipe: inside the browser data dir.
+
+    Either strictly below ``settings.browser_data_dir`` or at or below the
+    platform's own ``<PLATFORM>_BROWSER_DATA_DIR`` override; never the data
+    dir itself, the project or anything else a stored row might name.
+    """
+    target = path.resolve()
+    root = settings.browser_data_dir.resolve()
+    if target != root and target.is_relative_to(root):
+        return True
+    own = settings.profile_dir(platform).resolve()
+    return own != root and target.is_relative_to(own)

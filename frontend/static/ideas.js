@@ -1,11 +1,11 @@
 // frontend/static/ideas.js
-// Ideas view: the list, its rows and filters, and the poll while a publish runs.
+// Ideas view: the list, its rows and filters.
 // The dialog lives in idea_form.js, the detail row in idea_detail.js, the
 // row actions in idea_actions.js and the shared state in ideas_state.js.
 
 import { getJSON } from './api.js';
 import { platformIcon } from './icons.js';
-import { APPROVED_STATES, PLATFORM_LABELS, PLATFORM_ORDER, STATUS_LABELS, formatWhen, formatWhenParts, isEditing, statusChip } from './shared.js';
+import { APPROVED_STATES, PLATFORM_LABELS, PLATFORM_ORDER, STATUS_LABELS, formatWhen, formatWhenParts, statusChip } from './shared.js';
 import { loadScheduler } from './scheduler.js';
 import { openIdeaDialog } from './idea_form.js';
 import { buildIdeaDetailRow } from './idea_detail.js';
@@ -30,7 +30,6 @@ export function platformMark(idea, platform, targeted, platformState) {
     if (draft && APPROVED_STATES.has(draft.state)) {
         wrap.classList.add('draft-ready');
     }
-    wrap.disabled = Boolean(idea.publishing);
     wrap.setAttribute('aria-pressed', String(targeted));
     wrap.setAttribute('aria-label', `${name}: ${targeted ? 'targeted' : 'not targeted'}, ${state}`);
     wrap.title = `${name}: ${targeted ? 'targeted' : 'not targeted'}, ${state}. `
@@ -73,64 +72,6 @@ export function ideaQuery() {
     if (platform) params.set('platform', platform);
     if (batch) params.set('batch_id', batch);
     return params;
-}
-
-// While a publish runs, follow its attempts instead of reloading the list:
-// GET /api/contents/{id}/publish reads one row, where /api/ideas decorates
-// every idea (audit C2). The list reloads only when an attempt changes.
-export const PUBLISH_POLL_MS = 2000;
-
-let ideasPoll = null;
-// The drafts being followed and the attempts last seen for them.
-let followed = { key: '', seen: null };
-
-function publishingDraftIds(ideas) {
-    return ideas
-        .filter((idea) => idea.status === 'publishing')
-        .flatMap((idea) => (Array.isArray(idea.contents) ? idea.contents : []))
-        .map((draft) => draft.id)
-        .filter(Boolean);
-}
-
-// One value per draft: its latest attempt's id and status (null when none).
-async function attemptsFingerprint(ids) {
-    const attempts = await Promise.all(ids.map((id) => (
-        getJSON(`/api/contents/${encodeURIComponent(id)}/publish`)
-            .then((data) => data.attempt, () => null)
-    )));
-    return JSON.stringify(attempts.map((attempt) => (attempt ? [attempt.id, attempt.status] : null)));
-}
-
-async function followPublishing(ids, ticket) {
-    if (ticket !== ideasTicket || document.hidden) return;
-    const seen = await attemptsFingerprint(ids);
-    if (ticket !== ideasTicket) return; // a newer list owns the poll now
-    const changed = followed.seen !== null && followed.seen !== seen;
-    followed = { key: followed.key, seen };
-    if (changed) {
-        loadIdeas();
-        return;
-    }
-    ideasPoll = setTimeout(() => followPublishing(ids, ticket), PUBLISH_POLL_MS);
-}
-
-export function scheduleIdeasPoll(ideas) {
-    clearTimeout(ideasPoll);
-    if (document.hidden || isEditing()) return;
-    if (!ideas.some((idea) => idea.status === 'publishing')) {
-        followed = { key: '', seen: null };
-        return;
-    }
-    const ids = publishingDraftIds(ideas);
-    if (!ids.length) {
-        // No draft to follow: only the list itself can say when it ends.
-        ideasPoll = setTimeout(loadIdeas, PUBLISH_POLL_MS);
-        return;
-    }
-    const key = ids.join(',');
-    if (followed.key !== key) followed = { key, seen: null };
-    // The first read sets the baseline; this list is already current.
-    followPublishing(ids, ideasTicket);
 }
 
 export async function updateIdeasSummary() {
@@ -236,7 +177,6 @@ export function ideaActionsCell(idea) {
         approve.className = 'primary';
         approve.dataset.ideaRole = 'approve-drafts';
         approve.textContent = 'Approve latest drafts';
-        approve.disabled = Boolean(idea.publishing);
         approve.setAttribute('aria-label', `Approve latest drafts for idea ${topic}`);
         approve.addEventListener('click', () => approveLatestDrafts(idea, approve));
         actions.appendChild(approve);
@@ -252,7 +192,7 @@ export function ideaActionsCell(idea) {
         generate.className = 'primary';
         generate.dataset.ideaRole = 'generate';
         generate.textContent = 'Generate drafts';
-        generate.disabled = Boolean(idea.publishing) || !targets;
+        generate.disabled = !targets;
         generate.setAttribute('aria-label', `Generate drafts for idea ${topic}`);
         generate.addEventListener('click', () => generateDrafts(idea, generate));
         actions.appendChild(generate);
@@ -387,7 +327,6 @@ export async function loadIdeas() {
         }
         tbody.replaceChildren(fragment);
         restoreIdeaFocus(focusKey);
-        scheduleIdeasPoll(ideas);
     } catch (err) {
         const row = document.createElement('tr');
         const cell = document.createElement('td');

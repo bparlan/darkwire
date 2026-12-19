@@ -10,6 +10,7 @@ The model is opt-in through ``AUTONOMEDIA_LLM``; when it is off the original
 text is stored verbatim (through the formatter when the platform has one).
 """
 
+import asyncio
 import json
 import logging
 from typing import Any
@@ -65,10 +66,11 @@ async def generate_drafts(
     unexpected error is recorded too, then raised: it is a bug, not a draft
     to review. Nothing is approved and nothing is posted.
     """
+    # SQLite reads and writes run in worker threads (audit v2.0 E1).
     if not dry_run:
-        init_db()
+        await asyncio.to_thread(init_db)
 
-    ideas = get_ideas_by_status(None)
+    ideas = await asyncio.to_thread(get_ideas_by_status, None)
     if idea_ids is not None:
         wanted = set(idea_ids)
         ideas = [idea for idea in ideas if idea["id"] in wanted]
@@ -88,7 +90,7 @@ async def generate_drafts(
         report["ideas"] += 1
 
         for platform in platforms:
-            if latest_content(idea["id"], platform) is not None:
+            if await asyncio.to_thread(latest_content, idea["id"], platform):
                 report["skipped"] += 1
                 continue
             if dry_run:
@@ -98,21 +100,29 @@ async def generate_drafts(
             try:
                 await ensure_draft(idea, platform)
             except RewriteError as exc:
-                _record_failure(idea["id"], platform, "failed", exc)
-                update_idea_status(idea["id"], NEEDS_REVIEW)
+                await asyncio.to_thread(_review, idea["id"], platform, "failed", exc)
                 report["failed"] += 1
                 continue
             except ValueError as exc:
                 # An empty or oversize body is rejected before compose; leave
                 # the idea for editorial review instead of storing text the
                 # platform would cut.
-                _record_failure(idea["id"], platform, NEEDS_REVIEW, exc)
-                update_idea_status(idea["id"], NEEDS_REVIEW)
+                await asyncio.to_thread(
+                    _review, idea["id"], platform, NEEDS_REVIEW, exc
+                )
                 report["needs_review"] += 1
                 continue
             except Exception as exc:
-                _record_failure(idea["id"], platform, "error", exc)
+                await asyncio.to_thread(
+                    _record_failure, idea["id"], platform, "error", exc
+                )
                 raise
             report["created"] += 1
 
     return report
+
+
+def _review(idea_id: str, platform: str, outcome: str, exc: Exception) -> None:
+    """Record a draft failure and leave the idea for editorial review."""
+    _record_failure(idea_id, platform, outcome, exc)
+    update_idea_status(idea_id, NEEDS_REVIEW)

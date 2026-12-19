@@ -112,6 +112,24 @@ def test_a_cross_site_link_may_open_the_dashboard(client):
     assert client.get("/", headers=headers).status_code == 200
 
 
+@pytest.mark.parametrize("dest", ["iframe", "frame", "embed", "object"])
+def test_another_site_cannot_frame_the_dashboard(client, dest):
+    headers = {
+        "sec-fetch-site": "cross-site",
+        "sec-fetch-mode": "navigate",
+        "sec-fetch-dest": dest,
+    }
+    assert client.get("/", headers=headers).status_code == 403
+
+
+@pytest.mark.parametrize("path", ["/", "/static/app.js"])
+def test_the_dashboard_refuses_to_be_framed(client, path):
+    response = client.get(path)
+    assert response.status_code == 200
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["content-security-policy"] == "frame-ancestors 'none'"
+
+
 def test_a_cross_site_navigation_cannot_post(client):
     headers = {"sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate"}
     assert client.post("/api/schedule/halt", headers=headers).status_code == 403

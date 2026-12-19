@@ -39,7 +39,14 @@ from autonomedia.apis import (
     check,
     metrics_row,
 )
-from autonomedia.apis._http import bearer, before_send, graphql_data, poll
+from autonomedia.apis._http import (
+    after_send,
+    bearer,
+    before_send,
+    graphql_data,
+    poll,
+    renewal_lock,
+)
 from autonomedia.apis.token_store import chunked, read_private_json, write_private_json
 from autonomedia.core.config import settings
 
@@ -64,6 +71,11 @@ WAIT_TRIES = 20
 LOGIN_HINT = "run `autonomedia-ideas lens-login`"
 # Lens's sign-in asks where a request comes from; Darkwire runs on this machine.
 ORIGIN = "http://localhost"
+# GraphQL error codes that say the operation was refused before it ran.
+AUTH_CODES = frozenset({"UNAUTHENTICATED", "FORBIDDEN"})
+REFUSED_CODES = frozenset(
+    {"BAD_USER_INPUT", "GRAPHQL_PARSE_FAILED", "GRAPHQL_VALIDATION_FAILED"}
+)
 
 POST_FIELDS = """
   id
@@ -245,11 +257,16 @@ async def gql(
     variables: dict[str, Any] | None,
     what: str,
     token: str | None = None,
+    *,
+    mutation: str | None = None,
 ) -> dict[str, Any]:
     """The ``data`` of a GraphQL answer, or the matching error.
 
-    A GraphQL error means the operation was refused before it ran (4xx), unless
-    the server says it failed inside (then unclear, ``status=None``).
+    A GraphQL error on a query means it was refused (4xx), unless the server
+    says it failed inside (then unclear, ``status=None``). A mutation (name its
+    result field in ``mutation``) may have run despite an error: only the
+    codes that refuse before running are refusals, any other code is unclear,
+    and errors beside a non-null result are no refusal at all (audit v2.0 A5).
     """
     headers = {"Origin": ORIGIN, **(bearer(token) if token else {})}
     response = await client.post(
@@ -257,13 +274,15 @@ async def gql(
     )
 
     def refusal(code: str, message: str) -> ApiError:
-        if code in ("UNAUTHENTICATED", "FORBIDDEN"):
+        if code in AUTH_CODES:
             return AuthError(f"{what}: {message}; {LOGIN_HINT}", 401)
         if code == "INTERNAL_SERVER_ERROR":
             return ApiError(f"{what}: {message}", None)
+        if mutation and code not in REFUSED_CODES:
+            return ApiError(f"{what}: {code or 'error'}: {message}", None)
         return ApiError(f"{what}: {message}", 400)
 
-    return graphql_data(response, what, refusal)
+    return graphql_data(response, what, refusal, mutation)
 
 
 async def refresh(client: httpx.AsyncClient, store: dict[str, Any]) -> dict[str, Any]:
@@ -281,6 +300,7 @@ async def refresh(client: httpx.AsyncClient, store: dict[str, Any]) -> dict[str,
         Q_REFRESH,
         {"request": {"refreshToken": store["refresh_token"]}},
         "Lens session renewal",
+        mutation="refresh",
     )
     result = data.get("refresh") or {}
     if result.get("__typename") != "AuthenticationTokens":
@@ -290,16 +310,33 @@ async def refresh(client: httpx.AsyncClient, store: dict[str, Any]) -> dict[str,
     return save_tokens(result)
 
 
-async def access_token(client: httpx.AsyncClient) -> str:
-    """A valid access token, renewed through the refresh token when needed."""
+def _signed_in_store() -> dict[str, Any]:
     store = read_store()
     if not store.get("refresh_token"):
         raise AuthError(f"Lens is not signed in: {LOGIN_HINT}")
+    return store
+
+
+def _renewal_due(store: dict[str, Any]) -> bool:
     until = datetime.fromisoformat(str(store.get("access_until") or "1970-01-01"))
     if until.tzinfo is None:
         until = until.replace(tzinfo=UTC)
-    if datetime.now(UTC) + EARLY >= until:
-        store = await refresh(client, store)
+    return datetime.now(UTC) + EARLY >= until
+
+
+async def access_token(client: httpx.AsyncClient) -> str:
+    """A valid access token, renewed through the refresh token when needed.
+
+    One renewal at a time: each one replaces the refresh token, so a second
+    caller renewing with the old one would be refused (audit v2.0 B9). A
+    caller that waited re-reads the store and uses the token just renewed.
+    """
+    store = _signed_in_store()
+    if _renewal_due(store):
+        async with renewal_lock("lens"):
+            store = _signed_in_store()
+            if _renewal_due(store):
+                store = await refresh(client, store)
     return str(store["access_token"])
 
 
@@ -380,13 +417,15 @@ async def wait_for(client: httpx.AsyncClient, tx_hash: str, token: str) -> None:
     """Until the transaction is indexed; ``ApiError`` if it failed or stalls."""
 
     async def indexed() -> bool | None:
-        data = await gql(
-            client,
-            Q_STATUS,
-            {"request": {"txHash": tx_hash}},
-            "Lens transaction status",
-            token,
-        )
+        # The post was sent: a failed status read is unclear (audit v2.0 A2).
+        with after_send("Lens transaction status"):
+            data = await gql(
+                client,
+                Q_STATUS,
+                {"request": {"txHash": tx_hash}},
+                "Lens transaction status",
+                token,
+            )
         state = data.get("transactionStatus") or {}
         kind = state.get("__typename")
         if kind == "FinishedTransactionStatus":
@@ -470,7 +509,12 @@ class LensClient:
             token = await access_token(client)
             uri = await upload(client, metadata(text, key))
         data = await gql(
-            client, Q_POST, {"request": {"contentUri": uri}}, "Lens post", token
+            client,
+            Q_POST,
+            {"request": {"contentUri": uri}},
+            "Lens post",
+            token,
+            mutation="post",
         )
         result = data.get("post") or {}
         kind = result.get("__typename")
@@ -489,7 +533,8 @@ class LensClient:
 
         async def readable() -> dict[str, Any] | None:
             try:
-                return await read_post(client, {"txHash": tx_hash}, token) or None
+                with after_send("Lens read-back"):
+                    return await read_post(client, {"txHash": tx_hash}, token) or None
             except ApiError:
                 return None  # Lens errors on a hash it has not indexed yet
 
@@ -703,7 +748,13 @@ async def login(
         }
     )
     challenge = (
-        await gql(client, Q_CHALLENGE, {"request": role}, "Lens sign-in challenge")
+        await gql(
+            client,
+            Q_CHALLENGE,
+            {"request": role},
+            "Lens sign-in challenge",
+            mutation="challenge",
+        )
     ).get("challenge") or {}
     if not challenge.get("id") or not challenge.get("text"):
         raise ApiError("Lens sign-in challenge: no challenge in the answer", None)
@@ -714,6 +765,7 @@ async def login(
             Q_AUTHENTICATE,
             {"request": {"id": challenge["id"], "signature": signature}},
             "Lens sign-in",
+            mutation="authenticate",
         )
     ).get("authenticate") or {}
     if result.get("__typename") != "AuthenticationTokens":

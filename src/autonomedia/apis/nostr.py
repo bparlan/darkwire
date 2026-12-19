@@ -236,9 +236,16 @@ async def open_relay(url: str) -> AsyncIterator[Any]:
 
 
 async def _send_event(url: str, event: dict[str, Any]) -> tuple[str, str]:
-    """``(outcome, message)``: accepted, refused, silent or unreachable."""
+    """``(outcome, message)``: accepted, refused, silent or unreachable.
+
+    A failure after the event went out (the relay dropped before its OK, an
+    unreadable reply) is ``silent``: the relay may keep the note. Only a
+    failure before the send is ``unreachable`` (audit v2.0 A2).
+    """
+    sent = False
     try:
         async with open_relay(url) as socket:
+            sent = True  # from here the relay may have received the event
             await socket.send(json.dumps(["EVENT", event]))
             try:
                 async with asyncio.timeout(RELAY_TIMEOUT):
@@ -252,10 +259,10 @@ async def _send_event(url: str, event: dict[str, Any]) -> tuple[str, str]:
                             return ("accepted" if ok else "refused"), message
             except TimeoutError:
                 return "silent", "no OK within the timeout"
-    except (OSError, TimeoutError, ValueError) as exc:
-        return "unreachable", f"{type(exc).__name__}: {exc}"
     except Exception as exc:  # noqa: BLE001 - websockets' own errors vary
-        return "unreachable", f"{type(exc).__name__}: {exc}"
+        outcome = "silent" if sent else "unreachable"
+        detail = "after sending: " if sent else ""
+        return outcome, f"{detail}{type(exc).__name__}: {exc}"
 
 
 async def _query_relay(

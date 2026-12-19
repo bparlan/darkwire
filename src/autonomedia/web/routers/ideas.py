@@ -35,7 +35,9 @@ from autonomedia.core.database import (
     async_store_idea,
     async_unarchive_idea,
 )
+from autonomedia.core.database.schema import MAX_PAGE_SIZE
 from autonomedia.core.idea_kind import (
+    LIFETIME_DAYS_LIMIT,
     MAX_GAP_DAYS_LIMIT,
     ONE_SHOT,
     effective_max_gap_days,
@@ -56,19 +58,20 @@ router = APIRouter(prefix="/ideas", tags=["ideas"])
 IDEA_TOPIC_MAX_CHARS = 200
 IDEA_CONTENT_MAX_CHARS = 100_000
 # ``GET /ideas`` page size: the dashboard asks for 500; larger asks are clamped.
-IDEAS_LIST_MAX_LIMIT = 1000
+# One page size for the router and the database (audit v2.0 D7).
+IDEAS_LIST_MAX_LIMIT = MAX_PAGE_SIZE
 
 
 class IdeaCreate(BaseModel):
     """Request body for a new idea: topic, base text, targets and repeat policy."""
 
-    topic: str = Field(max_length=IDEA_TOPIC_MAX_CHARS)
-    content: str = Field(max_length=IDEA_CONTENT_MAX_CHARS)
+    topic: str = Field(min_length=1, max_length=IDEA_TOPIC_MAX_CHARS)
+    content: str = Field(min_length=1, max_length=IDEA_CONTENT_MAX_CHARS)
     platforms: list[str] | None = Field(
         default=None, max_length=len(CONNECTABLE_PLATFORMS)
     )
     cooldown_hours: float = Field(default=168.0, ge=0, le=8760)
-    lifetime_days: float | None = Field(default=None, gt=0)
+    lifetime_days: float | None = Field(default=None, gt=0, le=LIFETIME_DAYS_LIMIT)
     kind: Literal["one_shot", "recurring"] = ONE_SHOT
     max_gap_days: float | None = Field(default=None, gt=0, le=MAX_GAP_DAYS_LIMIT)
     # The hot topic this idea was started from (plan Phase 7 lineage).
@@ -106,7 +109,7 @@ class IdeaPolicy(BaseModel):
     """Request body for an idea's repeat cooldown and optional lifetime window."""
 
     cooldown_hours: float = Field(ge=0, le=8760)
-    lifetime_days: float | None = Field(default=None, gt=0)
+    lifetime_days: float | None = Field(default=None, gt=0, le=LIFETIME_DAYS_LIMIT)
 
 
 class PlatformApproval(BaseModel):

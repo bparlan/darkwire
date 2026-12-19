@@ -24,6 +24,16 @@ LOCAL_SUFFIXES = (
     ".lan",
     ".home.arpa",
 )
+# IPv6 forms that carry an IPv4 address in their low 32 bits: judged by it.
+# NAT64 (RFC 6052), IPv4-compatible (deprecated) and SIIT IPv4-translated.
+EMBEDDED_IPV4_V6 = (
+    ipaddress.IPv6Network("64:ff9b::/96"),
+    ipaddress.IPv6Network("::/96"),
+    ipaddress.IPv6Network("::ffff:0:0:0/96"),
+)
+IPV4_MASK = 0xFFFFFFFF
+# Deprecated site-local addresses (RFC 3879): never public.
+SITE_LOCAL_V6 = ipaddress.IPv6Network("fec0::/10")
 _LABEL = r"(?!-)[a-z0-9-]{1,63}(?<!-)"
 _HOSTNAME = re.compile(rf"^{_LABEL}(?:\.{_LABEL})+$")
 
@@ -32,16 +42,31 @@ def is_public_address(text: str) -> bool:
     """True when ``text`` is an IP address on the public internet.
 
     Private, loopback, link-local, shared (CGNAT), reserved, multicast and
-    unspecified addresses are not public; an IPv4-mapped IPv6 address is
-    judged by its IPv4 part.
+    unspecified addresses are not public, nor are IPv6 site-local ones
+    (``fec0::/10``). An IPv6 address that embeds an IPv4 one (IPv4-mapped,
+    NAT64 ``64:ff9b::/96``, IPv4-compatible ``::/96``, SIIT
+    ``::ffff:0:0:0/96``) is judged by its IPv4 part.
     """
     try:
         address = ipaddress.ip_address(text.split("%", 1)[0])
     except ValueError:
         return False
-    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
-        address = address.ipv4_mapped
+    if isinstance(address, ipaddress.IPv6Address):
+        if address in SITE_LOCAL_V6:
+            return False
+        embedded = _embedded_ipv4(address)
+        if embedded is not None:
+            address = embedded
     return address.is_global and not address.is_multicast
+
+
+def _embedded_ipv4(address: ipaddress.IPv6Address) -> ipaddress.IPv4Address | None:
+    """The IPv4 address an IPv6 form carries in its low 32 bits, if it is one."""
+    if address.ipv4_mapped:
+        return address.ipv4_mapped
+    if any(address in net for net in EMBEDDED_IPV4_V6):
+        return ipaddress.IPv4Address(int(address) & IPV4_MASK)
+    return None
 
 
 def _is_ip(text: str) -> bool:

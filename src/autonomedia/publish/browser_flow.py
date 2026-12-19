@@ -1,9 +1,11 @@
 """The browser publish: find the composer, type, click once, prove the post."""
 
 import asyncio
+import contextlib
 import re
 import time
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +17,7 @@ from autonomedia.browser.session import read_session
 from autonomedia.core import sessions
 from autonomedia.core.config import PROJECT_ROOT, settings
 from autonomedia.core.platform.base import IdentityMismatch
+from autonomedia.core.platform.proof import POST_TIME_SKEW, post_texts
 from autonomedia.core.status import (
     FAILED,
     GREEN,
@@ -76,12 +79,13 @@ async def _composer_present(page: Page, handler: Any) -> bool:
     return await page.locator(handler.CLASSIC_COMPOSER_SELECTOR).count() > 0
 
 
-async def _click_publish(page: Page, composer: Any, platform: str) -> None:
-    """Find the composer's own submit control and click it once.
+async def _publish_button(page: Page, composer: Any, platform: str) -> Any:
+    """Find the composer's own submit control, visible and ready to click.
 
     The search narrows to the composer's form, then its dialog, then the page,
     so a feed-level "Post" behind a dialog (Threads) is never the one clicked.
     Raises ``PublishButtonMissing`` when nothing appears: nothing was clicked.
+    The click itself is the caller's, so it knows exactly when it happened.
     """
     selector = PUBLISH_BUTTON_SELECTORS.get(platform)
     if selector:
@@ -102,7 +106,7 @@ async def _click_publish(page: Page, composer: Any, platform: str) -> None:
         raise PublishButtonMissing(
             "publish button never became visible; nothing was clicked"
         ) from exc
-    await button.click()
+    return button
 
 
 async def _scoped_button(page: Page, composer: Any, name: re.Pattern[str]) -> Any:
@@ -123,12 +127,26 @@ async def _scoped_button(page: Page, composer: Any, name: re.Pattern[str]) -> An
 
 
 async def _status_from_profile(
-    page: Page, base_url: str, handle: str, body: str, platform: str
+    page: Page,
+    base_url: str,
+    handle: str,
+    body: str,
+    platform: str,
+    *,
+    not_before: datetime | None = None,
 ) -> str | None:
-    """Read the account timeline for a status whose text starts with the draft."""
+    """Read the account timeline for a status whose text is the whole draft.
+
+    Every part of the draft between its links must be in the status (audit
+    A9: an older post that only opens the same way is not this one), and a
+    status whose ``<time datetime>`` is before ``not_before`` (the click,
+    less ``POST_TIME_SKEW``) is an older post.
+    """
     username = handle.split("@")[1] if handle.count("@") >= 2 else handle.lstrip("@")
     account_url = f"{base_url.rstrip('/')}/@{username}"
-    needle = _plain(body)[:80]
+    needles = post_texts(body)
+    if not needles:
+        return None
     for attempt in range(6):
         if attempt:
             await page.wait_for_timeout(2_500)
@@ -140,7 +158,10 @@ async def _status_from_profile(
         articles = page.locator("article")
         for index in range(min(await articles.count(), 10)):
             article = articles.nth(index)
-            if needle not in _plain(await article.inner_text()):
+            text = _plain(await article.inner_text())
+            if not all(needle in text for needle in needles):
+                continue
+            if await _posted_before(article, not_before):
                 continue
             anchors = article.locator("a[href]")
             for anchor_index in range(await anchors.count()):
@@ -150,6 +171,22 @@ async def _status_from_profile(
                         return href
                     return f"{base_url.rstrip('/')}/{href.lstrip('/')}"
     return None
+
+
+async def _posted_before(article: Any, not_before: datetime | None) -> bool:
+    """The article shows a post time, and it is before ``not_before`` (less skew)."""
+    if not_before is None:
+        return False
+    stamps = article.locator("time[datetime]")
+    shown: list[datetime] = []
+    for index in range(await stamps.count()):
+        raw = await stamps.nth(index).get_attribute("datetime") or ""
+        try:
+            moment = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        shown.append(moment if moment.tzinfo else moment.replace(tzinfo=UTC))
+    return bool(shown) and max(shown) < not_before - POST_TIME_SKEW
 
 
 # The link a site puts in its "posted" notice, named View / View post. Only
@@ -177,9 +214,19 @@ async def _toast_permalink(page: Page, platform: str) -> str | None:
 
 
 async def _confirm_publish(
-    page: Page, handler: Any, body: str, profile_dir: str, platform: str
+    page: Page,
+    handler: Any,
+    body: str,
+    profile_dir: str,
+    platform: str,
+    *,
+    clicked_at: datetime | None = None,
 ) -> dict[str, Any]:
-    """Read the permalink (or the profile timeline) and capture evidence."""
+    """Read the permalink (or the profile timeline) and capture evidence.
+
+    ``clicked_at`` is when Publish was clicked: the timeline fallback never
+    credits a post shown as older than that.
+    """
     deadline = time.monotonic() + CONFIRM_TIMEOUT_SECONDS
     while time.monotonic() < deadline:
         if is_permalink(platform, page.url):
@@ -228,10 +275,15 @@ async def _confirm_publish(
     url: str | None = None
     if handle and platform == "mastodon":
         url = await _status_from_profile(
-            page, settings.platform_url(platform), handle, body, platform
+            page,
+            settings.platform_url(platform),
+            handle,
+            body,
+            platform,
+            not_before=clicked_at,
         )
     elif handle:
-        url = await handler.published_link(page, handle, body)
+        url = await handler.published_link(page, handle, body, not_before=clicked_at)
     if url:
         observed = None
         article = page.locator("article").first
@@ -255,68 +307,143 @@ async def _confirm_publish(
 
 
 async def _publish_one(
-    handler: Any, profile_dir: str, content_id: str, body: str, platform: str
+    handler: Any,
+    profile_dir: str,
+    content_id: str,
+    body: str,
+    platform: str,
+    *,
+    lock_held: bool = False,
 ) -> dict[str, Any]:
-    if not sessions.usable(sessions.session_state(platform)):
+    """Type the draft, click Publish once and prove the post.
+
+    Anything that goes wrong before the click (the browser will not launch,
+    the page will not load, a Playwright error while typing or reading back)
+    clicked nothing: it ends ``failed`` with "nothing was clicked" and, when a
+    page is open, a screenshot (audit B4). Only an error after the click
+    escapes, and ``run_publish`` records it as ``needs_review``.
+    ``lock_held``: the caller already holds the profile lock (audit A6).
+    """
+    state = await asyncio.to_thread(sessions.session_state, platform)
+    if not sessions.usable(state):
         return {
             "status": NEEDS_AUTH,
             "error": "the platform session is not usable; reconnect the platform",
         }
     handle = (read_session(profile_dir) or {}).get("handle")
-    async with BrowserProvider(
-        profile_dir, task_id=f"publish-{content_id[:8]}", headless=True
-    ) as context:
-        page = context.pages[0] if context.pages else await context.new_page()
-        await page.goto(handler.start_url(handle))
-        await page.wait_for_timeout(1_500)
-        try:
-            composer = await handler.find_composer(page)
-        except IdentityMismatch as exc:
-            # Signed in as the wrong identity (a person, not the Page).
+    attempt = _Attempt()
+    try:
+        async with BrowserProvider(
+            profile_dir,
+            task_id=f"publish-{content_id[:8]}",
+            headless=True,
+            lock_held=lock_held,
+        ) as context:
+            page = context.pages[0] if context.pages else await context.new_page()
+            try:
+                return await _type_click_confirm(
+                    page, handler, handle, body, profile_dir, platform, attempt
+                )
+            except Exception as exc:
+                if attempt.clicked_at is not None:
+                    raise
+                return await _not_clicked(exc, platform, page)
+    except Exception as exc:
+        if attempt.clicked_at is not None:
+            raise
+        return await _not_clicked(exc, platform, None)
+
+
+class _Attempt:
+    """When Publish was clicked; ``None`` until the click is sent."""
+
+    clicked_at: datetime | None = None
+
+
+async def _not_clicked(
+    exc: Exception, platform: str, page: Page | None
+) -> dict[str, Any]:
+    """A browser failure before the click: a plain failure, never a halt."""
+    evidence: str | None = None
+    if page is not None:
+        with contextlib.suppress(Exception):
+            evidence = await _screenshot(page, platform, "before_click")
+    return {
+        "status": FAILED,
+        "error": (
+            f"the browser failed before the click ({type(exc).__name__}: {exc}); "
+            "nothing was clicked"
+        ),
+        "evidence_path": evidence,
+    }
+
+
+async def _type_click_confirm(
+    page: Page,
+    handler: Any,
+    handle: str | None,
+    body: str,
+    profile_dir: str,
+    platform: str,
+    attempt: _Attempt,
+) -> dict[str, Any]:
+    """Open the composer, type, read back, click once, then confirm."""
+    await page.goto(handler.start_url(handle))
+    await page.wait_for_timeout(1_500)
+    try:
+        composer = await handler.find_composer(page)
+    except IdentityMismatch as exc:
+        # Signed in as the wrong identity (a person, not the Page).
+        return {
+            "status": NEEDS_AUTH,
+            "error": str(exc),
+            "evidence_path": await _screenshot(page, platform, "identity"),
+        }
+    except ValueError:
+        evidence = await _screenshot(page, platform, "no_composer")
+        state = await asyncio.to_thread(sessions.session_state, platform)
+        if state["status"] == GREEN:
+            # Verified live moments ago: the page changed, not the login.
+            # Nothing was clicked, so this is a plain failure, not a halt.
             return {
-                "status": NEEDS_AUTH,
-                "error": str(exc),
-                "evidence_path": await _screenshot(page, platform, "identity"),
-            }
-        except ValueError:
-            evidence = await _screenshot(page, platform, "no_composer")
-            if sessions.session_state(platform)["status"] == GREEN:
-                # Verified live moments ago: the page changed, not the login.
-                # Nothing was clicked, so this is a plain failure, not a halt.
-                return {
-                    "status": FAILED,
-                    "error": (
-                        "composer not found although the session is live; "
-                        "the page layout has probably changed"
-                    ),
-                    "evidence_path": evidence,
-                }
-            return {
-                "status": NEEDS_AUTH,
-                "error": "composer not found; the profile is probably signed out",
+                "status": FAILED,
+                "error": (
+                    "composer not found although the session is live; "
+                    "the page layout has probably changed"
+                ),
                 "evidence_path": evidence,
             }
+        return {
+            "status": NEEDS_AUTH,
+            "error": "composer not found; the profile is probably signed out",
+            "evidence_path": evidence,
+        }
 
-        await handler.type_like_human(composer, body)
-        typed = (await handler.read_composer_text(composer)).strip()
-        # Rich editors render paragraphs their own way; compare the words, as
-        # the composer check does. Any real difference stops before the click.
-        if _plain(typed) != _plain(body):
-            return {
-                "status": FAILED,
-                "error": "composer read-back does not match the stored draft; "
-                "nothing was clicked",
-                "observed_text": typed,
-                "evidence_path": await _screenshot(page, platform, "readback"),
-            }
+    await handler.type_like_human(composer, body)
+    typed = (await handler.read_composer_text(composer)).strip()
+    # Rich editors render paragraphs their own way; compare the words, as
+    # the composer check does. Any real difference stops before the click.
+    if _plain(typed) != _plain(body):
+        return {
+            "status": FAILED,
+            "error": "composer read-back does not match the stored draft; "
+            "nothing was clicked",
+            "observed_text": typed,
+            "evidence_path": await _screenshot(page, platform, "readback"),
+        }
 
-        try:
-            await _click_publish(page, composer, platform)
-        except PublishButtonMissing as exc:
-            return {
-                "status": FAILED,
-                "error": str(exc),
-                "observed_text": typed,
-                "evidence_path": await _screenshot(page, platform, "no_button"),
-            }
-        return await _confirm_publish(page, handler, body, profile_dir, platform)
+    try:
+        button = await _publish_button(page, composer, platform)
+    except PublishButtonMissing as exc:
+        return {
+            "status": FAILED,
+            "error": str(exc),
+            "observed_text": typed,
+            "evidence_path": await _screenshot(page, platform, "no_button"),
+        }
+    # From here on the post may exist: an error is ambiguous, never "failed".
+    attempt.clicked_at = datetime.now(UTC)
+    await button.click()
+    return await _confirm_publish(
+        page, handler, body, profile_dir, platform, clicked_at=attempt.clicked_at
+    )

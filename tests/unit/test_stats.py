@@ -103,9 +103,10 @@ def test_outcomes_and_click_to_proof_come_from_the_event_log():
     first = _approved(idea_id, "mastodon")
     attempt = claim_content_for_publish(first)
     finish_publish_attempt(attempt, first, PUBLISHED, url="https://m.test/1")
-    second = claim_content_for_publish(first)
+    # A published draft is claimed again only as a deliberate repost (A3).
+    second = claim_content_for_publish(first, repost=True)
     finish_publish_attempt(second, first, FAILED, error="timeout")
-    third = claim_content_for_publish(first)
+    third = claim_content_for_publish(first, repost=True)
     finish_publish_attempt(third, first, NEEDS_REVIEW, error="no proof")
 
     row = _platform(stats.collect(days=7), "mastodon")

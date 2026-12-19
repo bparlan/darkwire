@@ -1,25 +1,42 @@
-"""Find a just-published post on the account's own page, by its opening words.
+"""Find a just-published post on the account's own page, by its whole text.
 
 Sites mark posts up differently and change often, so this does not rely on a
-post container class. It finds the *smallest* element whose text holds the
-post's opening words, then walks up from it to the nearest link that matches
+post container class. It finds the *smallest* element whose text holds every
+part of the post's text (``post_texts``: the body split around its links,
+which sites shorten), then walks up from it to the nearest link that matches
 the platform's post-link pattern. Starting from the text (not from a link)
 keeps a neighbouring post's link from being credited to this one.
+
+Matching the whole text, not its opening words, keeps an older post that
+opens the same way from being credited (audit A9). Where the post's box
+shows a ``<time datetime>``, a post older than ``not_before`` (the click,
+less ``POST_TIME_SKEW``) is skipped too.
 """
 
 from __future__ import annotations
 
 import re
+from datetime import datetime, timedelta
 from typing import Any
 
-FIND_LINK_JS = r"""([needle, source, container]) => {
+FIND_LINK_JS = r"""([needles, source, container, notBefore]) => {
   const rx = new RegExp(source);
   const norm = (s) => (s || '').replace(/\s+/g, ' ');
+  const holds = (e) => {
+    const text = norm(e.innerText);
+    return needles.every((needle) => text.includes(needle));
+  };
   const holders = [...document.querySelectorAll('div,span,p,article,li')]
-    .filter((e) => norm(e.innerText).includes(needle));
-  const deepest = holders.filter(
-    (e) => ![...e.children].some((c) => norm(c.innerText).includes(needle)),
-  );
+    .filter(holds);
+  const deepest = holders.filter((e) => ![...e.children].some(holds));
+  // A post whose box shows its time and is older than the click is not ours.
+  const older = (node) => {
+    if (notBefore === null) return false;
+    const times = [...node.querySelectorAll('time[datetime]')]
+      .map((t) => Date.parse(t.getAttribute('datetime')))
+      .filter((t) => !Number.isNaN(t));
+    return times.length > 0 && Math.max(...times) < notBefore;
+  };
   for (const start of deepest) {
     // The post's own box, when the site marks one: never look past it.
     const bound = container ? start.closest(container) : null;
@@ -30,7 +47,10 @@ FIND_LINK_JS = r"""([needle, source, container]) => {
         .map((a) => a.getAttribute('href'))
         .filter((href) => rx.test(href));
       const ids = new Set(hits.map((href) => href.match(rx)[0]));
-      if (ids.size === 1) return hits[0];
+      if (ids.size === 1) {
+        if (older(node)) break;
+        return hits[0];
+      }
       // Links to two different posts: this level is the list, not the post.
       // A brand-new post may have no link yet; say so rather than borrow one.
       if (ids.size > 1) break;
@@ -40,16 +60,20 @@ FIND_LINK_JS = r"""([needle, source, container]) => {
   return null;
 }"""
 
-# Marks the links of the post that starts with ``needle``: each link gets the
-# level (steps up from the text) at which it first comes into scope, so the
-# caller tries the nearest ones first. Climbing stops below a level that holds
-# links to two different posts.
-MARK_LINKS_JS = r"""([needle, source, levels]) => {
+# Marks the links of the post whose text holds every one of ``needles``: each
+# link gets the level (steps up from the text) at which it first comes into
+# scope, so the caller tries the nearest ones first. Climbing stops below a
+# level that holds links to two different posts.
+MARK_LINKS_JS = r"""([needles, source, levels]) => {
   const rx = new RegExp(source);
   const norm = (s) => (s || '').replace(/\s+/g, ' ');
+  const holds = (e) => {
+    const text = norm(e.innerText);
+    return needles.every((needle) => text.includes(needle));
+  };
   const start = [...document.querySelectorAll('div,span,p,article,li')]
-    .filter((e) => norm(e.innerText).includes(needle))
-    .find((e) => ![...e.children].some((c) => norm(c.innerText).includes(needle)));
+    .filter(holds)
+    .find((e) => ![...e.children].some(holds));
   if (!start) return 0;
   document.querySelectorAll('a[data-am-level]')
     .forEach((a) => a.removeAttribute('data-am-level'));
@@ -75,9 +99,28 @@ MARK_LINKS_JS = r"""([needle, source, levels]) => {
 PLACEHOLDER_HREF = re.compile(r"^(?:$|[?#])")
 
 
-def opening_words(body: str, length: int = 60) -> str:
-    """The post's first words, before any link (sites shorten displayed URLs)."""
-    return " ".join(body.split("http", 1)[0].split())[:length].strip()
+# Links in a body: sites shorten or rewrite them on display, so they are cut
+# out of the text that must match.
+LINK = re.compile(r"https?://\S+")
+
+# How far a post's shown time may sit before the click and still be this post:
+# the site's clock and ours disagree a little.
+POST_TIME_SKEW = timedelta(minutes=1)
+
+
+def post_texts(body: str) -> list[str]:
+    """The post's whole text as the parts between its links, spaces collapsed.
+
+    Every part must appear in the post's box for it to count as this post.
+    """
+    return [part for part in (" ".join(p.split()) for p in LINK.split(body)) if part]
+
+
+def not_before_ms(not_before: datetime | None) -> float | None:
+    """``not_before`` less ``POST_TIME_SKEW``, in epoch milliseconds for the page."""
+    if not_before is None:
+        return None
+    return (not_before - POST_TIME_SKEW).timestamp() * 1000
 
 
 async def find_post_link(
@@ -90,16 +133,20 @@ async def find_post_link(
     wait_ms: int = 2_500,
     settle_ms: int = 2_500,
     container: str | None = None,
+    not_before: datetime | None = None,
 ) -> str | None:
-    """Open ``url`` and return the href of the post that starts like ``body``.
+    """Open ``url`` and return the href of the post whose text is ``body``.
 
     ``container`` is a CSS selector for one post's box, when the site has a
     dependable one: the search then never leaves it, so a post that has no
     link yet is reported as not found instead of borrowing a neighbour's.
+    ``not_before`` is the click: a post whose box shows an earlier time is
+    skipped.
     """
-    needle = opening_words(body)
-    if not needle:
+    needles = post_texts(body)
+    if not needles:
         return None
+    since = not_before_ms(not_before)
     for attempt in range(attempts):
         if attempt:
             await page.wait_for_timeout(wait_ms)
@@ -109,7 +156,9 @@ async def find_post_link(
             continue
         await page.wait_for_timeout(settle_ms)
         try:
-            href = await page.evaluate(FIND_LINK_JS, [needle, link_pattern, container])
+            href = await page.evaluate(
+                FIND_LINK_JS, [needles, link_pattern, container, since]
+            )
         except Exception:  # noqa: BLE001 - mid-navigation: try again
             continue
         if href:
@@ -131,12 +180,12 @@ async def find_post_link_hovering(
 ) -> str | None:
     """Like ``find_post_link``, for sites that fill a post's link in on hover.
 
-    Opens ``url``, scrolls until the post's opening words are on the page,
-    then reads the post's links nearest-first, hovering any whose target is
-    still a placeholder. Hovering moves the pointer only; nothing is clicked.
+    Opens ``url``, scrolls until the post's whole text is on the page, then
+    reads the post's links nearest-first, hovering any whose target is still
+    a placeholder. Hovering moves the pointer only; nothing is clicked.
     """
-    needle = opening_words(body)
-    if not needle:
+    needles = post_texts(body)
+    if not needles:
         return None
     rx = re.compile(link_pattern)
     for _attempt in range(attempts):
@@ -149,7 +198,7 @@ async def find_post_link_hovering(
         for _scroll in range(scrolls):
             try:
                 marked = await page.evaluate(
-                    MARK_LINKS_JS, [needle, link_pattern, levels]
+                    MARK_LINKS_JS, [needles, link_pattern, levels]
                 )
             except Exception:  # noqa: BLE001 - mid-navigation: look again
                 marked = 0

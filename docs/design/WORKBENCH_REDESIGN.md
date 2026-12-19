@@ -382,7 +382,7 @@ Purpose: connect and verify sessions, not display a second nav.
   - `Connect` / `Reconnect` primary, `Refresh` secondary, `Remove` in a confirm
     dialog. No overflow menu needed for three actions.
   - Planned platforms are visibly non-operable; no disabled button without reason.
-- `Check all` calls `GET /api/connections/health`; it is explicit because it
+- `Check all` calls `POST /api/connections/health`; it is explicit because it
   probes live sessions and can take seconds.
 - The global strip links here; the rail does not list individual platforms.
 
@@ -496,7 +496,7 @@ No new endpoint is needed for the visual redesign.
 | Approve/pause | `POST /api/contents/{id}/approve`, `/pause`, `/resume` | Keep action names exact |
 | Versions | `GET /api/contents/{id}/versions` | Nested table in expanded detail |
 | Brands | `GET/POST /api/brands`, `PATCH/DELETE /api/brands/{id}` | Avoid `prompt()` |
-| Platforms | `GET /api/connections`, `GET /api/connections/health`, `POST /api/connections/{platform}/connect`, `POST /api/connections/{platform}/refresh`, `DELETE …` | Show derived status and age |
+| Platforms | `GET /api/connections`, `POST /api/connections/health`, `POST /api/connections/{platform}/connect`, `POST /api/connections/{platform}/refresh`, `DELETE …` | Show derived status and age |
 | Scheduler | `GET /api/schedule?probe=false`, `POST /api/schedule/mode`, `/halt`, `/clear-halt` | `rows` can be empty; that is a valid state |
 | Publish | `POST /api/contents/{id}/publish`, `/retry` | Existing API, but no UI in this proposal; adding it changes the safety surface and needs a separate decision |
 

@@ -10,8 +10,10 @@ login of its own. Two checks close the doors a browser leaves open:
   (connection probes). Browsers label such requests with ``Sec-Fetch-Site``
   and ``Origin``; every cross-site request is refused (403), whatever its
   method (resource isolation). The one exception: a cross-site link may open
-  the dashboard page itself, never an ``/api`` route. Requests without either
-  header (CLI, curl, tests) are not browser-driven and pass.
+  the dashboard page itself, never an ``/api`` route, and never inside another
+  site's frame (clickjacking; the page also sends ``X-Frame-Options``).
+  Requests without either header (CLI, curl, tests) are not browser-driven
+  and pass.
 """
 
 from urllib.parse import urlsplit
@@ -22,6 +24,8 @@ from autonomedia.core.config import settings
 
 SAFE_METHODS = frozenset({"GET", "HEAD"})
 TRUSTED_FETCH_SITES = frozenset({"same-origin", "none"})
+# A cross-site navigation into one of these is another site framing the page.
+FRAMED_FETCH_DESTS = frozenset({"iframe", "frame", "embed", "object"})
 
 
 def _hostname(host_header: str) -> str:
@@ -42,6 +46,7 @@ def _page_navigation(scope: Scope, headers: dict[str, str]) -> bool:
     return (
         scope["method"] in SAFE_METHODS
         and headers.get("sec-fetch-mode") == "navigate"
+        and headers.get("sec-fetch-dest") not in FRAMED_FETCH_DESTS
         and not scope["path"].startswith("/api")
     )
 

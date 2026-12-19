@@ -2,6 +2,7 @@
 
 import logging
 import re
+from datetime import datetime
 from typing import Any
 
 from autonomedia.browser.provider import BrowserProvider
@@ -64,12 +65,23 @@ class XHandler(PlatformHandler):
             return lines[0] + " " + lines[1]
         return content
 
-    async def published_link(self, page: Any, handle: str, body: str) -> str | None:
+    async def published_link(
+        self,
+        page: Any,
+        handle: str,
+        body: str,
+        *,
+        not_before: datetime | None = None,
+    ) -> str | None:
         """X stays on the home feed after posting; read the profile instead."""
         base = settings.platform_url("x").rstrip("/")
         user = handle.lstrip("@")
         href = await find_post_link(
-            page, f"{base}/{user}", body, rf"/{re.escape(user)}/status/\d+"
+            page,
+            f"{base}/{user}",
+            body,
+            rf"/{re.escape(user)}/status/\d+",
+            not_before=not_before,
         )
         return absolute(base, href.split("?", 1)[0]) if href else None
 

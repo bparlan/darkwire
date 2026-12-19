@@ -316,6 +316,103 @@ def test_grove_refusal_posts_nothing():
     assert all(r.url.host == "api.grove.storage" for r in seen)
 
 
+def _lost(request: httpx.Request) -> httpx.Response:
+    raise httpx.ConnectError("gone", request=request)
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        _lost,
+        lambda request: httpx.Response(401),
+        lambda request: httpx.Response(
+            200,
+            json={"errors": [{"message": "x", "extensions": {"code": "FORBIDDEN"}}]},
+        ),
+    ],
+    ids=["connect-error", "401", "graphql-forbidden"],
+)
+def test_a_failed_status_read_after_the_post_needs_review(status):
+    """Audit v2.0 A2: the post was sent, so a failed wait is never 'nothing sent'."""
+    signed_in()
+    transport, _ = fake({**HAPPY, "Status": status})
+    result = publish(transport)
+    assert result["status"] == NEEDS_REVIEW
+    assert "nothing was sent" not in result["error"]
+
+
+def test_a_lost_read_by_hash_keeps_waiting_then_needs_review(monkeypatch):
+    monkeypatch.setattr(lens, "WAIT_TRIES", 2)
+    signed_in()
+    transport, _ = fake({**HAPPY, "Read": _lost})
+    result = publish(transport)
+    assert result["status"] == NEEDS_REVIEW
+    assert "not readable yet" in result["error"]
+
+
+def test_errors_beside_a_post_hash_are_not_a_refusal():
+    """A5: the mutation returned a hash, so the post was made."""
+    signed_in()
+    answer = httpx.Response(
+        200,
+        json={
+            "data": {"post": {"__typename": "PostResponse", "hash": TX}},
+            "errors": [{"message": "field", "extensions": {"code": "SOMETHING"}}],
+        },
+    )
+    transport, _ = fake({**HAPPY, "Post": answer})
+    assert publish(transport)["status"] == PUBLISHED
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [("SOMETHING_NEW", NEEDS_REVIEW), ("", NEEDS_REVIEW), ("BAD_USER_INPUT", FAILED)],
+)
+def test_an_unknown_error_code_on_the_post_is_unclear(code, expected):
+    """A5: only codes that refuse before running make a mutation a refusal."""
+    signed_in()
+    error: dict[str, Any] = {"message": "hm"}
+    if code:
+        error["extensions"] = {"code": code}
+    answer = httpx.Response(200, json={"data": None, "errors": [error]})
+    transport, _ = fake({**HAPPY, "Post": answer})
+    assert publish(transport)["status"] == expected
+
+
+def test_concurrent_callers_renew_the_session_once():
+    """B9: the refresh token rotates; a second renewal with it would be refused."""
+    signed_in(access_exp=time.time() - 10)
+    fresh = jwt(time.time() + 600)
+    renewals: list[str] = []
+
+    def renew(request: httpx.Request):
+        token = json.loads(request.content)["variables"]["request"]["refreshToken"]
+        renewals.append(token)
+        if token != "refresh-1":
+            return {"refresh": {"__typename": "ForbiddenError", "reason": "used"}}
+        return {
+            "refresh": {
+                "__typename": "AuthenticationTokens",
+                "accessToken": fresh,
+                "refreshToken": "refresh-2",
+                "idToken": "id-2",
+            }
+        }
+
+    transport, _ = fake({"Refresh": renew})
+
+    async def both() -> list[str]:
+        async with apis.http_client(transport) as client:
+            return list(
+                await asyncio.gather(
+                    lens.access_token(client), lens.access_token(client)
+                )
+            )
+
+    assert asyncio.run(both()) == [fresh, fresh]
+    assert renewals == ["refresh-1"]
+
+
 # --- sign-in check -----------------------------------------------------------------
 def me(signless: bool = True, sponsored: bool = True) -> dict[str, Any]:
     return {

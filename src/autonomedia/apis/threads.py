@@ -39,11 +39,13 @@ from autonomedia.apis import (
     metrics_row,
 )
 from autonomedia.apis._http import (
+    after_send,
     bearer,
     before_send,
     gather_limited,
     missing_env,
     poll,
+    renewal_lock,
 )
 from autonomedia.apis.token_store import read_private_json, write_private_json
 from autonomedia.core.config import settings
@@ -63,6 +65,11 @@ RATE_CODES = {4, 17, 32, 613}
 POST_FIELDS = "id,permalink,text,timestamp,username"
 INSIGHTS = "views,likes,replies,reposts,quotes"
 REPLY_FIELDS = "id,text,username,permalink,timestamp"
+# A failed exchange of a short-lived token is tried again after this long.
+EXCHANGE_RETRY_AFTER = timedelta(minutes=10)
+# Words in Meta's refusal that mean the token is long-lived already. Unverified
+# against a live answer: any other refusal is simply retried later.
+LONG_LIVED_HINTS = ("long-lived", "long lived")
 
 
 # --- the token -------------------------------------------------------------------
@@ -130,25 +137,67 @@ async def keep_fresh(client: httpx.AsyncClient) -> None:
 
 
 async def _keep_fresh(client: httpx.AsyncClient) -> None:
-    """:func:`keep_fresh` without the catch: the exchange or weekly refresh."""
-    store = current()
-    secret = settings.threads_app_secret
-    if secret and not store.get("exchanged"):
-        response = await client.get(
-            f"{BASE}/access_token",
-            params={
-                "grant_type": "th_exchange_token",
-                "client_secret": secret,
-                "access_token": store["access_token"],
-            },
+    """:func:`keep_fresh` without the catch: the exchange or weekly refresh.
+
+    One renewal at a time, re-reading the store inside the lock: a caller that
+    waited sees the exchange or refresh another caller just made (audit v2.0 B9).
+    """
+    async with renewal_lock("threads"):
+        await _renew(client)
+
+
+def _exchange_due(store: dict[str, Any]) -> bool:
+    if store.get("exchanged"):
+        return False
+    tried = _parse(store.get("exchange_tried_at"))
+    return tried is None or _now() - tried >= EXCHANGE_RETRY_AFTER
+
+
+def _says_long_lived(response: httpx.Response) -> bool:
+    text = response.text.lower()
+    return any(hint in text for hint in LONG_LIVED_HINTS)
+
+
+async def _exchange(client: httpx.AsyncClient, store: dict[str, Any]) -> None:
+    """Swap a short-lived token for a 60-day one; ``exchanged`` only on success.
+
+    A refusal saying the token is long-lived already also ends the exchange.
+    Any other failure (a wrong secret, a server error, a lost answer) is tried
+    again after ``EXCHANGE_RETRY_AFTER`` (audit v2.0 B8).
+    """
+    store["exchange_tried_at"] = _now().isoformat()
+    _write_store(store)
+    response = await client.get(
+        f"{BASE}/access_token",
+        params={
+            "grant_type": "th_exchange_token",
+            "client_secret": settings.threads_app_secret,
+            "access_token": store["access_token"],
+        },
+    )
+    try:
+        fresh = response.json().get("access_token") if response.is_success else None
+    except (ValueError, AttributeError):
+        fresh = None
+    if fresh:
+        store.update(access_token=str(fresh), since=_now().isoformat(), exchanged=True)
+        logger.info("threads token exchanged for a long-lived one")
+    elif response.is_client_error and _says_long_lived(response):
+        store["exchanged"] = True
+        logger.info("threads token is long-lived already")
+    else:
+        logger.warning(
+            "threads token exchange failed; retried later",
+            extra={"status": response.status_code},
         )
-        store["exchanged"] = True  # tried once; a long-lived token refuses it
-        if response.status_code == 200 and response.json().get("access_token"):
-            store.update(
-                access_token=response.json()["access_token"], since=_now().isoformat()
-            )
-            logger.info("threads token exchanged for a long-lived one")
-        _write_store(store)
+    _write_store(store)
+
+
+async def _renew(client: httpx.AsyncClient) -> None:
+    store = current()
+    if settings.threads_app_secret and not store.get("exchanged"):
+        if _exchange_due(store):
+            await _exchange(client, store)
         return
     since = _parse(store.get("since")) or _now()
     if _now() - since < max(REFRESH_EVERY, MIN_TOKEN_AGE):
@@ -292,9 +341,12 @@ class ThreadsClient:
         if not media_id:
             raise ApiError("Threads post (publish): the answer has no post id", None)
         try:
-            post = await _get(client, media_id, {"fields": POST_FIELDS}, "Threads read")
-        except (ApiError, httpx.HTTPError):
-            post = {}
+            with after_send("Threads read"):
+                post = await _get(
+                    client, media_id, {"fields": POST_FIELDS}, "Threads read"
+                )
+        except ApiError:
+            post = {}  # posted; the profile link and sent text stand in
         url = str(post.get("permalink") or "")
         if not url:
             url = f"https://www.threads.com/@{me.get('username', '')}"
@@ -376,19 +428,40 @@ class ThreadsClient:
         """Direct replies to the account's recent posts (``threads_read_replies``).
 
         One request per post, a few at once; items keep the order of ``own_ids``.
+        A post whose replies cannot be read is skipped and counted in a warning
+        (audit v2.0 B7), unless every post failed or the token was refused:
+        then the first error is raised.
         """
         await keep_fresh(client)
+        failures: list[Exception] = []
 
         async def read(media_id: str) -> list[Any]:
-            body = await _get(
-                client,
-                f"{media_id}/replies",
-                {"fields": REPLY_FIELDS},
-                "Threads replies",
-            )
+            try:
+                body = await _get(
+                    client,
+                    f"{media_id}/replies",
+                    {"fields": REPLY_FIELDS},
+                    "Threads replies",
+                )
+            except AuthError:
+                raise
+            except (ApiError, httpx.HTTPError) as exc:
+                failures.append(exc)
+                return []
             return list(body.get("data") or [])
 
         pages = await gather_limited(own_ids, read)
+        if failures:
+            if len(failures) == len(own_ids):
+                raise failures[0]
+            logger.warning(
+                "threads replies unreadable for some posts",
+                extra={
+                    "skipped": len(failures),
+                    "of": len(own_ids),
+                    "error": type(failures[0]).__name__,
+                },
+            )
         items: list[InboxItem] = []
         for media_id, replies in zip(own_ids, pages, strict=True):
             for reply in replies:

@@ -96,6 +96,7 @@ def test_a_locked_database_is_not_read_as_no_settings(db, monkeypatch):
     monkeypatch.setattr(
         settings_store, "get_pool", lambda: _Failing("database is locked")
     )
+    settings_store.forget_cache()  # a cached read would not query
     with pytest.raises(sqlite3.OperationalError):
         settings_store.read_settings()
     with pytest.raises(sqlite3.OperationalError):
@@ -108,6 +109,7 @@ def test_a_missing_settings_table_still_reads_as_no_settings(db, monkeypatch):
     monkeypatch.setattr(
         settings_store, "get_pool", lambda: _Failing("no such table: settings")
     )
+    settings_store.forget_cache()
     assert settings_store.read_settings() == {}
     assert settings_store.read_setting("anything") is None
 
@@ -138,3 +140,48 @@ def test_paging_is_clamped_and_offset_coerced(db):
     assert len(database.get_ideas_by_status(limit=2, offset=-7)) == 2
     assert len(database.get_ideas_by_status(limit=2, offset="1")) == 2  # type: ignore[arg-type]
     assert len(database.list_contents(limit=1, offset=0)) == 0
+
+
+# --- B3 (audit v2.0): no public function leaves a transaction open ------------
+def test_archiving_an_unknown_idea_leaves_no_transaction_open(db):
+    assert database.archive_idea("missing") is None
+    assert not db.in_transaction
+    assert database.unarchive_idea("missing") is None
+    assert not db.in_transaction
+
+
+def test_writes_left_uncommitted_are_rolled_back_at_lock_exit(db, caplog):
+    with _db_lock:
+        _insert_flag(db, "forgotten")  # no commit: a bug in the caller
+
+    assert not db.in_transaction
+    assert runtime_flag("forgotten") is None
+    assert "left uncommitted" in caplog.text
+
+
+# --- E1 (audit v2.0): saved settings are cached ---------------------------------
+def test_settings_reads_on_the_event_loop_use_the_cache(db, monkeypatch):
+    import asyncio
+
+    from autonomedia.core.database import settings_store
+
+    database.write_settings({"scheduler_mode": '"dry"'})
+
+    async def read_on_the_loop() -> str | None:
+        return settings_store.read_setting("scheduler_mode")
+
+    monkeypatch.setattr(settings_store, "get_pool", lambda: _Failing("locked"))
+    monkeypatch.setattr(settings_store, "SETTINGS_CACHE_SECONDS", 0.0)
+    assert asyncio.run(read_on_the_loop()) == '"dry"'  # no query on the loop
+
+
+def test_another_process_change_is_seen_after_the_cache_interval(db, monkeypatch):
+    from autonomedia.core.database import settings_store
+
+    database.write_settings({"scheduler_mode": '"dry"'})
+    db.execute("UPDATE settings SET value = '\"live\"' WHERE key = 'scheduler_mode'")
+    db.commit()  # as the CLI would, in its own process
+
+    assert settings_store.read_setting("scheduler_mode") == '"dry"'  # cached
+    monkeypatch.setattr(settings_store, "SETTINGS_CACHE_SECONDS", 0.0)
+    assert settings_store.read_setting("scheduler_mode") == '"live"'

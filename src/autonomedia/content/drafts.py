@@ -10,6 +10,7 @@ renderer envelope so a rewrite cannot drop them. An unknown token survives as a
 visible marker and an accompanying warning.
 """
 
+import asyncio
 from typing import Any
 
 from autonomedia.ai.freellmapi import GATEWAY_PROVIDER, rewrite_for_platform
@@ -66,6 +67,43 @@ async def _generate_draft(
     verbatim template would repeat earlier text, which D3 forbids) and it must
     pass every mechanical check against ``earlier`` (P4.2) to be stored.
     """
+    # Brand and ledger reads, rendering and the save touch SQLite: they run in
+    # a worker thread around the model call (audit v2.0 E1).
+    prepared = await asyncio.to_thread(_prepare, idea, platform)
+    envelope, source, warnings, hashtags, mentions, ledger = prepared
+    rewrite = await rewrite_for_platform(
+        platform,
+        source,
+        topic=idea.get("topic") or "",
+        hashtags=hashtags,
+        mentions=mentions,
+        link=envelope["link"],
+        disclose=envelope["disclose"],
+        avoid=avoid,
+    )
+    if new_line and rewrite.provider != GATEWAY_PROVIDER:
+        raise VariantUnavailable(
+            f"the model did not write a {platform} variant (got {rewrite.provider})"
+        )
+    return await asyncio.to_thread(
+        _finish,
+        idea,
+        platform,
+        rewrite,
+        prepared,
+        replaces=replaces,
+        new_line=new_line,
+        earlier=earlier if earlier is not None else avoid or [],
+    )
+
+
+_Prepared = tuple[
+    dict[str, Any], str, list[dict[str, str]], list[str], list[str], Ledger
+]
+
+
+def _prepare(idea: dict[str, Any], platform: str) -> _Prepared:
+    """Resolve brands and official mentions for one draft (sync)."""
     envelope = idea_envelope(idea)
     source_text = idea.get("base_content") or ""
     if not source_text.strip() and idea.get("link_url"):
@@ -81,20 +119,21 @@ async def _generate_draft(
     hashtags = [*envelope["hashtags"], *brand_hashtags, *mention_tags]
     if not source.strip():
         raise ValueError("draft body is empty")
-    rewrite = await rewrite_for_platform(
-        platform,
-        source,
-        topic=idea.get("topic") or "",
-        hashtags=hashtags,
-        mentions=mentions,
-        link=envelope["link"],
-        disclose=envelope["disclose"],
-        avoid=avoid,
-    )
-    if new_line and rewrite.provider != GATEWAY_PROVIDER:
-        raise VariantUnavailable(
-            f"the model did not write a {platform} variant (got {rewrite.provider})"
-        )
+    return envelope, source, warnings, hashtags, mentions, ledger
+
+
+def _finish(
+    idea: dict[str, Any],
+    platform: str,
+    rewrite: Any,
+    prepared: _Prepared,
+    *,
+    replaces: str | None,
+    new_line: bool,
+    earlier: list[str],
+) -> dict[str, Any]:
+    """Render, guard, check and store the rewritten draft (sync)."""
+    envelope, _source, warnings, hashtags, mentions, ledger = prepared
     body = render_draft(
         platform,
         rewrite.text,
@@ -111,10 +150,7 @@ async def _generate_draft(
         raise ValueError(f"{platform} draft is {len(body)} characters after mentions")
     if new_line:
         checks = check_variant(
-            body,
-            platform=platform,
-            link=envelope["link"],
-            earlier=earlier if earlier is not None else avoid or [],
+            body, platform=platform, link=envelope["link"], earlier=earlier
         )
         if failed(checks):
             raise VariantRejected(platform, checks)
@@ -132,9 +168,9 @@ async def _generate_draft(
 
 async def ensure_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]:
     """Return the newest stored draft, rewriting and storing one on first use."""
-    draft = latest_content(idea["id"], platform)
+    draft = await asyncio.to_thread(latest_content, idea["id"], platform)
     if draft is not None:
-        return _decorate(draft, platform)
+        return await asyncio.to_thread(_decorate, draft, platform)
     return await _generate_draft(idea, platform)
 
 

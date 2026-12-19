@@ -257,7 +257,8 @@ def test_bluesky_reads_the_signed_in_shell(tmp_path):
     assert launch.context.page.visited == "https://bsky.app"
 
 
-def test_bluesky_without_the_shell_is_stale(tmp_path):
+def test_bluesky_without_the_shell_is_inconclusive(tmp_path):
+    """A shell that never settles proves nothing: probe again (audit B14)."""
     profile = _profile(tmp_path, "bluesky")
     launch = _Launch(_Context(shell=None))
 
@@ -267,7 +268,7 @@ def test_bluesky_without_the_shell_is_stale(tmp_path):
         )
     )
 
-    assert result["live"] is False
+    assert result["live"] is None
     assert "signed-in shell not detected" in result["reason"]
 
 

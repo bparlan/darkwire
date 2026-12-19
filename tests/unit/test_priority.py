@@ -16,8 +16,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from autonomedia import scheduler
+from autonomedia.browser.session import write_session
 from autonomedia.core import events
-from autonomedia.core.config import registry
+from autonomedia.core.config import registry, settings
 from autonomedia.core.database import (
     approve_content,
     close_connection,
@@ -169,6 +170,8 @@ def test_the_cli_prints_rank_and_overdue(db, capsys, monkeypatch):
 
     # main() reads the operator's .env into the environment; keep it out.
     monkeypatch.setattr(cli_main, "load_settings", lambda: None)
+    # Signed in through this test's own profile, never the operator's.
+    write_session(settings.profile_dir("mastodon"), "@operator")
     approved(kind=RECURRING)
     main(["schedule"])
     assert "#1 (owes first post)" in capsys.readouterr().out

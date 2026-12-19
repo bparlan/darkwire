@@ -29,6 +29,7 @@ from autonomedia.core.database import (
 )
 from autonomedia.core.status import FAILED
 from autonomedia.web.main import app
+from autonomedia.web.routers.preview import PREVIEW_FAILED_DETAIL
 
 
 @pytest.fixture
@@ -243,9 +244,10 @@ async def test_preview_reports_a_rewrite_failure_and_stores_no_row(
     )
 
     assert response.status_code == 200
+    # The gateway's text stays in the log (audit v2.0 C3).
     assert response.json()["results"]["mastodon"] == {
         "status": FAILED,
-        "error": "boom",
+        "error": PREVIEW_FAILED_DETAIL,
     }
     assert _draft_count(db, idea_id) == 0
 

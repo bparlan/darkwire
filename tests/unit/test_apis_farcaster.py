@@ -399,3 +399,35 @@ def test_composer_check_is_refused_and_drafts_say_api():
         s for s in checklist("farcaster")["steps"] if s["key"] == "composer"
     )
     assert composer["done"] and composer["detail"].startswith("not needed")
+
+
+def test_the_cached_account_is_a_copy_and_a_check_replaces_it():
+    """Audit v2.0 B16: callers cannot change the cache; verify never empties it."""
+    transport, seen = _neynar(_base())
+
+    async def run() -> tuple[dict[str, Any], dict[str, Any]]:
+        async with apis.http_client(transport) as client:
+            first = await farcaster.CLIENT.account(client)
+            first["username"] = "changed"
+            await farcaster.CLIENT.verify(client)
+            return first, await farcaster.CLIENT.account(client)
+
+    first, again = asyncio.run(run())
+    assert again["username"] == "me" and first is not again
+    assert farcaster._account["username"] == "me"
+    assert sum(r.url.path.endswith("/signer/") for r in seen) == 2
+
+
+def test_a_failed_check_keeps_the_cached_account():
+    good, _ = _neynar(_base())
+    refused, _ = _neynar(_base(**{"/signer/": httpx.Response(401)}))
+
+    async def run() -> None:
+        async with apis.http_client(good) as client:
+            await farcaster.CLIENT.account(client)
+        async with apis.http_client(refused) as client:
+            with pytest.raises(apis.AuthError):
+                await farcaster.CLIENT.verify(client)
+
+    asyncio.run(run())
+    assert farcaster._account["fid"] == 42

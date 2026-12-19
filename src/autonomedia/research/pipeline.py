@@ -15,6 +15,7 @@ job never plans work by itself.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from difflib import SequenceMatcher
@@ -149,29 +150,49 @@ def params() -> Params:
 # --- the run ------------------------------------------------------------------
 async def run(run_id: int, *, get: Any = None, ask: Any = None) -> dict[str, Any]:
     """Execute one queued run; never raises (a crash ends the run ``failed``)."""
-    store.start_run(run_id)
+    await asyncio.to_thread(store.start_run, run_id)
     try:
         return await _run(run_id, get=get, ask=ask)
     except Exception as exc:  # noqa: BLE001 - recorded on the run and as an event
         logger.exception("research run failed", extra={"run_id": run_id})
         error = f"{type(exc).__name__}: {exc}"[:500]
-        store.finish_run(
-            run_id,
-            status=store.FAILED,
-            method=None,
-            source_stats={},
-            topics=[],
-            error=error,
-        )
-        events.record("research.failed", run_id=run_id, error=error)
+        await asyncio.to_thread(_record_failed_run, run_id, error)
         return {"run_id": run_id, "status": store.FAILED}
 
 
-async def _run(run_id: int, *, get: Any, ask: Any) -> dict[str, Any]:
-    keys = sorted(settings.research_sources)
-    fetched, stats = await fetch_all(
-        keys, params(), get=get, limit=settings.research_items_per_source
+def _record_failed_run(run_id: int, error: str) -> None:
+    store.finish_run(
+        run_id,
+        status=store.FAILED,
+        method=None,
+        source_stats={},
+        topics=[],
+        error=error,
     )
+    events.record("research.failed", run_id=run_id, error=error)
+
+
+async def _run(run_id: int, *, get: Any, ask: Any) -> dict[str, Any]:
+    # Only the fetch and the model call are async; settings, SQLite and the
+    # deduplication run in worker threads (audit v2.0 E1).
+    keys, run_params, limit = await asyncio.to_thread(_inputs)
+    fetched, stats = await fetch_all(keys, run_params, get=get, limit=limit)
+    rows, ids, kept = await asyncio.to_thread(_store_items, run_id, fetched, stats)
+    result = await cluster(kept, ask=ask)
+    return await asyncio.to_thread(_finish, run_id, rows, ids, kept, result, stats)
+
+
+def _inputs() -> tuple[list[str], Params, int]:
+    return (
+        sorted(settings.research_sources),
+        params(),
+        settings.research_items_per_source,
+    )
+
+
+def _store_items(
+    run_id: int, fetched: list[Any], stats: dict[str, Any]
+) -> tuple[list[dict[str, Any]], list[int], list[dict[str, Any]]]:
     for key, stat in stats.items():
         if not stat["ok"]:
             events.record(
@@ -184,8 +205,17 @@ async def _run(run_id: int, *, get: Any, ask: Any) -> dict[str, Any]:
         for index, row in enumerate(rows)
         if row["dup_of"] is None
     ]
-    result = await cluster(kept, ask=ask)
+    return rows, ids, kept
 
+
+def _finish(
+    run_id: int,
+    rows: list[dict[str, Any]],
+    ids: list[int],
+    kept: list[dict[str, Any]],
+    result: Any,
+    stats: dict[str, Any],
+) -> dict[str, Any]:
     patterns = brand_patterns(list_brands())
     by_id = {row["id"]: row for row in kept}
     duplicates: dict[int, list[dict[str, Any]]] = {}
@@ -272,7 +302,7 @@ async def handle(job: dict[str, Any]) -> dict[str, Any]:
         else the result of ``run``.
     """
     run_id = int(job["payload"]["run_id"])
-    current = store.get_run(run_id)
+    current = await asyncio.to_thread(store.get_run, run_id)
     if current is None or current["status"] in store.FINISHED:
         return {"run_id": run_id, "skipped": True}
     return await run(run_id)

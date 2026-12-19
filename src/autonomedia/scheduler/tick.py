@@ -1,5 +1,6 @@
 """One scheduling tick: pick the first-ranked draft and publish it."""
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
@@ -20,7 +21,7 @@ from autonomedia.core.status import (
 )
 from autonomedia.scheduler.modes import effective_mode
 from autonomedia.scheduler.ranking import select_next
-from autonomedia.scheduler.view import schedule_view
+from autonomedia.scheduler.view import PASS_OVER_HOLD, schedule_view
 
 logger = logging.getLogger("autonomedia.scheduler")
 
@@ -42,6 +43,49 @@ async def run_tick(
     passes ``publish.run_publish``; without one nothing is published).
     """
     current = now or datetime.now(UTC)
+    # Everything but the publish itself reads SQLite (and settings, which read
+    # SQLite): it runs in a worker thread, so a backup holding the database
+    # lock never stalls the event loop (audit v2.0 E1).
+    selected, verdict = await asyncio.to_thread(
+        _choose, mode, current, health, publisher is not None
+    )
+    if verdict == _WOULD_PUBLISH:
+        return selected
+    if verdict != _PUBLISH or selected is None or publisher is None:
+        return None
+    try:
+        result = await publisher(selected["content_id"], "scheduler")
+    except Exception as exc:
+        # A publisher that raises (a locked read in the preflight, a probe
+        # that crashed) clicked nothing the tick can see. Pass the row over
+        # so the next tick tries another one, then let the loop record
+        # ``scheduler.tick_failed`` (audit B5).
+        await asyncio.to_thread(
+            _pass_over,
+            selected,
+            ERROR_OUTCOME,
+            f"{type(exc).__name__}: {exc}",
+            current,
+        )
+        raise
+    await asyncio.to_thread(_after_publish, selected, result, current)
+    return selected
+
+
+_PUBLISH = "publish"
+_WOULD_PUBLISH = "would_publish"
+
+
+def _choose(
+    mode: str | None,
+    current: datetime,
+    health: dict[str, bool] | None,
+    has_publisher: bool,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Pick the tick's row and decide what to do with it (sync, in a thread).
+
+    Returns the row and ``"publish"``, ``"would_publish"`` or ``None``.
+    """
     active_mode = mode or effective_mode()
     stale = mark_stale_attempts() if active_mode == "live" else 0
     if stale:
@@ -53,9 +97,9 @@ async def run_tick(
         check_session=active_mode != "dry",
         mode=active_mode,
     )
-    selected = select_next(view, skip=_stepping_aside(current))
+    selected = select_next(view)
     if selected is None:
-        return None
+        return None, None
 
     def decide(action: str) -> None:
         events.record_decision(
@@ -77,50 +121,48 @@ async def run_tick(
             selected["platform"],
             selected["next_due"],
         )
-        return selected
+        return selected, _WOULD_PUBLISH
     if active_mode != "live":
-        return None
+        return selected, None
     if not settings.publish_enabled:
         decide("publish_disabled")
         logger.info(
             "Publish disabled; selected %s without acting", selected["content_id"]
         )
-        return None
+        return selected, None
     if selected["platform"] not in settings.publishable_platforms:
         decide("compose_only")
         logger.info(
             "Platform %s is compose-only; selected content stays queued",
             selected["platform"],
         )
-        return None
-
-    if publisher is None:
+        return selected, None
+    if not has_publisher:
         # The entry points (web app, CLI, ``python -m autonomedia.scheduler``)
         # pass ``publish.run_publish``; the scheduler never imports ``publish``
         # itself, so the dependency runs one way (audit item B4).
         decide("no_publisher")
         logger.error("No publisher given; selected content stays queued")
-        return None
+        return selected, None
     decide("publish")
-    result = await publisher(selected["content_id"], "scheduler")
+    return selected, _PUBLISH
+
+
+def _after_publish(
+    selected: dict[str, Any], result: dict[str, Any], current: datetime
+) -> None:
     outcome = result.get("outcome")
     if outcome in PASSED_OVER_OUTCOMES:
         _pass_over(selected, outcome, result.get("error"), current)
     _apply_failure_policy(selected, outcome, current)
-    return selected
 
 
 #: Publish outcomes that click nothing: the preflight refused the row, or
 #: another attempt holds its claim (``publish.run.run_publish``).
 PASSED_OVER_OUTCOMES = frozenset({"rejected", "skipped"})
 
-#: How long a passed-over row steps aside so the rows behind it can post (A3).
-#: Afterwards it is tried again; if it is still refused it steps aside again.
-PASS_OVER_HOLD = timedelta(hours=1)
-
-#: Newest ``scheduler.passed_over`` events read per tick. One event per tick
-#: at most, so this covers every hold still running at any sane tick length.
-PASS_OVER_LOOKBACK = 500
+#: The outcome a pass-over records when the publisher raised (audit B5).
+ERROR_OUTCOME = "error"
 
 
 def _pass_over(
@@ -128,7 +170,9 @@ def _pass_over(
 ) -> None:
     """Record that the tick's row was refused; it steps aside for a while.
 
-    Without this the same row would win every tick and block the queue.
+    Without this the same row would win every tick and block the queue. The
+    view reads these events back (``view._stepping_aside``) and shows the row
+    waiting until the hold ends, so rail, API and forecast agree (audit D4).
     """
     until = current + PASS_OVER_HOLD
     events.record(
@@ -149,25 +193,6 @@ def _pass_over(
         error,
         until.isoformat(),
     )
-
-
-def _stepping_aside(current: datetime) -> set[str]:
-    """Content ids passed over by a recent tick whose hold covers ``current``.
-
-    The hold is read on the tick's own clock (``at``/``until`` in the event
-    data), so a simulated clock steps rows aside the same way as wall time.
-    """
-    held: set[str] = set()
-    for event in events.recent(PASS_OVER_LOOKBACK, kinds=["scheduler.passed_over"]):
-        data = event["data"]
-        try:
-            at = datetime.fromisoformat(str(data.get("at")))
-            until = datetime.fromisoformat(str(data.get("until")))
-        except ValueError:
-            continue
-        if at <= current < until and event.get("content_id"):
-            held.add(str(event["content_id"]))
-    return held
 
 
 #: Failed publishes of one draft within 24 h that pause it and halt its platform.

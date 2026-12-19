@@ -24,6 +24,9 @@ KINDS: tuple[str, ...] = (ONE_SHOT, RECURRING)
 RECURRING_TYPES = frozenset({"RefLink", "SelfPromotion"})
 
 MAX_GAP_DAYS_LIMIT = 365.0
+# The longest repeat window an idea may have (ten years; audit v2.0 D5). Larger
+# values overflow ``datetime`` arithmetic and broke every schedule view.
+LIFETIME_DAYS_LIMIT = 3650.0
 
 
 def kind_for_type(idea_type: str | None) -> str:

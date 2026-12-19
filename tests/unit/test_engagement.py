@@ -81,6 +81,7 @@ def _read_before(platform: str) -> None:
     """Pretend the platform was read once already, so new items count unread."""
     stale = (datetime.now(UTC) - timedelta(days=1)).isoformat()
     store.record_sync(platform, {"at": stale, "errors": []})
+    store.mark_inbox_read(platform)
 
 
 def _metrics(history_id: int) -> dict[str, Any] | None:
@@ -166,6 +167,31 @@ def test_the_first_read_stores_the_backlog_as_read(monkeypatch):
 
     assert first["inbox_new"] == 2 and first["backlog"] is True
     assert store.unread_count() == 0  # seen on the platform already
+
+
+def test_a_failed_first_inbox_read_leaves_the_backlog_for_the_next(monkeypatch):
+    """Audit v2.0 B16: only a successful inbox read ends the first read."""
+    monkeypatch.setenv("MASTODON_ACCESS_TOKEN", "tok")
+    _published("mastodon", "https://social.example/@me/111", "111")
+    broken, _ = _transport(
+        {**_mastodon_routes(), "/api/v1/notifications": httpx.Response(502)}
+    )
+    failed = asyncio.run(collect.sync("mastodon", transport_override=broken))
+    assert failed["inbox_new"] is None and failed["errors"]
+
+    transport, _ = _transport(_mastodon_routes())
+    first = asyncio.run(collect.sync("mastodon", transport_override=transport))
+
+    assert first["inbox_new"] == 2 and first["backlog"] is True
+    assert store.unread_count() == 0
+
+
+def test_a_sync_stored_before_the_marker_still_counts(monkeypatch):
+    stale = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+    store.record_sync("mastodon", {"at": stale, "inbox_new": 0, "errors": []})
+    assert store.inbox_read_before("mastodon")
+    store.record_sync("bluesky", {"at": stale, "inbox_new": None, "errors": ["x"]})
+    assert not store.inbox_read_before("bluesky")
 
 
 def test_a_later_read_adds_only_new_items_unread(monkeypatch):

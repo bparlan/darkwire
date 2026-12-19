@@ -9,6 +9,7 @@ refuses to type while that switch is still offered.
 """
 
 import re
+from datetime import datetime
 from typing import Any
 
 from autonomedia.browser.provider import BrowserProvider
@@ -98,11 +99,20 @@ class FacebookPagesHandler(PlatformHandler):
             return editor.first
         raise ValueError("Compose area not found")
 
-    async def published_link(self, page: Any, handle: str, body: str) -> str | None:
+    async def published_link(
+        self,
+        page: Any,
+        handle: str,
+        body: str,
+        *,
+        not_before: datetime | None = None,
+    ) -> str | None:
         """Find the new post on the Page by its opening text; return its URL.
 
         The query string is dropped unless the link is a ``permalink.php`` one,
-        whose ids live in it.
+        whose ids live in it. The Page shows no machine-readable post time,
+        so ``not_before`` cannot be checked here; the whole text still must
+        match.
         """
         page_url = self.start_url(handle)
         # A post's timestamp is its permalink, filled in only on hover, and

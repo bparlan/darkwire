@@ -8,7 +8,9 @@ reads; the forecast is cached briefly because it copies the database.
 
 from __future__ import annotations
 
+import asyncio
 import time
+import weakref
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -49,12 +51,29 @@ def past(days: int, now: datetime | None = None) -> list[dict[str, Any]]:
 
 async def future(days: int = DEFAULT_DAYS, *, fresh: bool = False) -> dict[str, Any]:
     """The forecast, reused for ``CACHE_SECONDS`` unless ``fresh``."""
-    cached = _cache.get(days)
-    if cached and not fresh and time.monotonic() - cached[0] < CACHE_SECONDS:
-        return cached[1]
-    result = await forecast(days)
-    _cache[days] = (time.monotonic(), result)
-    return result
+    async with _fill_lock():
+        # One fill at a time: concurrent misses would each copy the database
+        # and start a child process (audit v2.0 B12).
+        cached = _cache.get(days)
+        if cached and not fresh and time.monotonic() - cached[0] < CACHE_SECONDS:
+            return cached[1]
+        result = await forecast(days)
+        _cache[days] = (time.monotonic(), result)
+        return result
+
+
+_fill_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _fill_lock() -> asyncio.Lock:
+    """The running loop's forecast-fill lock (tests run several loops)."""
+    loop = asyncio.get_running_loop()
+    lock = _fill_locks.get(loop)
+    if lock is None:
+        lock = _fill_locks[loop] = asyncio.Lock()
+    return lock
 
 
 __all__ = ["PAST_KINDS", "future", "past"]

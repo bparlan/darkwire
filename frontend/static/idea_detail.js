@@ -278,7 +278,7 @@ export function buildIdeaDetailRow(idea, expanded) {
     const generateButton = document.createElement('button');
     generateButton.type = 'button';
     generateButton.textContent = 'Generate drafts';
-    generateButton.disabled = Boolean(idea.publishing) || !targeted.length;
+    generateButton.disabled = !targeted.length;
     generateButton.setAttribute('aria-label', `Generate drafts for idea ${idea.topic || idea.id}`);
     generateButton.addEventListener('click', () => generateDrafts(idea, generateButton));
 

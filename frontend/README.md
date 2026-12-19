@@ -8,7 +8,7 @@ The dashboard: `public/index.html` plus ES modules in `static/` (no bundler).
   `HTTP <status>`); `request` returns the raw response. `onRequest` lets a
   module watch requests (the activity bar uses it; nothing patches
   `window.fetch`).
-- Section modules: `ideas.js` (the Ideas list and its publish poll),
+- Section modules: `ideas.js` (the Ideas list, its rows and filters),
   `idea_form.js` (new-idea dialog, platform picker, policy form),
   `idea_detail.js` (an idea's detail row and draft cards), `idea_actions.js`
   (what an idea's buttons do), `ideas_state.js` (state they share and the

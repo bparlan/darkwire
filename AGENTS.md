@@ -123,9 +123,13 @@ the frontend is served as-is.
 - **Storage:** all SQL lives in `core/database/` (one module per table). Import
   through `autonomedia.core.database`. A public function takes `_db_lock`, runs
   its SQL and commits.
-- **Async routes:** never call a blocking helper. Use an `async_*` wrapper,
-  `asyncio.to_thread`, or a plain `def` route. `tests/unit/test_async_routes.py`
-  enforces it.
+- **Async code:** never touch SQLite on the event loop, in routes or anywhere
+  else (the scheduler, publish, sessions, engagement, research). Use an
+  `async_*` wrapper, `asyncio.to_thread` (one hop for a block of sync work), or
+  a plain `def` route. An autouse fixture in `tests/conftest.py` fails any test
+  in which project async code takes `_db_lock` on the loop; the CLI is exempt.
+  Settings reads are safe there: saved settings are cached
+  (`core/database/settings_store.py`).
 - **Event kinds:** register every kind in `core/events.KINDS` before you record it.
 - **Schema changes:** a new numbered migration in `core/migrations.py`, plus a
   snapshot in `tests/fixtures/schema/`.

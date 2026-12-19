@@ -108,6 +108,10 @@ def _switches() -> dict[str, Any]:
     }
 
 
+#: The child replays at most ``MAX_DAYS`` of ticks; it never needs this long.
+FORECAST_TIMEOUT_SECONDS = 120
+
+
 async def forecast(
     days: int = DEFAULT_DAYS, start: datetime | None = None
 ) -> dict[str, Any]:
@@ -131,7 +135,16 @@ async def forecast(
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        out, err = await process.communicate()
+        try:
+            out, err = await asyncio.wait_for(
+                process.communicate(), timeout=FORECAST_TIMEOUT_SECONDS
+            )
+        finally:
+            # Cancelled or timed out: never leave the child running over a
+            # temp folder that is about to be removed (audit v2.0 B12).
+            if process.returncode is None:
+                process.kill()
+                await process.wait()
     if process.returncode != 0:
         raise RuntimeError(f"forecast failed: {err.decode(errors='replace')[-500:]}")
     picks = json.loads(out)

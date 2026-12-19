@@ -186,6 +186,25 @@ def test_sent_but_unconfirmed_needs_review(monkeypatch):
     assert "note1" in result["error"]
 
 
+def test_a_relay_dropping_after_the_send_needs_review(monkeypatch):
+    """Audit v2.0 A2: the event went out, so the note may exist."""
+
+    class Dropping(FakeSocket):
+        async def recv(self) -> str:
+            raise ConnectionResetError("relay went away")
+
+    @asynccontextmanager
+    async def fake(url: str):
+        if url == "wss://two.test":
+            raise OSError("down")
+        yield Dropping(_silent)
+
+    monkeypatch.setattr(nostr, "open_relay", fake)
+    result = _publish()
+    assert result["status"] == NEEDS_REVIEW
+    assert "nothing was sent" not in result["error"] and "note1" in result["error"]
+
+
 def test_missing_key_needs_auth(monkeypatch):
     monkeypatch.delenv("NOSTR_SECRET_KEY")
     assert _publish()["status"] == NEEDS_AUTH

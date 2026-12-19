@@ -45,6 +45,8 @@ CREATE INDEX IF NOT EXISTS ix_inbox_unread ON inbox_items(read_at, published_at)
 """
 
 SYNC_FLAG = "engagement_sync:{platform}"
+# Set once a platform's inbox has been read and stored successfully.
+INBOX_OK_FLAG = "engagement_inbox_ok:{platform}"
 
 
 def _now() -> str:
@@ -148,6 +150,28 @@ def last_sync(platform: str) -> dict[str, Any] | None:
     except ValueError:
         return None
     return value if isinstance(value, dict) else None
+
+
+def inbox_read_before(platform: str) -> bool:
+    """Whether a read of the platform's inbox has ever succeeded.
+
+    Until then the next read is the first one, whose backlog is stored as
+    read; a failed read never counts (audit v2.0 B16). A database from before
+    the marker counts a stored sync whose inbox step succeeded.
+    """
+    from autonomedia.core.database import runtime_flag
+
+    if runtime_flag(INBOX_OK_FLAG.format(platform=platform)):
+        return True
+    last = last_sync(platform)
+    return last is not None and last.get("inbox_new") is not None
+
+
+def mark_inbox_read(platform: str) -> None:
+    """Record that the platform's inbox was read and stored successfully."""
+    from autonomedia.core.database import set_runtime_flag
+
+    set_runtime_flag(INBOX_OK_FLAG.format(platform=platform), _now())
 
 
 # --- reads for the dashboard -----------------------------------------------------

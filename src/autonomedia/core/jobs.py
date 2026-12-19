@@ -85,8 +85,8 @@ def claim_next(kind: str, *, now: datetime | None = None) -> dict[str, Any] | No
         conn = database.get_pool()
         row = conn.execute(
             "SELECT * FROM jobs WHERE kind = ? AND status = ? AND run_after <= ? "
-            "ORDER BY run_after, id LIMIT 1",
-            (kind, QUEUED, stamp),
+            "AND attempts < ? ORDER BY run_after, id LIMIT 1",
+            (kind, QUEUED, stamp, MAX_ATTEMPTS),
         ).fetchone()
         if row is None:
             return None
@@ -152,12 +152,22 @@ def fail(job_id: int, error: str, *, now: datetime | None = None) -> str:
         return status
 
 
-def recover() -> int:
-    """Queue again every job a crash left running; return how many."""
+def recover(*, now: datetime | None = None) -> int:
+    """Queue again every job a crash left running; return how many.
+
+    A job that already used ``MAX_ATTEMPTS`` fails instead, so one that
+    crashes the process cannot loop across restarts (audit v2.0 B13).
+    """
     from autonomedia.core import database
 
     with database._db_lock:
         conn = database.get_pool()
+        conn.execute(
+            "UPDATE jobs SET status = ?, finished_at = ?, "
+            "last_error = COALESCE(last_error, 'interrupted too many times') "
+            "WHERE status = ? AND attempts >= ?",
+            (FAILED, _now(now), RUNNING, MAX_ATTEMPTS),
+        )
         cursor = conn.execute(
             "UPDATE jobs SET status = ? WHERE status = ?", (QUEUED, RUNNING)
         )

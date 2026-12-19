@@ -38,10 +38,28 @@ class Migration:
     apply: Callable[[sqlite3.Connection], None]
 
 
+def _script(conn: sqlite3.Connection, sql: str) -> None:
+    """Run a multi-statement script inside the current transaction.
+
+    ``executescript`` commits before it runs, which would make a migration
+    half-applied after a crash (audit v2.0 B11); this runs one statement at a
+    time instead.
+    """
+    statement = ""
+    for line in sql.splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            if statement.strip():
+                conn.execute(statement)
+            statement = ""
+    if statement.strip():
+        conn.execute(statement)
+
+
 def _v1_baseline(conn: sqlite3.Connection) -> None:
     from autonomedia.core import database  # local: database imports this module
 
-    conn.executescript(database.INIT_SCHEMA)
+    _script(conn, database.INIT_SCHEMA)
     database._migrate_schema(conn)
 
 
@@ -53,7 +71,7 @@ def _v2_events(conn: sqlite3.Connection) -> None:
     """
     from autonomedia.core import events  # local: keep this module import-light
 
-    conn.executescript(events.SCHEMA)
+    _script(conn, events.SCHEMA)
     tables = {
         row[0]
         for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
@@ -80,17 +98,19 @@ def _v3_idea_kinds(conn: sqlite3.Connection) -> None:
     from autonomedia.core.idea_kind import KINDS, ONE_SHOT, RECURRING, RECURRING_TYPES
 
     existing = {row[1] for row in conn.execute("PRAGMA table_info(ideas)")}
+    if "kind" not in existing:
+        allowed = ", ".join(repr(kind) for kind in KINDS)
+        conn.execute(
+            f"ALTER TABLE ideas ADD COLUMN kind TEXT NOT NULL DEFAULT {ONE_SHOT!r} "
+            f"CHECK (kind IN ({allowed}))"
+        )
+    if "max_gap_days" not in existing:
+        conn.execute(
+            "ALTER TABLE ideas ADD COLUMN max_gap_days REAL DEFAULT NULL "
+            "CHECK (max_gap_days IS NULL OR max_gap_days > 0)"
+        )
     if "kind" in existing:
         return  # re-run over an applied v3: keep the operator's kinds
-    allowed = ", ".join(repr(kind) for kind in KINDS)
-    conn.execute(
-        f"ALTER TABLE ideas ADD COLUMN kind TEXT NOT NULL DEFAULT {ONE_SHOT!r} "
-        f"CHECK (kind IN ({allowed}))"
-    )
-    conn.execute(
-        "ALTER TABLE ideas ADD COLUMN max_gap_days REAL DEFAULT NULL "
-        "CHECK (max_gap_days IS NULL OR max_gap_days > 0)"
-    )
     types = sorted(RECURRING_TYPES)
     placeholders = ", ".join("?" for _ in types)
     cursor = conn.execute(
@@ -147,7 +167,7 @@ def _v6_jobs(conn: sqlite3.Connection) -> None:
     """The ``jobs`` table one background worker drains (plan §4)."""
     from autonomedia.core import jobs  # local: keep this module import-light
 
-    conn.executescript(jobs.SCHEMA)
+    _script(conn, jobs.SCHEMA)
 
 
 def _v7_rejected(conn: sqlite3.Connection) -> None:
@@ -177,7 +197,7 @@ def _v9_research(conn: sqlite3.Connection) -> None:
     """Hot topics (plan Phase 7): runs, fetched items, topics; idea lineage."""
     from autonomedia.research import store  # local: keep this module import-light
 
-    conn.executescript(store.SCHEMA)
+    _script(conn, store.SCHEMA)
     existing = {row[1] for row in conn.execute("PRAGMA table_info(ideas)")}
     if "source_topic_id" not in existing:
         conn.execute(
@@ -193,7 +213,7 @@ def _v10_engagement(conn: sqlite3.Connection) -> None:
     existing = {row[1] for row in conn.execute("PRAGMA table_info(post_history)")}
     if "external_id" not in existing:
         conn.execute("ALTER TABLE post_history ADD COLUMN external_id TEXT")
-    conn.executescript(store.SCHEMA)
+    _script(conn, store.SCHEMA)
 
 
 def _v11_one_approval_format(conn: sqlite3.Connection) -> None:
@@ -223,6 +243,21 @@ def _v12_history_platform_index(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v13_one_posted_format(conn: sqlite3.Connection) -> None:
+    """Rewrite SQLite-format ``post_history.last_posted_at`` as ISO (v2.0 D1).
+
+    A link recorded on a ``needs_review`` attempt copied ``created_at``
+    (``YYYY-MM-DD HH:MM:SS``, UTC) while every other writer stores ISO-8601;
+    the text comparisons in MAX and ORDER BY then picked the wrong row.
+    """
+    conn.execute(
+        "UPDATE post_history SET last_posted_at = "
+        "strftime('%Y-%m-%dT%H:%M:%S+00:00', last_posted_at) "
+        "WHERE last_posted_at IS NOT NULL AND last_posted_at NOT LIKE '%T%' "
+        "AND strftime('%Y-%m-%dT%H:%M:%S+00:00', last_posted_at) IS NOT NULL"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -238,6 +273,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(10, "engagement numbers and replies inbox", _v10_engagement),
     Migration(11, "one approved_at format", _v11_one_approval_format),
     Migration(12, "post_history index by platform", _v12_history_platform_index),
+    Migration(13, "one last_posted_at format", _v13_one_posted_format),
 )
 LATEST = MIGRATIONS[-1].version
 
@@ -279,8 +315,17 @@ def migrate(conn: sqlite3.Connection) -> list[int]:
 
         backup.create(f"pre-migrate-v{current}-v{LATEST}")
     for migration in pending:
-        migration.apply(conn)
-        conn.execute(f"PRAGMA user_version = {migration.version}")
+        # One explicit transaction per migration: SQLite DDL is transactional,
+        # so a crash leaves the previous version whole (audit v2.0 B11).
+        if conn.in_transaction:
+            conn.commit()
+        conn.execute("BEGIN")
+        try:
+            migration.apply(conn)
+            conn.execute(f"PRAGMA user_version = {migration.version}")
+        except BaseException:
+            conn.rollback()
+            raise
         conn.commit()
         logger.info(
             "schema migrated",

@@ -91,9 +91,16 @@ These are requirements, not descriptions; each has a test in
   `POST /api/schedule/probe`) are POSTs; `GET /api/schedule?probe=true` answers 405.
 - **INV-5 — One version source.** `src/autonomedia/__init__.py:__version__`.
 - **INV-6 — One click, one attempt, one outcome.** A content claim is atomic; the attempt row
-  is written before the browser launches; a partial unique index rejects a second `published`
-  row for the same idea/platform; `published` requires a permalink or timeline proof, otherwise
-  the outcome is `needs_review` and that platform is halted with no automatic retry.
+  is written before the browser launches (a browser publish takes its profile lock first). A
+  partial unique index (`ux_post_history_attempting`) allows one `attempting` row per content;
+  there is no unique index on `published` rows: inside its locked read the claim itself refuses
+  a content that already has a `published` attempt (unless the CLI's `--repost`) or whose
+  latest attempt is `needs_review` (unless an operator's explicit retry or `--repost`).
+  `published` requires a permalink or timeline proof (the whole post text, and a post time after
+  the click where the site shows one), otherwise the outcome is `needs_review` and that platform
+  is halted with no automatic retry: the schedule view blocks a draft whose latest attempt
+  needs review and the scheduler's preflight refuses it, even after the halt is cleared.
+  Anything that fails before the click is `failed` ("nothing was clicked"), never a halt.
 - **INV-7 — Publish is outside the compose retry budget.** No publish path increments
   `attempt_count` or trips `MAX_ATTEMPTS`.
 - **INV-8 — Approval binds to the approved text.** Editing a draft appends a new spec row and

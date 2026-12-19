@@ -283,6 +283,21 @@ export function contentActionRow(draft, versionsHost) {
 // server clicks Publish in the background; the row follows the attempt.
 export const PUBLISH_POLL_MS = 3000;
 export const PUBLISH_WAIT_MS = 5 * 60 * 1000;
+// The background run checks the session (it may open a browser) before it
+// records an attempt; a refusal there records none. No new attempt in this
+// long means the server turned the publish down.
+export const PUBLISH_START_WAIT_MS = 90 * 1000;
+
+// The newest attempt's id before this click, so an older attempt is never
+// shown as this one's outcome; null when there is none (or it is unknown).
+async function latestAttemptId(draft) {
+    try {
+        const { attempt } = await getJSON(`/api/contents/${draft.id}/publish`);
+        return attempt ? attempt.id : null;
+    } catch {
+        return null;
+    }
+}
 
 export async function publishNow(draft, button, note) {
     const ok = await confirmAction({
@@ -297,8 +312,9 @@ export async function publishNow(draft, button, note) {
     note.textContent = 'Publishing…';
     note.dataset.tone = 'muted';
     try {
+        const before = await latestAttemptId(draft);
         await sendJSON('POST', `/api/contents/${draft.id}/publish`);
-        await followPublish(draft, note);
+        await followPublish(draft, note, before);
     } catch (err) {
         note.textContent = '';
         await noticeAction({ title: 'Publish refused', message: err.message });
@@ -308,9 +324,11 @@ export async function publishNow(draft, button, note) {
     }
 }
 
-export async function followPublish(draft, note) {
+// ``before`` is the newest attempt id before the click (null: none); only a
+// newer attempt is this click's.
+export async function followPublish(draft, note, before = null) {
     const started = Date.now();
-    let seenAttempt = null;
+    let seenAttempt = false;
     while (Date.now() - started < PUBLISH_WAIT_MS) {
         await new Promise((resolve) => setTimeout(resolve, PUBLISH_POLL_MS));
         let attempt = null;
@@ -320,8 +338,19 @@ export async function followPublish(draft, note) {
             if (err.status) continue; // refused: ask again; unreachable: give up
             throw err;
         }
-        if (!attempt) continue;
-        if (seenAttempt === null) seenAttempt = attempt.id;
+        const ours = attempt && (before === null || attempt.id > before);
+        if (!ours) {
+            if (!seenAttempt && Date.now() - started >= PUBLISH_START_WAIT_MS) {
+                note.textContent = 'The publish did not start: the server turned it down '
+                    + 'in the background (often an expired session). Check the platform '
+                    + 'on the Platforms page and the event log.';
+                note.dataset.tone = 'error';
+                loadConnections();
+                return;
+            }
+            continue;
+        }
+        seenAttempt = true;
         if (attempt.status === 'attempting') {
             note.textContent = 'Publishing… (browser at work)';
             continue;

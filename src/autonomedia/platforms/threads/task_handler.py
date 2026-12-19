@@ -8,6 +8,7 @@ to ``/@<handle>/post/<code>``.
 """
 
 import re
+from datetime import datetime
 from typing import Any
 
 from autonomedia.browser.provider import BrowserProvider
@@ -72,12 +73,21 @@ class ThreadsHandler(PlatformHandler):
                 return editor.first
         raise ValueError("Compose area not found")
 
-    async def published_link(self, page: Any, handle: str, body: str) -> str | None:
+    async def published_link(
+        self,
+        page: Any,
+        handle: str,
+        body: str,
+        *,
+        not_before: datetime | None = None,
+    ) -> str | None:
         """Find the new post on the profile by its opening text; return its URL."""
         base = settings.platform_url("threads").rstrip("/")
         user = handle.lstrip("@")
         post = rf"/@{re.escape(user)}/post/[A-Za-z0-9_-]+"
-        href = await find_post_link(page, f"{base}/@{user}", body, post)
+        href = await find_post_link(
+            page, f"{base}/@{user}", body, post, not_before=not_before
+        )
         # A post's media and reply views hang off its address (…/media).
         match = re.search(post, href or "")
         return absolute(base, match.group(0)) if match else None

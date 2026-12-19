@@ -29,6 +29,7 @@ passed) and :func:`ensure_live` (right before a publish).
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Iterable
 from datetime import UTC, datetime, timedelta
@@ -211,11 +212,10 @@ def record_probes(results: Iterable[dict[str, Any]]) -> None:
 
 async def _default_prober(platforms: list[str]) -> list[dict[str, Any]]:
     """Probe each platform (read-only): an API call, or its browser profile."""
-    import asyncio
-
     from autonomedia import apis
 
-    rows = {row["platform"]: row for row in database.list_connections()}
+    listed = await asyncio.to_thread(database.list_connections)
+    rows = {row["platform"]: row for row in listed}
 
     async def one(platform: str) -> dict[str, Any]:
         if apis.uses_api(platform):
@@ -245,12 +245,12 @@ async def run_probe_job(
 ) -> list[dict[str, Any]]:
     """Probe every connected platform that is due; record the verdicts."""
     current = now or datetime.now(UTC)
-    states = all_states(current)
-    due = [p for p, state in states.items() if probe_due(state, current)]
+    # SQLite and settings reads run in a worker thread (audit v2.0 E1).
+    due = await asyncio.to_thread(_due_platforms, current)
     if not due:
         return []
     results = await (prober or _default_prober)(due)
-    record_probes(results)
+    await asyncio.to_thread(record_probes, results)
     logger.info(
         "session check",
         extra={
@@ -264,8 +264,7 @@ async def run_probe_job(
 async def check_now(platform: str, *, prober: Prober | None = None) -> dict[str, Any]:
     """Probe one platform now (the Platforms page's Check button)."""
     results = await (prober or _default_prober)([platform])
-    record_probes(results)
-    return session_state(platform)
+    return await asyncio.to_thread(_record_then_state, results, platform)
 
 
 async def ensure_live(
@@ -280,11 +279,11 @@ async def ensure_live(
     which also blocks it in the queue until the operator reconnects.
     """
     current = now or datetime.now(UTC)
-    state = session_state(platform, now=current)
+    state, woke_raw = await asyncio.to_thread(_state_and_wake, platform, current)
     if not usable(state):
         return state
     verified = parse_utc(state["verified_at"])
-    woke = parse_utc(database.runtime_flag("woke_at"))
+    woke = parse_utc(woke_raw)
     fresh = (
         state["status"] == GREEN
         and verified is not None
@@ -294,5 +293,18 @@ async def ensure_live(
     if fresh:
         return state
     results = await (prober or _default_prober)([platform])
+    return await asyncio.to_thread(_record_then_state, results, platform)
+
+
+def _due_platforms(current: datetime) -> list[str]:
+    states = all_states(current)
+    return [p for p, state in states.items() if probe_due(state, current)]
+
+
+def _record_then_state(results: list[dict[str, Any]], platform: str) -> dict[str, Any]:
     record_probes(results)
     return session_state(platform)
+
+
+def _state_and_wake(platform: str, current: datetime) -> tuple[dict[str, Any], Any]:
+    return session_state(platform, now=current), database.runtime_flag("woke_at")

@@ -9,11 +9,13 @@ the proof is the newest matching post on the profile page, whose items are
 """
 
 import re
+from datetime import datetime
 from typing import Any
 
 from autonomedia.browser.provider import BrowserProvider
 from autonomedia.core.config import settings
 from autonomedia.core.platform.base import PlatformHandler
+from autonomedia.core.platform.proof import post_texts
 
 
 class BlueskyHandler(PlatformHandler):
@@ -71,12 +73,25 @@ class BlueskyHandler(PlatformHandler):
                 return editor.first
         raise ValueError("Compose area not found")
 
-    async def published_link(self, page: Any, handle: str, body: str) -> str | None:
-        """Find the new post on the profile by its opening text."""
+    async def published_link(
+        self,
+        page: Any,
+        handle: str,
+        body: str,
+        *,
+        not_before: datetime | None = None,
+    ) -> str | None:
+        """Find the new post on the profile by its whole text.
+
+        Bluesky shortens displayed links, so the text between them must all
+        be in the feed item (``post_texts``). The feed shows no
+        machine-readable post time, so ``not_before`` is not checked here.
+        """
         base = settings.platform_url("bluesky").rstrip("/")
         handle = handle.lstrip("@")
-        # Bluesky shortens displayed links; match on the words before any URL.
-        needle = " ".join(body.split("http", 1)[0].split())[:60]
+        needles = post_texts(body)
+        if not needles:
+            return None
         post_link = re.compile(rf"/profile/{re.escape(handle)}/post/[A-Za-z0-9]+$")
         for attempt in range(self.PROOF_ATTEMPTS):
             if attempt:
@@ -89,7 +104,8 @@ class BlueskyHandler(PlatformHandler):
             items = page.locator(f"[data-testid='feedItem-by-{handle}']")
             for index in range(min(await items.count(), 10)):
                 item = items.nth(index)
-                if needle not in " ".join((await item.inner_text()).split()):
+                text = " ".join((await item.inner_text()).split())
+                if not all(needle in text for needle in needles):
                     continue
                 anchors = item.locator("a[href]")
                 for anchor in range(await anchors.count()):

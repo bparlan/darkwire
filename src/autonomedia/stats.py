@@ -50,17 +50,54 @@ def _parse(value: Any) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
-def _published_rows() -> list[dict[str, Any]]:
+def _published_rows(since: datetime) -> list[dict[str, Any]]:
+    """Published rows posted at or after ``since``: the window's own posts.
+
+    Bounded by the window (audit E2): older history is read only as one row
+    per recurring pair, by :func:`_last_recurring_publishes`.
+    """
     with _db_lock:
         rows = (
             get_pool()
             .execute(
                 "SELECT idea_id, platform, last_posted_at FROM post_history "
-                "WHERE status = 'published' AND last_posted_at IS NOT NULL"
+                "WHERE status = 'published' AND last_posted_at IS NOT NULL "
+                "AND julianday(last_posted_at) >= julianday(?)",
+                (since.isoformat(),),
             )
             .fetchall()
         )
     return [dict(row) for row in rows]
+
+
+def _last_recurring_publishes() -> list[dict[str, Any]]:
+    """The newest publish of every recurring idea × platform pair.
+
+    One row per pair however long the history: compliance only needs when
+    each pair last went out.
+    """
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                "SELECT p.idea_id, p.platform, "
+                "MAX(julianday(p.last_posted_at)) AS newest, "
+                "p.last_posted_at "
+                "FROM post_history p JOIN ideas i ON i.id = p.idea_id "
+                "WHERE p.status = 'published' AND p.last_posted_at IS NOT NULL "
+                "AND i.kind = ? GROUP BY p.idea_id, p.platform",
+                (RECURRING,),
+            )
+            .fetchall()
+        )
+    return [
+        {
+            "idea_id": row["idea_id"],
+            "platform": row["platform"],
+            "last_posted_at": row["last_posted_at"],
+        }
+        for row in rows
+    ]
 
 
 def _recurring_ideas() -> list[dict[str, Any]]:
@@ -165,7 +202,7 @@ def recurring_pairs(
 def recurring_due(now: datetime | None = None) -> list[dict[str, Any]]:
     """:func:`recurring_pairs` over everything published so far."""
     current = now or datetime.now(UTC)
-    return recurring_pairs(_published_rows(), current)
+    return recurring_pairs(_last_recurring_publishes(), current)
 
 
 def _recurring(
@@ -201,15 +238,23 @@ def _recurring(
     return overdue, per_platform
 
 
-def collect(days: int = DEFAULT_DAYS, now: datetime | None = None) -> dict[str, Any]:
-    """Every statistic over the last ``days`` local days (recurring: 30 days)."""
+def collect(
+    days: int = DEFAULT_DAYS,
+    now: datetime | None = None,
+    *,
+    view: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Every statistic over the last ``days`` local days (recurring: 30 days).
+
+    ``view`` is a schedule view the caller already built for ``now`` (the
+    rail): it is reused instead of building a second one (audit E2).
+    """
     days = max(1, min(int(days), MAX_DAYS))
     current = now or datetime.now(UTC)
     since = current - timedelta(days=days)
-    published = _published_rows()
     in_window = [
         row
-        for row in published
+        for row in _published_rows(since)
         if (at := _parse(row["last_posted_at"])) is not None and at >= since
     ]
     posts = Counter(row["platform"] for row in in_window)
@@ -220,7 +265,7 @@ def collect(days: int = DEFAULT_DAYS, now: datetime | None = None) -> dict[str, 
         if event["data"].get("live") is False
     )
     crashes = len(events.recent(100_000, kinds=["probe.failed"], since=since))
-    view = schedule_view(current)
+    view = view if view is not None else schedule_view(current)
     queue: Counter[str] = Counter()
     fresh: Counter[str] = Counter()
     for row in view["rows"]:
@@ -231,7 +276,7 @@ def collect(days: int = DEFAULT_DAYS, now: datetime | None = None) -> dict[str, 
             fresh[row["platform"]] += 1
     caps = runtime_settings.sched_platform_caps
     publishable = set(runtime_settings.publishable_platforms)
-    overdue, recurring = _recurring(published, current)
+    overdue, recurring = _recurring(_last_recurring_publishes(), current)
 
     platforms = []
     for platform in CONNECTABLE_PLATFORMS:

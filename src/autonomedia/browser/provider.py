@@ -62,8 +62,13 @@ class BrowserProvider:
         user_agent: str | None = None,
         viewport: dict[str, int] | None = None,
         headless: bool | None = None,
+        *,
+        lock_held: bool = False,
     ):
         self.browser_data_dir = browser_data_dir
+        # The caller already holds this profile's ``profile_lock`` (a publish
+        # takes it before its claim, audit A6) and releases it itself.
+        self.lock_held = lock_held
         self.task_id = task_id
         self.user_agent = user_agent
         self.viewport = viewport
@@ -88,8 +93,9 @@ class BrowserProvider:
         }
 
     async def __aenter__(self) -> BrowserContext:
-        self._lock = profile_lock(self.browser_data_dir)
-        await self._lock.acquire()
+        if not self.lock_held:
+            self._lock = profile_lock(self.browser_data_dir)
+            await self._lock.acquire()
         try:
             return await self._open()
         except BaseException:

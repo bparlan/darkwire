@@ -16,7 +16,9 @@ from autonomedia.core.config import registry, settings
 from autonomedia.core.database import (
     approve_content,
     archive_idea,
+    claim_content_for_publish,
     close_connection,
+    finish_publish_attempt,
     get_content,
     get_pool,
     init_db,
@@ -26,6 +28,7 @@ from autonomedia.core.database import (
     schedule_snapshot,
     store_idea,
 )
+from autonomedia.core.database.publish_attempts import STALE_ATTEMPT_MINUTES
 from autonomedia.core.status import (
     ATTEMPTING,
     FAILED,
@@ -365,15 +368,10 @@ async def test_live_tick_skips_a_compose_only_platform(db, monkeypatch):
 
 async def test_three_failures_today_pause_the_content_and_halt_its_platform(db):
     _idea_id, content_id = _due_content()
-    conn = get_pool()
     for _ in range(3):
-        conn.execute(
-            "INSERT INTO post_history "
-            "(idea_id, platform, status, content_id, last_posted_at) "
-            "SELECT idea_id, platform, ?, id, ? FROM contents WHERE id = ?",
-            (FAILED, datetime.now(UTC).isoformat(), content_id),
-        )
-    conn.commit()
+        attempt = claim_content_for_publish(content_id)
+        assert attempt is not None
+        finish_publish_attempt(attempt, content_id, FAILED, error="boom")
 
     async def failing(*_args) -> dict:
         return {"outcome": FAILED}
@@ -488,14 +486,19 @@ def test_link_used_within_the_window_blocks_the_other_content(db, monkeypatch):
 
 
 async def test_interrupted_attempt_halts_the_tick_without_publishing(db):
-    """An 11 min-old claim is stale: it halts its platform, never publishes."""
+    """A claim older than the longest publish is stale: it halts, never publishes."""
     idea_id, content_id = _due_content()
     conn = get_pool()
     conn.execute(
         "INSERT INTO post_history "
         "(idea_id, platform, status, content_id, created_at) "
-        "VALUES (?, 'mastodon', ?, ?, datetime('now', '-11 minutes'))",
-        (idea_id, ATTEMPTING, content_id),
+        "VALUES (?, 'mastodon', ?, ?, datetime('now', ?))",
+        (
+            idea_id,
+            ATTEMPTING,
+            content_id,
+            f"-{STALE_ATTEMPT_MINUTES + 1} minutes",
+        ),
     )
     conn.commit()
 

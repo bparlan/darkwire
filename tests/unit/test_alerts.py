@@ -86,6 +86,7 @@ def test_every_rule_is_registered_once_with_a_known_level_and_view():
         "recurring_due_unready",
         "runway_low",
         "backup_failed",
+        "backup_overdue",
     }
     views = {"settings", "scheduler", "platforms", "stats", "review", "contents"}
     for rule in alerts.RULES:
@@ -320,3 +321,11 @@ def test_cli_lists_the_rules(capsys):
 
     out = capsys.readouterr().out
     assert all(rule.key in out for rule in alerts.RULES)
+
+
+def test_a_stale_backup_is_overdue():
+    now = _facts().now
+    assert _rules(_facts(last_backup_at=now - timedelta(hours=25))) == []
+    assert _rules(_facts(last_backup_at=now - timedelta(hours=27))) == [
+        "backup_overdue"
+    ]

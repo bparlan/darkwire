@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from autonomedia.browser.provider import BrowserProvider
@@ -88,7 +89,14 @@ class LinkedInHandler(PlatformHandler):
     # itself lives at /feed/update/urn:li:<kind>:<id>/.
     POST_URN = re.compile(r"urn:li:(activity|share|ugcPost):(\d+)")
 
-    async def published_link(self, page: Any, handle: str, body: str) -> str | None:
+    async def published_link(
+        self,
+        page: Any,
+        handle: str,
+        body: str,
+        *,
+        not_before: datetime | None = None,
+    ) -> str | None:
         """Find the new post on the profile's recent activity; return its URL.
 
         Args:
@@ -112,6 +120,7 @@ class LinkedInHandler(PlatformHandler):
             # Each post is a list item (Dec 2026). A new post has no link until
             # its analytics link appears, so look no further than its own item.
             container="[role=listitem]",
+            not_before=not_before,
         )
         match = self.POST_URN.search(href or "")
         if not match:

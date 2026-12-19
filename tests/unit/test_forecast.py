@@ -154,3 +154,25 @@ def test_the_cli_prints_the_forecast(db, capsys, monkeypatch):
     assert "assumes the app runs throughout" in out
     assert "Idea 1" in out
     assert os.environ["AUTONOMEDIA_DB_PATH"].endswith("live.db")  # untouched
+
+
+async def test_a_stuck_forecast_child_is_killed(db, monkeypatch):
+    """Audit v2.0 B12: a timeout kills the child instead of leaving it running."""
+    import asyncio
+
+    started: list[object] = []
+    real_exec = asyncio.create_subprocess_exec
+
+    async def sleeper(*_args, **kwargs):
+        process = await real_exec("sleep", "30", **kwargs)
+        started.append(process)
+        return process
+
+    monkeypatch.setattr(forecast_module.asyncio, "create_subprocess_exec", sleeper)
+    monkeypatch.setattr(forecast_module, "FORECAST_TIMEOUT_SECONDS", 0.2)
+
+    with pytest.raises(TimeoutError):
+        await forecast_module.forecast(1)
+
+    (process,) = started
+    assert process.returncode is not None  # killed and reaped

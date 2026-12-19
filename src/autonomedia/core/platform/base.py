@@ -15,6 +15,12 @@ logger = logging.getLogger("platform_base")
 
 EVIDENCE_DIR = PROJECT_ROOT / "storage" / "screenshots"
 
+#: Per-key delay range (ms) and pause between words (s) of ``type_like_human``.
+#: The slowest pace bounds how long a publish can type; the stale-attempt
+#: threshold (``core.database.publish_attempts``) is derived from it.
+TYPING_KEY_DELAY_MS = (45.0, 140.0)
+TYPING_WORD_PAUSE_SECONDS = (0.15, 0.6)
+
 
 class ProfileMissing(RuntimeError):
     """No persistent browser profile exists for this platform."""
@@ -49,8 +55,20 @@ class PlatformHandler(ABC):
         """Where the composer opens; by default the platform URL, ``handle`` unused."""
         return settings.platform_url(self.get_platform_name())
 
-    async def published_link(self, page: Any, handle: str, body: str) -> str | None:
-        """The permalink of the post just published, or ``None`` if unseen."""
+    async def published_link(
+        self,
+        page: Any,
+        handle: str,
+        body: str,
+        *,
+        not_before: datetime | None = None,
+    ) -> str | None:
+        """The permalink of the post just published, or ``None`` if unseen.
+
+        ``body`` is matched in full (not by its opening words), and a post
+        whose page shows a time before ``not_before`` (the click, less a
+        little clock skew) is an older post, never this one (audit A9).
+        """
         return None
 
     # The platform key (``PLATFORM_META``) when the class name does not give
@@ -160,9 +178,11 @@ class PlatformHandler(ABC):
         words = text.split(" ")
         for index, word in enumerate(words):
             chunk = word if index == len(words) - 1 else f"{word} "
-            await locator.press_sequentially(chunk, delay=random.uniform(45, 140))
+            await locator.press_sequentially(
+                chunk, delay=random.uniform(*TYPING_KEY_DELAY_MS)
+            )
             if index < len(words) - 1:
-                await asyncio.sleep(random.uniform(0.15, 0.6))
+                await asyncio.sleep(random.uniform(*TYPING_WORD_PAUSE_SECONDS))
 
     async def read_composer_text(self, locator: Any) -> str:
         """Read back what the composer holds; empty string when unreadable."""

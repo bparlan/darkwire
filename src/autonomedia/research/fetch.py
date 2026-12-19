@@ -219,7 +219,7 @@ async def fetch_all(
             reason = (
                 f"timed out after {SOURCE_TIMEOUT:.0f} s"
                 if isinstance(result, TimeoutError)
-                else f"{type(result).__name__}: {str(result).splitlines()[0]}"
+                else f"{type(result).__name__}: {(str(result).splitlines() or [''])[0]}"
             )
             stats[key] = {"ok": False, "items": 0, "error": reason[:300]}
             continue

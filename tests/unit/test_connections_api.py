@@ -280,6 +280,7 @@ def test_delete_without_confirm_leaves_the_profile_alone(client, tmp_path, query
 def test_delete_wipes_the_recorded_profile_not_the_default(
     client, tmp_path, monkeypatch
 ):
+    monkeypatch.setenv("BROWSER_DATA_DIR", str(tmp_path))
     default_profile = tmp_path / "default" / "mastodon"
     monkeypatch.setenv("MASTODON_BROWSER_DATA_DIR", str(default_profile))
     profile = tmp_path / "recorded" / "mastodon"
@@ -303,3 +304,60 @@ def test_delete_wipes_the_recorded_profile_not_the_default(
         "last_check": None,
         "paused_at": None,
     }
+
+
+def test_delete_refuses_a_profile_outside_the_browser_data_dir(client, tmp_path):
+    # Audit v2.0 C2: a stored row may name any path; rmtree only inside the
+    # browser data dir (here the autouse tmp ``browser_profiles``).
+    elsewhere = tmp_path / "elsewhere" / "mastodon"
+    write_session(elsewhere, "operator")
+    database.upsert_connection("mastodon", str(elsewhere), status=GREEN)
+
+    response = client.delete("/api/connections/mastodon?confirm=true")
+
+    assert response.status_code == 409
+    assert "outside the browser data directory" in response.json()["detail"]
+    assert session_path(elsewhere).exists()
+
+
+def test_delete_never_wipes_the_whole_browser_data_dir(client, monkeypatch, tmp_path):
+    root = tmp_path / "profiles"
+    monkeypatch.setenv("BROWSER_DATA_DIR", str(root))
+    write_session(root / "bluesky", "operator")
+    database.upsert_connection("mastodon", str(root), status=GREEN)
+
+    response = client.delete("/api/connections/mastodon?confirm=true")
+
+    assert response.status_code == 409
+    assert session_path(root / "bluesky").exists()
+
+
+def test_delete_anchors_a_relative_profile_at_the_project(
+    client, monkeypatch, tmp_path
+):
+    # A relative row is read from the project root, as the UI shows it, not
+    # from the cwd (``/`` under launchd): the cwd copy is never touched.
+    monkeypatch.setenv("BROWSER_DATA_DIR", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    cwd_profile = tmp_path / "rel" / "mastodon"
+    write_session(cwd_profile, "operator")
+    database.upsert_connection("mastodon", "rel/mastodon", status=GREEN)
+
+    response = client.delete("/api/connections/mastodon?confirm=true")
+
+    assert response.status_code == 409  # PROJECT_ROOT/rel is not under tmp
+    assert session_path(cwd_profile).exists()
+
+
+def test_delete_wipes_a_profile_under_the_platform_override(
+    client, monkeypatch, tmp_path
+):
+    own = tmp_path / "override" / "mastodon"
+    monkeypatch.setenv("MASTODON_BROWSER_DATA_DIR", str(own))
+    write_session(own, "operator")
+    database.upsert_connection("mastodon", str(own), status=GREEN)
+
+    response = client.delete("/api/connections/mastodon?confirm=true")
+
+    assert response.status_code == 200
+    assert not own.exists()

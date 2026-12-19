@@ -6,7 +6,7 @@ from typing import Any
 
 from autonomedia.content.checks import publish_blocker
 from autonomedia.content.mentions import Ledger
-from autonomedia.core import first_post, sessions, windows
+from autonomedia.core import events, first_post, sessions, windows
 from autonomedia.core.config import registry, settings
 from autonomedia.core.content_state import content_state
 from autonomedia.core.database import (
@@ -16,6 +16,7 @@ from autonomedia.core.database import (
 )
 from autonomedia.core.status import (
     EXPIRED,
+    NEEDS_REVIEW,
     UNINITIALIZED,
 )
 from autonomedia.scheduler.pacing import (
@@ -38,6 +39,26 @@ SPENT_REASON = "variant spent; a repeat needs a fresh rewrite"
 WINDOW_REASON = "outside the posting windows"
 
 
+# Audit A1: the latest attempt clicked Publish but proved nothing (or was
+# interrupted). The post may be live, so the loop never posts it again; the
+# operator records the link or retries by hand.
+NEEDS_REVIEW_REASON = "last attempt needs review"
+
+
+# Audit D4: a tick's publish was refused (or raised); the row steps aside for
+# ``PASS_OVER_HOLD`` so the rows behind it can post. A timing reason, so the
+# rail, ``/api/schedule`` and the forecast show what the tick will do.
+PASSED_OVER_REASON = "stepping aside after a refused publish"
+
+#: How long a passed-over row steps aside (A3 of v1.0). Afterwards it is tried
+#: again; if it is still refused it steps aside again.
+PASS_OVER_HOLD = timedelta(hours=1)
+
+#: Newest ``scheduler.passed_over`` events read per view. One event per tick
+#: at most, so this covers every hold still running at any sane tick length.
+PASS_OVER_LOOKBACK = 500
+
+
 _REASON_ACTIONS: tuple[tuple[str, str], ...] = (
     ("halted:", "Clear the halt in Scheduler."),
     ("publishing is disabled", "Set PUBLISH_ENABLED=true to allow live posting."),
@@ -57,6 +78,11 @@ _REASON_ACTIONS: tuple[tuple[str, str], ...] = (
     ("lifetime reached", "Raise the lifetime window or retire the idea."),
     ("repeat not due", "Wait for the next due time."),
     ("variant spent", "Write and approve a fresh rewrite for the next repeat."),
+    (
+        NEEDS_REVIEW_REASON,
+        "Find the post on the platform and record its link, or retry it by hand.",
+    ),
+    (PASSED_OVER_REASON, "Wait; it is tried again when the hold ends."),
     (WINDOW_REASON, "Wait for the next posting window."),
     ("link used within the window", "Wait for the link window or change the link."),
     ("stored draft is empty", "Redraft it in Contents."),
@@ -81,6 +107,7 @@ _TIMING_REASON_PREFIXES: tuple[str, ...] = (
     "daily cap reached",
     "repeat not due",
     "link used within the window",
+    PASSED_OVER_REASON,
 )
 
 
@@ -158,6 +185,7 @@ class ViewFacts:
     today_by_platform: dict[str, list[datetime]] = field(default_factory=dict)
     recent_by_link: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     holders: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    stepping_aside: dict[str, datetime] = field(default_factory=dict)
 
 
 @dataclass
@@ -202,6 +230,7 @@ def _gather_facts(
         link_scope=settings.sched_link_window_scope,
         link_hours=0.0,
         publishable=None,
+        stepping_aside=_stepping_aside(current),
     )
 
     # The pool is the ideas in rotation on a platform, not its draft rows:
@@ -268,6 +297,26 @@ def _gather_facts(
     return facts
 
 
+def _stepping_aside(current: datetime) -> dict[str, datetime]:
+    """Content ids passed over by a recent tick, with when their hold ends.
+
+    The hold is read on the tick's own clock (``at``/``until`` in the event
+    data), so a simulated clock steps rows aside the same way as wall time.
+    """
+    held: dict[str, datetime] = {}
+    for event in events.recent(PASS_OVER_LOOKBACK, kinds=["scheduler.passed_over"]):
+        data = event["data"]
+        content_id = event.get("content_id")
+        try:
+            at = datetime.fromisoformat(str(data.get("at")))
+            until = datetime.fromisoformat(str(data.get("until")))
+        except ValueError:
+            continue
+        if content_id and at <= current < until:
+            held[str(content_id)] = max(until, held.get(str(content_id), until))
+    return held
+
+
 def _claims_link(
     facts: ViewFacts, publish: dict[str, Any], content: dict[str, Any]
 ) -> bool:
@@ -311,6 +360,8 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
 
     if int(content["published_count"] or 0) > 0:
         reasons.append(SPENT_REASON)
+    if content.get("last_attempt_status") == NEEDS_REVIEW:
+        reasons.append(f"{NEEDS_REVIEW_REASON}: record the link or retry by hand")
     if not facts.window["open"]:
         reasons.append(WINDOW_REASON)
         next_eligible = max(next_eligible, facts.window["opens_at"])
@@ -377,6 +428,10 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
         )
     if current < due:
         reasons.append("repeat not due")
+    held_until = facts.stepping_aside.get(content["id"])
+    if held_until is not None:
+        reasons.append(f"{PASSED_OVER_REASON} until {held_until.isoformat()}")
+        next_eligible = max(next_eligible, held_until)
     link = (content.get("link_url") or "").strip()
     if link:
         link_times = [

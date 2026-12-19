@@ -832,21 +832,21 @@ def save(values: Mapping[str, Any]) -> dict[str, Any]:
     clean = validate(values)
     if not clean:
         return clean
-    database.init_db()  # the settings table may predate this process
     before = {key: get(key) for key in clean}
-    database.write_settings(
-        {key: json.dumps(to_json(SPECS[key], value)) for key, value in clean.items()}
-    )
-    from autonomedia.core import events
-
-    for key, value in clean.items():
-        change = {
+    changes = [
+        {
             "setting": key,
             "old": to_json(SPECS[key], before[key]),
             "new": to_json(SPECS[key], value),
         }
+        for key, value in clean.items()
+    ]
+    database.write_settings(
+        {key: json.dumps(to_json(SPECS[key], value)) for key, value in clean.items()},
+        changes=changes,
+    )
+    for change in changes:
         logger.info("setting changed", extra=change)
-        events.record("settings.changed", **change)
     return clean
 
 
@@ -856,12 +856,8 @@ def reset(key: str) -> None:
 
     if key not in SPECS:
         raise KeyError(key)
-    database.init_db()
     database.delete_setting(key)
     logger.info("setting reset", extra={"setting": key})
-    from autonomedia.core import events
-
-    events.record("settings.reset", setting=key)
 
 
 def describe() -> dict[str, Any]:

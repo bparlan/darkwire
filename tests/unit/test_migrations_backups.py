@@ -104,6 +104,36 @@ def test_v11_rewrites_iso_approval_times_in_sqlite_format():
     assert get_idea(idea_id)["approved_at"] == "2026-12-19 10:30:00"
 
 
+def test_v13_rewrites_sqlite_posted_times_as_iso():
+    init_db()
+    conn = get_pool()
+    conn.execute(
+        "INSERT INTO post_history (idea_id, platform, status, last_posted_at) "
+        "VALUES ('i', 'mastodon', 'published', '2026-12-20 09:00:00')"
+    )
+    conn.execute(
+        "INSERT INTO post_history (idea_id, platform, status, last_posted_at) "
+        "VALUES ('i', 'bluesky', 'published', '2026-12-20T08:00:00+00:00')"
+    )
+    conn.execute("PRAGMA user_version = 12")
+    conn.commit()
+    close_connection()
+
+    init_db()
+
+    rows = dict(
+        get_pool()
+        .execute("SELECT platform, last_posted_at FROM post_history")
+        .fetchall()
+    )
+    assert rows == {
+        "mastodon": "2026-12-20T09:00:00+00:00",
+        "bluesky": "2026-12-20T08:00:00+00:00",
+    }
+    newest = get_pool().execute("SELECT MAX(last_posted_at) FROM post_history")
+    assert newest.fetchone()[0] == "2026-12-20T09:00:00+00:00"
+
+
 def test_a_database_newer_than_the_code_is_refused():
     init_db()
     get_pool().execute(f"PRAGMA user_version = {migrations.LATEST + 1}")
@@ -253,3 +283,52 @@ def test_cli_restore_swaps_the_database_when_nothing_runs(monkeypatch, capsys):
 
     assert get_idea(idea_id) is not None
     assert "previous database is saved as" in capsys.readouterr().out
+
+
+def test_the_maintenance_loop_survives_a_locked_database(monkeypatch):
+    """Audit v2.0 B1: any error ends one pass, never the loop."""
+    init_db()
+    calls: list[str] = []
+
+    def locked(_reason: str) -> None:
+        calls.append("create")
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(backup, "create", locked)
+    monkeypatch.setattr(backup, "backup_due", lambda *_: True)
+
+    async def run() -> None:
+        stop = asyncio.Event()
+        task = asyncio.create_task(backup.run_maintenance(stop, interval=0.01))
+        await asyncio.sleep(0.1)
+        stop.set()
+        await task  # ends cleanly when asked, not with the error
+
+    asyncio.run(run())
+    assert len(calls) >= 2  # it kept trying after the first failure
+
+
+def test_a_failing_migration_leaves_the_previous_version_whole(monkeypatch):
+    """Audit v2.0 B11: each migration commits as a whole or not at all."""
+    init_db()
+    conn = get_pool()
+    conn.execute("PRAGMA user_version = 12")
+    conn.commit()
+
+    def half_then_fail(c: sqlite3.Connection) -> None:
+        c.execute("CREATE TABLE half_done (x INTEGER)")
+        raise RuntimeError("crash mid-migration")
+
+    patched = tuple(
+        migrations.Migration(m.version, m.summary, half_then_fail)
+        if m.version == 13
+        else m
+        for m in migrations.MIGRATIONS
+    )
+    monkeypatch.setattr(migrations, "MIGRATIONS", patched)
+    with pytest.raises(RuntimeError):
+        migrations.migrate(conn)
+
+    assert migrations.current_version(conn) == 12
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master")}
+    assert "half_done" not in tables

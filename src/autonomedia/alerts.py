@@ -28,7 +28,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from autonomedia import stats
-from autonomedia.core import events, sessions
+from autonomedia.core import backup, events, sessions
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, registry
 from autonomedia.core.config import settings as runtime_settings
 from autonomedia.core.content_state import APPROVED, ELIGIBLE
@@ -66,6 +66,7 @@ class Facts:
     last_backup_created: dict[str, Any] | None
     safe_mode: bool
     labels: dict[str, str] = field(default_factory=dict)
+    last_backup_at: datetime | None = None
 
     @property
     def watched(self) -> list[str]:
@@ -269,6 +270,25 @@ def _check_backup(facts: Facts) -> list[Alert]:
     ]
 
 
+#: A daily backup is due 20 h after the last one; past this, the loop that
+#: takes it has stopped or keeps failing (audit v2.0 B1).
+BACKUP_OVERDUE = timedelta(hours=26)
+
+
+def _check_backup_overdue(facts: Facts) -> list[Alert]:
+    taken = facts.last_backup_at
+    if taken is None or facts.now - taken <= BACKUP_OVERDUE:
+        return []
+    return [
+        _alert(
+            "backup_overdue",
+            "No recent backup",
+            detail=f"the newest backup is from {taken.isoformat(timespec='minutes')}",
+            taken_at=taken.isoformat(),
+        )
+    ]
+
+
 RULES: tuple[AlertRule, ...] = (
     AlertRule(
         "safe_mode",
@@ -326,6 +346,13 @@ RULES: tuple[AlertRule, ...] = (
         "settings",
         _check_backup,
     ),
+    AlertRule(
+        "backup_overdue",
+        ERROR,
+        "the newest backup is more than 26 hours old",
+        "settings",
+        _check_backup_overdue,
+    ),
 )
 RULES_BY_KEY: dict[str, AlertRule] = {rule.key: rule for rule in RULES}
 RULE_FAILED = "alerts.rule_failed"
@@ -377,6 +404,7 @@ def gather(
         last_backup_failed=failed[0] if failed else None,
         last_backup_created=created[0] if created else None,
         safe_mode=registry.safe_mode(),
+        last_backup_at=backup.latest_backup_at(),
     )
 
 

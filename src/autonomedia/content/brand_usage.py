@@ -26,11 +26,13 @@ from typing import Any
 from autonomedia.content.brands import BRAND_TOKEN
 from autonomedia.core.database import _db_lock, edit_idea, get_pool, list_brands
 
-# ``@name``, ``@name.bsky.social`` or ``@user@instance.tld``; not an e-mail
-# (a word character before) and not a URL path (a slash before). A trailing
-# full stop ends the sentence, not the handle.
+# ``@name``, ``@name.bsky.social``, ``@acme-labs`` or ``@user@instance.tld``;
+# not an e-mail (a word character before) and not a URL path (a slash before).
+# ``-`` and ``.`` only join word characters (Bluesky domain labels, Farcaster
+# names), so a trailing full stop or dash ends the sentence, not the handle.
 MENTION = re.compile(
-    r"(?<![\w@/])@([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*)(@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)?"
+    r"(?<![\w@/])@([A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*)"
+    r"(@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)?"
 )
 
 

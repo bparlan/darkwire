@@ -101,6 +101,27 @@ def test_a_second_run_appends_to_the_same_month_archive():
     assert sorted(row["data"]["setting"] for row in rows) == ["first", "second"]
 
 
+def test_a_run_that_crashed_before_deleting_does_not_duplicate(monkeypatch):
+    """Audit v2.0 B15: rows already archived are skipped on the next run."""
+    _event_at("settings.reset", NOW - timedelta(days=375), setting="once")
+    real_write = retention._write_month
+
+    def write_then_crash(path, items):
+        real_write(path, items)
+        raise OSError("disk full after the write")
+
+    monkeypatch.setattr(retention, "_write_month", write_then_crash)
+    with pytest.raises(OSError):
+        retention.run(now=NOW)
+    monkeypatch.setattr(retention, "_write_month", real_write)
+
+    retention.run(now=NOW)  # the rows are still in the database: run again
+
+    rows = _archived(retention.ARCHIVE_DIR / "events-2025-12.jsonl.gz")
+    assert [row["data"]["setting"] for row in rows] == ["once"]
+    assert not list(retention.ARCHIVE_DIR.glob("*.partial"))
+
+
 def test_events_days_is_an_operator_setting():
     registry.save({"events_days": 30})
     _event_at("settings.reset", NOW - timedelta(days=40), setting="old")

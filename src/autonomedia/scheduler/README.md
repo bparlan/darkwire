@@ -7,8 +7,15 @@
 - `ranking.py`: who posts next: overdue recurring first, then seeded turn-taking.
 - `tick.py`: `run_tick()`: pick the first-ranked eligible row and publish it
   (live mode) or log it (dry mode); three failures in 24 h pause and halt.
-  A publish the tick sees rejected or skipped records `scheduler.passed_over`,
-  and the row steps aside for `PASS_OVER_HOLD` so the next row can go.
+  A publish the tick sees rejected or skipped, or a publisher that raises,
+  records `scheduler.passed_over`, and the row steps aside for
+  `PASS_OVER_HOLD` so the next row can go. Three failed *publish* attempts
+  (compose failures do not count) in 24 h pause the draft and halt.
+- The view reads those pass-overs back as a timing reason ("stepping aside
+  after a refused publish", `next_due` = the hold's end), so the rail,
+  `/api/schedule` and the forecast pick what the tick picks. It also blocks
+  a draft whose latest attempt is `needs_review` ("last attempt needs
+  review"): the post may be live, so only the operator retries it.
 - The view applies the preflight's body rules (`content.checks.publish_blocker`:
   empty body, unresolved brand token, stray mentions), so a draft its own
   preflight would refuse is blocked, never ranked.

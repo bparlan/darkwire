@@ -53,44 +53,51 @@ async def run_scheduler(
     """
     last_pass: datetime | None = None
     while stop is None or not stop.is_set():
-        active_mode = mode or effective_mode()
+        active_mode = mode or await asyncio.to_thread(effective_mode)
         now = _now()
-        woke = woke_from_sleep(last_pass, now)
+        woke = await asyncio.to_thread(woke_from_sleep, last_pass, now)
         last_pass = now
         if woke and active_mode != "off":
             # D5 (P5.1): no catch-up. This pass publishes nothing; the next
             # publish re-checks its session, and closed windows stay missed.
-            _beat("woke", active_mode)
+            await _beat_async("woke", active_mode)
             await _pause(stop, settings.sched_tick_seconds)
             continue
         if active_mode != "off":
             await _check_sessions(prober)
-        if runtime_flag("halt"):
-            logger.error("Scheduler halted: %s", runtime_flag("halt"))
-            _beat("halted", active_mode)
+        halt = await asyncio.to_thread(runtime_flag, "halt")
+        if halt:
+            logger.error("Scheduler halted: %s", halt)
+            await _beat_async("halted", active_mode)
             await _pause(stop, settings.sched_tick_seconds)
             continue
         if active_mode == "off":
             logger.info("Scheduler off; nothing selected")
-            _beat("off", active_mode)
+            await _beat_async("off", active_mode)
             await _pause(stop, settings.sched_tick_seconds)
             continue
-        _beat("ticking", active_mode)
+        await _beat_async("ticking", active_mode)
         try:
             await run_tick(mode=active_mode, publisher=publisher)
         except Exception as exc:  # noqa: BLE001 - keep the loop alive
             logger.exception("Scheduler tick failed")
-            _record_quietly(
+            await asyncio.to_thread(
+                _record_quietly,
                 "scheduler.tick_failed",
                 mode=active_mode,
                 error=f"{type(exc).__name__}: {exc}",
             )
-            _beat("tick_failed", active_mode)
+            await _beat_async("tick_failed", active_mode)
         else:
-            _beat("ticked", active_mode)
+            await _beat_async("ticked", active_mode)
         await _pause(stop, settings.sched_tick_seconds)
-    _beat("stopped", mode)
+    await _beat_async("stopped", mode)
     logger.info("Scheduler stopped")
+
+
+async def _beat_async(state: str, mode: str | None) -> None:
+    """``_beat`` in a worker thread: the event loop never waits on SQLite."""
+    await asyncio.to_thread(_beat, state, mode)
 
 
 def _now() -> datetime:
@@ -129,7 +136,9 @@ async def _check_sessions(prober: Prober | None) -> None:
         await sessions.run_probe_job(prober=prober)
     except Exception as exc:  # noqa: BLE001 - the loop must keep running
         logger.exception("Session check failed")
-        _record_quietly("probe.failed", error=f"{type(exc).__name__}: {exc}")
+        await asyncio.to_thread(
+            _record_quietly, "probe.failed", error=f"{type(exc).__name__}: {exc}"
+        )
 
 
 def _beat(state: str, mode: str | None) -> None:

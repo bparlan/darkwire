@@ -190,3 +190,25 @@ def test_variants_for_a_platform_with_no_rows_is_an_empty_list(client):
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_the_publish_switch_keeps_other_live_variants_approved(db):
+    """Audit v2.0 D2: only rows a later row replaced lose their approval."""
+    idea_id = database.store_idea("Ref", "Base.", ["mastodon"])
+    first = database.save_content(idea_id, "mastodon", "Line one.")["id"]
+    second = database.save_content(idea_id, "mastodon", "Line two.", new_line=True)[
+        "id"
+    ]
+    edited = database.save_content(
+        idea_id, "mastodon", "Line two, edited.", replaces=second
+    )["id"]
+    for content_id in (first, second):
+        database.approve_content(content_id)
+
+    database.set_platform_publish_state(idea_id, "mastodon", True)
+
+    approved = {
+        row["id"]: row["approved_at"] is not None
+        for row in database.get_contents(idea_id)
+    }
+    assert approved == {first: True, second: False, edited: True}

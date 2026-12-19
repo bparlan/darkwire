@@ -21,6 +21,7 @@ Credentials are secrets and live only in ``.env`` (``Settings`` properties).
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import uuid
@@ -226,9 +227,13 @@ def check_json(response: httpx.Response, what: str) -> Any:
         detail = ""
         try:
             body = response.json()
-            detail = str(body.get("error") or body.get("message") or "")[:200]
         except ValueError:
             detail = response.text[:200]
+        else:
+            if isinstance(body, dict):
+                detail = str(body.get("error") or body.get("message") or "")[:200]
+            else:  # a list or a bare value: show it as sent
+                detail = response.text[:200]
         raise ApiError(
             f"{what}: HTTP {response.status_code}{f' ({detail})' if detail else ''}",
             response.status_code,
@@ -261,15 +266,23 @@ async def probe(
         async with http_client(transport_override) as client:
             handle = await clients()[platform].verify(client)
     except AuthError as exc:
-        database.set_runtime_flag(f"api_refused:{platform}", result["checked_at"])
+        await asyncio.to_thread(
+            database.set_runtime_flag, f"api_refused:{platform}", result["checked_at"]
+        )
         result.update(live=False, reason=str(exc))
     except (ApiError, httpx.HTTPError) as exc:
         result.update(reason=f"API check unclear: {type(exc).__name__}: {exc}")
     else:
-        database.set_runtime_flag(f"api_handle:{platform}", handle)
-        database.set_runtime_flag(f"api_checked:{platform}", result["checked_at"])
+        await asyncio.to_thread(_record_api_check, platform, handle, result)
         result.update(live=True, handle=handle, reason="API credentials accepted")
     return result
+
+
+def _record_api_check(platform: str, handle: str, result: dict[str, Any]) -> None:
+    from autonomedia.core import database  # local: database imports this package
+
+    database.set_runtime_flag(f"api_handle:{platform}", handle)
+    database.set_runtime_flag(f"api_checked:{platform}", result["checked_at"])
 
 
 async def probe_all(platforms: list[str]) -> list[dict[str, Any]]:
@@ -337,10 +350,10 @@ async def publish(
         try:
             observed = await api.fetch(client, posted.post_id) or observed
             verified = True
-        except (ApiError, httpx.HTTPError) as exc:
+        except Exception as exc:  # noqa: BLE001 - posted; a failed read only unverifies
             logger.warning(
                 "published post not read back",
-                extra={"platform": platform, "error": str(exc)},
+                extra={"platform": platform, "error": f"{type(exc).__name__}: {exc}"},
             )
             verified = False
     evidence = _evidence(

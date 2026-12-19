@@ -185,3 +185,36 @@ def test_a_declared_oversized_body_is_refused_before_reading(monkeypatch):
 
     with pytest.raises(ValueError, match="over 10 bytes"):
         _get(handler)("https://big.example.com/declared")
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "64:ff9b::7f00:1",  # NAT64 of 127.0.0.1
+        "64:ff9b::a00:1",  # NAT64 of 10.0.0.1
+        "::7f00:1",  # IPv4-compatible 127.0.0.1
+        "::ffff:0:7f00:1",  # SIIT 127.0.0.1
+        "fec0::1",  # site-local
+    ],
+)
+def test_ipv6_forms_of_local_addresses_are_not_public(address):
+    """Audit v2.0 C4: an embedded IPv4 is judged by itself; fec0::/10 is local."""
+    assert not is_public_address(address)
+
+
+@pytest.mark.parametrize("address", ["64:ff9b::808:808", "::ffff:0:808:808"])
+def test_ipv6_forms_of_public_ipv4_stay_public(address):
+    assert is_public_address(address)
+
+
+def test_a_source_error_with_no_message_does_not_end_the_run():
+    """Audit v2.0 B2: httpx timeouts have empty messages; the run goes on."""
+
+    async def get(url: str) -> bytes:
+        raise httpx.ReadTimeout("")
+
+    items, stats = asyncio.run(
+        fetch.fetch_all(["hacker_news"], Params(terms=("x",)), get=get)
+    )
+    assert items == []
+    assert stats["hacker_news"] == {"ok": False, "items": 0, "error": "ReadTimeout: "}

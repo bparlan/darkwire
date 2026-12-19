@@ -3,9 +3,9 @@
 A platform takes part when its API credentials are set in ``.env``, whether
 or not it also publishes through the API: reading is harmless. One ``sync``
 per platform reads the numbers of posts published within the engagement
-window and the newest replies, mentions and quotes. The first read of a
-platform stores the inbox it finds as already read (that backlog was seen on
-the platform); later reads add unread items. A step that fails is
+window and the newest replies, mentions and quotes. The first successful
+inbox read of a platform stores the inbox it finds as already read (that
+backlog was seen on the platform); later reads add unread items. A step that fails is
 recorded and the other step still runs; a refusal here never changes the
 platform's session or halts publishing.
 
@@ -16,6 +16,7 @@ at once.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from datetime import UTC, datetime, timedelta
@@ -83,7 +84,7 @@ async def sync(
         logger.exception("engagement read crashed", extra={"platform": platform})
         result["errors"].append(f"read: {_explain(exc)}")
     try:
-        store.record_sync(platform, result)
+        await asyncio.to_thread(store.record_sync, platform, result)
     except Exception:  # noqa: BLE001 - the log line is the record of last resort
         logger.exception("engagement read not stored", extra={"platform": platform})
     logger.info(
@@ -109,9 +110,9 @@ async def _read(
     if gap:
         result["errors"].append(gap)
         return
-    # The first read of a platform brings its backlog: stored as read.
-    first_read = store.last_sync(platform) is None
-    posts = store.recent_posts(platform, settings.engagement_window_days)
+    # The first successful inbox read brings the backlog: stored as read.
+    # SQLite reads and writes run in worker threads (audit v2.0 E1).
+    first_read, posts = await asyncio.to_thread(_before_read, platform)
     by_id: dict[str, int] = {}
     for post in posts:
         external = post["external_id"] or derive_id(platform, post["published_url"])
@@ -127,8 +128,8 @@ async def _read(
             result["errors"].append(f"numbers: {_explain(exc)}")
         try:
             items = await client_api.inbox(client, list(by_id))
-            result["inbox_new"] = store.save_inbox(
-                platform, items, by_id, as_read=first_read
+            result["inbox_new"] = await asyncio.to_thread(
+                _save_inbox, platform, items, by_id, first_read
             )
             result["backlog"] = first_read
         except Exception as exc:  # noqa: BLE001 - named in errors, never raised
@@ -177,12 +178,25 @@ async def _read_metrics(
         if history_id is None:
             continue
         try:
-            store.save_metrics(history_id, platform, numbers)
+            await asyncio.to_thread(store.save_metrics, history_id, platform, numbers)
         except Exception as exc:  # noqa: BLE001 - one row; the rest still store
             errors.append(f"numbers: {external} not stored: {_explain(exc)}")
             continue
         stored += 1
     return stored
+
+
+def _before_read(platform: str) -> tuple[bool, list[dict[str, Any]]]:
+    first_read = not store.inbox_read_before(platform)
+    return first_read, store.recent_posts(platform, settings.engagement_window_days)
+
+
+def _save_inbox(
+    platform: str, items: Any, by_id: dict[str, int], first_read: bool
+) -> int:
+    saved = store.save_inbox(platform, items, by_id, as_read=first_read)
+    store.mark_inbox_read(platform)
+    return saved
 
 
 # --- job hooks -------------------------------------------------------------------

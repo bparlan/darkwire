@@ -4,7 +4,8 @@
 // Response; `getJSON` and `sendJSON` parse the body and throw an ApiError
 // carrying the server's `detail` (or `HTTP <status>`) when the answer is not
 // ok. Observers registered with `onRequest` see every request (the activity
-// bar labels the non-GET ones), so nothing patches `window.fetch`.
+// bar labels the non-GET ones, and shows a failed one's detail), so nothing
+// patches `window.fetch`.
 
 const observers = new Set();
 
@@ -56,7 +57,12 @@ export async function request(url, { method = 'GET', body, headers } = {}) {
     const finish = started(verb, String(url));
     try {
         const response = await fetch(url, init);
-        finish(response.ok, `HTTP ${response.status}`);
+        if (response.ok) {
+            finish(true, `HTTP ${response.status}`);
+        } else {
+            // A clone, so the caller can still read the body.
+            finish(false, errorMessage(response, await readJSON(response.clone())));
+        }
         return response;
     } catch (err) {
         finish(false, err.message || 'network error');
@@ -69,10 +75,29 @@ export async function readJSON(response) {
     return response.json().catch(() => ({}));
 }
 
-// The message a failed answer shows: the server's text detail, else the status.
+// FastAPI's validation detail is a list of `{loc, msg}`; `loc` starts with
+// where the value was (body, query, path), which the operator does not need.
+const DETAIL_LOCATIONS = new Set(['body', 'query', 'path']);
+
+function formatDetailItem(item) {
+    if (!item || typeof item !== 'object') return String(item ?? '');
+    const loc = Array.isArray(item.loc)
+        ? item.loc.filter((part, index) => index > 0 || !DETAIL_LOCATIONS.has(part))
+        : [];
+    const msg = item.msg ? String(item.msg) : '';
+    return loc.length ? `${loc.join('.')}: ${msg}` : msg;
+}
+
+// The message a failed answer shows: the server's detail (a text, or a
+// validation list as `loc: msg; ...`), else the status.
 export function errorMessage(response, data) {
     const detail = data?.detail;
-    return typeof detail === 'string' && detail ? detail : `HTTP ${response.status}`;
+    if (typeof detail === 'string' && detail) return detail;
+    if (Array.isArray(detail)) {
+        const lines = detail.map(formatDetailItem).filter(Boolean);
+        if (lines.length) return lines.join('; ');
+    }
+    return `HTTP ${response.status}`;
 }
 
 export async function fetchJSON(url, options) {

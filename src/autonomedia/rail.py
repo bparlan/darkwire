@@ -201,7 +201,7 @@ def rail_payload(now: datetime | None = None) -> dict[str, Any]:
         else None
     )
 
-    payload = stats.collect(days=1, now=current)
+    payload = stats.collect(days=1, now=current, view=view)
     active = alerts.evaluate(
         alerts.gather(current, view=view, stats_payload=payload, states=states)
     )

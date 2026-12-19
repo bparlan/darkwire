@@ -6,7 +6,7 @@ import asyncio
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from autonomedia.browser.health import check_all
 from autonomedia.core import sessions
@@ -18,6 +18,7 @@ from autonomedia.scheduler import (
     select_next,
     set_mode,
 )
+from autonomedia.web.validation import REASON_MAX_CHARS
 
 router = APIRouter()
 
@@ -37,7 +38,7 @@ def _known_platform(value: str | None) -> str | None:
 class HaltRequest(BaseModel):
     """Request body for a halt: an optional reason and platform (none: all)."""
 
-    reason: str | None = None
+    reason: str | None = Field(default=None, max_length=REASON_MAX_CHARS)
     platform: str | None = None  # None halts everything
 
     _platform = field_validator("platform")(_known_platform)
