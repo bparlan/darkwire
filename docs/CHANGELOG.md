@@ -1,5 +1,19 @@
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-20
+
+### Added
+- Confidence bands at work (M31S1). Band thresholds are settings
+  (`confidence_*`, plan defaults: Familiar at 15 reviews and 80 % approved
+  unchanged; Trusted at 30 reviews over 14 days, 90 % unchanged and no
+  rejection in the last 10); the scorecard uses them. In Review, drafts of a
+  Familiar-or-better scope (who asked × platform × idea kind) whose checks
+  pass come first, tagged "likely fine". A bar lists Trusted scopes with
+  passing drafts and approves them in one click (`review.approve_scope`,
+  `POST /api/review/scopes/approve-passing`; operator only; below Trusted it
+  answers `conflict`). A worker job records `confidence.promoted` and
+  `confidence.demoted` once per band change. Nothing approves on its own.
+
 ## [0.25.0] - 2026-12-20
 
 ### Added

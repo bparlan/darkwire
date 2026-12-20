@@ -103,6 +103,10 @@ _KINDS: tuple[EventKind, ...] = (
     ),
     EventKind("settings.reset", INFO, "an operator setting returned to its default"),
     EventKind("observe.read", INFO, "the operator's own posts were read (M29)"),
+    EventKind("confidence.promoted", INFO, "a scope's confidence band went up (M31)"),
+    EventKind(
+        "confidence.demoted", WARNING, "a scope's confidence band went down (M31)"
+    ),
     EventKind("suggestion.accepted", INFO, "the operator accepted a suggestion card"),
     EventKind("suggestion.dismissed", INFO, "the operator dismissed a suggestion card"),
     EventKind("backup.created", INFO, "a verified database backup was written"),

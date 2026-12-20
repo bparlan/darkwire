@@ -208,6 +208,36 @@ class Settings:
         return str(registry.get("posting_windows"))
 
     @property
+    def confidence_familiar_reviewed(self) -> int:
+        """Confidence band threshold ``confidence_familiar_reviewed`` (M31S1)."""
+        return int(registry.get("confidence_familiar_reviewed"))
+
+    @property
+    def confidence_familiar_unchanged_pct(self) -> int:
+        """Confidence band threshold ``confidence_familiar_unchanged_pct`` (M31S1)."""
+        return int(registry.get("confidence_familiar_unchanged_pct"))
+
+    @property
+    def confidence_trusted_reviewed(self) -> int:
+        """Confidence band threshold ``confidence_trusted_reviewed`` (M31S1)."""
+        return int(registry.get("confidence_trusted_reviewed"))
+
+    @property
+    def confidence_trusted_days(self) -> int:
+        """Confidence band threshold ``confidence_trusted_days`` (M31S1)."""
+        return int(registry.get("confidence_trusted_days"))
+
+    @property
+    def confidence_trusted_unchanged_pct(self) -> int:
+        """Confidence band threshold ``confidence_trusted_unchanged_pct`` (M31S1)."""
+        return int(registry.get("confidence_trusted_unchanged_pct"))
+
+    @property
+    def confidence_trusted_recent(self) -> int:
+        """Confidence band threshold ``confidence_trusted_recent`` (M31S1)."""
+        return int(registry.get("confidence_trusted_recent"))
+
+    @property
     def declared_breaks(self) -> tuple[str, ...]:
         """Declared breaks (``YYYY-MM-DD..YYYY-MM-DD``) for the streak (M29S3)."""
         return tuple(registry.get("declared_breaks"))

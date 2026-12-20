@@ -325,3 +325,5 @@ scorecard starts read-only in Phase 4 and drives unlocks in Phase 6 (M31).
   Nostr and Lens; rewrite-note cards; posting streak with grace; weekly recap.
 - 2026-12-20: M30 closed (v0.25.0): chat panel; answers from reads code runs,
   changes as proposals confirmed by the operator (origin `chat`).
+- 2026-12-20: M31 opened; M31S1 shipped (v0.26.0): thresholds as settings,
+  "likely fine" first in review, approve a Trusted scope, band events.

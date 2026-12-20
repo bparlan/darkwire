@@ -1,5 +1,6 @@
 [
   {
+    "band": 0,
     "body": "Older.",
     "checks": [
       {
@@ -34,13 +35,17 @@
     "idea_kind": "recurring",
     "idea_topic": "overdue",
     "last_published": "Older.",
+    "likely_fine": false,
     "link_url": null,
     "ok": true,
+    "origin": "operator",
     "platform": "mastodon",
     "provider": "template",
+    "scope": "operator|mastodon|recurring",
     "spec_id": "v2"
   },
   {
+    "band": 0,
     "body": "Waiting for approval.",
     "checks": [
       {
@@ -75,10 +80,13 @@
     "idea_kind": "one_shot",
     "idea_topic": "unapproved",
     "last_published": null,
+    "likely_fine": false,
     "link_url": null,
     "ok": true,
+    "origin": "operator",
     "platform": "mastodon",
     "provider": "template",
+    "scope": "operator|mastodon|one_shot",
     "spec_id": "v1"
   }
 ]

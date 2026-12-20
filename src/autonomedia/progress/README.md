@@ -8,11 +8,15 @@ The setup quest line, quests and the read-only scorecard (M29S2; plan
 | `ladder.py` | per platform: connected → checked → first post confirmed → reserve full → runway ≥ 14 days, each step's unlock, and the trust level (§5) |
 | `quests.py` | gaps any front end can pick up: missing drafts, short reserves, waiting replies |
 | `scorecard.py` | review outcomes per origin × platform × idea kind, the band reached and what the next needs |
+| `confidence.py` | bands at work (M31S1): scope keys, "likely fine" in review, approve a Trusted scope, the `confidence` job's band events |
 | `streak.py` | weeks with a publish in a row; declared breaks and halts are grace (M29S3) |
 | `recap.py` | last week against the operator's own 90-day weekly average, one suggestion (M29S3) |
 
-- Everything here only reads. Trust levels describe state and add no switch;
-  bands are reported, and unlock nothing until M31.
+- Trust levels describe state and add no switch. Bands come from the
+  scorecard with thresholds from settings (`confidence_*`); Familiar sorts a
+  scope's passing drafts first in review, Trusted offers "approve all
+  passing" for the scope (an operator action, `review.approve_scope`). The
+  Delegated band (auto-approve) is M31S2.
 - The scorecard reads `contents.origin` (schema v15), which `save_content`
   fills from `core/origin.py`: `actions.registry.run` sets it for an action,
   `reserve.handle` for its rewrites; anything else is `operator`.

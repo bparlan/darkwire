@@ -2,9 +2,11 @@
 
 Every live draft of a live idea is in the queue with its mechanical checks
 (``content/checks.py``) and the pair's last published post for comparison.
-Recurring ideas come first, then by idea and platform. The operator approves
-or rejects one at a time, or approves every draft of one idea whose checks
-all pass. Nothing here publishes; approval only makes a draft eligible.
+Recurring ideas come first, then by idea and platform; drafts of a
+Familiar scope whose checks pass ("likely fine", M31S1) come before all of
+those. The operator approves or rejects one at a time, approves every
+draft of one idea whose checks all pass, or every passing draft of a
+Trusted scope. Nothing here publishes; approval only makes a draft eligible.
 """
 
 from __future__ import annotations
@@ -71,6 +73,7 @@ def queue(idea_id: str | None = None) -> list[dict[str, Any]]:
                 "platform": row["platform"],
                 "spec_id": row["spec_id"],
                 "provider": row["provider"],
+                "origin": row.get("origin"),
                 "body": row["body"],
                 "created_at": row["created_at"],
                 "ok": result["ok"],
@@ -86,7 +89,10 @@ def queue(idea_id: str | None = None) -> list[dict[str, Any]]:
             item["created_at"] or "",
         )
     )
-    return items
+    from autonomedia.progress import confidence  # local: it reads this queue
+
+    # M31S1: scope, band and "likely fine" per draft; likely fine first.
+    return confidence.annotate(items)
 
 
 def approve_passing(idea_id: str) -> dict[str, Any]:

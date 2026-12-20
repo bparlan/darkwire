@@ -318,6 +318,12 @@ def _scorecard_show(origin: str | None = None) -> dict[str, Any]:
     return {"scopes": scopes, "count": len(scopes), "bands": list(scorecard.BANDS)}
 
 
+def _review_approve_scope(origin: str, platform: str, kind: str) -> dict[str, Any]:
+    from autonomedia.progress import confidence
+
+    return confidence.approve_scope(origin, platform, kind)
+
+
 def _streak_show() -> dict[str, Any]:
     from autonomedia.progress import streak
 
@@ -597,6 +603,17 @@ for _action in (
         Permission.READ,
         _scorecard_show,
         (Param("origin", "str", "operator, agent or reserve"),),
+    ),
+    Action(
+        "review.approve_scope",
+        "Approve every passing draft of one Trusted scope (origin, platform, kind)",
+        Permission.APPROVE,
+        _review_approve_scope,
+        (
+            Param("origin", "str", "operator, agent, reserve or chat", required=True),
+            Param("platform", "str", "the platform", required=True),
+            Param("kind", "str", "one_shot or recurring", required=True),
+        ),
     ),
     Action(
         "streak.show",

@@ -98,6 +98,11 @@ function card(item) {
         el('strong', `${platform} · ${item.spec_id}`),
         el('span', item.provider, 'muted'),
     );
+    if (item.likely_fine) {
+        const tag = el('span', 'likely fine', 'review-likely');
+        tag.title = `Its scope (${item.scope}) has a good review record and every check passes.`;
+        head.append(tag);
+    }
     const body = el('div', item.body, 'draft-body');
     node.append(head, body, checkList(item));
     if (item.last_published) {
@@ -163,6 +168,37 @@ export async function loadReview() {
         metric.dataset.tone = data.count ? 'warn' : 'ok';
     }
     list.replaceChildren(...Array.from(groups, ([ideaId, items]) => group(ideaId, items)));
+    renderScopes(data.trusted_scopes || []);
+}
+
+// Trusted scopes (M31S1): approve every passing draft of one scope in a click.
+function renderScopes(scopes) {
+    const bar = document.getElementById('review-scopes');
+    if (!bar) return;
+    bar.replaceChildren(...scopes.map((scope) => {
+        const item = el('li');
+        const name = `${scope.origin} · ${PLATFORM_NAMES[scope.platform] || scope.platform} · ${scope.kind}`;
+        item.append(el('strong', name), ' ', el('span', 'Trusted', 'muted'), ' ');
+        const button = el('button', `Approve ${scope.passing} passing`);
+        button.type = 'button';
+        button.setAttribute('aria-label', `Approve ${scope.passing} passing drafts of ${name}`);
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+                const result = await sendJSON('POST', '/api/review/scopes/approve-passing', {
+                    origin: scope.origin, platform: scope.platform, kind: scope.kind,
+                });
+                document.getElementById('review-summary').textContent =
+                    `Approved ${result.approved.length} draft(s) of ${name}.`;
+                await loadReview();
+            } catch (err) {
+                button.disabled = false;
+                await noticeAction({ title: 'Approve failed', message: err.message });
+            }
+        });
+        item.append(button);
+        return item;
+    }));
 }
 
 // Called by the global key handler while the Review view is visible.

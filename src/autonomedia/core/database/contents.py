@@ -198,7 +198,7 @@ def list_contents(
         WITH ranked AS (
             SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider,
                    c.model, c.body, c.approved_at, c.paused_at, c.created_at,
-                   i.topic AS idea_topic,
+                   c.origin, i.topic AS idea_topic,
                    {CONTENT_FACT_COLUMNS},
                    ROW_NUMBER() OVER (
                        PARTITION BY c.idea_id, c.platform
@@ -209,7 +209,7 @@ def list_contents(
             {inner_where}
         )
         SELECT id, idea_id, idea_topic, platform, spec_id, provider, model,
-               body, approved_at, paused_at, created_at, {CONTENT_FACT_NAMES}
+               body, approved_at, paused_at, created_at, origin, {CONTENT_FACT_NAMES}
         FROM ranked
         {outer_where}
         ORDER BY idea_topic COLLATE NOCASE, platform, rank DESC

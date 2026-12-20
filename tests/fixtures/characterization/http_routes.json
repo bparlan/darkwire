@@ -91,6 +91,7 @@
   "POST /api/ideas/{idea_id}/unarchive",
   "POST /api/inbox/read",
   "POST /api/research/runs",
+  "POST /api/review/scopes/approve-passing",
   "POST /api/schedule/clear-halt",
   "POST /api/schedule/halt",
   "POST /api/schedule/mode",

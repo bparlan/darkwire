@@ -132,6 +132,7 @@ dashboard's Chat view; its reads run when the model asks for them.
 | `progress.show` | read | Per platform: the setup quest line, what each step unlocks, trust level |
 | `quests.list` | read | Gaps to pick up: missing drafts (work with `drafts.generate`), short reserves, waiting replies |
 | `scorecard.show` | read | Review record per origin × platform × idea kind; band and what the next needs |
+| `review.approve_scope` | approve | Approve every passing draft of one Trusted scope (operator) |
 | `streak.show` | read | Weeks with a publish in a row; declared breaks and halts never break it |
 | `recap.show` | read | Last week against the operator's own 90-day weekly average, one suggestion |
 | `settings.list` | read | Every operator setting with its value and source |

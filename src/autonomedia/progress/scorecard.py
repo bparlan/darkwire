@@ -1,9 +1,9 @@
 """The scorecard: each origin's review record per scope, read-only (M29S2).
 
-A scope is origin × platform × idea kind (plan §3 Phase 6). The bands use the
-plan's starting thresholds; M31 turns them into settings and lets a band
-unlock something. Here a band is only reported, together with what the next
-one needs, so an agent (or the operator) can see how to draft better.
+A scope is origin × platform × idea kind (plan §3 Phase 6). The band
+thresholds are settings (M31S1, the plan's defaults); a band unlocks review
+helpers through ``progress/confidence.py``. Each scope also says what the
+next band needs, so an agent (or the operator) can see how to draft better.
 """
 
 from __future__ import annotations
@@ -12,14 +12,22 @@ from collections import defaultdict
 from datetime import datetime
 from typing import Any
 
-#: Band thresholds (plan §3 Phase 6 defaults; settings in M31).
-FAMILIAR_REVIEWED = 15
-FAMILIAR_UNCHANGED_PCT = 80
-TRUSTED_REVIEWED = 30
-TRUSTED_DAYS = 14
-TRUSTED_UNCHANGED_PCT = 90
-TRUSTED_RECENT = 10
 BANDS = ("learning", "familiar", "trusted")
+
+
+def thresholds() -> dict[str, int]:
+    """The band thresholds from the settings (M31S1; plan §3 Phase 6 defaults)."""
+    from autonomedia.core.config import registry
+
+    keys = (
+        "familiar_reviewed",
+        "familiar_unchanged_pct",
+        "trusted_reviewed",
+        "trusted_days",
+        "trusted_unchanged_pct",
+        "trusted_recent",
+    )
+    return {key: int(registry.get(f"confidence_{key}")) for key in keys}
 
 
 def _when(value: Any) -> datetime | None:
@@ -55,36 +63,41 @@ def band(
     reviewed: int, unchanged_pct: float | None, days: float, recent_rejected: int
 ) -> tuple[int, str]:
     """The band a record reaches and, in words, what the next band needs."""
+    t = thresholds()
+    familiar_reviewed, familiar_pct = (
+        t["familiar_reviewed"],
+        t["familiar_unchanged_pct"],
+    )
+    trusted_reviewed, trusted_days = t["trusted_reviewed"], t["trusted_days"]
+    trusted_pct, trusted_recent = t["trusted_unchanged_pct"], t["trusted_recent"]
     pct = unchanged_pct or 0.0
     trusted = (
-        reviewed >= TRUSTED_REVIEWED
-        and days >= TRUSTED_DAYS
-        and pct >= TRUSTED_UNCHANGED_PCT
+        reviewed >= trusted_reviewed
+        and days >= trusted_days
+        and pct >= trusted_pct
         and recent_rejected == 0
     )
     if trusted:
         return (
             2,
-            "Delegated needs M31: two more weeks clean, then the operator's switch.",
+            "Delegated needs M31S2: two more weeks clean, then the operator's switch.",
         )
-    if reviewed >= FAMILIAR_REVIEWED and pct >= FAMILIAR_UNCHANGED_PCT:
+    if reviewed >= familiar_reviewed and pct >= familiar_pct:
         needs = []
-        if reviewed < TRUSTED_REVIEWED:
-            needs.append(f"{TRUSTED_REVIEWED - reviewed} more reviewed")
-        if days < TRUSTED_DAYS:
-            needs.append(f"reviews spread over {TRUSTED_DAYS} days ({days:.0f} so far)")
-        if pct < TRUSTED_UNCHANGED_PCT:
-            needs.append(
-                f"{TRUSTED_UNCHANGED_PCT}% approved unchanged ({pct:.0f}% now)"
-            )
+        if reviewed < trusted_reviewed:
+            needs.append(f"{trusted_reviewed - reviewed} more reviewed")
+        if days < trusted_days:
+            needs.append(f"reviews spread over {trusted_days} days ({days:.0f} so far)")
+        if pct < trusted_pct:
+            needs.append(f"{trusted_pct}% approved unchanged ({pct:.0f}% now)")
         if recent_rejected:
-            needs.append(f"no rejection in the last {TRUSTED_RECENT}")
+            needs.append(f"no rejection in the last {trusted_recent}")
         return 1, "Trusted needs " + ", ".join(needs) + "."
     needs = []
-    if reviewed < FAMILIAR_REVIEWED:
-        needs.append(f"{FAMILIAR_REVIEWED - reviewed} more reviewed")
-    if pct < FAMILIAR_UNCHANGED_PCT:
-        needs.append(f"{FAMILIAR_UNCHANGED_PCT}% approved unchanged ({pct:.0f}% now)")
+    if reviewed < familiar_reviewed:
+        needs.append(f"{familiar_reviewed - reviewed} more reviewed")
+    if pct < familiar_pct:
+        needs.append(f"{familiar_pct}% approved unchanged ({pct:.0f}% now)")
     return 0, "Familiar needs " + ", ".join(needs) + "."
 
 
@@ -103,6 +116,7 @@ def scorecard(origin: str | None = None) -> list[dict[str, Any]]:
     for row in draft_outcomes():
         if origin is None or row["origin"] == origin:
             groups[(row["origin"], row["platform"], row["kind"])].append(row)
+    recent_window = thresholds()["trusted_recent"]
     cards: list[dict[str, Any]] = []
     for (who, platform, kind), rows in groups.items():
         counts = {"approved": 0, "edited": 0, "rejected": 0, "pending": 0}
@@ -119,7 +133,7 @@ def scorecard(origin: str | None = None) -> list[dict[str, Any]]:
         days = (
             (decided[-1][0] - decided[0][0]).total_seconds() / 86400 if decided else 0.0
         )
-        recent = sum(1 for _, r in decided[-TRUSTED_RECENT:] if r == "rejected")
+        recent = sum(1 for _, r in decided[-recent_window:] if r == "rejected")
         level, next_needs = band(reviewed, pct, days, recent)
         cards.append(
             {

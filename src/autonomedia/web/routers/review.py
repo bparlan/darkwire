@@ -1,11 +1,19 @@
-"""The review queue (P4.3): list drafts with checks, reject, approve passing."""
+"""The review queue (P4.3): list drafts with checks, reject, approve passing.
+
+M31S1 adds each draft's scope and band, and "approve all passing" for a
+Trusted scope.
+"""
 
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 
+from autonomedia import actions
+from autonomedia.actions import ActionError
 from autonomedia.core.database import ContentNotRejectable, get_idea, reject_content
 from autonomedia.lifecycle import with_states
+from autonomedia.progress import confidence
 from autonomedia.review import approve_passing, queue
 
 router = APIRouter()
@@ -15,7 +23,11 @@ router = APIRouter()
 def get_review(idea_id: str | None = None) -> dict[str, Any]:
     """Drafts awaiting review with their checks; plain ``def``, off the loop."""
     items = queue(idea_id)
-    return {"count": len(items), "items": items}
+    return {
+        "count": len(items),
+        "items": items,
+        "trusted_scopes": confidence.trusted_scopes(items),
+    }
 
 
 @router.post("/contents/{content_id}/reject")
@@ -36,3 +48,26 @@ def approve_all_passing(idea_id: str) -> dict[str, Any]:
     if get_idea(idea_id) is None:
         raise HTTPException(status_code=404, detail="Idea not found")
     return approve_passing(idea_id)
+
+
+class Scope(BaseModel):
+    """One confidence scope: who asked for the drafts, the platform, the kind."""
+
+    origin: str = Field(max_length=20)
+    platform: str = Field(max_length=40)
+    kind: str = Field(max_length=20)
+
+
+#: HTTP status per action error code.
+HTTP_STATUS = {"invalid": 422, "not_found": 404, "refused": 403, "conflict": 409}
+
+
+@router.post("/review/scopes/approve-passing")
+def approve_scope_passing(scope: Scope) -> Any:
+    """Approve every passing draft of one Trusted scope (M31S1); operator only."""
+    try:
+        return actions.run(
+            "review.approve_scope", scope.model_dump(), origin="operator"
+        )
+    except ActionError as exc:
+        raise HTTPException(HTTP_STATUS[exc.code], detail=exc.as_dict()) from None

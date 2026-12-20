@@ -35,6 +35,7 @@ async def _observe_run(platform: str | None=None) -> dict[str, Any]
 def _progress_show(platform: str | None=None) -> dict[str, Any]
 def _quests_list(kind: str | None=None, platform: str | None=None) -> dict[str, Any]
 def _scorecard_show(origin: str | None=None) -> dict[str, Any]
+def _review_approve_scope(origin: str, platform: str, kind: str) -> dict[str, Any]
 def _streak_show() -> dict[str, Any]
 def _recap_show() -> dict[str, Any]
 def _settings_list() -> dict[str, Any]
@@ -877,6 +878,12 @@ class Settings
     def profile_dir(self, platform: str) -> Path
     def timezone(self) -> str
     def posting_windows(self) -> str
+    def confidence_familiar_reviewed(self) -> int
+    def confidence_familiar_unchanged_pct(self) -> int
+    def confidence_trusted_reviewed(self) -> int
+    def confidence_trusted_days(self) -> int
+    def confidence_trusted_unchanged_pct(self) -> int
+    def confidence_trusted_recent(self) -> int
     def declared_breaks(self) -> tuple[str, ...]
     def rewrite_hints(self) -> dict[str, str]
     def show_progress(self) -> bool
@@ -1628,6 +1635,21 @@ class XHandler(PlatformHandler)
 ### src/autonomedia/progress/__init__.py
 _Progress (M29S2): the setup quest line, quests, and the read-only scorecard._
 
+### src/autonomedia/progress/confidence.py
+_Confidence bands at work: review helpers per scope, band events (M31S1)._
+```python
+def scope_key(origin: str | None, platform: str, kind: str | None) -> str
+def scopes() -> dict[str, dict[str, Any]]
+def bands() -> dict[str, int]
+def annotate(items: list[dict[str, Any]]) -> list[dict[str, Any]]
+def trusted_scopes(items: list[dict[str, Any]] | None=None) -> list[dict[str, Any]]
+def approve_scope(origin: str, platform: str, kind: str) -> dict[str, Any]
+def sync() -> dict[str, Any]
+def plan() -> dict[str, Any]
+def ready() -> bool
+async def handle(job: dict[str, Any]) -> dict[str, Any]
+```
+
 ### src/autonomedia/progress/ladder.py
 _The setup quest line per platform, and its trust level (M29S2, plan §5, §9)._
 ```python
@@ -1655,6 +1677,7 @@ def recap(now: datetime | None=None) -> dict[str, Any]
 ### src/autonomedia/progress/scorecard.py
 _The scorecard: each origin's review record per scope, read-only (M29S2)._
 ```python
+def thresholds() -> dict[str, int]
 def _when(value: Any) -> datetime | None
 def outcome(row: dict[str, Any]) -> str
 def _decided_at(row: dict[str, Any], result: str) -> datetime | None
@@ -2223,6 +2246,8 @@ _The review queue (P4.3): list drafts with checks, reject, approve passing._
 def get_review(idea_id: str | None=None) -> dict[str, Any]
 def reject(content_id: str) -> dict[str, Any]
 def approve_all_passing(idea_id: str) -> dict[str, Any]
+class Scope(BaseModel)
+def approve_scope_passing(scope: Scope) -> Any
 ```
 
 ### src/autonomedia/web/routers/schedule.py

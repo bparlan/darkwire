@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 46,
+  "total_increments": 48,
   "increments": [
     {
       "id": "INC-01",
@@ -1079,7 +1079,8 @@
         "rules never delete chat cards"
       ],
       "status": "VERIFIED",
-      "spec": "docs/specs/M30S1.md"
+      "spec": "docs/specs/M30S1.md",
+      "shipped_in": "2fc3e5a"
     },
     {
       "id": "INC-46",
@@ -1100,7 +1101,50 @@
         "hidden and 503 with AI off"
       ],
       "status": "VERIFIED",
-      "spec": "docs/specs/M30S1.md"
+      "spec": "docs/specs/M30S1.md",
+      "shipped_in": "2fc3e5a"
+    },
+    {
+      "id": "INC-47",
+      "title": "M31S1: band thresholds as settings; scorecard reads them",
+      "allowlist": [
+        "src/autonomedia/core/config/registry.py",
+        "src/autonomedia/core/config/settings.py",
+        "src/autonomedia/progress/scorecard.py",
+        ".env.example",
+        "tests/unit/test_confidence.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_confidence.py -q -k thresholds",
+      "acceptance": [
+        "six settings with the plan's defaults"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M31S1.md"
+    },
+    {
+      "id": "INC-48",
+      "title": "M31S1: likely-fine review order, approve a Trusted scope, band events job, Review bar",
+      "allowlist": [
+        "src/autonomedia/progress/confidence.py",
+        "src/autonomedia/review.py",
+        "src/autonomedia/core/database/contents.py",
+        "src/autonomedia/core/events.py",
+        "src/autonomedia/worker.py",
+        "src/autonomedia/actions/catalog.py",
+        "src/autonomedia/web/routers/review.py",
+        "frontend/",
+        "docs/AGENT_GUIDE.md",
+        "tests/unit/test_confidence.py",
+        "tests/unit/test_reserve.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_confidence.py -q",
+      "acceptance": [
+        "likely fine first",
+        "scope approval only at Trusted",
+        "promoted/demoted once per change"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M31S1.md"
     }
   ]
 }

@@ -352,7 +352,8 @@ async def test_the_worker_runs_due_jobs_and_retries_a_failure(
     monkeypatch.setattr(drafts, "rewrite_for_platform", rewrite)
 
     # One job per pair per cycle: the planner queues the next one next cycle.
-    assert await worker.run_cycle() == 2  # mastodon written, bluesky failed
+    # mastodon written, bluesky failed, and the first confidence band sync (M31S1)
+    assert await worker.run_cycle() == 3
     assert await worker.run_cycle() == 1  # mastodon again; bluesky backs off
     assert await worker.run_cycle() == 0  # mastodon full; bluesky still waiting
 
