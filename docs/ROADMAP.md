@@ -41,7 +41,7 @@ Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
 - **M26** action layer, JSON CLI and agent guide (closed 2026-12-20, v0.18.0).
 - **M27** local MCP server over the same actions (closed 2026-12-20, v0.19.0).
 - **M28** shared connect flow for dashboard and CLI: sign in without typing keys (closed 2026-12-20; v0.20.0 Lens, Farcaster, Mastodon; v0.21.0 Threads, Bluesky OAuth, Nostr remote signer).
-- **M29** quiet onboarding: observe the operator's own accounts (90 days), ask with suggestion cards, evolve weekly.
+- **M29** quiet onboarding: observe the operator's own accounts (90 days), ask with suggestion cards, evolve weekly (open; v0.22.0 M29S1 Mastodon and Bluesky history, window and brand cards, Suggestions tab).
 - **M29** also brings the setup quest line, capability unlocks and agent quests (plan §9).
 - **M30** chat panel that proposes actions the operator confirms (AI policy amended 2026-12-20).
 - **M31** confidence spectrum: auto-approve earned per scope from a measured track record, offered to the operator, demoted automatically.

@@ -9,6 +9,7 @@ import { bindTimeline } from './timeline.js';
 import { bindTopics } from './topics.js';
 import { bindStats } from './stats.js';
 import { bindInbox } from './inbox.js';
+import { bindSuggestions } from './suggestions.js';
 import { updateHealth } from './status.js';
 import { connectPlatform, loadConnections, refreshPlatform, removePlatform } from './platforms.js';
 import { openConnectDialog } from './connect_dialog.js';
@@ -87,6 +88,7 @@ document.getElementById('open-idea-dialog')?.addEventListener('click', () => ope
 bindIdeaEditor();
 bindTopics();
 bindInbox();
+bindSuggestions();
 installActivityTracking();
 bindBrandInserter('content-input', 'create-brand', 'create-brands');
 document.getElementById('close-idea-dialog')?.addEventListener('click', closeIdeaDialog);

@@ -316,3 +316,5 @@ scorecard starts read-only in Phase 4 and drives unlocks in Phase 6 (M31).
   Mastodon, Connect dialog, stored credentials.
 - 2026-12-20: M28 closed (v0.21.0): Threads OAuth, Bluesky OAuth (DPoP) and a
   Nostr remote signer (NIP-46) join the connect flow.
+- 2026-12-20: M29 opened; M29S1 shipped (v0.22.0): own-post history for
+  Mastodon and Bluesky, window and brand cards, Suggestions tab, weekly job.

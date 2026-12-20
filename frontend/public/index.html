@@ -54,6 +54,10 @@
                     <span class="nav-label">Inbox</span>
                     <span class="nav-metric" id="nav-inbox-status"><span class="sr-only">Unread </span><span class="status-value" id="status-inbox" data-tone="muted">—</span></span>
                 </button>
+                <button type="button" class="nav-item" data-view="suggestions" aria-label="Suggestions" aria-describedby="nav-suggestions-status">
+                    <span class="nav-label">Suggestions</span>
+                    <span class="nav-metric" id="nav-suggestions-status"><span class="sr-only">Open </span><span class="status-value" id="status-suggestions" data-tone="muted">—</span></span>
+                </button>
                 <button type="button" class="nav-item" data-view="brands" aria-label="Brand Ledger">
                     <span class="nav-label">Brand Ledger</span>
                 </button>
@@ -558,6 +562,23 @@
                 </div>
                 <div class="card">
                     <ol id="inbox-list" class="inbox-list" aria-label="Inbox items"></ol>
+                </div>
+            </section>
+
+            <section id="view-suggestions" class="view" role="region" aria-label="Suggestions view" hidden>
+                <div class="card">
+                    <div class="view-head">
+                        <h2 class="page-title">Suggestions</h2>
+                        <div class="stats-controls">
+                            <button id="suggestions-read" class="primary" type="button">Read my posts now</button>
+                        </div>
+                    </div>
+                    <p id="suggestions-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
+                    <p class="muted">Darkwire reads your own posts of the last 90 days through each platform's official API, once a week, and proposes changes that fit how you already post. Accept runs exactly the change shown; Dismiss hides a card until its data changes. Nothing is posted or approved from here.</p>
+                    <ul id="suggestions-sources" class="engagement-sources"></ul>
+                </div>
+                <div class="card">
+                    <ol id="suggestions-list" class="inbox-list" aria-label="Suggestion cards"></ol>
                 </div>
             </section>
 

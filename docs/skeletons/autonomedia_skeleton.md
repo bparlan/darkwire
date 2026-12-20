@@ -10,7 +10,7 @@ _Autonomedia — local-first publish-by-hand runtime._
 _Typed actions every front end goes through (plan 2026-12-20, M26)._
 
 ### src/autonomedia/actions/catalog.py
-_The first actions: ideas, drafts, queue, stats, alerts, review, settings._
+_Actions: ideas, drafts, queue, stats, alerts, review, brands, settings,_
 ```python
 def _platforms(names: list[str]) -> list[str]
 def _ideas_list(status: str | None=None, q: str | None=None, platform: str | None=None, archived: bool=False, limit: int=LIST_DEFAULT_LIMIT, offset: int=0) -> dict[str, Any]
@@ -26,6 +26,12 @@ def _alerts_list() -> dict[str, Any]
 def _review_list(idea_id: str | None=None) -> dict[str, Any]
 def _reserve_status() -> dict[str, Any]
 def _brands_list(archived: bool=False) -> dict[str, Any]
+def _brands_add(key: str, platform: str, username: str, display_name: str | None=None) -> dict[str, Any]
+def _suggestions_list(status: str='open') -> dict[str, Any]
+def _observable() -> list[str]
+def _suggestions_accept(id: int) -> dict[str, Any]
+def _suggestions_dismiss(id: int) -> dict[str, Any]
+async def _observe_run(platform: str | None=None) -> dict[str, Any]
 def _settings_list() -> dict[str, Any]
 def _settings_set(key: str, value: str) -> dict[str, Any]
 def _connect_status(platform: str | None=None) -> dict[str, Any]
@@ -100,6 +106,7 @@ class AuthError(ApiError)
 class NotSent(ApiError)
 class Posted
 class InboxItem
+class OwnPost
 def metrics_row(**values: Any) -> Metrics
 class Client(Protocol)
     def missing(self) -> str | None
@@ -178,6 +185,9 @@ class BlueskyClient
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
     async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+    async def history(self, client: httpx.AsyncClient, since: datetime) -> list[OwnPost]
+def _own_post(post: dict[str, Any], session: _Session) -> OwnPost | None
+def _count(value: Any) -> int | None
 ```
 
 ### src/autonomedia/apis/buffer.py
@@ -274,6 +284,9 @@ class MastodonClient
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
     async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+    async def history(self, client: httpx.AsyncClient, since: datetime) -> list[OwnPost]
+def _own_post(status: dict[str, Any], host: str) -> OwnPost | None
+def _count(value: Any) -> int | None
 ```
 
 ### src/autonomedia/apis/nip44.py
@@ -1163,6 +1176,7 @@ def _v10_engagement(conn: sqlite3.Connection) -> None
 def _v11_one_approval_format(conn: sqlite3.Connection) -> None
 def _v12_history_platform_index(conn: sqlite3.Connection) -> None
 def _v13_one_posted_format(conn: sqlite3.Connection) -> None
+def _v14_observe(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -1371,6 +1385,62 @@ async def call(name: str, arguments: dict[str, Any] | None) -> types.CallToolRes
 def build_server() -> Server[Any]
 async def serve() -> None
 def main() -> None
+```
+
+### src/autonomedia/observe/__init__.py
+_Observe, ask, evolve (M29): read the operator's own posts, propose cards._
+
+### src/autonomedia/observe/cards.py
+_Answer suggestion cards: accept runs the card's one action; dismiss closes it._
+```python
+def _open_card(card_id: int) -> dict[str, Any]
+def accept(card_id: int) -> dict[str, Any]
+def dismiss(card_id: int) -> dict[str, Any]
+```
+
+### src/autonomedia/observe/job.py
+_Read the operator's own posts and refresh the cards; the weekly job (M29)._
+```python
+def platforms() -> list[str]
+def refresh_cards() -> dict[str, int]
+async def observe(platform: str, *, transport_override: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
+def _due(platform: str, now: datetime) -> bool
+def plan() -> dict[str, Any]
+def ready() -> bool
+async def handle(job: dict[str, Any]) -> dict[str, Any]
+```
+
+### src/autonomedia/observe/rules.py
+_Rules over observed history that produce suggestion cards (M29)._
+```python
+def _zone(name: str) -> ZoneInfo
+def engagement(post: OwnPost) -> int
+def _example(platform: str, post: OwnPost) -> dict[str, Any]
+def _label(platform: str) -> str
+def window_card(history: list[tuple[str, OwnPost]], *, current: str, timezone: str) -> dict[str, Any] | None
+def _plain_handle(handle: str) -> str
+def brand_key(handle: str) -> str
+def brand_cards(history: list[tuple[str, OwnPost]], brands: list[dict[str, Any]]) -> list[dict[str, Any]]
+def cards(history: list[tuple[str, OwnPost]], *, current_windows: str, timezone: str, brands: list[dict[str, Any]]) -> list[dict[str, Any]]
+```
+
+### src/autonomedia/observe/store.py
+_Observe storage: the operator's own posts as read, and suggestion cards._
+```python
+def _now() -> str
+def _db() -> tuple[Any, Any]
+def save_posts(platform: str, posts: list[OwnPost]) -> int
+def prune(days: int=OBSERVE_DAYS, *, now: datetime | None=None) -> int
+def platform_posts(*, platform: str | None=None, days: int=OBSERVE_DAYS, now: datetime | None=None) -> list[tuple[str, OwnPost]]
+def record_read(platform: str, result: dict[str, Any]) -> None
+def last_read(platform: str) -> dict[str, Any] | None
+def input_hash(action: str, payload: dict[str, Any]) -> str
+def _card(row: Any) -> dict[str, Any]
+def sync_cards(cards: list[dict[str, Any]]) -> dict[str, int]
+def list_cards(status: str=OPEN, *, limit: int | None=None) -> list[dict[str, Any]]
+def get_card(card_id: int) -> dict[str, Any] | None
+def decide(card_id: int, status: str) -> dict[str, Any] | None
+def open_count() -> int
 ```
 
 ### src/autonomedia/platforms/__init__.py
@@ -2068,6 +2138,16 @@ def reset_setting(key: str) -> dict[str, Any]
 _``GET /api/stats``: posting and publishing statistics for the Stats page._
 ```python
 def get_stats(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS, description='Window in days')) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/suggestions.py
+_``/api/suggestions``: cards from the operator's own history (M29S1)._
+```python
+def _run(name: str, params: dict[str, Any]) -> Any
+def list_suggestions(status: str='open') -> Any
+def accept_suggestion(card_id: int) -> Any
+def dismiss_suggestion(card_id: int) -> Any
+def read_now() -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/timeline.py

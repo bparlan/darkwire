@@ -43,6 +43,7 @@ from .routers import (
     schedule,
     settings,
     stats,
+    suggestions,
     timeline,
 )
 
@@ -173,6 +174,7 @@ app.include_router(settings.router, prefix="/api")
 app.include_router(reserve.router, prefix="/api")
 app.include_router(review.router, prefix="/api")
 app.include_router(timeline.router, prefix="/api")
+app.include_router(suggestions.router, prefix="/api")
 app.include_router(alerts.router, prefix="/api")
 app.include_router(research.router, prefix="/api")
 app.include_router(engagement.router, prefix="/api")

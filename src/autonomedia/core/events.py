@@ -102,6 +102,9 @@ _KINDS: tuple[EventKind, ...] = (
         "action.run", INFO, "an action that changes something ran (with its origin)"
     ),
     EventKind("settings.reset", INFO, "an operator setting returned to its default"),
+    EventKind("observe.read", INFO, "the operator's own posts were read (M29)"),
+    EventKind("suggestion.accepted", INFO, "the operator accepted a suggestion card"),
+    EventKind("suggestion.dismissed", INFO, "the operator dismissed a suggestion card"),
     EventKind("backup.created", INFO, "a verified database backup was written"),
     EventKind("backup.failed", ERROR, "a scheduled backup could not be written"),
     EventKind("backup.restored", WARNING, "the database was replaced from a backup"),

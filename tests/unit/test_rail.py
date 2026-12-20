@@ -125,6 +125,7 @@ def test_rail_payload_shape():
         "runway_days",
         "reserve_missing",
         "inbox_unread",
+        "suggestions_open",
     }
     assert payload["counts"]["recurring_overdue"] == 0  # no recurring ideas yet
     assert payload["counts"]["reserve_missing"] == 0

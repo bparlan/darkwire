@@ -1,0 +1,170 @@
+// frontend/static/suggestions.js
+//
+// The Suggestions view (M29): cards that rules derived from the operator's own
+// posts of the last 90 days. Each card proposes one change and shows the
+// numbers and posts behind it. Accept runs that one change; Dismiss hides the
+// card until its proposal changes. No card posts or approves anything.
+
+import { getJSON, sendJSON } from './api.js';
+
+const PLATFORM_LABELS = {
+    mastodon: 'Mastodon',
+    bluesky: 'Bluesky',
+    threads: 'Threads',
+    farcaster: 'Farcaster',
+    nostr: 'Nostr',
+    lens: 'Lens',
+};
+const RECHECK_MS = 5000;
+
+function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    if (className) node.className = className;
+    return node;
+}
+
+function label(platform) {
+    return PLATFORM_LABELS[platform] || platform;
+}
+
+function safeLink(url, text) {
+    if (!/^https?:\/\//i.test(url || '')) return el('span', text);
+    const link = el('a', text);
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    return link;
+}
+
+function setNavCount(count) {
+    const metric = document.getElementById('status-suggestions');
+    if (!metric || count == null) return;
+    metric.textContent = String(count);
+    metric.dataset.tone = count ? 'warn' : 'muted';
+}
+
+function say(text, tone) {
+    const summary = document.getElementById('suggestions-summary');
+    summary.textContent = text;
+    summary.dataset.tone = tone || 'muted';
+}
+
+function proposal(card) {
+    const input = card.input || {};
+    if (card.action === 'settings.set') return `Set ${input.key} to “${input.value}”`;
+    if (card.action === 'brands.add') {
+        return `Add ${input.username} on ${label(input.platform)} to brand “${input.display_name || input.key}”`;
+    }
+    return `${card.action} ${JSON.stringify(input)}`;
+}
+
+function evidenceList(card) {
+    const evidence = card.evidence || {};
+    const box = el('details', null, 'suggestion-evidence');
+    box.append(el('summary', 'Why'));
+    const facts = el('ul');
+    for (const block of evidence.blocks || []) {
+        facts.append(el('li', `${block.window}: ${block.posts} posts, ${block.engagement} likes, reposts and replies`));
+    }
+    if (evidence.current) facts.append(el('li', `Now: ${evidence.current}`));
+    if (evidence.mentions) facts.append(el('li', `Mentioned in ${evidence.mentions} posts`));
+    if (facts.children.length) box.append(facts);
+    const examples = el('ol', null, 'suggestion-examples');
+    for (const post of evidence.examples || []) {
+        const item = el('li');
+        item.append(el('span', `${label(post.platform)} · ${new Date(post.posted_at).toLocaleString()} `, 'muted'));
+        item.append(safeLink(post.url, 'open'));
+        item.append(el('p', post.text, 'suggestion-text'));
+        examples.append(item);
+    }
+    if (examples.children.length) box.append(examples);
+    return box;
+}
+
+function decideButton(text, card, verb, primary) {
+    const button = el('button', text, primary ? 'primary' : '');
+    button.type = 'button';
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+            await sendJSON('POST', `/api/suggestions/${card.id}/${verb}`, {});
+            say(verb === 'accept' ? `Done: ${proposal(card)}.` : 'Dismissed until the data changes.', 'ok');
+            await loadSuggestions({ keepSummary: true });
+        } catch (err) {
+            button.disabled = false;
+            say(err.message, 'error');
+        }
+    });
+    return button;
+}
+
+function cardItem(card) {
+    const row = el('li', null, 'suggestion');
+    row.dataset.cardId = String(card.id);
+    const head = el('div', null, 'inbox-head');
+    head.append(el('span', card.platform ? label(card.platform) : 'All platforms', 'inbox-platform'));
+    row.append(head, el('h3', card.title, 'suggestion-title'), el('p', card.detail, 'muted'));
+    row.append(el('p', proposal(card), 'suggestion-change'), evidenceList(card));
+    const actions = el('div', null, 'inbox-actions');
+    actions.append(decideButton('Accept', card, 'accept', true), decideButton('Dismiss', card, 'dismiss', false));
+    row.append(actions);
+    return row;
+}
+
+function renderReads(reads) {
+    const list = document.getElementById('suggestions-sources');
+    const entries = Object.entries(reads || {});
+    if (!entries.length) {
+        list.replaceChildren(el('li', 'No connected platform can be read yet (Mastodon and Bluesky can).', 'muted'));
+        return;
+    }
+    list.replaceChildren(...entries.map(([platform, read]) => {
+        const item = el('li');
+        item.append(el('strong', label(platform)), ' ');
+        if (!read) {
+            item.append(el('span', 'not read yet', 'muted'));
+            return item;
+        }
+        item.append(el('span', `read ${new Date(read.at).toLocaleString()}, ${read.stored} posts`, 'muted'));
+        for (const error of read.errors || []) item.append(el('span', error, 'engagement-error'));
+        return item;
+    }));
+}
+
+export async function loadSuggestions(options = {}) {
+    try {
+        const data = await getJSON('/api/suggestions');
+        renderReads(data.reads);
+        const cards = data.suggestions || [];
+        setNavCount(cards.length);
+        if (!options.keepSummary) {
+            say(cards.length ? `${cards.length} open` : 'Nothing to suggest right now.', cards.length ? 'warn' : 'muted');
+        }
+        document.getElementById('suggestions-list').replaceChildren(...cards.map(cardItem));
+    } catch (err) {
+        say(`Suggestions failed to load: ${err.message}`, 'error');
+    }
+}
+
+export function bindSuggestions() {
+    const button = document.getElementById('suggestions-read');
+    button?.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+            const result = await sendJSON('POST', '/api/suggestions/read', {});
+            if (!result.queued.length) {
+                say('No connected platform can be read yet.', 'muted');
+                button.disabled = false;
+                return;
+            }
+            say(result.worker
+                ? `Reading ${result.queued.map(label).join(', ')}…`
+                : 'Queued; the worker runs only under `just start`.', 'muted');
+            setTimeout(() => { loadSuggestions(); button.disabled = false; }, RECHECK_MS);
+        } catch (err) {
+            button.disabled = false;
+            say(err.message, 'error');
+        }
+    });
+}

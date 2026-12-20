@@ -28,6 +28,7 @@ from autonomedia.core.database import list_contents, runtime_flag, schedule_snap
 from autonomedia.core.status import EXPIRED, GREEN, UNINITIALIZED
 from autonomedia.core.timeutil import heartbeat_is_stale, in_rolling_day, parse_utc
 from autonomedia.engagement import store as engagement_store
+from autonomedia.observe import store as observe_store
 from autonomedia.scheduler import schedule_view
 
 # A live tick probes every platform and may hold a composer open before it
@@ -249,6 +250,7 @@ def rail_payload(now: datetime | None = None) -> dict[str, Any]:
             ),
             "reserve_missing": sum(row["need"] for row in reserve.needs()),
             "inbox_unread": engagement_store.unread_count(),
+            "suggestions_open": observe_store.open_count(),
             **stats.rail_counts(payload),
         },
         "alerts": active,

@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 35,
+  "total_increments": 38,
   "increments": [
     {
       "id": "INC-01",
@@ -869,6 +869,66 @@
       "status": "VERIFIED",
       "spec": "docs/specs/M28S2.md",
       "shipped_in": "57cd3cb"
+    },
+    {
+      "id": "INC-36",
+      "title": "M29S1: history readers for Mastodon and Bluesky (apis.OwnPost)",
+      "allowlist": [
+        "src/autonomedia/apis/__init__.py",
+        "src/autonomedia/apis/mastodon.py",
+        "src/autonomedia/apis/bluesky.py",
+        "tests/unit/test_observe.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_observe.py -q -k history",
+      "acceptance": [
+        "own posts of 90 days with numbers",
+        "reposts and other authors skipped",
+        "paging stops at since"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M29S1.md"
+    },
+    {
+      "id": "INC-37",
+      "title": "M29S1: observe store, schema v14, rules and cards",
+      "allowlist": [
+        "src/autonomedia/observe/",
+        "src/autonomedia/core/migrations.py",
+        "src/autonomedia/core/events.py",
+        "tests/fixtures/schema/v14.sql",
+        "tests/unit/test_observe.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_observe.py -q",
+      "acceptance": [
+        "window and brand cards with AI off",
+        "dismissed cards stay closed until input changes",
+        "accept runs exactly one action"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M29S1.md"
+    },
+    {
+      "id": "INC-38",
+      "title": "M29S1: suggestion actions, weekly observe job, routes, Suggestions view",
+      "allowlist": [
+        "src/autonomedia/actions/catalog.py",
+        "src/autonomedia/worker.py",
+        "src/autonomedia/web/routers/suggestions.py",
+        "src/autonomedia/web/app.py",
+        "src/autonomedia/rail.py",
+        "frontend/",
+        "docs/AGENT_GUIDE.md",
+        "tests/unit/test_suggestions_api.py",
+        "tests/e2e/use_cases/test_suggestions_view.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_suggestions_api.py tests/e2e/use_cases/test_suggestions_view.py -q",
+      "acceptance": [
+        "agents list, operator decides",
+        "weekly plan queues due platforms",
+        "rail shows open count"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M29S1.md"
     }
   ]
 }

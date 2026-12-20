@@ -247,6 +247,12 @@ function renderNavCounts(data) {
         inbox.textContent = String(unread);
         inbox.dataset.tone = unread ? 'warn' : 'muted';
     }
+    const suggestions = byId('status-suggestions');
+    const open = data.counts?.suggestions_open;
+    if (suggestions && open != null) {
+        suggestions.textContent = String(open);
+        suggestions.dataset.tone = open ? 'warn' : 'muted';
+    }
 }
 
 function render(data) {

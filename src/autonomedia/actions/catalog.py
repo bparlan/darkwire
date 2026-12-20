@@ -1,4 +1,5 @@
-"""The first actions: ideas, drafts, queue, stats, alerts, review, settings.
+"""Actions: ideas, drafts, queue, stats, alerts, review, brands, settings,
+connect (M28) and suggestions (M29).
 
 Each one wraps existing code; none adds business logic. Read actions return
 what the dashboard shows; draft actions create ideas and drafts; approving,
@@ -222,6 +223,71 @@ def _brands_list(archived: bool = False) -> dict[str, Any]:
     return {"brands": found, "count": len(found)}
 
 
+def _brands_add(
+    key: str, platform: str, username: str, display_name: str | None = None
+) -> dict[str, Any]:
+    from autonomedia.core.database import add_brand_handle, create_brand, get_brand
+
+    key, username = key.strip(), username.strip()
+    if not key or not username:
+        raise ActionError("invalid", "key and username must not be empty")
+    _platforms([platform])
+    created = get_brand(key) is None and create_brand(key, display_name) is not None
+    handle_added = add_brand_handle(key, platform, username)
+    return {"brand": get_brand(key), "created": created, "handle_added": handle_added}
+
+
+# --- suggestions (M29) -----------------------------------------------------------
+def _suggestions_list(status: str = "open") -> dict[str, Any]:
+    from autonomedia.observe import store
+
+    if status not in store.STATUSES:
+        raise ActionError(
+            "invalid", f"unknown status {status}", ", ".join(store.STATUSES)
+        )
+    cards = store.list_cards(status)
+    return {
+        "suggestions": cards,
+        "count": len(cards),
+        "reads": {p: store.last_read(p) for p in _observable()},
+    }
+
+
+def _observable() -> list[str]:
+    from autonomedia.observe import job
+
+    return job.platforms()
+
+
+def _suggestions_accept(id: int) -> dict[str, Any]:  # noqa: A002 - the card's id
+    from autonomedia.observe import cards
+
+    return cards.accept(id)
+
+
+def _suggestions_dismiss(id: int) -> dict[str, Any]:  # noqa: A002 - the card's id
+    from autonomedia.observe import cards
+
+    return {"card": cards.dismiss(id)}
+
+
+async def _observe_run(platform: str | None = None) -> dict[str, Any]:
+    import asyncio
+
+    from autonomedia.observe import job
+
+    readable = job.platforms()
+    if platform is not None and platform not in readable:
+        raise ActionError(
+            "invalid",
+            f"{platform} cannot be read",
+            "readable (connected, with a history reader): "
+            + (", ".join(readable) or "none"),
+        )
+    reads = [await job.observe(p) for p in ([platform] if platform else readable)]
+    return {"reads": reads, "cards": await asyncio.to_thread(job.refresh_cards)}
+
+
 # --- settings --------------------------------------------------------------------
 def _settings_list() -> dict[str, Any]:
     from autonomedia.core.config import registry
@@ -425,6 +491,46 @@ for _action in (
         Permission.READ,
         _brands_list,
         (Param("archived", "bool", "include archived brands", default=False),),
+    ),
+    Action(
+        "brands.add",
+        "Add a brand (or a handle to an existing brand) to the Brand Ledger",
+        Permission.SETTINGS,
+        _brands_add,
+        (
+            Param("key", "str", "the brand's key", required=True),
+            Param("platform", "str", "the platform of the handle", required=True),
+            Param("username", "str", "the handle on that platform", required=True),
+            Param("display_name", "str", "the brand's name (new brands only)"),
+        ),
+    ),
+    Action(
+        "suggestions.list",
+        "Suggestion cards from the operator's own history, with their evidence",
+        Permission.READ,
+        _suggestions_list,
+        (Param("status", "str", "open, accepted or dismissed", default="open"),),
+    ),
+    Action(
+        "suggestions.accept",
+        "Accept a suggestion card: run its one action as the operator",
+        Permission.SETTINGS,
+        _suggestions_accept,
+        (Param("id", "int", "the card's id", required=True),),
+    ),
+    Action(
+        "suggestions.dismiss",
+        "Dismiss a suggestion card until its proposal changes",
+        Permission.SETTINGS,
+        _suggestions_dismiss,
+        (Param("id", "int", "the card's id", required=True),),
+    ),
+    Action(
+        "observe.run",
+        "Read the operator's own posts of the last 90 days, then refresh the cards",
+        Permission.SETTINGS,
+        _observe_run,
+        (Param("platform", "str", "only this platform (default: every readable one)"),),
     ),
     Action(
         "connect.status",

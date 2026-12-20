@@ -122,11 +122,16 @@ stdout is exactly one JSON document; logs go to stderr.
 | `review.list` | read | Drafts awaiting review, each with its checks |
 | `reserve.status` | read | The rewrite reserve: short pairs and queued jobs |
 | `brands.list` | read | The Brand Ledger |
+| `brands.add` | settings | Add a brand, or a handle to an existing brand (operator) |
 | `connect.status` | read | Per platform: connected or not, how, what is missing |
 | `connect.start` | connect | Begin connecting a platform (operator) |
 | `connect.finish` | connect | Finish a connect flow with its signature or code (operator) |
 | `settings.list` | read | Every operator setting with its value and source |
 | `settings.set` | settings | Save one operator setting |
+| `suggestions.list` | read | Suggestion cards from the operator's own history, with evidence |
+| `suggestions.accept` | settings | Run a card's one action and close it (operator) |
+| `suggestions.dismiss` | settings | Close a card until its proposal changes (operator) |
+| `observe.run` | settings | Read the operator's own posts of the last 90 days, refresh the cards (operator) |
 
 `actions --json` is the source of truth for parameters; this table is a
 summary, and a test keeps it in step with the registry.

@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-20
+
+### Added
+- Suggestions from your own history (M29S1). Darkwire reads your own Mastodon
+  and Bluesky posts of the last 90 days with their numbers (read-only, reposts
+  skipped; schema v14 stores them in `observed_posts`) and rules, with no AI,
+  turn them into cards: posting windows that match when you post and get
+  engagement, and handles you mention often that are not in the Brand Ledger.
+  Each card shows its evidence and proposes one action; Accept runs exactly
+  that action as the operator and records `suggestion.accepted`; Dismiss hides
+  it until the data changes. A weekly worker job (`observe`) re-reads each
+  platform. New Suggestions tab beside the Inbox, with a count in the rail
+  (`suggestions_open`) and a "Read my posts now" button. New actions
+  `suggestions.list` (agents may read), `suggestions.accept`,
+  `suggestions.dismiss`, `observe.run` and `brands.add` (operator only).
+
 ## [0.21.0] - 2026-12-20
 
 ### Added

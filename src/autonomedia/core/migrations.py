@@ -258,6 +258,13 @@ def _v13_one_posted_format(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v14_observe(conn: sqlite3.Connection) -> None:
+    """Observe (M29): the operator's own posts as read, and suggestion cards."""
+    from autonomedia.observe import store  # local: keep this module import-light
+
+    _script(conn, store.SCHEMA)
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -274,6 +281,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(11, "one approved_at format", _v11_one_approval_format),
     Migration(12, "post_history index by platform", _v12_history_platform_index),
     Migration(13, "one last_posted_at format", _v13_one_posted_format),
+    Migration(14, "observed posts and suggestion cards", _v14_observe),
 )
 LATEST = MIGRATIONS[-1].version
 

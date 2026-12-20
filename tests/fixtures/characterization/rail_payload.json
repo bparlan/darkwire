@@ -101,7 +101,8 @@
     "needs_approval": 2,
     "recurring_overdue": 1,
     "reserve_missing": 1,
-    "runway_days": 0.0
+    "runway_days": 0.0,
+    "suggestions_open": 0
   },
   "incidents": [],
   "launched_by": "hand",
@@ -213,7 +214,7 @@
     "tick_seconds": 60.0
   },
   "timezone": "UTC",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "window": {
     "always": true,
     "closes_at": null,

@@ -8,6 +8,8 @@ A post carries an ``Idempotency-Key``, so the same attempt cannot post twice.
 
 from __future__ import annotations
 
+import re
+from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -18,6 +20,7 @@ from autonomedia.apis import (
     AuthError,
     InboxItem,
     Metrics,
+    OwnPost,
     Posted,
     check,
     check_json,
@@ -29,6 +32,11 @@ from autonomedia.research.sources import clean
 
 #: Notifications per inbox read (Mastodon allows up to 80).
 INBOX_PAGE_SIZE = "40"
+#: Statuses per history page (Mastodon allows up to 40) and the most pages read.
+HISTORY_PAGE_SIZE = "40"
+HISTORY_MAX_PAGES = 25
+
+_LINK = re.compile(r"https?://", re.IGNORECASE)
 
 
 def _base() -> str:
@@ -208,6 +216,98 @@ class MastodonClient:
                 )
             )
         return items
+
+    async def history(
+        self, client: httpx.AsyncClient, since: datetime
+    ) -> list[OwnPost]:
+        """The account's own statuses since ``since``, newest first (M29).
+
+        Boosts are left out (``exclude_reblogs``); pages follow ``max_id``
+        until a status is older than ``since`` or ``HISTORY_MAX_PAGES`` is read.
+        A local mention gets the instance host, like :meth:`verify`.
+
+        Raises:
+            AuthError: the token was refused.
+            ApiError: any other error answer.
+        """
+        response = await client.get(
+            f"{_base()}/api/v1/accounts/verify_credentials", headers=_headers()
+        )
+        account_id = str(check(response, "Mastodon sign-in check").get("id") or "")
+        if not account_id:
+            raise AuthError("Mastodon sign-in check: no account in the answer")
+        host = urlsplit(_base()).netloc
+        posts: list[OwnPost] = []
+        max_id: str | None = None
+        for _ in range(HISTORY_MAX_PAGES):
+            params: list[tuple[str, str | int | float | bool | None]] = [
+                ("exclude_reblogs", "true"),
+                ("limit", HISTORY_PAGE_SIZE),
+            ]
+            if max_id:
+                params.append(("max_id", max_id))
+            response = await client.get(
+                f"{_base()}/api/v1/accounts/{account_id}/statuses",
+                params=params,
+                headers=_headers(),
+            )
+            page = [
+                s
+                for s in check_json(response, "Mastodon history") or []
+                if isinstance(s, dict)
+            ]
+            if not page:
+                break
+            for status in page:
+                post = _own_post(status, host)
+                if post is None:
+                    continue
+                if datetime.fromisoformat(post.posted_at) < since:
+                    return posts
+                posts.append(post)
+            max_id = str(page[-1].get("id") or "")
+            if not max_id:
+                break
+        return posts
+
+
+def _own_post(status: dict[str, Any], host: str) -> OwnPost | None:
+    """One status as an :class:`OwnPost`; ``None`` without an id or a date."""
+    status_id, created = str(status.get("id") or ""), status.get("created_at")
+    if not status_id or not created:
+        return None
+    try:
+        posted = datetime.fromisoformat(str(created).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    mentions = []
+    for mention in status.get("mentions") or []:
+        acct = str((mention or {}).get("acct") or "")
+        if acct:
+            mentions.append(f"@{acct}" if "@" in acct else f"@{acct}@{host}")
+    content = str(status.get("content") or "")
+    text = plain(content)
+    return OwnPost(
+        external_id=status_id,
+        url=str(status.get("url") or status.get("uri") or ""),
+        text=text,
+        posted_at=posted.isoformat(),
+        likes=_count(status.get("favourites_count")),
+        reposts=_count(status.get("reblogs_count")),
+        replies=_count(status.get("replies_count")),
+        quotes=_count(status.get("quotes_count")),
+        mentions=mentions,
+        tags=[
+            str(t.get("name"))
+            for t in status.get("tags") or []
+            if isinstance(t, dict) and t.get("name")
+        ],
+        has_link=bool(status.get("card")) or bool(_LINK.search(text)),
+    )
+
+
+def _count(value: Any) -> int | None:
+    return int(value) if isinstance(value, (int, float)) else None
 
 
 CLIENT = MastodonClient()

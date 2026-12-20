@@ -94,6 +94,7 @@ vanilla-JS ES-module frontend.
 │   ├── actions/         # typed actions + permission classes; every front end goes through them
 │   ├── mcp_server/      # autonomedia-mcp: local stdio MCP server over the actions (agent origin)
 │   ├── connect/         # connect flows: wallet signing, OAuth; stored credentials (M28)
+│   ├── observe/         # own-post history, rules → suggestion cards, weekly job (M29)
 │   ├── web/             # FastAPI app, guard, routers (/api/...)
 │   ├── cli/             # autonomedia-ideas: commands/<area>.py + main.py
 │   └── rail.py, stats.py, alerts.py, timeline.py, forecast.py, review.py,

@@ -97,6 +97,28 @@ class InboxItem:
     parent_id: str | None = None
 
 
+@dataclass
+class OwnPost:
+    """One of the account's own posts, as a history read returns it (M29).
+
+    Clients that can list the account's own posts offer
+    ``history(client, since) -> list[OwnPost]``; it is not part of
+    :class:`Client`, and ``observe`` uses it where present.
+    """
+
+    external_id: str
+    url: str
+    text: str
+    posted_at: str  # ISO-8601, UTC
+    likes: int | None = None
+    reposts: int | None = None
+    replies: int | None = None
+    quotes: int | None = None
+    mentions: list[str] = field(default_factory=list)
+    tags: list[str] = field(default_factory=list)
+    has_link: bool = False
+
+
 def metrics_row(**values: Any) -> Metrics:
     """A metrics dict with every name present; non-numbers become ``None``."""
     row: Metrics = {}
@@ -388,6 +410,7 @@ __all__ = [
     "InboxItem",
     "Metrics",
     "NotSent",
+    "OwnPost",
     "Posted",
     "check",
     "check_json",

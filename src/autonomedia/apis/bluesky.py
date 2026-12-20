@@ -26,6 +26,7 @@ from autonomedia.apis import (
     AuthError,
     InboxItem,
     Metrics,
+    OwnPost,
     Posted,
     check,
     metrics_row,
@@ -36,6 +37,10 @@ from autonomedia.core.config import settings
 
 #: URIs per ``app.bsky.feed.getPosts`` call (the AppView's limit).
 GET_POSTS_BATCH = 25
+#: Feed items per ``getAuthorFeed`` page (the AppView allows up to 100) and the
+#: most pages one history read follows.
+HISTORY_PAGE_SIZE = "100"
+HISTORY_MAX_PAGES = 10
 
 SESSION_REUSE = 60 * 60  # seconds; access tokens last about two hours
 POST = "app.bsky.feed.post"
@@ -381,6 +386,89 @@ class BlueskyClient:
                 )
             )
         return items
+
+    async def history(
+        self, client: httpx.AsyncClient, since: datetime
+    ) -> list[OwnPost]:
+        """The account's own posts since ``since``, newest first (M29).
+
+        Reads the public AppView's ``app.bsky.feed.getAuthorFeed`` for the
+        session's DID with ``posts_no_replies``; reposts (items with a
+        ``reason``) and other authors' posts are skipped. Pages follow
+        ``cursor`` until a post is older than ``since`` or
+        ``HISTORY_MAX_PAGES`` is read.
+
+        Raises:
+            AuthError: the sign-in was refused.
+            ApiError: any other error answer.
+        """
+        session = await self._login(client)
+        posts: list[OwnPost] = []
+        cursor: str | None = None
+        for _ in range(HISTORY_MAX_PAGES):
+            params = {
+                "actor": session.did,
+                "filter": "posts_no_replies",
+                "limit": HISTORY_PAGE_SIZE,
+            }
+            if cursor:
+                params["cursor"] = cursor
+            response = await client.get(
+                f"{PUBLIC_API}/xrpc/app.bsky.feed.getAuthorFeed", params=params
+            )
+            body = check(response, "Bluesky history")
+            for item in body.get("feed") or []:
+                if not isinstance(item, dict) or item.get("reason"):
+                    continue
+                post = _own_post(item.get("post") or {}, session)
+                if post is None:
+                    continue
+                if datetime.fromisoformat(post.posted_at) < since:
+                    return posts
+                posts.append(post)
+            cursor = str(body.get("cursor") or "") or None
+            if not cursor:
+                break
+        return posts
+
+
+def _own_post(post: dict[str, Any], session: _Session) -> OwnPost | None:
+    """One feed post by the session's account as an :class:`OwnPost`."""
+    author = post.get("author") or {}
+    uri = str(post.get("uri") or "")
+    record = post.get("record") or {}
+    if not uri or author.get("did") != session.did or not isinstance(record, dict):
+        return None
+    try:
+        posted = datetime.fromisoformat(
+            str(record.get("createdAt") or "").replace("Z", "+00:00")
+        )
+    except ValueError:
+        return None
+    if posted.tzinfo is None:
+        posted = posted.replace(tzinfo=UTC)
+    text = str(record.get("text") or "")
+    rkey = uri.rsplit("/", 1)[-1]
+    has_link = bool(_URL.search(text)) or "external" in str(
+        (record.get("embed") or {}).get("$type") or ""
+    )
+    return OwnPost(
+        external_id=uri,
+        url=f"https://bsky.app/profile/{session.handle}/post/{rkey}",
+        text=text,
+        posted_at=posted.astimezone(UTC).isoformat(),
+        likes=_count(post.get("likeCount")),
+        reposts=_count(post.get("repostCount")),
+        replies=_count(post.get("replyCount")),
+        quotes=_count(post.get("quoteCount")),
+        mentions=[f"@{m.group(1)}" for m in _MENTION.finditer(text)],
+        tags=[m.group(1) for m in _TAG.finditer(text)],
+        has_link=has_link,
+    )
+
+
+def _count(value: Any) -> int | None:
+    return int(value) if isinstance(value, (int, float)) else None
 
 
 CLIENT = BlueskyClient()
