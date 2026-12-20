@@ -314,3 +314,5 @@ scorecard starts read-only in Phase 4 and drives unlocks in Phase 6 (M31).
   registry, agent origin enforced.
 - 2026-12-20: M28S1 shipped (v0.20.0): connect flows for Lens, Farcaster and
   Mastodon, Connect dialog, stored credentials.
+- 2026-12-20: M28 closed (v0.21.0): Threads OAuth, Bluesky OAuth (DPoP) and a
+  Nostr remote signer (NIP-46) join the connect flow.

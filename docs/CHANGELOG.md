@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-20
+
+### Added
+- Connect Threads, Bluesky and Nostr without pasting secrets (M28S2).
+  Threads: allow Darkwire on Meta's page and paste the code (needs
+  `THREADS_APP_ID`, `THREADS_APP_SECRET`, optional `THREADS_REDIRECT_URI`);
+  the 60-day token is stored and kept fresh. Bluesky: approve on Bluesky's own
+  page (atproto OAuth with PKCE and DPoP-bound tokens); it redirects to the
+  app's `/connect/callback/bluesky`; no app password needed. Nostr: keep the key
+  in a signer app (NIP-46 over NIP-44) and connect with a `bunker://` address or
+  a QR code; each post is signed by the app. `.env` values still win. New
+  dependency `cryptography` (declared).
+
 ## [0.20.0] - 2026-12-20
 
 ### Added

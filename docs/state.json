@@ -1,9 +1,9 @@
 {
-  "active_milestone": "M28",
-  "pipeline_stage": "Implement",
-  "status": "M28 open: M28S2 (Threads) built; Bluesky OAuth and Nostr NIP-46 await a decision",
-  "last_milestone": "M27",
-  "closure_record": "docs/archive/M27-closure.md",
-  "maintenance_tip": "v0.20.0 ships M28S1; evidence in docs/verifications/V-M28S1-01.md",
-  "next_action": "Verify M28S2; operator decides on Bluesky OAuth and Nostr NIP-46"
+  "active_milestone": null,
+  "pipeline_stage": "Closed",
+  "status": "M28 closed 2026-12-20 (v0.21.0)",
+  "last_milestone": "M28",
+  "closure_record": "docs/archive/M28-closure.md",
+  "maintenance_tip": "v0.21.0 closes M28; evidence in docs/verifications/V-M28S2-01.md, behaviour in docs/CHANGELOG.md [0.21.0]",
+  "next_action": "Open M29 (observe, ask, evolve onboarding) from plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md"
 }

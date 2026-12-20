@@ -824,9 +824,9 @@
         "the code or the redirected address is exchanged for a long-lived token, stored and used",
         "an env token wins"
       ],
-      "status": "in_progress",
+      "status": "VERIFIED",
       "spec": "docs/specs/M28S2.md",
-      "shipped_in": null
+      "shipped_in": "57cd3cb"
     },
     {
       "id": "INC-34",
@@ -844,9 +844,9 @@
         "NIP-44 matches the reference vectors",
         "a post is signed by the signer app and verified before it is sent"
       ],
-      "status": "in_progress",
+      "status": "VERIFIED",
       "spec": "docs/specs/M28S2.md",
-      "shipped_in": null
+      "shipped_in": "57cd3cb"
     },
     {
       "id": "INC-35",
@@ -866,9 +866,9 @@
         "PDS calls are DPoP-bound with per-server nonces",
         "an app password wins"
       ],
-      "status": "in_progress",
+      "status": "VERIFIED",
       "spec": "docs/specs/M28S2.md",
-      "shipped_in": null
+      "shipped_in": "57cd3cb"
     }
   ]
 }
