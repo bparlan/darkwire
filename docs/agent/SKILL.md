@@ -20,5 +20,8 @@ and its scheduler publishes them. You draft, the operator approves.
    8000. When drafts are ready, tell the operator to review them in the
    dashboard.
 
+If your client speaks MCP, prefer the server: `claude mcp add darkwire -- uv
+run --directory /path/to/darkwire autonomedia-mcp` (see the guide).
+
 To install: copy this folder to your agent's skills directory (for Claude
 Code, `~/.claude/skills/darkwire/`) and run commands from the repository root.

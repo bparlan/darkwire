@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 27,
+  "total_increments": 29,
   "increments": [
     {
       "id": "INC-01",
@@ -707,6 +707,41 @@
       "status": "VERIFIED",
       "spec": "docs/specs/M26S1.md",
       "shipped_in": "2cfed89"
+    },
+    {
+      "id": "INC-28",
+      "title": "M27S1: autonomedia-mcp, tools from the registry, agent origin, envelope, stdio",
+      "allowlist": [
+        "src/autonomedia/mcp_server/",
+        "pyproject.toml",
+        "uv.lock"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_mcp_server.py -q",
+      "acceptance": [
+        "tools are exactly the agent-permitted actions",
+        "operator-only actions are refused by name",
+        "stdout carries MCP messages only"
+      ],
+      "status": "in_progress",
+      "spec": "docs/specs/M27S1.md",
+      "shipped_in": null
+    },
+    {
+      "id": "INC-29",
+      "title": "M27S1: guide section, client setup, in-process MCP tests",
+      "allowlist": [
+        "docs/AGENT_GUIDE.md",
+        "docs/agent/SKILL.md",
+        "AGENTS.md",
+        "tests/unit/test_mcp_server.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_mcp_server.py tests/unit/test_agent_guide.py -q",
+      "acceptance": [
+        "the guide shows claude mcp add and a generic mcpServers config"
+      ],
+      "status": "in_progress",
+      "spec": "docs/specs/M27S1.md",
+      "shipped_in": null
     }
   ]
 }

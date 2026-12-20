@@ -92,6 +92,7 @@ vanilla-JS ES-module frontend.
 │   ├── research/        # hot topics, operator-triggered only
 │   ├── engagement/      # numbers per post + replies inbox
 │   ├── actions/         # typed actions + permission classes; every front end goes through them
+│   ├── mcp_server/      # autonomedia-mcp: local stdio MCP server over the actions (agent origin)
 │   ├── web/             # FastAPI app, guard, routers (/api/...)
 │   ├── cli/             # autonomedia-ideas: commands/<area>.py + main.py
 │   └── rail.py, stats.py, alerts.py, timeline.py, forecast.py, review.py,
@@ -111,6 +112,7 @@ vanilla-JS ES-module frontend.
 | Scheduler only | `just run-scheduler` |
 | CLI | `uv run autonomedia-ideas --help` |
 | Agent surface | `uv run autonomedia-ideas actions --json`, then `do <action> --agent` (see `docs/AGENT_GUIDE.md`) |
+| MCP server | `uv run autonomedia-mcp` (stdio; clients start it, see `docs/AGENT_GUIDE.md`) |
 | Tests (fast) | `just test` (unit + ai) |
 | Lint | `just lint` (no fixes) |
 | Typecheck | `just typecheck` (strict mypy over all of `src/autonomedia/`) |

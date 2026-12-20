@@ -22,6 +22,7 @@ dependencies = [
     "eth-account>=0.13",
     "coincurve>=20",
     "websockets>=13",
+    "mcp>=1.10",
 ]
 
 [tool.setuptools.dynamic]
@@ -32,6 +33,7 @@ autonomedia = "autonomedia.web.main:main"
 autonomedia-serve = "autonomedia.web.main:main"
 autonomedia-scheduler = "autonomedia.scheduler.__main__:main"
 autonomedia-ideas = "autonomedia.cli.main:main"
+autonomedia-mcp = "autonomedia.mcp_server.server:main"
 
 [tool.ruff]
 # Ruff configuration for reliability and performance

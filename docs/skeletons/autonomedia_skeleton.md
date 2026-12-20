@@ -1240,6 +1240,23 @@ def with_states(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]
 def filter_state(rows: list[dict[str, Any]], state: str | None) -> list[dict[str, Any]]
 ```
 
+### src/autonomedia/mcp_server/__init__.py
+_The local MCP server (``autonomedia-mcp``, M27); see ``server``._
+
+### src/autonomedia/mcp_server/server.py
+_``autonomedia-mcp``: a local stdio MCP server over the action registry (M27)._
+```python
+def tool_name(action_name: str) -> str
+def _granted() -> dict[str, actions.Action]
+def _schema(action: actions.Action) -> dict[str, Any]
+def tools() -> list[types.Tool]
+def _run(action_name: str, arguments: dict[str, Any]) -> dict[str, Any]
+async def call(name: str, arguments: dict[str, Any] | None) -> types.CallToolResult
+def build_server() -> Server[Any]
+async def serve() -> None
+def main() -> None
+```
+
 ### src/autonomedia/platforms/__init__.py
 _Platform-specific browser handlers: one ``task_handler`` per platform._
 

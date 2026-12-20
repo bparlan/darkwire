@@ -4,7 +4,8 @@ This guide is for an AI agent (Claude Code, ohmypi, or your own) that has a
 shell on the machine where Darkwire runs. It covers the agent surface added in
 M26: two commands that list and run typed actions and always answer in JSON.
 
-A local MCP server over the same actions follows in M27.
+An MCP client can use the same actions through the local MCP server instead
+(see "MCP server" below); there the agent origin is enforced.
 
 ## Rules
 
@@ -18,6 +19,40 @@ A local MCP server over the same actions follows in M27.
 - **Never touch** `runtime/` (the database, browser profiles, backups), the
   operator's `.env` files, or port 8000 (the operator's running app).
 - **Never prompt.** `do` never asks a question; give every parameter up front.
+
+## MCP server
+
+`autonomedia-mcp` is a local MCP server over stdio: the client starts it on the
+operator's machine, and it opens no network port. It lists one tool per action
+the agent may run (`ideas_list`, `ideas_create`, `drafts_generate`, ...; the
+action name with `_` for `.`), with a JSON Schema per tool. Every call runs as
+the agent: operator-only actions are not listed, and calling one by name is
+refused. Each tool answers the same envelope as `do`, as text and as structured
+content; a failed call is an error result.
+
+Claude Code (run from anywhere; the path is the Darkwire checkout):
+
+```bash
+claude mcp add darkwire -- uv run --directory /path/to/darkwire autonomedia-mcp
+```
+
+Any other MCP client (ohmypi, editors, desktop apps) takes the same command in
+its server config:
+
+```json
+{
+  "mcpServers": {
+    "darkwire": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/darkwire", "autonomedia-mcp"]
+    }
+  }
+}
+```
+
+The server reads the same database and settings as the app
+(`runtime/autonomedia.db`, `.env`), so the app does not need to run for reads
+and drafts; the scheduler publishes only what the operator approves.
 
 ## Commands
 
