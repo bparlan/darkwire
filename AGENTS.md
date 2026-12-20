@@ -31,6 +31,9 @@ vanilla-JS ES-module frontend.
 - Run `just skeleton` after adding, moving or renaming code; `just check` fails
   while the skeleton is out of date.
 - Load full file only when skeleton is insufficient.
+- Diagrams live in `docs/diagrams/` (Archify JSON plus compiled HTML). When a
+  milestone changes the module map or the publish flow, regenerate the matching
+  diagram with the archify skill (see `docs/diagrams/README.md`).
 
 ## FILE PLACEMENT
 

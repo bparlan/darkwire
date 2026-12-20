@@ -1,0 +1,55 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Darkwire publish flow",
+    "output": "publish-flow.html",
+    "quality_profile": "showcase",
+    "views": [
+      { "id": "drafting", "label": "Idea to approved draft", "focus": ["idea", "draft", "checks", "approve"], "note": "One stored draft per platform; the operator approves each one after its checks." },
+      { "id": "posting", "label": "Approved draft to post", "focus": ["approve", "view", "preflight", "post", "live"], "note": "The scheduler takes at most one eligible draft per tick through preflight and claim." },
+      { "id": "stops", "label": "Holds and failures", "focus": ["view", "held", "post", "failed"], "note": "A failing gate holds a draft; a failed upload or post sends nothing and is retried." }
+    ]
+  },
+  "lanes": [
+    { "id": "operator", "label": "Operator" },
+    { "id": "drafting", "label": "Drafting" },
+    { "id": "scheduler", "label": "Scheduler" },
+    { "id": "publish", "label": "Publish" },
+    { "id": "exceptions", "label": "Holds + failures", "variant": "exception" }
+  ],
+  "phases": [
+    { "id": "draft-phase", "label": "Draft + review", "fromCol": 0, "toCol": 2 },
+    { "id": "schedule-phase", "label": "Schedule", "fromCol": 3, "toCol": 3, "variant": "emphasis" },
+    { "id": "publish-phase", "label": "Publish", "fromCol": 4, "toCol": 5 }
+  ],
+  "mainPath": ["idea", "draft", "checks", "approve", "view", "preflight", "post", "live"],
+  "nodes": [
+    { "id": "idea", "lane": "operator", "col": 0, "type": "frontend", "label": "Idea", "sublabel": "text, image, link" },
+    { "id": "draft", "lane": "drafting", "col": 1, "type": "backend", "label": "Draft", "sublabel": "one per platform" },
+    { "id": "checks", "lane": "drafting", "col": 2, "type": "security", "label": "Review checks", "sublabel": "link, brands, alt text" },
+    { "id": "approve", "lane": "operator", "col": 2, "type": "security", "label": "Approve", "sublabel": "operator click", "tag": "human gate" },
+    { "id": "view", "lane": "scheduler", "col": 3, "type": "backend", "label": "Schedule view", "sublabel": "gates per draft" },
+    { "id": "preflight", "lane": "publish", "col": 4, "type": "security", "label": "Preflight", "sublabel": "re-check, claim" },
+    { "id": "post", "lane": "publish", "col": 5, "type": "backend", "label": "Upload + post", "sublabel": "API or Buffer" },
+    { "id": "live", "lane": "operator", "col": 5, "type": "external", "label": "Live post", "sublabel": "read back, linked" },
+    { "id": "held", "lane": "exceptions", "col": 3, "type": "messagebus", "label": "Held", "sublabel": "window, veto, image" },
+    { "id": "failed", "lane": "exceptions", "col": 5, "type": "security", "label": "Failed", "sublabel": "nothing sent, retried" }
+  ],
+  "edges": [
+    { "from": "idea", "to": "draft", "label": "generate", "role": "main" },
+    { "from": "draft", "to": "checks", "role": "main" },
+    { "from": "checks", "to": "approve", "label": "pass", "variant": "emphasis", "role": "main" },
+    { "from": "approve", "to": "view", "label": "approved", "variant": "emphasis", "role": "main" },
+    { "from": "view", "to": "preflight", "label": "1 per tick", "variant": "emphasis", "role": "main" },
+    { "from": "preflight", "to": "post", "role": "main" },
+    { "from": "post", "to": "live", "label": "posted", "variant": "emphasis", "role": "main" },
+    { "from": "view", "to": "held", "label": "gate fails", "variant": "security", "role": "error" },
+    { "from": "post", "to": "failed", "label": "upload fails", "variant": "security", "role": "error" }
+  ],
+  "cards": [
+    { "dot": "emerald", "title": "One happy path", "items": ["Every draft is approved by the operator or an earned, vetoable auto-approve", "At most one approved draft posts per tick"] },
+    { "dot": "rose", "title": "Stop conditions", "items": ["Window, caps, veto window, missing alt text or image route hold a draft", "A failed upload posts nothing"] },
+    { "dot": "cyan", "title": "Evidence", "items": ["Every attempt is recorded with its outcome", "Posts are read back for their link"] }
+  ]
+}

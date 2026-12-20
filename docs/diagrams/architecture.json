@@ -1,0 +1,420 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Darkwire architecture",
+    "output": "architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/bparlan/darkwire",
+      "provider": "github",
+      "link_mode": "local-only",
+      "revision": "4c47f425bc0dd10bfaeb0995cfb00d594d90aa64"
+    },
+    "views": [
+      {
+        "id": "front-ends",
+        "label": "One action layer",
+        "focus": [
+          "operator",
+          "agents",
+          "web",
+          "mcp",
+          "actions"
+        ],
+        "note": "Dashboard, CLI and MCP agents all go through the typed, permission-classed actions."
+      },
+      {
+        "id": "drafting",
+        "label": "Drafting",
+        "focus": [
+          "actions",
+          "content",
+          "worker",
+          "db"
+        ],
+        "note": "Ideas become one stored draft per platform; the worker keeps a reserve and reads history."
+      },
+      {
+        "id": "publishing",
+        "label": "Publishing",
+        "focus": [
+          "db",
+          "scheduler",
+          "publish",
+          "transports",
+          "platforms"
+        ],
+        "note": "The scheduler posts at most one approved draft per tick, through preflight and claim."
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "agents",
+      "type": "external",
+      "label": "Agents",
+      "sublabel": "Claude Code, ohmypi",
+      "pos": [
+        40,
+        110
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "mcp",
+      "type": "backend",
+      "label": "MCP server",
+      "sublabel": "autonomedia-mcp",
+      "pos": [
+        250,
+        110
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/autonomedia/mcp_server/server.py"
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Worker",
+      "sublabel": "reserve, observe, confidence",
+      "pos": [
+        690,
+        110
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/autonomedia/worker.py"
+        }
+      ]
+    },
+    {
+      "id": "operator",
+      "type": "external",
+      "label": "Operator",
+      "sublabel": "browser, CLI",
+      "pos": [
+        40,
+        300
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "Dashboard + API",
+      "sublabel": "FastAPI web/, cli/",
+      "pos": [
+        250,
+        300
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/autonomedia/web/app.py"
+        },
+        {
+          "path": "frontend/static/app.js"
+        }
+      ]
+    },
+    {
+      "id": "actions",
+      "type": "security",
+      "label": "Actions layer",
+      "sublabel": "typed, permission-classed",
+      "pos": [
+        470,
+        300
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "tag": "origin: operator, agent, chat",
+      "sources": [
+        {
+          "path": "src/autonomedia/actions/registry.py"
+        },
+        {
+          "path": "src/autonomedia/actions/catalog.py"
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "SQLite",
+      "sublabel": "core/database, WAL",
+      "pos": [
+        710,
+        300
+      ],
+      "size": [
+        130,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/autonomedia/core/database/__init__.py"
+        }
+      ]
+    },
+    {
+      "id": "scheduler",
+      "type": "backend",
+      "label": "Scheduler",
+      "sublabel": "view gates, tick",
+      "pos": [
+        910,
+        300
+      ],
+      "size": [
+        140,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/autonomedia/scheduler/view.py"
+        },
+        {
+          "path": "src/autonomedia/scheduler/tick.py"
+        }
+      ]
+    },
+    {
+      "id": "publish",
+      "type": "backend",
+      "label": "Publish",
+      "sublabel": "preflight, claim, finish",
+      "pos": [
+        1120,
+        300
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/autonomedia/publish/preflight.py"
+        },
+        {
+          "path": "src/autonomedia/publish/run.py"
+        }
+      ]
+    },
+    {
+      "id": "content",
+      "type": "backend",
+      "label": "Drafts",
+      "sublabel": "content/, ai/, media/",
+      "pos": [
+        470,
+        490
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/autonomedia/content/drafts.py"
+        },
+        {
+          "path": "src/autonomedia/media/files.py"
+        }
+      ]
+    },
+    {
+      "id": "platforms",
+      "type": "external",
+      "label": "Social platforms",
+      "sublabel": "9 networks, Blossom",
+      "pos": [
+        910,
+        490
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "transports",
+      "type": "backend",
+      "label": "Transports",
+      "sublabel": "apis/, browser flow",
+      "pos": [
+        1120,
+        490
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/autonomedia/apis/__init__.py"
+        },
+        {
+          "path": "src/autonomedia/publish/browser_flow.py"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Operator's machine: just start, plus autonomedia-mcp over stdio",
+      "wraps": [
+        "mcp",
+        "web",
+        "actions",
+        "db",
+        "worker",
+        "scheduler",
+        "publish",
+        "content",
+        "transports"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "operator-web",
+      "from": "operator",
+      "to": "web",
+      "label": "HTTP :8000",
+      "variant": "emphasis"
+    },
+    {
+      "id": "agents-mcp",
+      "from": "agents",
+      "to": "mcp",
+      "label": "stdio"
+    },
+    {
+      "id": "web-actions",
+      "from": "web",
+      "to": "actions",
+      "variant": "emphasis"
+    },
+    {
+      "id": "mcp-actions",
+      "from": "mcp",
+      "to": "actions",
+      "label": "agent origin"
+    },
+    {
+      "id": "actions-db",
+      "from": "actions",
+      "to": "db",
+      "label": "approve"
+    },
+    {
+      "id": "actions-content",
+      "from": "actions",
+      "to": "content",
+      "label": "draft",
+      "labelAt": [
+        555,
+        378
+      ]
+    },
+    {
+      "id": "content-db",
+      "from": "content",
+      "to": "db",
+      "label": "drafts"
+    },
+    {
+      "id": "worker-db",
+      "from": "worker",
+      "to": "db",
+      "label": "jobs",
+      "labelAt": [
+        775,
+        188
+      ]
+    },
+    {
+      "id": "db-scheduler",
+      "from": "db",
+      "to": "scheduler",
+      "label": "snapshot",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scheduler-publish",
+      "from": "scheduler",
+      "to": "publish",
+      "label": "1 per tick",
+      "variant": "emphasis"
+    },
+    {
+      "id": "publish-transports",
+      "from": "publish",
+      "to": "transports",
+      "label": "post",
+      "variant": "emphasis",
+      "labelAt": [
+        1200,
+        378
+      ]
+    },
+    {
+      "id": "transports-platforms",
+      "from": "transports",
+      "to": "platforms",
+      "label": "HTTPS",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Front ends",
+      "items": [
+        "Dashboard, CLI, MCP and chat call typed actions",
+        "Agents read, draft and suggest; the operator approves"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Publishing",
+      "items": [
+        "At most one approved draft per tick",
+        "Preflight holds: veto window, images, first post"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Rules",
+      "items": [
+        "All SQL in core/database",
+        "Operable with AI off"
+      ]
+    }
+  ]
+}
