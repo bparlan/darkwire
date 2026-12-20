@@ -8,10 +8,10 @@
   the custody address, then approve the signer in the Farcaster app by QR code.
   Mastodon: authorize Darkwire on your server and paste the code. From the
   Platforms page's new Connect dialog (one click with a browser wallet) or the
-  CLI ( / , operator only);
-   shows what each platform misses. Credentials are stored in
-   (0600); an  value still wins. New
-  dependency  (QR codes).
+  CLI (`do connect.start` / `do connect.finish`, operator only);
+  `connect.status` shows what each platform misses. Credentials are stored in
+  `runtime/api_tokens/<platform>.json` (0600); an `.env` value still wins. New
+  dependency `segno` (QR codes).
 
 ## [0.19.0] - 2026-12-20
 
