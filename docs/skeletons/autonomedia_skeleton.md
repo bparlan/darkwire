@@ -123,6 +123,7 @@ class ApiError(RuntimeError)
 class AuthError(ApiError)
 class NotSent(ApiError)
 class Posted
+class Image
 class InboxItem
 class OwnPost
 def text_facts(text: str) -> tuple[list[str], list[str], bool]
@@ -146,7 +147,7 @@ async def probe(platform: str, *, transport_override: httpx.AsyncBaseTransport |
 def _record_api_check(platform: str, handle: str, result: dict[str, Any]) -> None
 async def probe_all(platforms: list[str]) -> list[dict[str, Any]]
 def _evidence(platform: str, payload: dict[str, Any]) -> str
-async def publish(platform: str, text: str, key: str, *, transport_override: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
+async def publish(platform: str, text: str, key: str, *, image: Image | None=None, transport_override: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
 ```
 
 ### src/autonomedia/apis/_http.py
@@ -201,6 +202,9 @@ class BlueskyClient
     async def verify(self, client: httpx.AsyncClient) -> str
     async def _pds(self, client: httpx.AsyncClient, session: _Session, method: str, path: str, **kwargs: Any) -> httpx.Response
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def publish_with_image(self, client: httpx.AsyncClient, text: str, key: str, image: Image) -> Posted
+    async def _upload_blob(self, client: httpx.AsyncClient, session: _Session, image: Image) -> dict[str, Any]
+    async def _post(self, client: httpx.AsyncClient, text: str, image: Image | None) -> Posted
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
     async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
@@ -271,7 +275,8 @@ def _renewal_due(store: dict[str, Any]) -> bool
 async def access_token(client: httpx.AsyncClient) -> str
 def handle(username: Any) -> str
 def post_url(slug: str) -> str
-def metadata(text: str, key: str) -> dict[str, Any]
+def metadata(text: str, key: str, image: dict[str, str] | None=None) -> dict[str, Any]
+async def upload_image(client: httpx.AsyncClient, image: Image) -> dict[str, str]
 async def upload(client: httpx.AsyncClient, document: dict[str, Any]) -> str
 async def read_post(client: httpx.AsyncClient, request: dict[str, Any], token: str | None=None) -> dict[str, Any] | None
 def content(post: dict[str, Any]) -> str
@@ -280,6 +285,8 @@ class LensClient
     def missing(self) -> str | None
     async def verify(self, client: httpx.AsyncClient) -> str
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def publish_with_image(self, client: httpx.AsyncClient, text: str, key: str, image: Image) -> Posted
+    async def _post(self, client: httpx.AsyncClient, text: str, key: str, image: Image | None) -> Posted
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
     async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
@@ -299,11 +306,14 @@ _Mastodon's official API: one access token from the account's own settings._
 ```python
 def _base() -> str
 def _headers(key: str | None=None) -> dict[str, str]
+def _posted(status: dict[str, Any], media_id: str | None=None) -> Posted
 def plain(html: str) -> str
 class MastodonClient
     def missing(self) -> str | None
     async def verify(self, client: httpx.AsyncClient) -> str
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def publish_with_image(self, client: httpx.AsyncClient, text: str, key: str, image: Image) -> Posted
+    async def _upload(self, client: httpx.AsyncClient, image: Image) -> str
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
     async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
@@ -1851,6 +1861,7 @@ def idempotency_key(content_id: str, attempt_id: int, *, repost: bool) -> str
 def _scheduler_stop_reason(platform: str) -> str | None
 async def run_publish(content_id: str, trigger: str='manual', *, repost: bool=False) -> dict[str, Any]
 def _rejected(content_id: str, platform: str | None, error: str) -> dict[str, Any]
+def draft_image(content: dict[str, Any]) -> apis.Image | None
 async def _claim_and_publish(content: dict[str, Any], trigger: str, profile_dir: str, *, repost: bool, retry_review: bool, lock_held: bool=False) -> dict[str, Any]
 ```
 

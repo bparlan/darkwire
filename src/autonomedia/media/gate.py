@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from typing import Any
 
-# Platforms whose publish path uploads the draft's image. Empty in M32;
-# M33 and M34 add platforms as their routes ship.
-IMAGE_PLATFORMS: frozenset[str] = frozenset()
+# Platforms whose publish path uploads the draft's image: M33 native upload;
+# M34 adds the platforms that need a public URL.
+IMAGE_PLATFORMS: frozenset[str] = frozenset({"mastodon", "bluesky", "lens"})
 
 NO_ALT_REASON = "image has no approved alt text; approve the draft again"
 
@@ -23,9 +23,16 @@ def media_blocker(content: dict[str, Any]) -> str | None:
     if not str(content.get("media_alt") or "").strip():
         return NO_ALT_REASON
     platform = content["platform"]
+    from autonomedia.apis import uses_api  # local: keep the gate import-light
+
     if platform not in IMAGE_PLATFORMS:
         return (
             f"images are not yet supported on {platform}; "
             "detach the image and redraft to post text only"
+        )
+    if not uses_api(platform):
+        return (
+            f"images post only through {platform}'s API; switch {platform} "
+            "to the API in Settings, or detach the image and redraft"
         )
     return None

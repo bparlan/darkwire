@@ -12,6 +12,7 @@ whose handle does not resolve stays plain text.
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from collections.abc import Sequence
@@ -24,6 +25,7 @@ import httpx
 from autonomedia.apis import (
     ApiError,
     AuthError,
+    Image,
     InboxItem,
     Metrics,
     OwnPost,
@@ -44,6 +46,7 @@ HISTORY_MAX_PAGES = 10
 
 SESSION_REUSE = 60 * 60  # seconds; access tokens last about two hours
 POST = "app.bsky.feed.post"
+EMBED_IMAGES = "app.bsky.embed.images"
 PUBLIC_API = "https://public.api.bsky.app"  # handle lookups, no sign-in
 
 _URL = re.compile(r"https?://[^\s<>\"]+")
@@ -238,11 +241,57 @@ class BlueskyClient:
             from autonomedia.apis import atproto_oauth
 
             return await atproto_oauth.request(client, method, url, **kwargs)
-        return await client.request(
-            method, url, headers=bearer(session.token), **kwargs
-        )
+        headers = {**bearer(session.token), **(kwargs.pop("headers", None) or {})}
+        return await client.request(method, url, headers=headers, **kwargs)
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
+        """Post ``text`` (no image); see :meth:`_post`."""
+        return await self._post(client, text, None)
+
+    async def publish_with_image(
+        self, client: httpx.AsyncClient, text: str, key: str, image: Image
+    ) -> Posted:
+        """Post ``text`` with ``image`` and its alt text (M33).
+
+        The image is fitted to ``PLATFORM_LIMITS["bluesky"]`` and uploaded
+        with ``com.atproto.repo.uploadBlob`` before the record is written; a
+        failure there sends nothing.
+        """
+        return await self._post(client, text, image)
+
+    async def _upload_blob(
+        self, client: httpx.AsyncClient, session: _Session, image: Image
+    ) -> dict[str, Any]:
+        """An ``app.bsky.embed.images`` embed holding the uploaded image."""
+        from autonomedia.media.fit import fit
+        from autonomedia.media.limits import PLATFORM_LIMITS
+
+        fitted = await asyncio.to_thread(fit, image.data, PLATFORM_LIMITS["bluesky"])
+        response = await self._pds(
+            client,
+            session,
+            "POST",
+            "/xrpc/com.atproto.repo.uploadBlob",
+            content=fitted.data,
+            headers={"Content-Type": fitted.mime},
+        )
+        blob = check(response, "Bluesky image upload").get("blob")
+        if not isinstance(blob, dict):
+            raise ApiError("Bluesky image upload: the answer has no blob", None)
+        return {
+            "$type": EMBED_IMAGES,
+            "images": [
+                {
+                    "alt": image.alt,
+                    "image": blob,
+                    "aspectRatio": {"width": fitted.width, "height": fitted.height},
+                }
+            ],
+        }
+
+    async def _post(
+        self, client: httpx.AsyncClient, text: str, image: Image | None
+    ) -> Posted:
         """Post ``text`` as a record through ``com.atproto.repo.createRecord``.
 
         Links, hashtags and resolvable mentions go in as facets (resolving a
@@ -252,7 +301,7 @@ class BlueskyClient:
         Args:
             client: the HTTP client to send the requests with.
             text: the post text.
-            key: unused; Bluesky has no idempotency key.
+            image: the image to upload and embed with its alt text, or ``None``.
 
         Returns:
             The post with its record key as ``post_id``, the ``at://`` URI as
@@ -265,6 +314,7 @@ class BlueskyClient:
         with before_send("Bluesky post (before sending)"):
             session = await self._login(client)
             rich = await facets(client, text)
+            embed = await self._upload_blob(client, session, image) if image else None
         record: dict[str, Any] = {
             "$type": POST,
             "text": text,
@@ -272,6 +322,8 @@ class BlueskyClient:
         }
         if rich:
             record["facets"] = rich
+        if embed:
+            record["embed"] = embed
         response = await self._pds(
             client,
             session,
@@ -288,7 +340,12 @@ class BlueskyClient:
             post_id=rkey,
             url=f"https://bsky.app/profile/{session.handle}/post/{rkey}",
             text=text,
-            raw={"uri": uri, "cid": body.get("cid"), "facets": len(rich)},
+            raw={
+                "uri": uri,
+                "cid": body.get("cid"),
+                "facets": len(rich),
+                "image": bool(embed),
+            },
             external_id=uri,
         )
 

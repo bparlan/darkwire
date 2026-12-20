@@ -352,3 +352,140 @@ def test_mastodon_numbers_are_read_concurrently_within_the_limit(monkeypatch):
     assert list(found) == ["1", "2", "3", "4"]  # order kept, the deleted one left out
     assert found["3"]["likes"] == 3
     assert in_flight["most"] == 2
+
+
+# --- images (M33) ------------------------------------------------------------------
+def _image(size=(3000, 2000), alt="A green field.") -> apis.Image:
+    import io
+
+    from PIL import Image as PILImage
+
+    out = io.BytesIO()
+    PILImage.effect_noise(size, 60).convert("RGB").save(out, "JPEG", quality=95)
+    return apis.Image(out.getvalue(), "image/jpeg", size[0], size[1], alt)
+
+
+def _publish_image(platform: str, transport, image: apis.Image) -> dict:
+    return asyncio.run(
+        apis.publish(
+            platform,
+            "With a picture",
+            "key-1",
+            image=image,
+            transport_override=transport,
+        )
+    )
+
+
+def test_mastodon_uploads_the_fitted_image_with_alt_then_posts_with_it(monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v2/instance":
+            return httpx.Response(
+                200,
+                json={
+                    "configuration": {
+                        "media_attachments": {
+                            "image_size_limit": 200_000,
+                            "image_matrix_limit": 1_000_000,
+                        }
+                    }
+                },
+            )
+        if request.url.path == "/api/v2/media":
+            return httpx.Response(202, json={"id": "m1", "url": None})
+        if request.url.path == "/api/v1/media/m1":
+            return httpx.Response(200, json={"id": "m1", "url": "https://x/m1.jpg"})
+        return _ok_mastodon(request)
+
+    transport, seen = _mastodon(handler)
+    monkeypatch.setattr(mastodon, "MEDIA_WAIT_SECONDS", 0)
+    result = _publish_image("mastodon", transport, _image())
+    assert result["status"] == PUBLISHED
+    upload = next(r for r in seen if r.url.path == "/api/v2/media")
+    assert "Idempotency-Key" not in upload.headers
+    body = upload.content
+    assert b'name="description"' in body and b"A green field." in body
+    assert len(body) < 200_000 + 2_000  # fitted to the instance's byte limit
+    post = next(
+        r for r in seen if r.url.path == "/api/v1/statuses" and r.method == "POST"
+    )
+    assert json.loads(post.content)["media_ids"] == ["m1"]
+    assert post.headers["Idempotency-Key"] == "key-1"
+
+
+def test_a_failed_mastodon_upload_posts_nothing():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v2/media":
+            return httpx.Response(503)
+        return _ok_mastodon(request)
+
+    transport, seen = _mastodon(handler)
+    result = _publish_image("mastodon", transport, _image((400, 300)))
+    assert result["status"] == FAILED and "nothing was sent" in result["error"]
+    assert not any(r.url.path == "/api/v1/statuses" for r in seen)
+
+
+def test_bluesky_uploads_a_blob_and_embeds_it_with_alt_and_aspect_ratio():
+    calls: list[httpx.Request] = []
+    inner = _bluesky_transport(calls)
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("uploadBlob"):
+            calls.append(request)
+            return httpx.Response(
+                200,
+                json={
+                    "blob": {
+                        "$type": "blob",
+                        "ref": {"$link": "b1"},
+                        "mimeType": "image/jpeg",
+                        "size": 9,
+                    }
+                },
+            )
+        return inner.handle_request(request)
+
+    result = _publish_image("bluesky", httpx.MockTransport(route), _image())
+    assert result["status"] == PUBLISHED
+    upload = next(c for c in calls if c.url.path.endswith("uploadBlob"))
+    assert upload.headers["Content-Type"] == "image/jpeg"
+    assert upload.headers["Authorization"] == "Bearer jwt"
+    assert len(upload.content) <= 1_000_000
+    record = json.loads(
+        next(c for c in calls if c.url.path.endswith("createRecord")).content
+    )["record"]
+    embed = record["embed"]
+    assert embed["$type"] == "app.bsky.embed.images"
+    image = embed["images"][0]
+    assert image["alt"] == "A green field."
+    assert image["image"]["ref"] == {"$link": "b1"}
+    assert max(image["aspectRatio"].values()) <= 2000
+
+
+def test_a_refused_bluesky_upload_posts_nothing():
+    calls: list[httpx.Request] = []
+    inner = _bluesky_transport(calls)
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("uploadBlob"):
+            return httpx.Response(400, json={"error": "BlobTooLarge"})
+        return inner.handle_request(request)
+
+    result = _publish_image("bluesky", httpx.MockTransport(route), _image((400, 300)))
+    assert result["status"] == FAILED
+    assert not any(c.url.path.endswith("createRecord") for c in calls)
+
+
+def test_an_image_on_a_platform_without_an_upload_route_sends_nothing(monkeypatch):
+    monkeypatch.setattr(apis, "missing", lambda platform: None)
+    result = asyncio.run(
+        apis.publish(
+            "threads",
+            "x",
+            "k",
+            image=_image((400, 300)),
+            transport_override=httpx.MockTransport(lambda r: httpx.Response(500)),
+        )
+    )
+    assert result["status"] == FAILED
+    assert "images are not supported on threads" in result["error"]

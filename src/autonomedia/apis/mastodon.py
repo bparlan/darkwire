@@ -8,7 +8,9 @@ A post carries an ``Idempotency-Key``, so the same attempt cannot post twice.
 
 from __future__ import annotations
 
+import asyncio
 import re
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
@@ -18,6 +20,7 @@ import httpx
 from autonomedia.apis import (
     ApiError,
     AuthError,
+    Image,
     InboxItem,
     Metrics,
     OwnPost,
@@ -26,7 +29,7 @@ from autonomedia.apis import (
     check_json,
     metrics_row,
 )
-from autonomedia.apis._http import bearer, gather_limited, missing_env
+from autonomedia.apis._http import bearer, before_send, gather_limited, missing_env
 from autonomedia.core.config import settings
 from autonomedia.research.sources import clean
 
@@ -48,6 +51,27 @@ def _headers(key: str | None = None) -> dict[str, str]:
     if key:
         headers["Idempotency-Key"] = key
     return headers
+
+
+# An image answers 200 once processed (Mastodon 4.0+); a 202 is polled.
+MEDIA_WAIT_TRIES = 10
+MEDIA_WAIT_SECONDS = 1.0
+
+
+def _posted(status: dict[str, Any], media_id: str | None = None) -> Posted:
+    """The accepted status as :class:`Posted`; ``ApiError`` without id or url."""
+    post_id, url = str(status.get("id") or ""), str(status.get("url") or "")
+    if not post_id or not url:
+        raise ApiError("Mastodon post: the answer has no id or url", None)
+    raw = {k: status.get(k) for k in ("id", "url", "created_at", "visibility")}
+    if media_id:
+        raw["media_id"] = media_id
+    return Posted(
+        post_id=post_id,
+        url=url,
+        text=plain(str(status.get("content") or "")),
+        raw=raw,
+    )
 
 
 def plain(html: str) -> str:
@@ -108,16 +132,71 @@ class MastodonClient:
             headers=_headers(key),
             json={"status": text, "visibility": "public"},
         )
-        status: dict[str, Any] = check(response, "Mastodon post")
-        post_id, url = str(status.get("id") or ""), str(status.get("url") or "")
-        if not post_id or not url:
-            raise ApiError("Mastodon post: the answer has no id or url", None)
-        return Posted(
-            post_id=post_id,
-            url=url,
-            text=plain(str(status.get("content") or "")),
-            raw={k: status.get(k) for k in ("id", "url", "created_at", "visibility")},
+        return _posted(check(response, "Mastodon post"))
+
+    async def publish_with_image(
+        self, client: httpx.AsyncClient, text: str, key: str, image: Image
+    ) -> Posted:
+        """Upload ``image`` with its alt text, then post the status with it (M33).
+
+        The image is fitted to the instance's own limits
+        (``/api/v2/instance``) and uploaded with ``POST /api/v2/media``; a
+        failure there sends nothing (:class:`NotSent`), so the status never
+        goes out without its image.
+        """
+        with before_send("Mastodon image upload (before sending)"):
+            media_id = await self._upload(client, image)
+        response = await client.post(
+            f"{_base()}/api/v1/statuses",
+            headers=_headers(key),
+            json={"status": text, "visibility": "public", "media_ids": [media_id]},
         )
+        return _posted(check(response, "Mastodon post"), media_id)
+
+    async def _upload(self, client: httpx.AsyncClient, image: Image) -> str:
+        """The uploaded attachment's id, once Mastodon has processed it."""
+        from autonomedia.media.fit import fit
+        from autonomedia.media.limits import PLATFORM_LIMITS
+
+        limits = PLATFORM_LIMITS["mastodon"]
+        response = await client.get(f"{_base()}/api/v2/instance", headers=_headers())
+        if response.status_code == 200:
+            config = (response.json().get("configuration") or {}).get(
+                "media_attachments"
+            ) or {}
+            limits = replace(
+                limits,
+                max_bytes=int(config.get("image_size_limit") or limits.max_bytes),
+                max_pixels=int(
+                    config.get("image_matrix_limit") or limits.max_pixels or 0
+                )
+                or None,
+            )
+        fitted = await asyncio.to_thread(fit, image.data, limits)
+        ext = fitted.mime.rsplit("/", 1)[-1]
+        uploaded = await client.post(
+            f"{_base()}/api/v2/media",
+            headers=_headers(),
+            files={"file": (f"image.{ext}", fitted.data, fitted.mime)},
+            data={"description": image.alt},
+        )
+        media: dict[str, Any] = check(uploaded, "Mastodon image upload")
+        media_id = str(media.get("id") or "")
+        if not media_id:
+            raise ApiError("Mastodon image upload: the answer has no id", None)
+        for _try in range(MEDIA_WAIT_TRIES):
+            if media.get("url"):
+                return media_id
+            await asyncio.sleep(MEDIA_WAIT_SECONDS)
+            media = check(
+                await client.get(
+                    f"{_base()}/api/v1/media/{media_id}", headers=_headers()
+                ),
+                "Mastodon image processing",
+            )
+        if not media.get("url"):
+            raise ApiError("Mastodon image upload: still processing; try again", None)
+        return media_id
 
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str:
         """Read a status back (``GET /api/v1/statuses/{id}``) as plain text.

@@ -9,6 +9,7 @@ then scaled down further until it fits or reaches ``MIN_EDGE``.
 from __future__ import annotations
 
 import io
+import math
 from dataclasses import dataclass
 
 from PIL import Image
@@ -72,12 +73,20 @@ def fit(data: bytes, limits: Limits) -> Fitted:
     """Return ``data`` within ``limits``, or raise :class:`FitError`."""
     image = open_image(data)
     mime = _MIME.get(image.format or "", "")
+    pixels_ok = (
+        limits.max_pixels is None or image.width * image.height <= limits.max_pixels
+    )
     if (
         mime in limits.mimes
         and len(data) <= limits.max_bytes
         and max(image.size) <= limits.max_edge
+        and pixels_ok
     ):
         return Fitted(data, mime, image.width, image.height)
+    top = min(max(image.size), limits.max_edge)
+    if not pixels_ok and limits.max_pixels is not None:
+        scale = math.sqrt(limits.max_pixels / (image.width * image.height))
+        top = min(top, int(max(image.size) * scale))
     # Transparency stays when the platform takes PNG; JPEG is the fallback.
     targets = [
         t for t in ((PNG,) if _has_alpha(image) else ()) + (JPEG,) if t in limits.mimes
@@ -85,15 +94,17 @@ def fit(data: bytes, limits: Limits) -> Fitted:
     if not targets:
         raise FitError(f"the platform takes none of {sorted(limits.mimes)}")
     for target in targets:
-        edge = min(max(image.size), limits.max_edge)
-        while edge >= MIN_EDGE:
+        edge = top  # a small image is tried at its own size before giving up
+        while True:
             scaled = _scaled(image, edge)
             steps = (100,) if target == PNG else QUALITY_STEPS
             for quality in steps:
                 encoded = _encode(scaled, target, quality)
                 if len(encoded) <= limits.max_bytes:
                     return Fitted(encoded, target, scaled.width, scaled.height)
-            edge = int(edge * SHRINK_STEP)
+            if edge <= MIN_EDGE:
+                break
+            edge = max(MIN_EDGE, int(edge * SHRINK_STEP))
     raise FitError(
         f"cannot fit the image within {limits.max_bytes} bytes above {MIN_EDGE} px"
     )

@@ -714,3 +714,56 @@ def test_external_sign_in_refuses_a_signature_from_another_wallet(monkeypatch):
 def test_a_malformed_signature_is_refused_before_sending():
     with pytest.raises(ValueError, match="not a valid message signature"):
         lens.signer_of("Sign in to Lens", "0x1234")
+
+
+# --- images (M33) ------------------------------------------------------------------
+def test_an_image_goes_to_grove_first_and_the_metadata_names_it():
+    import io
+
+    from PIL import Image as PILImage
+
+    signed_in()
+    out = io.BytesIO()
+    PILImage.new("RGB", (60, 40), (1, 2, 3)).save(out, "PNG")
+    picture = apis.Image(out.getvalue(), "image/png", 60, 40, "A dark box.")
+    transport, seen = fake(HAPPY)
+    result = asyncio.run(
+        apis.publish(
+            "lens", "hello lens", "k-1", image=picture, transport_override=transport
+        )
+    )
+    assert result["status"] == PUBLISHED
+    image_upload, metadata_upload = seen[0], seen[1]
+    assert image_upload.headers["Content-Type"] == "image/png"
+    assert image_upload.url.params["chain_id"] == "232"
+    assert image_upload.content == picture.data  # already within the limits
+    document = json.loads(metadata_upload.content)
+    assert document["$schema"] == lens.IMAGE_SCHEMA
+    assert document["lens"]["mainContentFocus"] == "IMAGE"
+    assert document["lens"]["image"] == {
+        "item": "lens://abc",
+        "type": "image/png",
+        "altTag": "A dark box.",
+    }
+    assert document["lens"]["content"] == "hello lens"
+
+
+def test_a_failed_grove_image_upload_posts_nothing():
+    import io
+
+    from PIL import Image as PILImage
+
+    signed_in()
+    out = io.BytesIO()
+    PILImage.new("RGB", (60, 40)).save(out, "PNG")
+    picture = apis.Image(out.getvalue(), "image/png", 60, 40, "Box.")
+    transport, seen = fake({**HAPPY, "grove": {"no": "uri"}})
+    result = asyncio.run(
+        apis.publish(
+            "lens", "hello", "k-1", image=picture, transport_override=transport
+        )
+    )
+    assert result["status"] == FAILED
+    assert "Post" not in [
+        operation(r) for r in seen if r.url.host != "api.grove.storage"
+    ]

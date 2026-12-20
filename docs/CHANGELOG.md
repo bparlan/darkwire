@@ -1,5 +1,23 @@
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-20
+
+### Added
+- Images post on Mastodon, Bluesky and Lens (M33S1; closes M33). The publish
+  path hands the draft's stored image and its approved alt text to the
+  client, which fits it to the platform's limits and uploads it before the
+  post: Mastodon with `POST /api/v2/media` (limits read from the instance,
+  alt text as the description), Bluesky as an `uploadBlob` embedded with alt
+  text and aspect ratio, Lens on Grove named in image metadata with its
+  `altTag`. An upload that fails posts nothing and records `failed`, so the
+  scheduler retries it; a post never goes out without its image.
+
+### Changed
+- The image hold lifts on Mastodon, Bluesky and Lens when they post through
+  their API. On the browser route a draft with an image is held with "images
+  post only through <platform>'s API"; Threads, Farcaster, Nostr and the
+  Buffer platforms stay held until M34.
+
 ## [0.29.0] - 2026-12-20
 
 ### Added

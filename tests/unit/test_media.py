@@ -308,29 +308,53 @@ def test_agents_cannot_approve_a_draft_with_an_image():
 
 
 # --- holds ---------------------------------------------------------------------------
-def test_a_draft_with_an_image_is_held_in_the_schedule_and_refused_by_the_preflight(
-    monkeypatch,
-):
-    monkeypatch.setenv("PUBLISH_ENABLED", "true")
-    idea, _ = _idea_with_image("A red square.")
-    content = save_content(idea, "mastodon", "With a picture.")["id"]
-    approve_content(content)
+def _held(content: str) -> str:
     row = next(
         r
         for r in scheduler.schedule_view(check_session=False)["rows"]
         if r["content_id"] == content
     )
-    assert "images are not yet supported on mastodon" in " ".join(row["blocks"])
+    return " ".join(row["blocks"])
+
+
+def test_a_draft_with_an_image_is_held_where_no_upload_route_exists(monkeypatch):
+    monkeypatch.setenv("PUBLISH_ENABLED", "true")
+    monkeypatch.setenv("PUBLISH_PLATFORMS", "threads")
+    idea = store_idea("Photo", "A photo post.", ["threads"])
+    media_id = _attach(idea, _jpeg())["media"]["id"]
+    actions.run(
+        "media.set_alt",
+        {"media_id": media_id, "alt_text": "A red square."},
+        origin="operator",
+    )
+    content = save_content(idea, "threads", "With a picture.")["id"]
+    approve_content(content)
+    assert "images are not yet supported on threads" in _held(content)
     with pytest.raises(preflight.PublishConflict, match="images are not yet supported"):
         preflight.check_publish_ready(content)
+
+
+def test_an_image_platform_on_the_browser_route_is_held_until_switched_to_the_api(
+    monkeypatch,
+):
+    monkeypatch.setenv("PUBLISH_ENABLED", "true")
+    registry.save({"api_platforms": []})
+    idea, _ = _idea_with_image("A red square.")
+    content = save_content(idea, "mastodon", "With a picture.")["id"]
+    approve_content(content)
+    assert "images post only through mastodon's API" in _held(content)
+    registry.save({"api_platforms": ["mastodon"]})
+    assert "image" not in _held(content)
 
 
 def test_the_gate_names_missing_approved_alt_text_and_passes_text_drafts(monkeypatch):
     assert gate.media_blocker({"platform": "mastodon", "media_id": None}) is None
     held = {"platform": "mastodon", "media_id": "m", "media_alt": ""}
     assert gate.media_blocker(held) == gate.NO_ALT_REASON
-    monkeypatch.setattr(gate, "IMAGE_PLATFORMS", frozenset({"mastodon"}))
-    assert gate.media_blocker({**held, "media_alt": "A dog."}) is None
+    assert (
+        gate.media_blocker({**held, "platform": "lens", "media_alt": "A dog."}) is None
+    )
+    assert {"mastodon", "bluesky", "lens"} == gate.IMAGE_PLATFORMS
 
 
 def test_auto_approval_never_takes_a_draft_with_an_image(monkeypatch):
@@ -375,3 +399,24 @@ def test_ai_alt_text_is_proposed_not_saved(monkeypatch):
     }
     assert seen["url"].startswith("data:image/jpeg;base64,")
     assert get_media(media_id)["alt_text"] == ""
+
+
+# --- publish carries the image (M33) ------------------------------------------------
+def test_publish_hands_the_stored_image_and_approved_alt_to_the_client(monkeypatch):
+    from autonomedia import apis
+    from autonomedia.publish import run
+
+    registry.save({"api_platforms": ["mastodon"]})
+    idea, media_id = _idea_with_image("A red square.")
+    content = get_content(save_content(idea, "mastodon", "With a picture.")["id"])
+    approve_content(content["id"])
+    content = get_content(content["id"])
+    image = run.draft_image(content)
+    assert isinstance(image, apis.Image)
+    assert image.alt == "A red square." and image.mime == JPEG
+    assert image.data == Path(get_media(media_id)["path"]).read_bytes()
+    assert run.draft_image({"media_id": None}) is None
+
+    Path(get_media(media_id)["path"]).unlink()
+    with pytest.raises(FileNotFoundError, match="missing"):
+        run.draft_image(content)

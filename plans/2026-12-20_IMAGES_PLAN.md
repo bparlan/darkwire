@@ -118,3 +118,4 @@ rules are pure-function tests. One e2e test covers attach → alt text → appro
 - 2026-12-20: approved by the operator. M32 starts on "start M32".
 - 2026-12-20: M32S1 shipped (v0.28.0): schema v17, ingest and fit, alt text, image check, holds, actions and routes.
 - 2026-12-20: M32S2 shipped (v0.29.0): dashboard Image section, alt-text editor, review thumbnails. M32 closed.
+- 2026-12-20: M33 shipped (v0.30.0): native upload on Mastodon, Bluesky and Lens. M33 closed.

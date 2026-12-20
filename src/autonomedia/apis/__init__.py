@@ -78,6 +78,21 @@ class Posted:
     external_id: str = ""
 
 
+@dataclass(frozen=True)
+class Image:
+    """A draft's stored image and its approved alt text (M33).
+
+    The bytes are the stored, metadata-free copy; each client fits them to
+    its platform's limits (``media.fit``) before it uploads.
+    """
+
+    data: bytes
+    mime: str
+    width: int
+    height: int
+    alt: str
+
+
 # Engagement numbers for one post; ``None`` where the platform has no such count.
 METRIC_NAMES = ("likes", "reposts", "replies", "quotes", "views")
 Metrics = dict[str, int | None]
@@ -344,20 +359,32 @@ async def publish(
     text: str,
     key: str,
     *,
+    image: Image | None = None,
     transport_override: httpx.AsyncBaseTransport | None = None,
 ) -> dict[str, Any]:
     """Post ``text`` once; return ``status`` plus url, observed text, evidence.
 
     ``key`` identifies this attempt (Mastodon uses it as the idempotency key,
-    so a repeated request cannot post twice).
+    so a repeated request cannot post twice). With ``image`` (M33) the client's
+    ``publish_with_image`` uploads it first; a failed upload sends nothing, so
+    a post never goes out without its image.
     """
     gap = missing(platform)
     if gap:
         return {"status": NEEDS_AUTH, "error": gap}
     api = clients()[platform]
+    with_image = getattr(api, "publish_with_image", None) if image else None
+    if image is not None and with_image is None:
+        return {
+            "status": FAILED,
+            "error": f"images are not supported on {platform}; nothing was sent",
+        }
     async with http_client(transport_override) as client:
         try:
-            posted = await api.publish(client, text, key)
+            if with_image is not None:
+                posted = await with_image(client, text, key, image)
+            else:
+                posted = await api.publish(client, text, key)
         except AuthError as exc:
             return {"status": NEEDS_AUTH, "error": str(exc)}
         except NotSent as exc:

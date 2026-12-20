@@ -36,6 +36,7 @@ from autonomedia.core.database import (
 )
 from autonomedia.core.platform import get_handler
 from autonomedia.core.status import (
+    FAILED,
     NEEDS_REVIEW,
 )
 from autonomedia.publish.browser_flow import _publish_one
@@ -169,6 +170,31 @@ def _rejected(content_id: str, platform: str | None, error: str) -> dict[str, An
     return result
 
 
+def draft_image(content: dict[str, Any]) -> apis.Image | None:
+    """The draft's stored image with its approved alt text, or ``None`` (M33).
+
+    Raises ``FileNotFoundError`` when the draft names an image whose file is
+    gone, so the attempt is recorded rather than posting text alone.
+    """
+    media_id = content.get("media_id")
+    if not media_id:
+        return None
+    from autonomedia.core.database import get_media
+    from autonomedia.media.files import stored_file
+
+    row = get_media(str(media_id))
+    path = stored_file(row) if row else None
+    if row is None or path is None:
+        raise FileNotFoundError(f"the image {media_id} of this draft is missing")
+    return apis.Image(
+        data=path.read_bytes(),
+        mime=str(row["mime"]),
+        width=int(row["width"]),
+        height=int(row["height"]),
+        alt=str(content.get("media_alt") or ""),
+    )
+
+
 async def _claim_and_publish(
     content: dict[str, Any],
     trigger: str,
@@ -209,10 +235,13 @@ async def _claim_and_publish(
     try:
         if apis.uses_api(platform):
             # Official API: the key makes a repeated request a no-op (Mastodon).
+            # M33: a draft with an image posts it, or nothing at all.
+            image = await asyncio.to_thread(draft_image, content)
             result = await apis.publish(
                 platform,
                 content["body"],
                 idempotency_key(content_id, attempt_id, repost=repost),
+                image=image,
             )
         else:
             handler = get_handler(
@@ -226,6 +255,8 @@ async def _claim_and_publish(
                 platform,
                 lock_held=lock_held,
             )
+    except FileNotFoundError as exc:  # M33: the draft's image file is gone
+        result = {"status": FAILED, "error": f"{exc}; nothing was sent"}
     except Exception as exc:  # noqa: BLE001 - recorded, not hidden
         logger.exception(f"Publish attempt {attempt_id} crashed")
         result = {

@@ -17,7 +17,7 @@ from typing import Any
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from autonomedia.core.config import settings
+from autonomedia.core.config.settings import settings
 from autonomedia.media.limits import JPEG, MB, PNG, WEBP
 
 MAX_SOURCE_BYTES = 20 * MB

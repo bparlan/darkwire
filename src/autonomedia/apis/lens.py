@@ -24,6 +24,7 @@ optionally names your own Lens app; the default is Lens's public app.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import uuid
@@ -36,6 +37,7 @@ import httpx
 from autonomedia.apis import (
     ApiError,
     AuthError,
+    Image,
     InboxItem,
     Metrics,
     OwnPost,
@@ -65,6 +67,7 @@ CHAIN_ID = 232  # Lens Chain mainnet
 PUBLIC_APP = "0x8A5Cc31180c37078e1EbA2A23c861Acf351a97cE"
 WEB = "https://hey.xyz"
 METADATA_SCHEMA = "https://json-schemas.lens.dev/posts/text-only/3.0.0.json"
+IMAGE_SCHEMA = "https://json-schemas.lens.dev/posts/image/3.0.0.json"
 # Lens keeps no hard length limit; drafts are held to Hey's 5000 characters.
 LIMIT = 5000
 MAX_TAGS = 20
@@ -378,10 +381,14 @@ def post_url(slug: str) -> str:
     return f"{WEB}/posts/{slug}"
 
 
-def metadata(text: str, key: str) -> dict[str, Any]:
-    """Text-only post metadata (Lens metadata standard 3.0.0).
+def metadata(
+    text: str, key: str, image: dict[str, str] | None = None
+) -> dict[str, Any]:
+    """Post metadata (Lens metadata standard 3.0.0): text only, or with ``image``.
 
     The id comes from the attempt key, so a retried upload is the same post.
+    ``image`` is the media object (``item``, ``type``, ``altTag``) of an image
+    post (M33): its focus is ``IMAGE`` and the text is the caption.
     """
     tags = []
     for word in text.split():
@@ -392,12 +399,36 @@ def metadata(text: str, key: str) -> dict[str, Any]:
     lens: dict[str, Any] = {
         "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"darkwire:lens:{key}")),
         "locale": "en",
-        "mainContentFocus": "TEXT_ONLY",
+        "mainContentFocus": "IMAGE" if image else "TEXT_ONLY",
         "content": text,
     }
+    if image:
+        lens["image"] = image
     if tags:
         lens["tags"] = tags[:MAX_TAGS]
-    return {"$schema": METADATA_SCHEMA, "lens": lens}
+    return {"$schema": IMAGE_SCHEMA if image else METADATA_SCHEMA, "lens": lens}
+
+
+async def upload_image(client: httpx.AsyncClient, image: Image) -> dict[str, str]:
+    """Fit and store ``image`` on Grove; return its Lens media object (M33)."""
+    from autonomedia.media.fit import fit
+    from autonomedia.media.limits import PLATFORM_LIMITS
+
+    fitted = await asyncio.to_thread(fit, image.data, PLATFORM_LIMITS["lens"])
+    response = await client.post(
+        f"{GROVE}/",
+        params={"chain_id": str(CHAIN_ID)},
+        content=fitted.data,
+        headers={"Content-Type": fitted.mime},
+    )
+    body = check(response, "Lens image upload")
+    uri = str(body.get("uri") or "")
+    if not uri.startswith("lens://"):
+        raise ApiError("Lens image upload: the answer has no lens:// URI", 422)
+    media = {"item": uri, "type": fitted.mime}
+    if image.alt.strip():
+        media["altTag"] = image.alt.strip()
+    return media
 
 
 async def upload(client: httpx.AsyncClient, document: dict[str, Any]) -> str:
@@ -507,6 +538,19 @@ class LensClient:
         return name
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
+        """Post ``text`` (no image); see :meth:`_post`."""
+        return await self._post(client, text, key, None)
+
+    async def publish_with_image(
+        self, client: httpx.AsyncClient, text: str, key: str, image: Image
+    ) -> Posted:
+        """Post ``text`` with ``image`` (M33): the image goes to Grove first and
+        the metadata names it with its alt text; a failed upload sends nothing."""
+        return await self._post(client, text, key, image)
+
+    async def _post(
+        self, client: httpx.AsyncClient, text: str, key: str, image: Image | None
+    ) -> Posted:
         """Upload ``text`` to Grove, then publish it with the ``post`` mutation.
 
         Waits for the transaction to be indexed and reads the post back by its
@@ -516,6 +560,7 @@ class LensClient:
             client: the HTTP client to send the requests with.
             text: the post text, at most ``LIMIT`` characters.
             key: seeds the metadata id, so a retried upload is the same document.
+            image: an image to store on Grove and name in the metadata, or ``None``.
 
         Returns:
             The post, with its Lens post id as ``post_id`` and ``external_id``.
@@ -533,7 +578,8 @@ class LensClient:
             )
         with before_send("Lens post (before sending)"):
             token = await access_token(client)
-            uri = await upload(client, metadata(text, key))
+            media = await upload_image(client, image) if image else None
+            uri = await upload(client, metadata(text, key, media))
         data = await gql(
             client,
             Q_POST,

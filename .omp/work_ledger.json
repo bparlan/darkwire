@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 53,
+  "total_increments": 54,
   "increments": [
     {
       "id": "INC-01",
@@ -1256,6 +1256,28 @@
       ],
       "status": "VERIFIED",
       "spec": "docs/specs/M32S2.md"
+    },
+    {
+      "id": "INC-54",
+      "title": "M33S1: publish path carries the image; Mastodon, Bluesky and Lens upload; holds by route",
+      "allowlist": [
+        "src/autonomedia/apis/__init__.py",
+        "src/autonomedia/apis/mastodon.py",
+        "src/autonomedia/apis/bluesky.py",
+        "src/autonomedia/apis/lens.py",
+        "src/autonomedia/publish/run.py",
+        "src/autonomedia/media/",
+        "tests/unit/test_apis.py",
+        "tests/unit/test_apis_lens.py",
+        "tests/unit/test_media.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_apis.py tests/unit/test_apis_lens.py tests/unit/test_media.py -q",
+      "acceptance": [
+        "three clients upload the fitted image with alt text before posting",
+        "a failed upload posts nothing; holds stay elsewhere"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M33S1.md"
     }
   ]
 }
