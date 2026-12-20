@@ -6,7 +6,7 @@
 // draft of one idea whose checks all pass. Nothing here publishes.
 
 import { getJSON, sendJSON } from './api.js';
-import { noticeAction } from './ui.js';
+import { confirmAction, noticeAction } from './ui.js';
 
 const PLATFORM_NAMES = {
     x: 'X',
@@ -169,6 +169,93 @@ export async function loadReview() {
     }
     list.replaceChildren(...Array.from(groups, ([ideaId, items]) => group(ideaId, items)));
     renderScopes(data.trusted_scopes || []);
+    await renderConfidence();
+}
+
+// Auto-approve (M31S2): the offer per scope, the switch, and the veto list.
+async function renderConfidence() {
+    const box = document.getElementById('review-confidence');
+    if (!box) return;
+    let data;
+    try {
+        data = await getJSON('/api/confidence');
+    } catch {
+        box.hidden = true;
+        return;
+    }
+    const scopes = data.scopes || [];
+    const waiting = data.waiting || [];
+    box.hidden = !scopes.length && !waiting.length;
+    document.getElementById('confidence-scopes').replaceChildren(...scopes.map(scopeItem));
+    document.getElementById('confidence-waiting').replaceChildren(
+        ...(waiting.length ? waiting.map(waitingItem) : [el('li', 'Nothing waiting.', 'muted')]),
+    );
+}
+
+function scopeItem(scope) {
+    const name = `${scope.origin} · ${PLATFORM_NAMES[scope.platform] || scope.platform} · ${scope.kind}`;
+    const item = el('li', null, 'inbox-item');
+    item.dataset.scope = scope.scope;
+    const head = el('div', null, 'inbox-head');
+    head.append(el('strong', name), el('span', scope.delegated
+        ? `Delegated · ${scope.auto_approved_today}/${scope.daily_cap} today`
+        : (scope.offer.eligible ? 'Auto-approve offered' : 'Trusted'), 'muted'));
+    item.append(head);
+    const facts = el('ul', null, 'review-facts');
+    for (const fact of scope.offer.facts) {
+        facts.append(el('li', `${fact.ok ? '✓' : '○'} ${fact.name}: ${fact.detail}`));
+    }
+    item.append(facts);
+    if (scope.delegated || scope.offer.eligible) {
+        const button = el('button', scope.delegated ? 'Turn off auto-approve' : 'Turn on auto-approve',
+            scope.delegated ? '' : 'primary');
+        button.type = 'button';
+        button.addEventListener('click', async () => {
+            const turningOn = !scope.delegated;
+            if (turningOn) {
+                const ok = await confirmAction({
+                    title: `Auto-approve ${name}?`,
+                    message: `Darkwire will approve up to ${scope.daily_cap} passing drafts of this scope a day. `
+                        + `Each waits ${scope.veto_hours} h before it can post; reject it there to veto. Never for a `
+                        + 'first post, a new link or handle, or an idea you edited. Any rejection, edit, '
+                        + 'needs-review, halt or drop in engagement turns this off.',
+                    confirmLabel: 'Turn on',
+                });
+                if (!ok) return;
+            }
+            button.disabled = true;
+            try {
+                await sendJSON('POST', '/api/confidence/delegate', { scope: scope.scope, on: turningOn });
+                await loadReview();
+            } catch (err) {
+                button.disabled = false;
+                await noticeAction({ title: 'Auto-approve', message: err.message });
+            }
+        });
+        item.append(button);
+    }
+    return item;
+}
+
+function waitingItem(row) {
+    const item = el('li', null, 'inbox-item');
+    item.dataset.id = row.id;
+    const platform = PLATFORM_NAMES[row.platform] || row.platform;
+    item.append(
+        el('div', `${platform} · ${row.idea_topic} · veto until ${new Date(row.veto_until).toLocaleString()}`, 'inbox-head'),
+        el('p', row.body, 'inbox-text'),
+    );
+    const actions = el('div', null, 'inbox-actions');
+    const veto = el('button', 'Veto');
+    veto.type = 'button';
+    veto.setAttribute('aria-label', `Veto the auto-approved ${platform} draft for ${row.idea_topic}`);
+    veto.addEventListener('click', () => act(row, 'reject'));
+    const now = el('button', 'Approve now');
+    now.type = 'button';
+    now.addEventListener('click', () => act(row, 'approve'));
+    actions.append(veto, now);
+    item.append(actions);
+    return item;
 }
 
 // Trusted scopes (M31S1): approve every passing draft of one scope in a click.

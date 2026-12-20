@@ -426,6 +426,13 @@
                     </div>
                     <p id="review-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
                     <ul id="review-scopes" class="engagement-sources" aria-label="Trusted scopes"></ul>
+                    <section id="review-confidence" class="review-confidence" aria-label="Auto-approve" hidden>
+                        <h3>Auto-approve</h3>
+                        <p class="muted">Offered per scope after a clean record at Trusted; you turn it on. Each auto-approved draft waits out a veto window before it can post; reject it there to veto. Any rejection, edit, needs-review, halt or drop in engagement turns it off again.</p>
+                        <ul id="confidence-scopes" class="inbox-list" aria-label="Scopes and their auto-approve offer"></ul>
+                        <h4>Waiting out the veto window</h4>
+                        <ul id="confidence-waiting" class="inbox-list" aria-label="Auto-approved drafts in their veto window"></ul>
+                    </section>
                     <p class="muted keys-hint">Keys: <kbd>j</kbd>/<kbd>k</kbd> next/previous draft · <kbd>a</kbd> approve · <kbd>r</kbd> reject (kept; approving undoes it)</p>
                 </div>
                 <div id="review-list" class="review-list"></div>

@@ -1,9 +1,9 @@
 {
-  "active_milestone": "M31",
-  "pipeline_stage": "Shipped M31S1",
-  "status": "M31 open; M31S1 shipped (v0.26.0)",
-  "last_milestone": "M30",
-  "closure_record": "docs/archive/M30-closure.md",
-  "maintenance_tip": "v0.26.0 ships M31S1; evidence in docs/verifications/V-M31S1-01.md, behaviour in docs/CHANGELOG.md [0.26.0]",
-  "next_action": "Ship M31S1 at v0.26.0, then write docs/specs/M31S2.md (Delegated: offer, switch, auto-approve, veto window, guardrails, demotion)"
+  "active_milestone": null,
+  "pipeline_stage": "Closed",
+  "status": "M31 closed 2026-12-20 (v0.27.0); agents and onboarding plan complete",
+  "last_milestone": "M31",
+  "closure_record": "docs/archive/M31-closure.md",
+  "maintenance_tip": "v0.27.0 closes M31; evidence in docs/verifications/V-M31S2-01.md, behaviour in docs/CHANGELOG.md [0.27.0]",
+  "next_action": "Live checks with the operator's accounts and model; then the roadmap's HTTP API with scoped tokens when the operator asks"
 }

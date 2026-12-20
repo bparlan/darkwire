@@ -272,6 +272,14 @@ def _v15_draft_origin(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE contents ADD COLUMN origin TEXT")
 
 
+def _v16_auto_approval(conn: sqlite3.Connection) -> None:
+    """When a draft was auto-approved, and until when it may be vetoed (M31S2)."""
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(contents)")}
+    for column in ("auto_approved_at", "veto_until"):
+        if column not in existing:
+            conn.execute(f"ALTER TABLE contents ADD COLUMN {column} TEXT")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -290,6 +298,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(13, "one last_posted_at format", _v13_one_posted_format),
     Migration(14, "observed posts and suggestion cards", _v14_observe),
     Migration(15, "who asked for each draft: contents.origin", _v15_draft_origin),
+    Migration(16, "auto-approval and veto window on contents", _v16_auto_approval),
 )
 LATEST = MIGRATIONS[-1].version
 

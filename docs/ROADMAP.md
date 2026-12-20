@@ -44,7 +44,7 @@ Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
 - **M29** quiet onboarding: observe the operator's own accounts (90 days), ask with suggestion cards, evolve weekly (closed 2026-12-20; v0.22.0 M29S1 Mastodon and Bluesky history, window and brand cards, Suggestions tab; v0.23.0 M29S2 setup quest line, quests, read-only scorecard; v0.24.0 M29S3 four more history readers, rewrite notes, streak, recap).
 - **M29** also brings the setup quest line, capability unlocks and agent quests (plan §9).
 - **M30** chat panel that proposes actions the operator confirms (AI policy amended 2026-12-20) (closed 2026-12-20; v0.25.0).
-- **M31** confidence spectrum: auto-approve earned per scope from a measured track record, offered to the operator, demoted automatically (open; v0.26.0 M31S1 bands as settings, Familiar and Trusted unlocks, band events).
+- **M31** confidence spectrum: auto-approve earned per scope from a measured track record, offered to the operator, demoted automatically (closed 2026-12-20; v0.26.0 M31S1 bands as settings, Familiar and Trusted unlocks, band events; v0.27.0 M31S2 Delegated with veto window and automatic demotion).
 - **Roadmap:** HTTP API with scoped tokens, then an optional UTCP manual.
 
 ## Long-Term Backlog

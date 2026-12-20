@@ -120,6 +120,13 @@ def check_publish_ready(
         raise PublishConflict("idea is archived; unarchive it first")
     if content.get("paused_at"):
         raise PublishConflict("content is paused; resume it first")
+    veto_until = content.get("veto_until")
+    if veto_until and datetime.fromisoformat(str(veto_until)) > datetime.now(UTC):
+        # M31S2: an auto-approved draft waits out the operator's veto window.
+        raise PublishConflict(
+            f"auto-approved; the veto window runs until {veto_until}: "
+            "approve it yourself to post it sooner"
+        )
     if idea.get("paused_at"):
         raise PublishConflict("idea is paused; resume it first")
     blocker = publish_blocker(content.get("body"), platform)

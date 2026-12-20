@@ -238,6 +238,21 @@ class Settings:
         return int(registry.get("confidence_trusted_recent"))
 
     @property
+    def confidence_delegated_days(self) -> int:
+        """Delegated-band setting ``confidence_delegated_days`` (M31S2)."""
+        return int(registry.get("confidence_delegated_days"))
+
+    @property
+    def confidence_daily_cap(self) -> int:
+        """Delegated-band setting ``confidence_daily_cap`` (M31S2)."""
+        return int(registry.get("confidence_daily_cap"))
+
+    @property
+    def confidence_veto_hours(self) -> int:
+        """Delegated-band setting ``confidence_veto_hours`` (M31S2)."""
+        return int(registry.get("confidence_veto_hours"))
+
+    @property
     def declared_breaks(self) -> tuple[str, ...]:
         """Declared breaks (``YYYY-MM-DD..YYYY-MM-DD``) for the streak (M29S3)."""
         return tuple(registry.get("declared_breaks"))

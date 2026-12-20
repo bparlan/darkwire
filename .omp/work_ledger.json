@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 48,
+  "total_increments": 51,
   "increments": [
     {
       "id": "INC-01",
@@ -1119,7 +1119,8 @@
         "six settings with the plan's defaults"
       ],
       "status": "VERIFIED",
-      "spec": "docs/specs/M31S1.md"
+      "spec": "docs/specs/M31S1.md",
+      "shipped_in": "f7152e6"
     },
     {
       "id": "INC-48",
@@ -1144,7 +1145,71 @@
         "promoted/demoted once per change"
       ],
       "status": "VERIFIED",
-      "spec": "docs/specs/M31S1.md"
+      "spec": "docs/specs/M31S1.md",
+      "shipped_in": "f7152e6"
+    },
+    {
+      "id": "INC-49",
+      "title": "M31S2: schema v16 (auto_approved_at, veto_until); veto gate in scheduler view and preflight",
+      "allowlist": [
+        "src/autonomedia/core/migrations.py",
+        "src/autonomedia/core/database/contents.py",
+        "src/autonomedia/core/database/scheduling.py",
+        "src/autonomedia/core/database/__init__.py",
+        "src/autonomedia/scheduler/view.py",
+        "src/autonomedia/publish/preflight.py",
+        "tests/fixtures/schema/v16.sql",
+        "tests/unit/test_delegation.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_delegation.py -q -k \"veto or waiting\"",
+      "acceptance": [
+        "nothing auto-approved posts inside its veto window",
+        "operator approval clears it"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M31S2.md"
+    },
+    {
+      "id": "INC-50",
+      "title": "M31S2: Delegated offer, operator switch, auto-approval with cap and exclusions, automatic demotion",
+      "allowlist": [
+        "src/autonomedia/progress/delegation.py",
+        "src/autonomedia/progress/confidence.py",
+        "src/autonomedia/core/events.py",
+        "src/autonomedia/core/config/registry.py",
+        "src/autonomedia/core/config/settings.py",
+        "src/autonomedia/engagement/store.py",
+        ".env.example",
+        "tests/unit/test_delegation.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_delegation.py -q",
+      "acceptance": [
+        "offered only on a clean record",
+        "switched only by the operator",
+        "demoted on every trigger"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M31S2.md"
+    },
+    {
+      "id": "INC-51",
+      "title": "M31S2: confidence actions and routes, rail veto count, recap sample, Review card",
+      "allowlist": [
+        "src/autonomedia/actions/catalog.py",
+        "src/autonomedia/web/routers/review.py",
+        "src/autonomedia/rail.py",
+        "src/autonomedia/progress/recap.py",
+        "frontend/",
+        "docs/AGENT_GUIDE.md",
+        "tests/unit/test_rail.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_delegation.py tests/unit/test_rail.py -q",
+      "acceptance": [
+        "veto list in Review and the rail",
+        "weekly sample in the recap"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M31S2.md"
     }
   ]
 }

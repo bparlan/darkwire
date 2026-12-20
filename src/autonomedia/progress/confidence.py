@@ -128,19 +128,20 @@ def sync() -> dict[str, Any]:
         scope, ``was`` and ``now`` (bands) and the record's counts.
     """
     from autonomedia.core import events
-    from autonomedia.core.database import runtime_flag, set_runtime_flag
+    from autonomedia.core.database import set_runtime_flag
 
-    try:
-        before = json.loads(runtime_flag(BANDS_FLAG) or "{}")
-    except ValueError:
-        before = {}
+    before = stored()
+    stamp = datetime.now(UTC).isoformat()
     current = scopes()
+    kept: dict[str, dict[str, Any]] = {}
     changes: dict[str, list[str]] = {"promoted": [], "demoted": []}
     for key, card in sorted(current.items()):
-        was = int(before.get(key, 0))
+        was = int(before.get(key, {}).get("band", 0))
         now = int(card["band"])
+        kept[key] = {"band": now, "since": before.get(key, {}).get("since") or stamp}
         if now == was:
             continue
+        kept[key]["since"] = stamp
         kind = "promoted" if now > was else "demoted"
         changes[kind].append(key)
         events.record(
@@ -153,15 +154,48 @@ def sync() -> dict[str, Any]:
             unchanged_pct=card["unchanged_pct"],
             rejected_in_last_10=card["rejected_in_last_10"],
         )
-    for key, was in before.items():
-        if key not in current and int(was):
+    for key, entry in before.items():
+        if key not in current and int(entry.get("band", 0)):
             changes["demoted"].append(key)
-            events.record("confidence.demoted", scope=key, was=int(was), now=0)
-    set_runtime_flag(
-        BANDS_FLAG, json.dumps({k: int(c["band"]) for k, c in current.items()})
-    )
-    set_runtime_flag(SYNC_FLAG, datetime.now(UTC).isoformat())
+            events.record(
+                "confidence.demoted", scope=key, was=int(entry["band"]), now=0
+            )
+    set_runtime_flag(BANDS_FLAG, json.dumps(kept))
+    set_runtime_flag(SYNC_FLAG, stamp)
     return changes
+
+
+def stored() -> dict[str, dict[str, Any]]:
+    """The band store: per scope ``{"band", "since"}`` (when it last changed).
+
+    The M31S1 format (a bare band number) reads with an unknown ``since``.
+    """
+    from autonomedia.core.database import runtime_flag
+
+    try:
+        raw = json.loads(runtime_flag(BANDS_FLAG) or "{}")
+    except ValueError:
+        return {}
+    found: dict[str, dict[str, Any]] = {}
+    for key, value in raw.items() if isinstance(raw, dict) else []:
+        if isinstance(value, dict):
+            found[key] = {
+                "band": int(value.get("band", 0)),
+                "since": value.get("since"),
+            }
+        else:
+            found[key] = {"band": int(value), "since": None}
+    return found
+
+
+def reset_since(key: str) -> None:
+    """Start a scope's time at its band again (after a demotion, M31S2)."""
+    from autonomedia.core.database import set_runtime_flag
+
+    current = stored()
+    if key in current:
+        current[key]["since"] = datetime.now(UTC).isoformat()
+        set_runtime_flag(BANDS_FLAG, json.dumps(current))
 
 
 def plan() -> dict[str, Any]:
@@ -184,10 +218,17 @@ def ready() -> bool:
 
 
 async def handle(job: dict[str, Any]) -> dict[str, Any]:
-    """Run one band sync off the event loop."""
+    """Run one band sync, then the Delegated band's work (M31S2), off the loop."""
     import asyncio
 
-    return await asyncio.to_thread(sync)
+    from autonomedia.progress import delegation
+
+    def run() -> dict[str, Any]:
+        result = sync()
+        result["delegated"] = delegation.run()
+        return result
+
+    return await asyncio.to_thread(run)
 
 
 __all__ = [
@@ -200,8 +241,10 @@ __all__ = [
     "handle",
     "plan",
     "ready",
+    "reset_since",
     "scope_key",
     "scopes",
+    "stored",
     "sync",
     "trusted_scopes",
 ]

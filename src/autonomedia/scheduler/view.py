@@ -43,6 +43,8 @@ WINDOW_REASON = "outside the posting windows"
 # interrupted). The post may be live, so the loop never posts it again; the
 # operator records the link or retries by hand.
 NEEDS_REVIEW_REASON = "last attempt needs review"
+#: M31S2: an auto-approved draft waits out the operator's veto window.
+VETO_REASON = "auto-approved: veto window"
 
 
 # Audit D4: a tick's publish was refused (or raised); the row steps aside for
@@ -340,6 +342,17 @@ def _held_for(facts: ViewFacts, content: dict[str, Any]) -> str | None:
     return None
 
 
+def _parse_time(value: Any) -> datetime | None:
+    """An ISO time as an aware datetime (UTC when naive); ``None`` if unreadable."""
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
 def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
     """Apply every gate to one content row; reasons keep their fixed order."""
     current = facts.current
@@ -369,6 +382,10 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
         reasons.append(f"halted: {facts.halt}")
     if platform in facts.halted_platforms:
         reasons.append(f"platform halted: {facts.halted_platforms[platform]}")
+    veto_until = _parse_time(content.get("veto_until"))
+    if veto_until is not None and current < veto_until:
+        reasons.append(f"{VETO_REASON} until {veto_until.isoformat()}")
+        next_eligible = max(next_eligible, veto_until)
     if content["paused_at"] is not None:
         reasons.append("content paused")
     if content["idea_paused_at"] is not None:

@@ -36,6 +36,8 @@ def _progress_show(platform: str | None=None) -> dict[str, Any]
 def _quests_list(kind: str | None=None, platform: str | None=None) -> dict[str, Any]
 def _scorecard_show(origin: str | None=None) -> dict[str, Any]
 def _review_approve_scope(origin: str, platform: str, kind: str) -> dict[str, Any]
+def _confidence_show() -> dict[str, Any]
+def _confidence_delegate(scope: str, on: bool) -> dict[str, Any]
 def _streak_show() -> dict[str, Any]
 def _recap_show() -> dict[str, Any]
 def _settings_list() -> dict[str, Any]
@@ -884,6 +886,9 @@ class Settings
     def confidence_trusted_days(self) -> int
     def confidence_trusted_unchanged_pct(self) -> int
     def confidence_trusted_recent(self) -> int
+    def confidence_delegated_days(self) -> int
+    def confidence_daily_cap(self) -> int
+    def confidence_veto_hours(self) -> int
     def declared_breaks(self) -> tuple[str, ...]
     def rewrite_hints(self) -> dict[str, str]
     def show_progress(self) -> bool
@@ -1028,6 +1033,10 @@ def resume_content(content_id: str) -> dict[str, Any] | None
 def get_content_variants(idea_id: str, platform: str) -> list[dict[str, Any]]
 def live_draft_platforms() -> set[str]
 def draft_outcomes() -> list[dict[str, Any]]
+def mark_auto_approved(content_id: str, veto_until: str) -> dict[str, Any] | None
+def auto_approved_since(since: str) -> list[dict[str, Any]]
+def needs_review_since(since: str) -> list[dict[str, Any]]
+def published_text_contains(fragment: str) -> bool
 ```
 
 ### src/autonomedia/core/database/ideas.py
@@ -1142,7 +1151,7 @@ def _now() -> str
 def insert(conn: sqlite3.Connection, kind: str, *, platform: str | None=None, idea_id: str | None=None, content_id: str | None=None, attempt_id: int | None=None, **data: Any) -> int
 def record(kind: str, *, platform: str | None=None, idea_id: str | None=None, content_id: str | None=None, attempt_id: int | None=None, **data: Any) -> int
 def _row(row: sqlite3.Row) -> dict[str, Any]
-def recent(limit: int=50, *, kinds: Iterable[str] | None=None, platform: str | None=None, since: datetime | None=None) -> list[dict[str, Any]]
+def recent(limit: int=50, *, kinds: Iterable[str] | None=None, platform: str | None=None, since: datetime | None=None, idea_id: str | None=None) -> list[dict[str, Any]]
 def latest(kind: str, *, platform: str | None=None) -> dict[str, Any] | None
 def record_decision(content_id: str, platform: str, *, mode: str, action: str, **data: Any) -> int | None
 def record_probe_results(results: Iterable[dict[str, Any]]) -> list[int]
@@ -1226,6 +1235,7 @@ def _v12_history_platform_index(conn: sqlite3.Connection) -> None
 def _v13_one_posted_format(conn: sqlite3.Connection) -> None
 def _v14_observe(conn: sqlite3.Connection) -> None
 def _v15_draft_origin(conn: sqlite3.Connection) -> None
+def _v16_auto_approval(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -1645,9 +1655,32 @@ def annotate(items: list[dict[str, Any]]) -> list[dict[str, Any]]
 def trusted_scopes(items: list[dict[str, Any]] | None=None) -> list[dict[str, Any]]
 def approve_scope(origin: str, platform: str, kind: str) -> dict[str, Any]
 def sync() -> dict[str, Any]
+def stored() -> dict[str, dict[str, Any]]
+def reset_since(key: str) -> None
 def plan() -> dict[str, Any]
 def ready() -> bool
 async def handle(job: dict[str, Any]) -> dict[str, Any]
+```
+
+### src/autonomedia/progress/delegation.py
+_The Delegated band: auto-approve, offered, vetoable, demoted (M31S2)._
+```python
+def _now() -> datetime
+def _parse(value: Any) -> datetime | None
+def _split(key: str) -> tuple[str, str, str]
+def delegated() -> dict[str, dict[str, Any]]
+def _save(value: dict[str, dict[str, Any]]) -> None
+def troubles_since(key: str, since: datetime) -> list[str]
+def engagement(key: str) -> tuple[bool | None, str]
+def offer(key: str) -> dict[str, Any]
+def delegate(key: str, on: bool) -> dict[str, Any]
+def demote(key: str, reason: str) -> None
+def demotion_reason(key: str, on_at: datetime) -> str | None
+def excluded(item: dict[str, Any]) -> str | None
+def auto_approve(key: str) -> list[str]
+def run() -> dict[str, Any]
+def waiting() -> list[dict[str, Any]]
+def show() -> list[dict[str, Any]]
 ```
 
 ### src/autonomedia/progress/ladder.py
@@ -1989,6 +2022,7 @@ def _gather_facts(current: datetime, *, health: dict[str, bool] | None, check_se
 def _stepping_aside(current: datetime) -> dict[str, datetime]
 def _claims_link(facts: ViewFacts, publish: dict[str, Any], content: dict[str, Any]) -> bool
 def _held_for(facts: ViewFacts, content: dict[str, Any]) -> str | None
+def _parse_time(value: Any) -> datetime | None
 def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict
 def _present_row(facts: ViewFacts, content: dict[str, Any], verdict: RowVerdict) -> dict[str, Any]
 def _summarize(facts: ViewFacts, rows: list[dict[str, Any]]) -> dict[str, Any]
@@ -2248,6 +2282,9 @@ def reject(content_id: str) -> dict[str, Any]
 def approve_all_passing(idea_id: str) -> dict[str, Any]
 class Scope(BaseModel)
 def approve_scope_passing(scope: Scope) -> Any
+class Delegate(BaseModel)
+def get_confidence() -> Any
+def delegate(body: Delegate) -> Any
 ```
 
 ### src/autonomedia/web/routers/schedule.py

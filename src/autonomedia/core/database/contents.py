@@ -3,6 +3,7 @@
 import json
 import sqlite3
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 from autonomedia.core import origin as work_origin
@@ -292,6 +293,7 @@ def get_content(content_id: str) -> dict[str, Any] | None:
                 f"""
             SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider, c.model,
                    c.body, c.approved_at, c.paused_at, c.created_at,
+                   c.auto_approved_at, c.veto_until,
                    {CONTENT_FACT_COLUMNS}
             FROM contents c WHERE c.id = ?
             """,
@@ -314,7 +316,8 @@ def approve_content(content_id: str) -> dict[str, Any] | None:
         conn = get_pool()
         cursor = conn.execute(
             "UPDATE contents SET approved_at = CURRENT_TIMESTAMP, paused_at = NULL, "
-            "rejected_at = NULL WHERE id = ?",
+            "rejected_at = NULL, auto_approved_at = NULL, veto_until = NULL "
+            "WHERE id = ?",
             (content_id,),
         )
         if cursor.rowcount == 0:
@@ -359,6 +362,7 @@ def reject_content(content_id: str) -> dict[str, Any] | None:
             raise ContentNotRejectable(f"{content_id} was published; it is history")
         conn.execute(
             "UPDATE contents SET approved_at = NULL, paused_at = NULL, "
+            "veto_until = NULL, "
             "rejected_at = COALESCE(rejected_at, CURRENT_TIMESTAMP) WHERE id = ?",
             (content_id,),
         )
@@ -517,3 +521,91 @@ def draft_outcomes() -> list[dict[str, Any]]:
             .fetchall()
         )
     return [dict(row) for row in rows]
+
+
+def mark_auto_approved(content_id: str, veto_until: str) -> dict[str, Any] | None:
+    """Approve a draft for a delegated scope, held until ``veto_until`` (M31S2).
+
+    Only a draft still in review (not approved, rejected or paused) is taken;
+    returns ``None`` otherwise, so a concurrent operator decision wins.
+    """
+    with _db_lock:
+        conn = get_pool()
+        cursor = conn.execute(
+            "UPDATE contents SET approved_at = CURRENT_TIMESTAMP, "
+            "auto_approved_at = ?, veto_until = ? WHERE id = ? "
+            "AND approved_at IS NULL AND rejected_at IS NULL AND paused_at IS NULL",
+            (datetime.now(UTC).isoformat(), veto_until, content_id),
+        )
+        if cursor.rowcount == 0:
+            conn.commit()
+            return None
+        row = conn.execute(
+            "SELECT idea_id FROM contents WHERE id = ?", (content_id,)
+        ).fetchone()
+        _sync_idea_status(conn, row["idea_id"])
+        conn.commit()
+    return get_content(content_id)
+
+
+def auto_approved_since(since: str) -> list[dict[str, Any]]:
+    """Drafts auto-approved at or after ``since`` (ISO), with their scope facts.
+
+    Each row: ``id``, ``idea_id``, ``idea_topic``, ``platform``, ``origin``,
+    ``kind``, ``body``, ``approved_at``, ``rejected_at``, ``auto_approved_at``,
+    ``veto_until`` and ``edited``: whether an operator row replaced it.
+    """
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                """
+            SELECT c.id, c.idea_id, i.topic AS idea_topic, c.platform, c.origin,
+                   i.kind, c.body, c.approved_at, c.rejected_at,
+                   c.auto_approved_at, c.veto_until,
+                   EXISTS (SELECT 1 FROM contents e WHERE e.replaces = c.id
+                           AND e.origin = 'operator') AS edited
+            FROM contents c JOIN ideas i ON i.id = c.idea_id
+            WHERE c.auto_approved_at IS NOT NULL AND c.auto_approved_at >= ?
+            ORDER BY c.auto_approved_at
+            """,
+                (since,),
+            )
+            .fetchall()
+        )
+    return [{**dict(row), "edited": bool(row["edited"])} for row in rows]
+
+
+def needs_review_since(since: str) -> list[dict[str, Any]]:
+    """``needs_review`` attempts at or after ``since`` with their draft's scope."""
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                """
+            SELECT p.id, p.platform, c.origin, i.kind, p.created_at
+            FROM post_history p
+            JOIN contents c ON c.id = p.content_id
+            JOIN ideas i ON i.id = c.idea_id
+            WHERE p.status = 'needs_review' AND julianday(p.created_at) >= julianday(?)
+            """,
+                (since,),
+            )
+            .fetchall()
+        )
+    return [dict(row) for row in rows]
+
+
+def published_text_contains(fragment: str) -> bool:
+    """Whether any published post's draft text contains ``fragment`` (M31S2)."""
+    with _db_lock:
+        row = (
+            get_pool()
+            .execute(
+                "SELECT 1 FROM post_history p JOIN contents c ON c.id = p.content_id "
+                "WHERE p.status = 'published' AND instr(c.body, ?) > 0 LIMIT 1",
+                (fragment,),
+            )
+            .fetchone()
+        )
+    return row is not None

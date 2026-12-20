@@ -182,10 +182,12 @@ def posts_with_metrics(days: int, platform: str | None = None) -> list[dict[str,
     query = (
         "SELECT h.id AS history_id, h.platform, h.published_url AS url, "
         "h.last_posted_at AS posted_at, h.idea_id, "
-        "COALESCE(c.body, h.observed_text, '') AS text, "
+        "COALESCE(c.body, h.observed_text, '') AS text, c.origin, "
+        "i.kind AS idea_kind, "
         "m.likes, m.reposts, m.replies, m.quotes, m.views, m.fetched_at "
         "FROM post_history h LEFT JOIN post_metrics m ON m.history_id = h.id "
         "LEFT JOIN contents c ON c.id = h.content_id "
+        "LEFT JOIN ideas i ON i.id = h.idea_id "
         "WHERE h.status = 'published' AND h.last_posted_at >= ?"
     )
     args: list[Any] = [since]

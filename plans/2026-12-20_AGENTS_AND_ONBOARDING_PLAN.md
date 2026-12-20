@@ -327,3 +327,6 @@ scorecard starts read-only in Phase 4 and drives unlocks in Phase 6 (M31).
   changes as proposals confirmed by the operator (origin `chat`).
 - 2026-12-20: M31 opened; M31S1 shipped (v0.26.0): thresholds as settings,
   "likely fine" first in review, approve a Trusted scope, band events.
+- 2026-12-20: M31 closed (v0.27.0): Delegated band; auto-approve offered on a
+  clean record, switched on by the operator, vetoable, demoted automatically.
+  Every phase of this plan has shipped; the HTTP API stays on the roadmap.

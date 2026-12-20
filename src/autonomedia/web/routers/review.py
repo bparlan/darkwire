@@ -13,7 +13,7 @@ from autonomedia import actions
 from autonomedia.actions import ActionError
 from autonomedia.core.database import ContentNotRejectable, get_idea, reject_content
 from autonomedia.lifecycle import with_states
-from autonomedia.progress import confidence
+from autonomedia.progress import confidence, delegation
 from autonomedia.review import approve_passing, queue
 
 router = APIRouter()
@@ -27,6 +27,7 @@ def get_review(idea_id: str | None = None) -> dict[str, Any]:
         "count": len(items),
         "items": items,
         "trusted_scopes": confidence.trusted_scopes(items),
+        "auto_approved": delegation.waiting(),
     }
 
 
@@ -69,5 +70,27 @@ def approve_scope_passing(scope: Scope) -> Any:
         return actions.run(
             "review.approve_scope", scope.model_dump(), origin="operator"
         )
+    except ActionError as exc:
+        raise HTTPException(HTTP_STATUS[exc.code], detail=exc.as_dict()) from None
+
+
+class Delegate(BaseModel):
+    """Turn auto-approve on or off for one scope (``origin|platform|kind``)."""
+
+    scope: str = Field(max_length=100)
+    on: bool
+
+
+@router.get("/confidence")
+def get_confidence() -> Any:
+    """Trusted and delegated scopes, their offers, and drafts in veto (M31S2)."""
+    return actions.run("confidence.show", {}, origin="operator")
+
+
+@router.post("/confidence/delegate")
+def delegate(body: Delegate) -> Any:
+    """Turn auto-approve on (only when offered) or off; operator only."""
+    try:
+        return actions.run("confidence.delegate", body.model_dump(), origin="operator")
     except ActionError as exc:
         raise HTTPException(HTTP_STATUS[exc.code], detail=exc.as_dict()) from None

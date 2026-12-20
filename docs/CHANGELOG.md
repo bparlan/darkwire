@@ -1,5 +1,28 @@
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-20
+
+### Added
+- Auto-approve, earned and vetoable (M31S2; closes M31). A scope (who asked ×
+  platform × idea kind) is offered auto-approve after
+  `confidence_delegated_days` (14) at Trusted with no needs_review, no halt and
+  engagement not below baseline; only the operator turns it on
+  (`confidence.delegate`, `POST /api/confidence/delegate`), and off always
+  works. Inside the `confidence` job, at most `confidence_daily_cap` (3)
+  passing drafts per scope a day are approved, never for a platform's first
+  post, a link or handle new to the ledger, or an edited idea. Each waits
+  `confidence_veto_hours` (6): the scheduler view and the publish preflight
+  refuse it until then; rejecting it is the veto, approving it yourself
+  clears the wait. A rejected or edited auto-approved draft, a needs_review, a
+  halt, engagement under baseline or a lost Trusted band switches the scope
+  off (`confidence.demoted`, with the reason) and restarts its time at
+  Trusted. An Auto-approve card in Review, `confidence.show`,
+  `GET /api/confidence`, the rail's `veto_waiting`, and a weekly sample in the
+  recap.
+
+### Changed
+- Schema v16: `contents.auto_approved_at` and `contents.veto_until`.
+
 ## [0.26.0] - 2026-12-20
 
 ### Added

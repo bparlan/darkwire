@@ -107,6 +107,21 @@ _KINDS: tuple[EventKind, ...] = (
     EventKind(
         "confidence.demoted", WARNING, "a scope's confidence band went down (M31)"
     ),
+    EventKind(
+        "confidence.delegated",
+        WARNING,
+        "the operator turned on auto-approve for a scope",
+    ),
+    EventKind(
+        "confidence.undelegated",
+        INFO,
+        "the operator turned off auto-approve for a scope",
+    ),
+    EventKind(
+        "confidence.auto_approved",
+        WARNING,
+        "a draft was auto-approved; veto window open",
+    ),
     EventKind("suggestion.accepted", INFO, "the operator accepted a suggestion card"),
     EventKind("suggestion.dismissed", INFO, "the operator dismissed a suggestion card"),
     EventKind("backup.created", INFO, "a verified database backup was written"),
@@ -279,8 +294,9 @@ def recent(
     kinds: Iterable[str] | None = None,
     platform: str | None = None,
     since: datetime | None = None,
+    idea_id: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Newest events first, optionally filtered by kind, platform and time."""
+    """Newest events first, optionally filtered by kind, platform, idea and time."""
     from autonomedia.core import database
 
     clauses: list[str] = []
@@ -292,6 +308,9 @@ def recent(
     if platform is not None:
         clauses.append("platform = ?")
         params.append(platform)
+    if idea_id is not None:
+        clauses.append("idea_id = ?")
+        params.append(idea_id)
     if since is not None:
         clauses.append("ts >= ?")
         params.append(since.astimezone(UTC).isoformat(timespec="milliseconds"))

@@ -324,6 +324,21 @@ def _review_approve_scope(origin: str, platform: str, kind: str) -> dict[str, An
     return confidence.approve_scope(origin, platform, kind)
 
 
+def _confidence_show() -> dict[str, Any]:
+    from autonomedia.progress import delegation
+
+    scopes = delegation.show()
+    return {"scopes": scopes, "waiting": delegation.waiting(), "count": len(scopes)}
+
+
+def _confidence_delegate(scope: str, on: bool) -> dict[str, Any]:
+    from autonomedia.progress import delegation
+
+    if scope.count("|") != 2:
+        raise ActionError("invalid", "scope is origin|platform|kind")
+    return delegation.delegate(scope, on)
+
+
 def _streak_show() -> dict[str, Any]:
     from autonomedia.progress import streak
 
@@ -613,6 +628,22 @@ for _action in (
             Param("origin", "str", "operator, agent, reserve or chat", required=True),
             Param("platform", "str", "the platform", required=True),
             Param("kind", "str", "one_shot or recurring", required=True),
+        ),
+    ),
+    Action(
+        "confidence.show",
+        "Trusted and delegated scopes, their auto-approve offer, and drafts in veto",
+        Permission.READ,
+        _confidence_show,
+    ),
+    Action(
+        "confidence.delegate",
+        "Turn auto-approve on (only when offered) or off for one scope",
+        Permission.APPROVE,
+        _confidence_delegate,
+        (
+            Param("scope", "str", "origin|platform|kind", required=True),
+            Param("on", "bool", "true to turn on, false to turn off", required=True),
         ),
     ),
     Action(

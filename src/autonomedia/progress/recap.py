@@ -15,6 +15,8 @@ from autonomedia.core.config import settings
 
 #: Days of history the baseline averages over.
 BASELINE_DAYS = 90
+#: Auto-approved drafts of the week shown again in the recap (M31S2).
+AUTO_SAMPLE = 3
 METRICS = ("posts", "engagement", "replies_read")
 
 
@@ -44,7 +46,7 @@ def recap(now: datetime | None = None) -> dict[str, Any]:
 
     Returns:
         ``{"week_start", "week_end", "baseline_days", "numbers": {name:
-        {"week", "baseline", "delta_pct"}}, "suggestion"}``.
+        {"week", "baseline", "delta_pct"}}, "suggestion", "auto_approved_sample"}``.
     """
     from autonomedia.engagement import store
     from autonomedia.observe import store as observe_store
@@ -79,6 +81,19 @@ def recap(now: datetime | None = None) -> dict[str, Any]:
         for name, (week, base) in values.items()
     }
     best = observe_store.list_cards(limit=1)
+    from autonomedia.core.database import auto_approved_since
+
+    sample = [
+        {
+            "id": row["id"],
+            "platform": row["platform"],
+            "topic": row["idea_topic"],
+            "body": row["body"],
+            "rejected": bool(row["rejected_at"]),
+        }
+        for row in auto_approved_since(week_start.astimezone(UTC).isoformat())
+        if (datetime.fromisoformat(str(row["auto_approved_at"])) < week_end)
+    ][:AUTO_SAMPLE]
     return {
         "week_start": week_start_day.isoformat(),
         "week_end": (week_start_day + timedelta(days=6)).isoformat(),
@@ -87,6 +102,7 @@ def recap(now: datetime | None = None) -> dict[str, Any]:
         "suggestion": {"id": best[0]["id"], "title": best[0]["title"]}
         if best
         else None,
+        "auto_approved_sample": sample,
     }
 
 

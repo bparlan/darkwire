@@ -33,7 +33,8 @@ def schedule_snapshot(now: datetime | None = None) -> dict[str, Any]:
             for row in conn.execute(
                 """
                 SELECT c.id, c.idea_id, c.platform, c.spec_id, c.body,
-                       c.approved_at, c.paused_at, i.topic AS idea_topic,
+                       c.approved_at, c.paused_at, c.veto_until,
+                       i.topic AS idea_topic,
                        i.link_url, i.cooldown_hours, i.lifetime_days,
                        i.kind AS idea_kind, i.max_gap_days,
                        i.paused_at AS idea_paused_at,
