@@ -228,3 +228,148 @@ def test_quests_are_readable_by_agents_and_check_kind():
     with pytest.raises(ActionError) as bad:
         actions.run("quests.list", {"kind": "nope"}, origin="agent")
     assert bad.value.code == "invalid"
+
+
+# --- streak and recap (M29S3) -----------------------------------------------------
+NOW = __import__("datetime").datetime(
+    2026, 12, 16, 12, 0, tzinfo=__import__("datetime").UTC
+)
+
+
+def _published_at(day: str, *, likes: int = 0) -> int:
+    from autonomedia.core.database import (
+        claim_content_for_publish,
+        finish_publish_attempt,
+    )
+    from autonomedia.core.status import PUBLISHED
+
+    idea = store_idea(f"t {day}", "body", ["mastodon"])
+    content = save_content(idea, "mastodon", f"b {day}")["id"]
+    approve_content(content)
+    attempt = claim_content_for_publish(content)
+    finish_publish_attempt(attempt, content, PUBLISHED, url=f"https://m/{day}")
+    get_pool().execute(
+        "UPDATE post_history SET last_posted_at = ? WHERE id = ?",
+        (f"{day}T10:00:00+00:00", attempt),
+    )
+    if likes:
+        get_pool().execute(
+            "INSERT INTO post_metrics (history_id, platform, likes, reposts, replies, "
+            "fetched_at) VALUES (?, 'mastodon', ?, 0, 0, ?)",
+            (attempt, likes, NOW.isoformat()),
+        )
+    get_pool().commit()
+    return attempt
+
+
+def _states(result) -> dict[str, str]:
+    return {week["start"]: week["state"] for week in result["weeks"]}
+
+
+def test_streak_counts_kept_weeks_and_a_missed_week_breaks_it():
+    from autonomedia.progress import streak
+
+    _published_at("2026-11-24")
+    _published_at("2026-12-01")
+
+    result = streak.streak(NOW)
+
+    assert _states(result) == {
+        "2026-12-14": "running",
+        "2026-12-07": "missed",
+        "2026-11-30": "kept",
+        "2026-11-23": "kept",
+    }
+    assert (result["current"], result["best"]) == (0, 2)
+
+
+def test_a_declared_break_is_grace_and_bad_entries_are_listed():
+    from autonomedia.progress import streak
+
+    _published_at("2026-11-24")
+    _published_at("2026-12-01")
+    registry.save({"declared_breaks": ["2026-12-08..2026-12-10", "soon"]})
+
+    result = streak.streak(NOW)
+
+    assert _states(result)["2026-12-07"] == "grace"
+    assert (result["current"], result["grace_weeks"]) == (2, 1)
+    assert result["ignored_breaks"] == ["soon"]
+
+
+def test_a_halt_during_the_week_is_grace():
+    from autonomedia.core import events
+    from autonomedia.progress import streak
+
+    _published_at("2026-12-01")
+    events.record("scheduler.halted", reason="needs review")
+    get_pool().execute(
+        "UPDATE events SET ts = '2026-12-09T08:00:00.000+00:00' "
+        "WHERE kind = 'scheduler.halted'"
+    )
+    get_pool().commit()
+
+    assert _states(streak.streak(NOW))["2026-12-07"] == "grace"
+
+
+def test_a_publish_this_week_counts_at_once():
+    from autonomedia.progress import streak
+
+    _published_at("2026-12-08")
+    _published_at("2026-12-15")
+
+    result = streak.streak(NOW)
+
+    assert _states(result)["2026-12-14"] == "kept"
+    assert result["current"] == 2
+
+
+def test_no_publish_no_streak():
+    from autonomedia.progress import streak
+
+    assert streak.streak(NOW) == {
+        "current": 0,
+        "best": 0,
+        "grace_weeks": 0,
+        "weeks": [],
+        "ignored_breaks": [],
+    }
+
+
+def test_recap_compares_last_week_with_the_ninety_day_average():
+    from autonomedia.observe import store as observe_store
+    from autonomedia.progress import recap
+
+    for day in ("2026-12-08", "2026-12-09"):  # last week: 2 posts, 10 likes
+        _published_at(day, likes=5)
+    first = __import__("datetime").date(2026, 9, 10)
+    for n in range(13):  # baseline: 13 posts in the 90 days before = 1.0 a week
+        day = first + __import__("datetime").timedelta(days=6 * n)  # up to 11-21
+        _published_at(day.isoformat(), likes=1)
+    observe_store.sync_cards(
+        [
+            {
+                "key": "k",
+                "rule": "window",
+                "title": "Use 09:00-11:00?",
+                "action": "settings.set",
+                "input": {"key": "posting_windows", "value": "09:00-11:00"},
+                "score": 1,
+            }
+        ]
+    )
+
+    result = recap.recap(NOW)
+
+    assert (result["week_start"], result["week_end"]) == ("2026-12-07", "2026-12-13")
+    posts = result["numbers"]["posts"]
+    assert posts["week"] == 2
+    assert posts["baseline"] == 1.0
+    assert posts["delta_pct"] == 98  # 2 against 13 / (90 / 7) = 1.01
+    assert result["numbers"]["engagement"]["week"] == 10
+    assert result["suggestion"]["title"] == "Use 09:00-11:00?"
+
+
+def test_streak_and_recap_are_read_actions():
+    assert actions.run("streak.show", {}, origin="agent")["current"] == 0
+    assert "numbers" in actions.run("recap.show", {}, origin="agent")

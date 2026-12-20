@@ -129,6 +129,8 @@ stdout is exactly one JSON document; logs go to stderr.
 | `progress.show` | read | Per platform: the setup quest line, what each step unlocks, trust level |
 | `quests.list` | read | Gaps to pick up: missing drafts (work with `drafts.generate`), short reserves, waiting replies |
 | `scorecard.show` | read | Review record per origin × platform × idea kind; band and what the next needs |
+| `streak.show` | read | Weeks with a publish in a row; declared breaks and halts never break it |
+| `recap.show` | read | Last week against the operator's own 90-day weekly average, one suggestion |
 | `settings.list` | read | Every operator setting with its value and source |
 | `settings.set` | settings | Save one operator setting |
 | `suggestions.list` | read | Suggestion cards from the operator's own history, with evidence |

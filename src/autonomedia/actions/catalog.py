@@ -318,6 +318,18 @@ def _scorecard_show(origin: str | None = None) -> dict[str, Any]:
     return {"scopes": scopes, "count": len(scopes), "bands": list(scorecard.BANDS)}
 
 
+def _streak_show() -> dict[str, Any]:
+    from autonomedia.progress import streak
+
+    return streak.streak()
+
+
+def _recap_show() -> dict[str, Any]:
+    from autonomedia.progress import recap
+
+    return recap.recap()
+
+
 # --- settings --------------------------------------------------------------------
 def _settings_list() -> dict[str, Any]:
     from autonomedia.core.config import registry
@@ -585,6 +597,18 @@ for _action in (
         Permission.READ,
         _scorecard_show,
         (Param("origin", "str", "operator, agent or reserve"),),
+    ),
+    Action(
+        "streak.show",
+        "Weeks with a publish in a row (breaks and halts never break it)",
+        Permission.READ,
+        _streak_show,
+    ),
+    Action(
+        "recap.show",
+        "Last week against the operator's own 90-day weekly average",
+        Permission.READ,
+        _recap_show,
     ),
     Action(
         "connect.status",

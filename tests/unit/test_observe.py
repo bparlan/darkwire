@@ -6,6 +6,7 @@ Every request goes to an ``httpx.MockTransport``: nothing reaches a platform.
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -297,9 +298,9 @@ def test_refresh_produces_window_and_brand_cards_with_ai_off():
 
     counts = job.refresh_cards()
 
-    assert counts["opened"] == 2
+    assert counts["opened"] == 3
     cards = _open_cards()
-    assert set(cards) == {"window", "brand"}
+    assert set(cards) == {"window", "brand", "hint"}
     assert cards["window"]["score"] > cards["brand"]["score"]
 
 
@@ -360,7 +361,7 @@ def test_open_cards_no_longer_produced_are_removed():
     get_pool().execute("DELETE FROM observed_posts")
     get_pool().commit()
 
-    assert job.refresh_cards()["removed"] == 2
+    assert job.refresh_cards()["removed"] == 3
     assert store.list_cards() == []
 
 
@@ -403,7 +404,7 @@ def test_agents_may_list_cards():
 
     listed = actions.run("suggestions.list", {}, origin="agent")
 
-    assert listed["count"] == 2
+    assert listed["count"] == 3
 
 
 def test_brands_add_adds_a_handle_to_an_existing_brand():
@@ -469,3 +470,101 @@ def test_observe_run_refuses_a_platform_that_cannot_be_read():
     with pytest.raises(ActionError) as bad:
         actions.run("observe.run", {"platform": "x"}, origin="operator")
     assert bad.value.code == "invalid"
+
+
+# --- rewrite hints (M29S3) --------------------------------------------------------
+def _styled(
+    n: int, *, text: str, tags=(), link: bool = False, likes: int = 0
+) -> OwnPost:
+    return OwnPost(
+        external_id=f"s{n}",
+        url=f"https://social.example/@me/s{n}",
+        text=text,
+        posted_at=_ago(n + 1),
+        likes=likes,
+        reposts=0,
+        replies=0,
+        tags=list(tags),
+        has_link=link,
+    )
+
+
+def test_hint_joins_length_hashtags_and_links():
+    posts = [_styled(n, text="x" * 148, likes=10) for n in range(8)] + [
+        _styled(10 + n, text="y" * 152, link=True, likes=1) for n in range(4)
+    ]
+
+    note, evidence = rules.platform_hint(posts)
+
+    assert note == (
+        "Write about 150 characters. Use no hashtags. "
+        "Posts with links do worse here; keep them short."
+    )
+    assert evidence["engagement_with_link"] == 1.0
+    assert evidence["engagement_without_link"] == 10.0
+
+
+def test_hint_counts_hashtags_and_skips_links_without_numbers():
+    posts = [
+        OwnPost(f"t{n}", "", "z" * 90, _ago(n + 1), tags=["a", "b"], has_link=n < 5)
+        for n in range(10)
+    ]
+
+    note, _ = rules.platform_hint(posts)
+
+    assert note == "Write about 90 characters. Use about 2 hashtags."
+    assert rules.platform_hint(posts[:9]) is None
+
+
+def test_hint_card_merges_the_current_notes_and_skips_equal_ones():
+    history = [("bluesky", _styled(n, text="x" * 100)) for n in range(10)]
+    current = {"mastodon": "Keep it warm."}
+
+    (card,) = rules.hint_cards(history, current)
+
+    assert card["action"] == "settings.set"
+    assert json.loads(card["input"]["value"]) == {
+        "bluesky": "Write about 100 characters. Use no hashtags.",
+        "mastodon": "Keep it warm.",
+    }
+    same = {"bluesky": "Write about 100 characters. Use no hashtags."}
+    assert rules.hint_cards(history, same) == []
+
+
+def test_accepting_a_hint_saves_the_note_and_refreshes_the_others():
+    store.save_posts("bluesky", [_styled(n, text="x" * 100) for n in range(10)])
+    store.save_posts("lens", [_styled(50 + n, text="y" * 200) for n in range(10)])
+    job.refresh_cards()
+    hints = {c["platform"]: c for c in store.list_cards() if c["rule"] == "hint"}
+
+    actions.run("suggestions.accept", {"id": hints["bluesky"]["id"]}, origin="operator")
+    lens_card = next(c for c in store.list_cards() if c["rule"] == "hint")
+    actions.run("suggestions.accept", {"id": lens_card["id"]}, origin="operator")
+
+    assert settings.rewrite_hints == {
+        "bluesky": "Write about 100 characters. Use no hashtags.",
+        "lens": "Write about 200 characters. Use no hashtags.",
+    }
+
+
+def test_platform_texts_setting_checks_platforms_and_length():
+    spec = registry.SPECS["rewrite_hints"]
+
+    assert registry.coerce(spec, {"bluesky": "  a   b ", "lens": ""}) == {
+        "bluesky": "a b"
+    }
+    with pytest.raises(ValueError):
+        registry.coerce(spec, {"myspace": "x"})
+    with pytest.raises(ValueError):
+        registry.coerce(spec, {"bluesky": "x" * (registry.PLATFORM_TEXT_MAX_CHARS + 1)})
+
+
+def test_the_rewrite_prompt_carries_the_operator_note():
+    from autonomedia.ai import freellmapi
+
+    registry.save({"rewrite_hints": {"bluesky": "Use no hashtags."}})
+
+    assert "Operator's notes: Use no hashtags." in freellmapi._prompt(
+        "bluesky", "t", "c"
+    )
+    assert "Operator's notes" not in freellmapi._prompt("mastodon", "t", "c")

@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-20
+
+### Added
+- More history, rewrite notes, a posting streak and a weekly recap (M29S3;
+  closes M29). Threads (without numbers), Farcaster, Nostr and Lens now read
+  the operator's own posts of the last 90 days. A rewrite-note card per
+  platform proposes a note from those posts (usual length, hashtag habit,
+  whether links do worse); accepting saves it in the new `rewrite_hints`
+  setting (one text per platform, `REWRITE_HINTS`), which model rewrites add to
+  their prompt; template drafts ignore it. The posting streak counts weeks with
+  a publish; weeks in `declared_breaks` (`DECLARED_BREAKS`) or with a halt are
+  grace, and there are no reminders. The weekly recap compares last week with
+  the operator's own 90-day weekly average and names one suggestion at most.
+  New read actions `streak.show` and `recap.show`; a "This week" card on the
+  Suggestions page; `show_progress` hides it too.
+
 ## [0.23.0] - 2026-12-20
 
 ### Added

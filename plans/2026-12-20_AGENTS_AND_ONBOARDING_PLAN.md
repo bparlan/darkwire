@@ -321,3 +321,5 @@ scorecard starts read-only in Phase 4 and drives unlocks in Phase 6 (M31).
 - 2026-12-20: M29S2 shipped (v0.23.0): setup quest line with unlocks and trust
   levels, quests for operator and agents, read-only scorecard (drafts record
   their origin).
+- 2026-12-20: M29 closed (v0.24.0): history readers for Threads, Farcaster,
+  Nostr and Lens; rewrite-note cards; posting streak with grace; weekly recap.

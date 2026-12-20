@@ -45,6 +45,7 @@ def refresh_cards() -> dict[str, int]:
         current_windows=settings.posting_windows,
         timezone=settings.timezone,
         brands=list_brands(include_archived=True),
+        hints=settings.rewrite_hints,
     )
     return store.sync_cards(found)
 

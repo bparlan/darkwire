@@ -49,7 +49,7 @@ def dismiss_suggestion(card_id: int) -> Any:
 
 @progress_router.get("")
 def progress() -> dict[str, Any]:
-    """The quest line, quests and scorecard, with the ``show_progress`` switch."""
+    """Quest line, quests, scorecard, streak and recap, with ``show_progress``."""
     from autonomedia.core.config import settings
 
     return {
@@ -57,6 +57,8 @@ def progress() -> dict[str, Any]:
         "ladder": _run("progress.show", {})["platforms"],
         "quests": _run("quests.list", {})["quests"],
         "scorecard": _run("scorecard.show", {})["scopes"],
+        "streak": _run("streak.show", {}),
+        "recap": _run("recap.show", {}),
     }
 
 

@@ -35,6 +35,8 @@ async def _observe_run(platform: str | None=None) -> dict[str, Any]
 def _progress_show(platform: str | None=None) -> dict[str, Any]
 def _quests_list(kind: str | None=None, platform: str | None=None) -> dict[str, Any]
 def _scorecard_show(origin: str | None=None) -> dict[str, Any]
+def _streak_show() -> dict[str, Any]
+def _recap_show() -> dict[str, Any]
 def _settings_list() -> dict[str, Any]
 def _settings_set(key: str, value: str) -> dict[str, Any]
 def _connect_status(platform: str | None=None) -> dict[str, Any]
@@ -72,6 +74,7 @@ class RewriteError(RuntimeError)
 class Rewrite
 def enabled() -> bool
 def _prompt(platform: str, topic: str, content: str, *, hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, avoid: list[str] | None=None) -> str
+def _notes_line(platform: str) -> str
 def _avoid_block(avoid: list[str] | None) -> str
 async def _complete(client: AsyncOpenAI, *, model: str, messages: list[ChatCompletionMessageParam], limit: int, temperature: float=DEFAULT_TEMPERATURE) -> tuple[str, str]
 async def complete(system: str, user: str, *, max_tokens: int, temperature: float, timeout_seconds: float, max_retries: int) -> str
@@ -110,6 +113,7 @@ class NotSent(ApiError)
 class Posted
 class InboxItem
 class OwnPost
+def text_facts(text: str) -> tuple[list[str], list[str], bool]
 def metrics_row(**values: Any) -> Metrics
 class Client(Protocol)
     def missing(self) -> str | None
@@ -231,10 +235,12 @@ class FarcasterClient
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
     async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+    async def history(self, client: httpx.AsyncClient, since: datetime) -> list[OwnPost]
 def phrase_address(phrase: str, path: str) -> str
 def sign_key_request(phrase: str, app_fid: int, public_key: str, deadline: int, path: str) -> tuple[str, str]
 async def create_signer(client: httpx.AsyncClient) -> dict[str, Any]
 async def register_signer(client: httpx.AsyncClient, signer_uuid: str, app_fid: int, deadline: int, signature: str) -> dict[str, Any]
+def _count(value: Any) -> int | None
 ```
 
 ### src/autonomedia/apis/lens.py
@@ -265,6 +271,7 @@ class LensClient
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
     async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+    async def history(self, client: httpx.AsyncClient, since: datetime) -> list[OwnPost]
 def wallet_key(secret: str, path: str) -> Any
 def sign_challenge(wallet: Any, text: str) -> str
 async def accounts(client: httpx.AsyncClient, owner: str) -> list[dict[str, Any]]
@@ -272,6 +279,7 @@ async def challenge(client: httpx.AsyncClient, signer: str, account: dict[str, A
 def signer_of(text: str, signature: str) -> str
 async def authenticate(client: httpx.AsyncClient, challenge_id: str, signature: str, account: dict[str, Any]) -> dict[str, Any]
 async def login(client: httpx.AsyncClient, wallet: Any, account: dict[str, Any]) -> dict[str, Any]
+def _count(value: Any) -> int | None
 ```
 
 ### src/autonomedia/apis/mastodon.py
@@ -367,6 +375,7 @@ class NostrClient
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
     async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+    async def history(self, client: httpx.AsyncClient, since: datetime) -> list[OwnPost]
 async def _names(pubkeys: set[str]) -> dict[str, str]
 def _iso(stamp: Any) -> str | None
 ```
@@ -402,6 +411,7 @@ class ThreadsClient
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
     async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
+    async def history(self, client: httpx.AsyncClient, since: datetime) -> list[OwnPost]
 ```
 
 ### src/autonomedia/apis/token_store.py
@@ -804,6 +814,7 @@ def _bounded(spec: SettingSpec, number: float) -> None
 def _number(spec: SettingSpec, raw: Any, integer: bool) -> int | float
 def _platform_set(raw: Any) -> frozenset[str]
 def _platform_ints(spec: SettingSpec, raw: Any) -> dict[str, int]
+def _platform_texts(raw: Any) -> dict[str, str]
 def coerce(spec: SettingSpec, raw: Any) -> Any
 def _option_set(spec: SettingSpec, raw: Any) -> frozenset[str]
 def _word_list(raw: Any) -> tuple[str, ...]
@@ -844,6 +855,8 @@ class Settings
     def profile_dir(self, platform: str) -> Path
     def timezone(self) -> str
     def posting_windows(self) -> str
+    def declared_breaks(self) -> tuple[str, ...]
+    def rewrite_hints(self) -> dict[str, str]
     def show_progress(self) -> bool
     def publish_enabled(self) -> bool
     def brand_stale_days(self) -> int
@@ -1354,6 +1367,7 @@ def totals(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]
 def inbox(*, unread_only: bool=False, platform: str | None=None, limit: int=100) -> list[dict[str, Any]]
 def unread_count() -> int
 def unread_by_platform() -> dict[str, int]
+def read_between(start: datetime, end: datetime) -> int
 def mark_read(item_ids: list[int] | None=None, *, unread: bool=False) -> int
 ```
 
@@ -1436,7 +1450,9 @@ def window_card(history: list[tuple[str, OwnPost]], *, current: str, timezone: s
 def _plain_handle(handle: str) -> str
 def brand_key(handle: str) -> str
 def brand_cards(history: list[tuple[str, OwnPost]], brands: list[dict[str, Any]]) -> list[dict[str, Any]]
-def cards(history: list[tuple[str, OwnPost]], *, current_windows: str, timezone: str, brands: list[dict[str, Any]]) -> list[dict[str, Any]]
+def platform_hint(posts: list[OwnPost]) -> tuple[str, dict[str, Any]] | None
+def hint_cards(history: list[tuple[str, OwnPost]], current: dict[str, str]) -> list[dict[str, Any]]
+def cards(history: list[tuple[str, OwnPost]], *, current_windows: str, timezone: str, brands: list[dict[str, Any]], hints: dict[str, str] | None=None) -> list[dict[str, Any]]
 ```
 
 ### src/autonomedia/observe/store.py
@@ -1605,6 +1621,14 @@ def _replies_waiting() -> list[dict[str, Any]]
 def quests(kind: str | None=None, platform: str | None=None) -> list[dict[str, Any]]
 ```
 
+### src/autonomedia/progress/recap.py
+_The weekly recap: last week against the operator's own 90 days (M29S3)._
+```python
+def _zone() -> ZoneInfo
+def _sums(rows: list[dict[str, Any]], start: datetime, end: datetime) -> tuple[int, int]
+def recap(now: datetime | None=None) -> dict[str, Any]
+```
+
 ### src/autonomedia/progress/scorecard.py
 _The scorecard: each origin's review record per scope, read-only (M29S2)._
 ```python
@@ -1613,6 +1637,15 @@ def outcome(row: dict[str, Any]) -> str
 def _decided_at(row: dict[str, Any], result: str) -> datetime | None
 def band(reviewed: int, unchanged_pct: float | None, days: float, recent_rejected: int) -> tuple[int, str]
 def scorecard(origin: str | None=None) -> list[dict[str, Any]]
+```
+
+### src/autonomedia/progress/streak.py
+_The cadence streak: weeks in which something was published (M29S3, plan §9)._
+```python
+def _zone() -> ZoneInfo
+def parse_breaks(entries: tuple[str, ...]) -> tuple[list[tuple[date, date]], list[str]]
+def _halts(since: datetime, now: datetime) -> list[tuple[datetime, datetime]]
+def streak(now: datetime | None=None) -> dict[str, Any]
 ```
 
 ### src/autonomedia/publish/__init__.py
@@ -1922,6 +1955,7 @@ _Operating statistics: what was posted, how publishing went, what is left._
 ```python
 def _parse(value: Any) -> datetime | None
 def _published_rows(since: datetime) -> list[dict[str, Any]]
+def published_rows(since: datetime) -> list[dict[str, Any]]
 def _last_recurring_publishes() -> list[dict[str, Any]]
 def _recurring_ideas() -> list[dict[str, Any]]
 def _daily(published: list[dict[str, Any]], days: int, now: datetime) -> dict[str, Any]

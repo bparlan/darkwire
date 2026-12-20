@@ -35,8 +35,10 @@ from autonomedia.apis import (
     AuthError,
     InboxItem,
     Metrics,
+    OwnPost,
     Posted,
     metrics_row,
+    text_facts,
 )
 from autonomedia.apis._http import (
     after_send,
@@ -65,6 +67,10 @@ RATE_CODES = {4, 17, 32, 613}
 POST_FIELDS = "id,permalink,text,timestamp,username"
 INSIGHTS = "views,likes,replies,reposts,quotes"
 REPLY_FIELDS = "id,text,username,permalink,timestamp"
+#: Fields of one own post in a history read, the page size and most pages.
+HISTORY_FIELDS = "id,permalink,text,timestamp,media_type"
+HISTORY_PAGE_SIZE = "100"
+HISTORY_MAX_PAGES = 10
 # A failed exchange of a short-lived token is tried again after this long.
 EXCHANGE_RETRY_AFTER = timedelta(minutes=10)
 # Words in Meta's refusal that mean the token is long-lived already. Unverified
@@ -504,6 +510,59 @@ class ThreadsClient:
                     )
                 )
         return items
+
+    async def history(
+        self, client: httpx.AsyncClient, since: datetime
+    ) -> list[OwnPost]:
+        """The account's own threads since ``since``, newest first (M29S3).
+
+        ``GET /me/threads`` with ``since`` (Unix seconds), paging with the
+        ``after`` cursor. Reposts (``REPOST_FACADE``) are skipped. Numbers
+        stay ``None``: insights cost one request per post.
+
+        Raises:
+            AuthError: the token was refused.
+            ApiError: any other error answer.
+        """
+        await keep_fresh(client)
+        posts: list[OwnPost] = []
+        params = {
+            "fields": HISTORY_FIELDS,
+            "since": str(int(since.timestamp())),
+            "limit": HISTORY_PAGE_SIZE,
+        }
+        for _ in range(HISTORY_MAX_PAGES):
+            body = await _get(client, "me/threads", params, "Threads history")
+            for item in body.get("data") or []:
+                if (
+                    not isinstance(item, dict)
+                    or item.get("media_type") == "REPOST_FACADE"
+                ):
+                    continue
+                try:
+                    posted = datetime.fromisoformat(str(item.get("timestamp") or ""))
+                except ValueError:
+                    continue
+                if posted < since or not item.get("id"):
+                    continue
+                text = str(item.get("text") or "")
+                mentions, tags, link = text_facts(text)
+                posts.append(
+                    OwnPost(
+                        external_id=str(item["id"]),
+                        url=str(item.get("permalink") or ""),
+                        text=text,
+                        posted_at=posted.astimezone(UTC).isoformat(),
+                        mentions=mentions,
+                        tags=tags,
+                        has_link=link,
+                    )
+                )
+            after = ((body.get("paging") or {}).get("cursors") or {}).get("after")
+            if not after or not (body.get("paging") or {}).get("next"):
+                break
+            params = {**params, "after": str(after)}
+        return posts
 
 
 CLIENT = ThreadsClient()

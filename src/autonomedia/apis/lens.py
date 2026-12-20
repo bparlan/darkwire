@@ -38,9 +38,11 @@ from autonomedia.apis import (
     AuthError,
     InboxItem,
     Metrics,
+    OwnPost,
     Posted,
     check,
     metrics_row,
+    text_facts,
 )
 from autonomedia.apis._http import (
     after_send,
@@ -173,6 +175,27 @@ query Read($request: PostRequest!) {{
   post(request: $request) {{
     __typename
     ... on Post {{ {POST_FIELDS} }}
+  }}
+}}
+"""
+#: Own posts per history page and the most pages read (M29S3).
+HISTORY_MAX_PAGES = 10
+Q_HISTORY = f"""
+query History($request: PostsRequest!) {{
+  posts(request: $request) {{
+    items {{
+      __typename
+      ... on Post {{
+        {POST_FIELDS}
+        stats {{
+          comments
+          reposts
+          quotes
+          upvotes: reactions(request: {{ type: UPVOTE }})
+        }}
+      }}
+    }}
+    pageInfo {{ next }}
   }}
 }}
 """
@@ -657,6 +680,70 @@ class LensClient:
             )
         return items
 
+    async def history(
+        self, client: httpx.AsyncClient, since: datetime
+    ) -> list[OwnPost]:
+        """The account's own posts since ``since``, newest first (M29S3).
+
+        The ``posts`` query filtered by the signed-in account as author, with
+        stats, paging with ``pageInfo.next``. Comments and quotes of others'
+        posts are left out (``commentOn``).
+
+        Raises:
+            AuthError: not signed in, or the session was refused.
+            ApiError: any other error answer.
+        """
+        token = await access_token(client)
+        me = await gql(client, Q_ME, None, "Lens session", token)
+        account = ((me.get("me") or {}).get("loggedInAs") or {}).get("account") or {}
+        address = str(account.get("address") or "")
+        if not address:
+            raise AuthError("Lens history: no signed-in account")
+        posts: list[OwnPost] = []
+        request: dict[str, Any] = {
+            "filter": {"authors": [address]},
+            "pageSize": "FIFTY",
+        }
+        for _ in range(HISTORY_MAX_PAGES):
+            data = await gql(client, Q_HISTORY, {"request": request}, "Lens history")
+            page = data.get("posts") or {}
+            for post in page.get("items") or []:
+                if post.get("__typename") != "Post" or post.get("commentOn"):
+                    continue
+                try:
+                    posted = datetime.fromisoformat(
+                        str(post.get("timestamp") or "").replace("Z", "+00:00")
+                    )
+                except ValueError:
+                    continue
+                if posted.tzinfo is None:
+                    posted = posted.replace(tzinfo=UTC)
+                if posted < since:
+                    return posts
+                text = str((post.get("metadata") or {}).get("content") or "")
+                mentions, tags, link = text_facts(text)
+                stats = post.get("stats") or {}
+                posts.append(
+                    OwnPost(
+                        external_id=str(post["id"]),
+                        url=post_url(str(post.get("slug") or post["id"])),
+                        text=text,
+                        posted_at=posted.astimezone(UTC).isoformat(),
+                        likes=_count(stats.get("upvotes")),
+                        reposts=_count(stats.get("reposts")),
+                        replies=_count(stats.get("comments")),
+                        quotes=_count(stats.get("quotes")),
+                        mentions=mentions,
+                        tags=tags,
+                        has_link=link,
+                    )
+                )
+            cursor = (page.get("pageInfo") or {}).get("next")
+            if not cursor:
+                break
+            request = {**request, "cursor": cursor}
+        return posts
+
 
 # --- one-time sign-in (``autonomedia-ideas lens-login``) ------------------------
 def wallet_key(secret: str, path: str) -> Any:
@@ -821,6 +908,10 @@ async def login(
     found = await challenge(client, wallet.address, account)
     signature = sign_challenge(wallet, found["text"])
     return await authenticate(client, found["id"], signature, account)
+
+
+def _count(value: Any) -> int | None:
+    return int(value) if isinstance(value, (int, float)) else None
 
 
 CLIENT = LensClient()

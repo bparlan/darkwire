@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import time
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -25,9 +26,11 @@ from autonomedia.apis import (
     AuthError,
     InboxItem,
     Metrics,
+    OwnPost,
     Posted,
     check,
     metrics_row,
+    text_facts,
 )
 from autonomedia.apis._http import before_send, missing_env
 from autonomedia.apis.token_store import chunked
@@ -40,6 +43,9 @@ BASE = "https://api.neynar.com/v2/farcaster"
 WEB = "https://farcaster.xyz"
 CAST_BYTES = 320
 BULK = 25
+#: Casts per history page (Neynar allows up to 150) and the most pages read.
+HISTORY_PAGE_SIZE = "150"
+HISTORY_MAX_PAGES = 10
 # Farcaster's SignedKeyRequestValidator on OP Mainnet (farcasterxyz/contracts,
 # hub-monorepo core/eth/contracts/signedKeyRequestValidator.ts).
 EIP712_DOMAIN = {
@@ -303,6 +309,72 @@ class FarcasterClient:
             )
         return items
 
+    async def history(
+        self, client: httpx.AsyncClient, since: datetime
+    ) -> list[OwnPost]:
+        """The account's own casts since ``since``, newest first (M29S3).
+
+        ``GET /feed/user/casts`` for the signer's fid without replies, paging
+        with ``next.cursor``. Recasts of others are left out by the feed.
+
+        Raises:
+            AuthError: the API key was refused, or the signer is not approved.
+            ApiError: any other error answer.
+        """
+        me = await self.account(client)
+        posts: list[OwnPost] = []
+        params = {
+            "fid": str(me["fid"]),
+            "include_replies": "false",
+            "limit": HISTORY_PAGE_SIZE,
+        }
+        for _ in range(HISTORY_MAX_PAGES):
+            response = await client.get(
+                f"{BASE}/feed/user/casts", params=params, headers=_headers()
+            )
+            body = check(response, "Farcaster history")
+            for cast in body.get("casts") or []:
+                if not isinstance(cast, dict) or not cast.get("hash"):
+                    continue
+                if (cast.get("author") or {}).get("fid") not in (None, me["fid"]):
+                    continue
+                try:
+                    posted = datetime.fromisoformat(
+                        str(cast.get("timestamp") or "").replace("Z", "+00:00")
+                    )
+                except ValueError:
+                    continue
+                if posted < since:
+                    return posts
+                text = str(cast.get("text") or "")
+                mentions, tags, link = text_facts(text)
+                listed = [
+                    f"@{p['username']}"
+                    for p in cast.get("mentioned_profiles") or []
+                    if isinstance(p, dict) and p.get("username")
+                ]
+                reactions = cast.get("reactions") or {}
+                posts.append(
+                    OwnPost(
+                        external_id=str(cast["hash"]),
+                        url=cast_url(str(me["username"]), str(cast["hash"])),
+                        text=text,
+                        posted_at=posted.astimezone(UTC).isoformat(),
+                        likes=_count(reactions.get("likes_count")),
+                        reposts=_count(reactions.get("recasts_count")),
+                        replies=_count((cast.get("replies") or {}).get("count")),
+                        mentions=listed or mentions,
+                        tags=tags,
+                        has_link=link
+                        or any("url" in e for e in cast.get("embeds") or []),
+                    )
+                )
+            cursor = (body.get("next") or {}).get("cursor")
+            if not cursor:
+                break
+            params = {**params, "cursor": str(cursor)}
+        return posts
+
 
 # --- one-time signer setup (``autonomedia-ideas farcaster-signer``) ---------------
 def phrase_address(phrase: str, path: str) -> str:
@@ -398,6 +470,10 @@ async def register_signer(
         },
     )
     return check(response, "Farcaster signer request")
+
+
+def _count(value: Any) -> int | None:
+    return int(value) if isinstance(value, (int, float)) else None
 
 
 CLIENT = FarcasterClient()

@@ -106,6 +106,20 @@ function control(row) {
         }
         return group;
     }
+    case 'platform_texts': {
+        const group = el('div', { className: 'settings-grid', id, role: 'group', 'aria-labelledby': `${id}-label` });
+        for (const name of row.options) {
+            const label = row.option_labels[name] || name;
+            const input = el('input', {
+                type: 'text', id: fieldId(row.key, name), value: row.value[name] || '',
+                disabled: row.locked, maxlength: '300', autocomplete: 'off',
+                'aria-label': `${row.label}: ${label}`,
+            });
+            input.dataset.platform = name;
+            group.append(el('label', { className: 'settings-cell' }, el('span', { text: label }), input));
+        }
+        return group;
+    }
     case 'list':
         return el('input', {
             type: 'text', id, value: row.value.join(', '), disabled: row.locked,
@@ -133,6 +147,14 @@ function readValue(row, field) {
         return field.querySelector(`#${id}`).value.split(',')
             .map((word) => word.trim().split(/\s+/).join(' '))
             .filter((word) => word && !seen.has(word.toLowerCase()) && seen.add(word.toLowerCase()));
+    }
+    case 'platform_texts': {
+        const texts = {};
+        for (const input of field.querySelectorAll('input[data-platform]')) {
+            const text = input.value.trim().split(/\s+/).join(' ');
+            if (text) texts[input.dataset.platform] = text;
+        }
+        return texts;
     }
     case 'platform_ints': {
         const caps = {};
@@ -162,7 +184,7 @@ function same(a, b) {
 function renderField(row) {
     const id = fieldId(row.key);
     const field = el('div', { className: 'form-group setting', 'data-setting': row.key });
-    const isGroup = ['platforms', 'options', 'platform_ints'].includes(row.kind);
+    const isGroup = ['platforms', 'options', 'platform_ints', 'platform_texts'].includes(row.kind);
     const label = isGroup
         ? el('span', { className: 'setting-label', id: `${id}-label`, text: row.label })
         : el('label', { for: id, text: row.label });

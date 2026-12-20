@@ -22,6 +22,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -31,8 +32,10 @@ from autonomedia.apis import (
     AuthError,
     InboxItem,
     Metrics,
+    OwnPost,
     Posted,
     metrics_row,
+    text_facts,
 )
 from autonomedia.apis._http import before_send, missing_env
 from autonomedia.apis.token_store import read_private_json, write_private_json
@@ -40,6 +43,8 @@ from autonomedia.core.config import settings
 
 #: Reactions, reposts and replies read per metrics query.
 METRICS_EVENT_LIMIT = 500
+#: The account's own notes read per history query.
+HISTORY_EVENT_LIMIT = 500
 #: Seconds to close a relay socket, and the largest message accepted (4 MiB).
 RELAY_CLOSE_TIMEOUT = 2
 RELAY_MAX_MESSAGE_BYTES = 2**22
@@ -561,6 +566,70 @@ class NostrClient:
                 )
             )
         return items
+
+    async def history(
+        self, client: httpx.AsyncClient, since: datetime
+    ) -> list[OwnPost]:
+        """The account's own notes since ``since``, newest first (M29S3).
+
+        One relay query for kind 1 by the own pubkey (at most
+        ``HISTORY_EVENT_LIMIT``); replies (notes with an ``e`` tag) are left
+        out; the numbers come from :meth:`metrics` for those ids.
+
+        Raises:
+            AuthError: no key and no signer app.
+            ApiError: no relay answered.
+        """
+        mine = own_pubkey()
+        found, answered = await query(
+            [
+                {
+                    "kinds": [1],
+                    "authors": [mine],
+                    "since": int(since.timestamp()),
+                    "limit": HISTORY_EVENT_LIMIT,
+                }
+            ]
+        )
+        if not answered:
+            raise ApiError("Nostr history: no relay answered", None)
+        notes = [
+            e
+            for e in found
+            if e.get("pubkey") == mine and e.get("kind") == 1 and not _e_refs(e)
+        ]
+        notes.sort(key=lambda e: int(e.get("created_at") or 0), reverse=True)
+        numbers = (
+            await self.metrics(client, [str(e["id"]) for e in notes]) if notes else {}
+        )
+        posts = []
+        for event in notes:
+            text = str(event.get("content") or "")
+            mentions, tags, link = text_facts(text)
+            row = numbers.get(str(event["id"])) or {}
+            posts.append(
+                OwnPost(
+                    external_id=str(event["id"]),
+                    url=f"{WEB}/{note_id(event['id'])}",
+                    text=text,
+                    posted_at=datetime.fromtimestamp(
+                        int(event.get("created_at") or 0), UTC
+                    ).isoformat(),
+                    likes=row.get("likes"),
+                    reposts=row.get("reposts"),
+                    replies=row.get("replies"),
+                    quotes=row.get("quotes"),
+                    mentions=mentions,
+                    tags=[
+                        t[1]
+                        for t in event.get("tags") or []
+                        if len(t) > 1 and t[0] == "t"
+                    ]
+                    or tags,
+                    has_link=link,
+                )
+            )
+        return posts
 
 
 async def _names(pubkeys: set[str]) -> dict[str, str]:

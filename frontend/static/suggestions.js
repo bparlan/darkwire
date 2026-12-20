@@ -117,7 +117,7 @@ function renderReads(reads) {
     const list = document.getElementById('suggestions-sources');
     const entries = Object.entries(reads || {});
     if (!entries.length) {
-        list.replaceChildren(el('li', 'No connected platform can be read yet (Mastodon and Bluesky can).', 'muted'));
+        list.replaceChildren(el('li', 'No connected platform can be read yet (any API platform but X, LinkedIn and Facebook can).', 'muted'));
         return;
     }
     list.replaceChildren(...entries.map(([platform, read]) => {
@@ -174,10 +174,40 @@ function scoreRow(scope) {
     return row;
 }
 
+const WEEK_STATES = { kept: '●', grace: '◐', missed: '○', running: '…' };
+const RECAP_LABELS = { posts: 'Posts', engagement: 'Likes, reposts and replies', replies_read: 'Replies read' };
+
+function renderWeek(streak, recap) {
+    const weeks = streak.weeks || [];
+    document.getElementById('progress-streak').textContent = weeks.length
+        ? `Posting streak: ${streak.current} ${streak.current === 1 ? 'week' : 'weeks'} (best ${streak.best})`
+          + (streak.grace_weeks ? `, ${streak.grace_weeks} on a break or halt` : '')
+        : 'No streak yet: it starts with your first published post.';
+    document.getElementById('progress-weeks').replaceChildren(...[...weeks].reverse().map((week) => {
+        const chip = el('li', `${WEEK_STATES[week.state] || ''} ${week.start.slice(5)}`, `progress-step${week.state === 'kept' ? ' progress-step--done' : ''}`);
+        chip.title = `${week.state}: ${week.posts} posts`;
+        return chip;
+    }));
+    const head = document.getElementById('progress-recap-head');
+    const list = document.getElementById('progress-recap');
+    if (!recap.numbers) {
+        head.textContent = '';
+        list.replaceChildren();
+        return;
+    }
+    head.textContent = `Week of ${recap.week_start} against your ${recap.baseline_days}-day weekly average`;
+    list.replaceChildren(...Object.entries(recap.numbers).map(([name, value]) => {
+        const delta = value.delta_pct == null ? '' : ` (${value.delta_pct >= 0 ? '+' : ''}${value.delta_pct}%)`;
+        return el('li', `${RECAP_LABELS[name] || name}: ${value.week} vs ${value.baseline}${delta}`);
+    }));
+    if (recap.suggestion) list.append(el('li', `One suggestion: ${recap.suggestion.title}`, 'muted'));
+}
+
 async function loadProgress() {
     try {
         const data = await getJSON('/api/progress');
-        for (const id of ['progress-setup-card', 'progress-quests-card']) {
+        renderWeek(data.streak || {}, data.recap || {});
+        for (const id of ['progress-week-card', 'progress-setup-card', 'progress-quests-card']) {
             document.getElementById(id).hidden = !data.show_progress;
         }
         document.getElementById('progress-ladder').replaceChildren(...(data.ladder || []).map(ladderLine));

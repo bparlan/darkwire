@@ -43,6 +43,11 @@ def accept(card_id: int) -> dict[str, Any]:
     closed = store.decide(card_id, store.ACCEPTED)
     if closed is None:  # decided by someone else in the meantime
         raise ActionError("conflict", f"suggestion {card_id} was already decided")
+    from autonomedia.observe import job  # local: job imports this module's peers
+
+    # The accepted change may alter other cards (a hint card carries the whole
+    # map of notes): propose them again from the new state.
+    job.refresh_cards()
     events.record(
         "suggestion.accepted",
         platform=card["platform"] or None,

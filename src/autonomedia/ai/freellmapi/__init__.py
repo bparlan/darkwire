@@ -136,6 +136,7 @@ def _prompt(
     return (
         f"Platform: {platform}\n"
         f"Style: {_PLATFORM_STYLE.get(platform, 'Clear and concise.')}\n"
+        f"{_notes_line(platform)}"
         f"Hard limit: {limit} characters for the finished post.\n"
         f"{rule}\n"
         f"Hashtags available: {tags}\n"
@@ -151,6 +152,12 @@ def _prompt(
         f"{_avoid_block(avoid)}"
         "Write the post."
     )
+
+
+def _notes_line(platform: str) -> str:
+    """The operator's rewrite notes for ``platform`` as a prompt line (M29S3)."""
+    note = settings.rewrite_hints.get(platform, "")
+    return f"Operator's notes: {note}\n" if note else ""
 
 
 def _avoid_block(avoid: list[str] | None) -> str:

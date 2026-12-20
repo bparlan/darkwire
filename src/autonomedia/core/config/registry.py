@@ -45,6 +45,7 @@ Kind = Literal[
     "timezone",
     "platforms",
     "platform_ints",
+    "platform_texts",
     "windows",
     "options",
     "list",
@@ -87,6 +88,8 @@ API_PLATFORMS = {
 }
 LIST_MAX_ITEMS = 30
 LIST_ITEM_MAX_CHARS = 80
+#: ``platform_texts`` kind: the longest text per platform (rewrite notes).
+PLATFORM_TEXT_MAX_CHARS = 300
 
 DEFAULT_PLATFORM_CAPS = {
     "x": 3,
@@ -136,12 +139,22 @@ REGISTRY: tuple[SettingSpec, ...] = (
     SettingSpec(
         "show_progress",
         "General",
-        "Show setup progress and quests",
-        "The Suggestions page's setup strip and quest list. Off hides them; "
-        "the scorecard stays, because it is a safety record.",
+        "Show progress, quests, streak and recap",
+        "The Suggestions page's setup strip, quests, streak and weekly recap. "
+        "Off hides them; the scorecard stays, because it is a safety record.",
         "bool",
         True,
         env="SHOW_PROGRESS",
+    ),
+    SettingSpec(
+        "declared_breaks",
+        "General",
+        "Declared breaks",
+        "Weeks you are away on purpose, as YYYY-MM-DD..YYYY-MM-DD separated by "
+        "commas. A week a break overlaps never breaks the posting streak.",
+        "list",
+        (),
+        env="DECLARED_BREAKS",
     ),
     SettingSpec(
         "scheduler_mode",
@@ -366,6 +379,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=1,
         maximum=120,
         unit="rewrites",
+    ),
+    SettingSpec(
+        "rewrite_hints",
+        "Drafts",
+        "Rewrite notes per platform",
+        "Short notes the model reads when it rewrites for a platform, for example "
+        "'Write about 150 characters. Use no hashtags.' Suggestion cards propose "
+        "them from your own posts. Template drafts (AI off) ignore them.",
+        "platform_texts",
+        {},
+        env="REWRITE_HINTS",
     ),
     SettingSpec(
         "brand_stale_days",
@@ -613,6 +637,25 @@ def _platform_ints(spec: SettingSpec, raw: Any) -> dict[str, int]:
     return merged
 
 
+def _platform_texts(raw: Any) -> dict[str, str]:
+    """Platform → short text (M29S3 ``rewrite_hints``); empty texts are dropped."""
+    if isinstance(raw, str):
+        raw = json.loads(raw) if raw.strip() else {}
+    if not isinstance(raw, dict):
+        raise ValueError("must map platforms to text")
+    unknown = sorted(set(raw) - set(PLATFORMS))
+    if unknown:
+        raise ValueError(f"unknown platform: {', '.join(unknown)}")
+    texts: dict[str, str] = {}
+    for name in PLATFORMS:
+        text = " ".join(str(raw.get(name) or "").split())
+        if len(text) > PLATFORM_TEXT_MAX_CHARS:
+            raise ValueError(f"{name}: at most {PLATFORM_TEXT_MAX_CHARS} characters")
+        if text:
+            texts[name] = text
+    return texts
+
+
 def coerce(spec: SettingSpec, raw: Any) -> Any:
     """Validate one value from the API, CLI or database; raise ``ValueError``."""
     if spec.kind == "bool":
@@ -655,6 +698,8 @@ def coerce(spec: SettingSpec, raw: Any) -> Any:
         return _platform_set(raw)
     if spec.kind == "platform_ints":
         return _platform_ints(spec, raw)
+    if spec.kind == "platform_texts":
+        return _platform_texts(raw)
     if spec.kind == "options":
         return _option_set(spec, raw)
     if spec.kind == "list":
@@ -875,7 +920,7 @@ def describe() -> dict[str, Any]:
     rows = []
     for spec in REGISTRY:
         value, source = resolve(spec.key)
-        if spec.kind in ("platforms", "platform_ints"):
+        if spec.kind in ("platforms", "platform_ints", "platform_texts"):
             options = list(PLATFORMS)
             labels = {name: PLATFORM_META[name].label for name in options}
         elif spec.kind == "options":

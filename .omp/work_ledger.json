@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 41,
+  "total_increments": 44,
   "increments": [
     {
       "id": "INC-01",
@@ -886,7 +886,8 @@
         "paging stops at since"
       ],
       "status": "VERIFIED",
-      "spec": "docs/specs/M29S1.md"
+      "spec": "docs/specs/M29S1.md",
+      "shipped_in": "e0eeb68"
     },
     {
       "id": "INC-37",
@@ -905,7 +906,8 @@
         "accept runs exactly one action"
       ],
       "status": "VERIFIED",
-      "spec": "docs/specs/M29S1.md"
+      "spec": "docs/specs/M29S1.md",
+      "shipped_in": "e0eeb68"
     },
     {
       "id": "INC-38",
@@ -928,7 +930,8 @@
         "rail shows open count"
       ],
       "status": "VERIFIED",
-      "spec": "docs/specs/M29S1.md"
+      "spec": "docs/specs/M29S1.md",
+      "shipped_in": "e0eeb68"
     },
     {
       "id": "INC-39",
@@ -948,7 +951,8 @@
         "older rows stay unknown"
       ],
       "status": "VERIFIED",
-      "spec": "docs/specs/M29S2.md"
+      "spec": "docs/specs/M29S2.md",
+      "shipped_in": "ef74d7b"
     },
     {
       "id": "INC-40",
@@ -968,7 +972,8 @@
         "bands reported, nothing unlocked"
       ],
       "status": "VERIFIED",
-      "spec": "docs/specs/M29S2.md"
+      "spec": "docs/specs/M29S2.md",
+      "shipped_in": "ef74d7b"
     },
     {
       "id": "INC-41",
@@ -989,7 +994,69 @@
         "the view renders each platform's line"
       ],
       "status": "VERIFIED",
-      "spec": "docs/specs/M29S2.md"
+      "spec": "docs/specs/M29S2.md",
+      "shipped_in": "ef74d7b"
+    },
+    {
+      "id": "INC-42",
+      "title": "M29S3: history readers for Threads, Farcaster, Nostr and Lens",
+      "allowlist": [
+        "src/autonomedia/apis/__init__.py",
+        "src/autonomedia/apis/threads.py",
+        "src/autonomedia/apis/farcaster.py",
+        "src/autonomedia/apis/nostr.py",
+        "src/autonomedia/apis/lens.py",
+        "tests/unit/test_observe_readers.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_observe_readers.py -q",
+      "acceptance": [
+        "own posts only, replies and reposts skipped",
+        "paging stops at since"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M29S3.md"
+    },
+    {
+      "id": "INC-43",
+      "title": "M29S3: rewrite-note cards, rewrite_hints setting (platform_texts), prompt note",
+      "allowlist": [
+        "src/autonomedia/observe/",
+        "src/autonomedia/core/config/registry.py",
+        "src/autonomedia/core/config/settings.py",
+        "src/autonomedia/ai/freellmapi/__init__.py",
+        "frontend/static/settings.js",
+        ".env.example",
+        "tests/unit/test_observe.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_observe.py -q",
+      "acceptance": [
+        "one note per platform",
+        "accepting keeps other notes",
+        "model prompt reads it"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M29S3.md"
+    },
+    {
+      "id": "INC-44",
+      "title": "M29S3: cadence streak with grace, weekly recap, This week card",
+      "allowlist": [
+        "src/autonomedia/progress/",
+        "src/autonomedia/stats.py",
+        "src/autonomedia/engagement/store.py",
+        "src/autonomedia/actions/catalog.py",
+        "src/autonomedia/web/routers/suggestions.py",
+        "frontend/",
+        "docs/AGENT_GUIDE.md",
+        "tests/unit/test_progress.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_progress.py -q",
+      "acceptance": [
+        "breaks and halts are grace",
+        "recap against 90-day baseline with one suggestion"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M29S3.md"
     }
   ]
 }

@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -117,6 +118,22 @@ class OwnPost:
     mentions: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
     has_link: bool = False
+
+
+_TEXT_MENTION = re.compile(r"(?<![\w@])@([A-Za-z0-9_][\w.-]*(?:@[\w.-]+\.\w+)?)")
+_TEXT_TAG = re.compile(r"(?<![\w&#])#(\w*[^\W\d]\w*)")
+_TEXT_LINK = re.compile(r"https?://", re.IGNORECASE)
+
+
+def text_facts(text: str) -> tuple[list[str], list[str], bool]:
+    """``(mentions, tags, has_link)`` read from a post's plain text (M29S3).
+
+    For readers whose API does not list mentions or tags; a mention keeps its
+    ``@`` and loses trailing punctuation.
+    """
+    mentions = [f"@{m.group(1).rstrip('.-')}" for m in _TEXT_MENTION.finditer(text)]
+    tags = [m.group(1) for m in _TEXT_TAG.finditer(text)]
+    return mentions, tags, bool(_TEXT_LINK.search(text))
 
 
 def metrics_row(**values: Any) -> Metrics:
@@ -420,6 +437,7 @@ __all__ = [
     "probe",
     "probe_all",
     "publish",
+    "text_facts",
     "transport",
     "uses_api",
     "via",

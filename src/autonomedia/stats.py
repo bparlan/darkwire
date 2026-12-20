@@ -70,6 +70,12 @@ def _published_rows(since: datetime) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def published_rows(since: datetime) -> list[dict[str, Any]]:
+    """Published rows posted at or after ``since`` (``idea_id``, ``platform``,
+    ``last_posted_at``); the streak and recap read these (M29S3)."""
+    return _published_rows(since)
+
+
 def _last_recurring_publishes() -> list[dict[str, Any]]:
     """The newest publish of every recurring idea × platform pair.
 

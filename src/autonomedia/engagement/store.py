@@ -263,6 +263,17 @@ def unread_by_platform() -> dict[str, int]:
     return {row["platform"]: int(row["n"]) for row in rows}
 
 
+def read_between(start: datetime, end: datetime) -> int:
+    """Inbox items marked read in ``[start, end)`` (M29S3 recap)."""
+    lock, conn = _db()
+    with lock:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM inbox_items WHERE read_at >= ? AND read_at < ?",
+            (start.astimezone(UTC).isoformat(), end.astimezone(UTC).isoformat()),
+        ).fetchone()
+    return int(row[0])
+
+
 def mark_read(item_ids: list[int] | None = None, *, unread: bool = False) -> int:
     """Mark items read (all unread ones when ``item_ids`` is ``None``)."""
     lock, conn = _db()
@@ -293,6 +304,7 @@ __all__ = [
     "save_inbox",
     "save_metrics",
     "totals",
+    "read_between",
     "unread_by_platform",
     "unread_count",
 ]

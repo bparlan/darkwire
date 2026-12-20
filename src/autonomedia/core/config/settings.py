@@ -208,6 +208,16 @@ class Settings:
         return str(registry.get("posting_windows"))
 
     @property
+    def declared_breaks(self) -> tuple[str, ...]:
+        """Declared breaks (``YYYY-MM-DD..YYYY-MM-DD``) for the streak (M29S3)."""
+        return tuple(registry.get("declared_breaks"))
+
+    @property
+    def rewrite_hints(self) -> dict[str, str]:
+        """Operator notes per platform for model rewrites (M29S3)."""
+        return dict(registry.get("rewrite_hints"))
+
+    @property
     def show_progress(self) -> bool:
         """Whether the dashboard shows the setup strip and quests (M29S2)."""
         return bool(registry.get("show_progress"))

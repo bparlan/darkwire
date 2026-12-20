@@ -7,7 +7,9 @@ and carries the numbers and example posts it came from.
 
 from __future__ import annotations
 
+import json
 import re
+import statistics
 from collections import Counter, defaultdict
 from datetime import datetime
 from typing import Any
@@ -32,6 +34,16 @@ EVIDENCE_CHARS = 140
 #: Card scores: the window card leads; a brand scores per mentioning post.
 WINDOW_SCORE_BASE = 100.0
 BRAND_SCORE_PER_POST = 5.0
+
+#: Rewrite hints (M29S3): posts needed, the share of tagless posts that means
+#: "no hashtags", the posts each side of the link comparison needs, and how far
+#: below the linkless average link posts must fall.
+MIN_POSTS_FOR_HINTS = 10
+NO_TAGS_SHARE = 0.8
+MIN_LINK_SIDE = 3
+LINK_PENALTY_RATIO = 0.7
+LENGTH_ROUNDING = 10
+HINT_SCORE = 30.0
 
 _KEY_CHARS = re.compile(r"[^a-z0-9_-]+")
 
@@ -257,15 +269,96 @@ def brand_cards(
     return cards
 
 
+def platform_hint(posts: list[OwnPost]) -> tuple[str, dict[str, Any]] | None:
+    """A rewrite note from one platform's posts, and the numbers behind it.
+
+    Joins what holds: the usual length, the hashtag habit, and whether posts
+    with links do clearly worse. ``None`` below :data:`MIN_POSTS_FOR_HINTS`.
+    """
+    if len(posts) < MIN_POSTS_FOR_HINTS:
+        return None
+    length = int(round(statistics.median(len(p.text) for p in posts) / LENGTH_ROUNDING))
+    length *= LENGTH_ROUNDING
+    parts = [f"Write about {length} characters."]
+    tagless = sum(1 for p in posts if not p.tags) / len(posts)
+    tags_per_post = sum(len(p.tags) for p in posts) / len(posts)
+    if tagless >= NO_TAGS_SHARE:
+        parts.append("Use no hashtags.")
+    else:
+        parts.append(f"Use about {max(1, round(tags_per_post))} hashtags.")
+    evidence: dict[str, Any] = {
+        "posts": len(posts),
+        "median_chars": length,
+        "tagless_pct": round(100 * tagless),
+        "tags_per_post": round(tags_per_post, 1),
+    }
+    counted = [p for p in posts if p.likes is not None or p.reposts is not None]
+    linked = [engagement(p) for p in counted if p.has_link]
+    plain = [engagement(p) for p in counted if not p.has_link]
+    if len(linked) >= MIN_LINK_SIDE and len(plain) >= MIN_LINK_SIDE:
+        with_link, without = statistics.mean(linked), statistics.mean(plain)
+        evidence["engagement_with_link"] = round(with_link, 1)
+        evidence["engagement_without_link"] = round(without, 1)
+        if without > 0 and with_link < LINK_PENALTY_RATIO * without:
+            parts.append("Posts with links do worse here; keep them short.")
+    return " ".join(parts), evidence
+
+
+def hint_cards(
+    history: list[tuple[str, OwnPost]], current: dict[str, str]
+) -> list[dict[str, Any]]:
+    """One ``rewrite_hints`` card per platform whose note would change.
+
+    The proposed value is the current map with this platform's note replaced,
+    so accepting one card keeps every other platform's note.
+    """
+    by_platform: dict[str, list[OwnPost]] = defaultdict(list)
+    for platform, post in history:
+        by_platform[platform].append(post)
+    found = []
+    for platform, posts in sorted(by_platform.items()):
+        hint = platform_hint(posts)
+        if hint is None or current.get(platform) == hint[0]:
+            continue
+        note, evidence = hint
+        best = sorted(posts, key=lambda p: -engagement(p))[:EVIDENCE_POSTS]
+        found.append(
+            {
+                "key": f"hint:{platform}:rewrite_hints",
+                "rule": "hint",
+                "platform": platform,
+                "title": f"Give {_label(platform)} rewrites this note?",
+                "detail": (
+                    f"From your last {len(posts)} posts on {_label(platform)}: "
+                    f"“{note}” The model reads it when it rewrites; template "
+                    "drafts ignore it."
+                ),
+                "action": "settings.set",
+                "input": {
+                    "key": "rewrite_hints",
+                    "value": json.dumps({**current, platform: note}, sort_keys=True),
+                },
+                "evidence": {
+                    **evidence,
+                    "current": current.get(platform, ""),
+                    "examples": [_example(platform, p) for p in best],
+                },
+                "score": HINT_SCORE,
+            }
+        )
+    return found
+
+
 def cards(
     history: list[tuple[str, OwnPost]],
     *,
     current_windows: str,
     timezone: str,
     brands: list[dict[str, Any]],
+    hints: dict[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Every card the rules produce for ``history``, best first."""
-    found = brand_cards(history, brands)
+    found = brand_cards(history, brands) + hint_cards(history, hints or {})
     window = window_card(history, current=current_windows, timezone=timezone)
     if window is not None:
         found.append(window)
@@ -278,6 +371,8 @@ __all__ = [
     "MIN_POSTS_PER_BLOCK",
     "brand_cards",
     "brand_key",
+    "hint_cards",
+    "platform_hint",
     "cards",
     "engagement",
     "window_card",
