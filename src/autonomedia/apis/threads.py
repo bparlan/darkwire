@@ -22,6 +22,7 @@ nothing is visible, so any failure before it posted nothing.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 from datetime import UTC, datetime, timedelta
@@ -33,6 +34,7 @@ import httpx
 from autonomedia.apis import (
     ApiError,
     AuthError,
+    Image,
     InboxItem,
     Metrics,
     OwnPost,
@@ -61,6 +63,7 @@ MIN_TOKEN_AGE = timedelta(hours=24)
 # A text container is usually ready at once; wait up to ~30 s as Meta advises.
 READY_INTERVAL = 3.0
 READY_TRIES = 10
+ALT_TEXT_MAX = 1000  # Threads' alt_text limit
 # Graph error codes: 190 bad/expired token, 10 and 200-299 missing permission.
 AUTH_CODES = {190, 10}
 RATE_CODES = {4, 17, 32, 613}
@@ -293,6 +296,22 @@ async def _post(
     return graph_check(response, what)
 
 
+async def _image_fields(
+    client: httpx.AsyncClient, text: str, image: Image
+) -> dict[str, str]:
+    """An IMAGE container's fields: the image hosted on Blossom (M34S2)."""
+    from autonomedia.apis import blossom
+    from autonomedia.media.fit import fit
+    from autonomedia.media.limits import PLATFORM_LIMITS
+
+    fitted = await asyncio.to_thread(fit, image.data, PLATFORM_LIMITS["threads"])
+    blob = await blossom.upload(client, fitted.data, fitted.mime)
+    fields = {"media_type": "IMAGE", "image_url": blob.url, "text": text}
+    if image.alt.strip():
+        fields["alt_text"] = image.alt.strip()[:ALT_TEXT_MAX]
+    return fields
+
+
 class ThreadsClient:
     """Threads Graph API client using the stored (and refreshed) access token."""
 
@@ -327,7 +346,23 @@ class ThreadsClient:
         return f"@{(await self._me(client)).get('username', '')}"
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
-        """Post a text thread: create a container, wait until it is ready, publish it.
+        """Post a text thread; see :meth:`_thread`."""
+        return await self._thread(client, text, key, None)
+
+    async def publish_with_image(
+        self, client: httpx.AsyncClient, text: str, key: str, image: Image
+    ) -> Posted:
+        """Host ``image`` on Blossom, then post an IMAGE thread from its URL (M34S2).
+
+        Threads fetches the image from the public URL; the alt text goes as
+        ``alt_text``. A failed upload, or a container that errors, posts nothing.
+        """
+        return await self._thread(client, text, key, image)
+
+    async def _thread(
+        self, client: httpx.AsyncClient, text: str, key: str, image: Image | None
+    ) -> Posted:
+        """Create a container, wait until it is ready, publish it.
 
         The post is read back afterwards for its permalink and text; if that read
         fails, the profile URL and the sent text stand in.
@@ -350,11 +385,11 @@ class ThreadsClient:
         with before_send("Threads post (before publishing)"):
             me = await self._me(client)
             user = str(me["id"])
+            fields = {"media_type": "TEXT", "text": text}
+            if image is not None:
+                fields = await _image_fields(client, text, image)
             container = await _post(
-                client,
-                f"{user}/threads",
-                {"media_type": "TEXT", "text": text},
-                "Threads post (create)",
+                client, f"{user}/threads", fields, "Threads post (create)"
             )
             creation_id = str(container.get("id") or "")
             if not creation_id:

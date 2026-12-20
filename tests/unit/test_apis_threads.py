@@ -348,3 +348,70 @@ def test_an_inbox_where_every_post_fails_or_the_token_is_refused_raises():
         asyncio.run(_replies({"a", "bb"})(["a", "bb"]))
     with pytest.raises(apis.AuthError):
         asyncio.run(_replies({"bb"}, status=401)(["a", "bb", "ccc"]))
+
+
+# --- images (M34S2) ----------------------------------------------------------------
+def _picture():
+    import io
+
+    from PIL import Image as PILImage
+
+    out = io.BytesIO()
+    PILImage.new("RGB", (400, 300), (7, 7, 7)).save(out, "JPEG")
+    return apis.Image(out.getvalue(), "image/jpeg", 400, 300, "A grey photo.")
+
+
+def _with_blossom(transport: httpx.MockTransport, status: int = 201):
+    def route(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "blossom.primal.net":
+            if status != 201:
+                return httpx.Response(status)
+            import hashlib
+
+            digest = hashlib.sha256(request.content).hexdigest()
+            return httpx.Response(
+                201,
+                json={
+                    "url": f"https://blossom.primal.net/{digest}.jpg",
+                    "sha256": digest,
+                },
+            )
+        return transport.handle_request(request)
+
+    return httpx.MockTransport(route)
+
+
+def test_an_image_thread_is_created_from_the_blossom_url_with_alt_text(monkeypatch):
+    monkeypatch.setenv("NOSTR_SECRET_KEY", (bytes(31) + b"\x01").hex())
+    inner, seen = _threads()
+    result = asyncio.run(
+        apis.publish(
+            "threads",
+            "hello threads",
+            "k-1",
+            image=_picture(),
+            transport_override=_with_blossom(inner),
+        )
+    )
+    assert result["status"] == PUBLISHED
+    create = _form(next(r for r in seen if r.url.path == "/v1.0/42/threads"))
+    assert create["media_type"] == "IMAGE"
+    assert create["image_url"].startswith("https://blossom.primal.net/")
+    assert create["alt_text"] == "A grey photo."
+    assert create["text"] == "hello threads"
+
+
+def test_a_failed_blossom_upload_creates_no_thread(monkeypatch):
+    monkeypatch.setenv("NOSTR_SECRET_KEY", (bytes(31) + b"\x01").hex())
+    inner, seen = _threads()
+    result = asyncio.run(
+        apis.publish(
+            "threads",
+            "hello",
+            "k-1",
+            image=_picture(),
+            transport_override=_with_blossom(inner, status=503),
+        )
+    )
+    assert result["status"] == FAILED and "nothing was sent" in result["error"]
+    assert not any(r.method == "POST" for r in seen)

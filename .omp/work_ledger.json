@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 55,
+  "total_increments": 56,
   "increments": [
     {
       "id": "INC-01",
@@ -1300,6 +1300,27 @@
       ],
       "status": "VERIFIED",
       "spec": "docs/specs/M34S1.md"
+    },
+    {
+      "id": "INC-56",
+      "title": "M34S2: Threads image containers; Buffer asset upload and attach; images on every platform",
+      "allowlist": [
+        "src/autonomedia/apis/threads.py",
+        "src/autonomedia/apis/buffer.py",
+        "src/autonomedia/media/gate.py",
+        "src/autonomedia/core/config/registry.py",
+        "tests/unit/test_apis_threads.py",
+        "tests/unit/test_apis_buffer.py",
+        "tests/unit/test_apis.py",
+        "tests/unit/test_media.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_apis_threads.py tests/unit/test_apis_buffer.py tests/unit/test_media.py -q",
+      "acceptance": [
+        "Threads image container with alt_text; Buffer asset attached",
+        "every failure before the post sends nothing"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M34S2.md"
     }
   ]
 }

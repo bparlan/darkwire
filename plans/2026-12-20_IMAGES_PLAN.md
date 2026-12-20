@@ -1,7 +1,7 @@
 # Plan — Images
 
 Date: 2026-12-20
-Status: agreed (2026-12-20). The decisions in §2 come from the
+Status: complete (2026-12-20; M32–M34 shipped, v0.28.0–v0.32.0). The decisions in §2 come from the
 operator's grill answers (2026-12-20). Each phase starts on operator
 confirmation and becomes a milestone (M32–M34) with its own spec.
 Process: lean, as in `2026-12-16_PUBLISHING_PLAN.md`. `just verify` is the
@@ -120,3 +120,4 @@ rules are pure-function tests. One e2e test covers attach → alt text → appro
 - 2026-12-20: M32S2 shipped (v0.29.0): dashboard Image section, alt-text editor, review thumbnails. M32 closed.
 - 2026-12-20: M33 shipped (v0.30.0): native upload on Mastodon, Bluesky and Lens. M33 closed.
 - 2026-12-20: M34S1 shipped (v0.31.0): Blossom client, Nostr and Farcaster images. M34 split: M34S2 takes Threads and Buffer (Buffer needs its own upload step and the `assets:write` scope).
+- 2026-12-20: M34S2 shipped (v0.32.0): Threads and Buffer images. M34 closed; the plan is complete.

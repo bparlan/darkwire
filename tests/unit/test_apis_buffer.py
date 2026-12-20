@@ -348,3 +348,114 @@ def test_a_refused_post_drops_the_cached_channel():
     assert buffer._channel_cache == {}
     assert _publish(transport)["status"] == FAILED
     assert sum("organizations" in s["query"] for s in seen) == 2
+
+
+# --- images (M34S2) ----------------------------------------------------------------
+ORG_X = {**X_CHANNEL, "organizationId": "org-1"}
+
+
+def _picture():
+    import io
+
+    from PIL import Image as PILImage
+
+    out = io.BytesIO()
+    PILImage.new("RGB", (400, 300), (7, 7, 7)).save(out, "JPEG")
+    return apis.Image(out.getvalue(), "image/jpeg", 400, 300, "A grey photo.")
+
+
+def _with_media(inner, upload: httpx.Response, assets: list[str] | None = None):
+    """Blossom and Buffer's upload endpoint in front of the GraphQL fake."""
+    seen: list[httpx.Request] = []
+    statuses = list(assets or [])
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "blossom.primal.net":
+            import hashlib
+
+            digest = hashlib.sha256(request.content).hexdigest()
+            return httpx.Response(
+                201,
+                json={
+                    "url": f"https://blossom.primal.net/{digest}.jpg",
+                    "sha256": digest,
+                },
+            )
+        if request.url.host == "uploads.buffer.com":
+            seen.append(request)
+            return upload
+        if b"assets(" in request.content:
+            seen.append(request)
+            status = statuses.pop(0) if statuses else "ready"
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "assets": {"edges": [{"node": {"id": "a1", "status": status}}]}
+                    }
+                },
+            )
+        return inner.handle_request(request)
+
+    return httpx.MockTransport(route), seen
+
+
+def _publish_image(transport) -> dict:
+    return asyncio.run(
+        apis.publish(
+            "x", "hello wire", "k-1", image=_picture(), transport_override=transport
+        )
+    )
+
+
+def test_an_image_is_copied_into_buffer_and_attached_to_the_post(monkeypatch):
+    monkeypatch.setenv("NOSTR_SECRET_KEY", (bytes(31) + b"\x01").hex())
+    monkeypatch.setattr(buffer, "ASSET_POLL_SECONDS", 0)
+    inner, seen = _buffer(
+        channels=[ORG_X],
+        create={"__typename": "PostActionSuccess", "post": SENT},
+        reads=[SENT],
+    )
+    transport, media = _with_media(
+        inner,
+        httpx.Response(202, json={"id": "a1", "status": "processing"}),
+        assets=["processing", "ready"],
+    )
+    result = _publish_image(transport)
+    assert result["status"] == PUBLISHED
+    upload = media[0]
+    assert str(upload.url) == buffer.UPLOADS
+    assert upload.headers["Authorization"] == "Bearer buf-key"
+    body = json.loads(upload.content)
+    assert body["url"].startswith("https://blossom.primal.net/")
+    assert body["metadata"] == {"name": "image.jpg", "organizationId": "org-1"}
+    assert sum(b"assets(" in r.content for r in media) == 2  # polled until ready
+    create = next(s for s in seen if "createPost" in s["query"])
+    assert create["variables"]["input"]["assets"] == [{"image": {"id": "a1"}}]
+
+
+def test_a_key_without_the_assets_scope_posts_nothing(monkeypatch):
+    monkeypatch.setenv("NOSTR_SECRET_KEY", (bytes(31) + b"\x01").hex())
+    inner, seen = _buffer(
+        channels=[ORG_X], create={"__typename": "PostActionSuccess", "post": SENT}
+    )
+    transport, _ = _with_media(inner, httpx.Response(403, json={"error": "scope"}))
+    result = _publish_image(transport)
+    assert result["status"] == NEEDS_AUTH and "assets:write" in result["error"]
+    assert not any("createPost" in s["query"] for s in seen)
+
+
+def test_an_image_buffer_could_not_read_posts_nothing(monkeypatch):
+    monkeypatch.setenv("NOSTR_SECRET_KEY", (bytes(31) + b"\x01").hex())
+    monkeypatch.setattr(buffer, "ASSET_POLL_SECONDS", 0)
+    inner, seen = _buffer(
+        channels=[ORG_X], create={"__typename": "PostActionSuccess", "post": SENT}
+    )
+    transport, _ = _with_media(
+        inner,
+        httpx.Response(202, json={"id": "a1", "status": "processing"}),
+        ["failed"],
+    )
+    result = _publish_image(transport)
+    assert result["status"] == FAILED
+    assert not any("createPost" in s["query"] for s in seen)

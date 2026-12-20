@@ -238,6 +238,10 @@ class BufferClient
     def handle(self, channel: dict[str, Any]) -> str
     async def verify(self, client: httpx.AsyncClient) -> str
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def publish_with_image(self, client: httpx.AsyncClient, text: str, key: str, image: Image) -> Posted
+    async def _asset(self, client: httpx.AsyncClient, channel: dict[str, Any], image: Image) -> str
+    async def _wait_asset(self, client: httpx.AsyncClient, org: str, asset_id: str) -> None
+    async def _send(self, client: httpx.AsyncClient, text: str, image: Image | None) -> Posted
     async def _wait_sent(self, client: httpx.AsyncClient, post_id: str, post: dict[str, Any]) -> dict[str, Any]
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
@@ -440,11 +444,14 @@ async def _renew(client: httpx.AsyncClient) -> None
 def graph_check(response: httpx.Response, what: str) -> dict[str, Any]
 async def _get(client: httpx.AsyncClient, path: str, params: dict[str, str], what: str) -> dict[str, Any]
 async def _post(client: httpx.AsyncClient, path: str, data: dict[str, str], what: str) -> dict[str, Any]
+async def _image_fields(client: httpx.AsyncClient, text: str, image: Image) -> dict[str, str]
 class ThreadsClient
     def missing(self) -> str | None
     async def _me(self, client: httpx.AsyncClient) -> dict[str, Any]
     async def verify(self, client: httpx.AsyncClient) -> str
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def publish_with_image(self, client: httpx.AsyncClient, text: str, key: str, image: Image) -> Posted
+    async def _thread(self, client: httpx.AsyncClient, text: str, key: str, image: Image | None) -> Posted
     async def _wait_ready(self, client: httpx.AsyncClient, creation_id: str) -> None
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]

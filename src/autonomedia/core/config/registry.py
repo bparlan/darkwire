@@ -341,7 +341,8 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "blossom_server",
         "Publishing",
         "Image host (Blossom)",
-        "Public server that hosts images for Nostr and Farcaster posts; "
+        "Public server that hosts images for Nostr, Farcaster, Threads and "
+        "Buffer posts; "
         "uploads are signed with your Nostr key and anyone with the link can "
         "see them.",
         "text",

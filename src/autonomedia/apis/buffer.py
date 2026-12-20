@@ -17,7 +17,10 @@ the post to become ``sent`` and reads the network's own post link. A post still
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import json
+import re
 import time
 from typing import Any
 
@@ -26,9 +29,11 @@ import httpx
 from autonomedia.apis import (
     ApiError,
     AuthError,
+    Image,
     InboxItem,
     Metrics,
     Posted,
+    check,
     metrics_row,
 )
 from autonomedia.apis._http import (
@@ -107,6 +112,12 @@ METRIC_TYPES = {
     "quotes": ("quotes",),
     "views": ("views", "impressions"),
 }
+# Images (M34S2): Buffer copies a public URL into its own storage first.
+UPLOADS = "https://uploads.buffer.com/uploads/url"
+UPLOAD_WAIT_SECONDS = 30  # ``Prefer: wait=``; a longer job answers 202
+ASSET_POLL_TRIES = 5
+ASSET_POLL_SECONDS = 5.0
+_ASSET_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 READ_POST = """
 query Post($id: PostId!) {
   post(input: { id: $id }) { id status text externalLink sentAt error { message } }
@@ -257,6 +268,92 @@ class BufferClient:
         return self.handle(await self.channel(client, fresh=True))
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
+        """Send ``text`` now; see :meth:`_send`."""
+        return await self._send(client, text, None)
+
+    async def publish_with_image(
+        self, client: httpx.AsyncClient, text: str, key: str, image: Image
+    ) -> Posted:
+        """Host ``image`` on Blossom, copy it into Buffer, then post with it (M34S2).
+
+        Buffer takes images only from its own storage: the Blossom URL is
+        uploaded with ``POST /uploads/url`` (the key needs ``assets:write``)
+        and the post names the asset. Buffer's image input has no alt text.
+        A failure before ``createPost`` sends nothing.
+        """
+        return await self._send(client, text, image)
+
+    async def _asset(
+        self, client: httpx.AsyncClient, channel: dict[str, Any], image: Image
+    ) -> str:
+        """The Buffer asset id of ``image``, ready to attach."""
+        from autonomedia.apis import blossom
+        from autonomedia.media.fit import fit
+        from autonomedia.media.limits import PLATFORM_LIMITS
+
+        fitted = await asyncio.to_thread(
+            fit, image.data, PLATFORM_LIMITS[self.platform]
+        )
+        blob = await blossom.upload(client, fitted.data, fitted.mime)
+        org = str(channel.get("organizationId") or "")
+        ext = "jpg" if fitted.mime == "image/jpeg" else fitted.mime.rsplit("/", 1)[-1]
+        response = await client.post(
+            UPLOADS,
+            headers={
+                **bearer(settings.buffer_api_key),
+                "Prefer": f"wait={UPLOAD_WAIT_SECONDS}",
+            },
+            json={
+                "url": blob.url,
+                "metadata": {"name": f"image.{ext}", "organizationId": org},
+            },
+        )
+        if response.status_code in (401, 403):
+            raise AuthError(
+                "Buffer refused the image upload: the API key needs the "
+                "assets:write scope (and assets:read)",
+                response.status_code,
+            )
+        body = check(response, "Buffer image upload")
+        asset_id = str(body.get("id") or "")
+        if not _ASSET_ID.match(asset_id):
+            raise ApiError("Buffer image upload: the answer has no asset id", None)
+        if body.get("status") == "failed":
+            raise ApiError("Buffer image upload: Buffer could not read the image", 422)
+        if body.get("status") != "ready":
+            await self._wait_asset(client, org, asset_id)
+        return asset_id
+
+    async def _wait_asset(
+        self, client: httpx.AsyncClient, org: str, asset_id: str
+    ) -> None:
+        """Poll the ``assets`` query until the asset is ready (or failed)."""
+        # Literals, not variables: the input type's name is not documented.
+        # ``json.dumps`` quotes both; the asset id was checked by ``_ASSET_ID``.
+        query = (
+            f"query {{ assets(input: {{ organizationId: {json.dumps(org)}, "
+            f"ids: [{json.dumps(asset_id)}] }}) "
+            "{ edges { node { id status } } } }"
+        )
+
+        async def ready() -> bool | None:
+            data = await call(client, query, {}, "Buffer image status")
+            edges = (data.get("assets") or {}).get("edges") or []
+            status = str(((edges[0] if edges else {}).get("node") or {}).get("status"))
+            if status == "ready":
+                return True
+            if status == "failed":
+                raise ApiError(
+                    "Buffer image upload: Buffer could not read the image", 422
+                )
+            return None
+
+        if not await poll(ready, ASSET_POLL_TRIES, ASSET_POLL_SECONDS):
+            raise ApiError("Buffer image upload: still processing; try again", None)
+
+    async def _send(
+        self, client: httpx.AsyncClient, text: str, image: Image | None
+    ) -> Posted:
         """Send ``text`` now (``createPost`` mutation), then wait for ``sent``.
 
         Polls the post every ``POLL_INTERVAL`` seconds, ``POLL_TRIES`` times. When
@@ -266,7 +363,7 @@ class BufferClient:
         Args:
             client: the HTTP client to send the requests with.
             text: the post text.
-            key: unused; Buffer has no idempotency key.
+            image: an image to host, copy into Buffer and attach, or ``None``.
 
         Returns:
             The post with Buffer's post id as ``post_id``.
@@ -280,19 +377,21 @@ class BufferClient:
         # Buffer has no idempotency key; ``key`` stays in Darkwire's own record.
         with before_send("Buffer channel lookup"):
             channel = await self.channel(client)
+            asset_id = await self._asset(client, channel, image) if image else None
+        post_input: dict[str, Any] = {
+            "channelId": channel["id"],
+            "text": text,
+            "schedulingType": "automatic",
+            "mode": "shareNow",
+            "source": "darkwire",
+        }
+        if asset_id:
+            post_input["assets"] = [{"image": {"id": asset_id}}]
         try:
             data = await call(
                 client,
                 CREATE_POST,
-                {
-                    "input": {
-                        "channelId": channel["id"],
-                        "text": text,
-                        "schedulingType": "automatic",
-                        "mode": "shareNow",
-                        "source": "darkwire",
-                    }
-                },
+                {"input": post_input},
                 "Buffer post",
                 mutation="createPost",
             )

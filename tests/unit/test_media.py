@@ -318,6 +318,7 @@ def _held(content: str) -> str:
 
 
 def test_a_draft_with_an_image_is_held_where_no_upload_route_exists(monkeypatch):
+    monkeypatch.setattr(gate, "IMAGE_PLATFORMS", frozenset({"mastodon"}))
     monkeypatch.setenv("PUBLISH_ENABLED", "true")
     monkeypatch.setenv("PUBLISH_PLATFORMS", "threads")
     idea = store_idea("Photo", "A photo post.", ["threads"])
@@ -354,7 +355,9 @@ def test_the_gate_names_missing_approved_alt_text_and_passes_text_drafts(monkeyp
     assert (
         gate.media_blocker({**held, "platform": "lens", "media_alt": "A dog."}) is None
     )
-    assert {"mastodon", "bluesky", "lens", "farcaster", "nostr"} == gate.IMAGE_PLATFORMS
+    from autonomedia.core.config.platforms import PLATFORM_META
+
+    assert set(PLATFORM_META) == gate.IMAGE_PLATFORMS  # every platform since M34S2
 
 
 def test_hosted_platforms_need_a_blossom_host_and_a_nostr_key(monkeypatch):

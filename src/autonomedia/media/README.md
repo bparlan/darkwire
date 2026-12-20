@@ -8,7 +8,7 @@ the operator's own JPEG, PNG or WebP file.
 | `files.py` | `ingest`: decode, turn upright, re-encode without EXIF/XMP/text, store by SHA-256 in `settings.media_dir` (beside the database) |
 | `fit.py` | `fit(data, limits)`: pure; scale, re-encode and step quality down until a platform's limits hold |
 | `limits.py` | `PLATFORM_LIMITS`: bytes, longest edge and types per platform (confirmed per platform in M33/M34) |
-| `gate.py` | `IMAGE_PLATFORMS` (Mastodon, Bluesky, Lens since M33, on their API only; Farcaster and Nostr since M34S1, hosted on Blossom) and `media_blocker`, used by the schedule view and the publish preflight |
+| `gate.py` | `IMAGE_PLATFORMS` (Mastodon, Bluesky, Lens since M33, on their API only; every other platform since M34, hosted on Blossom) and `media_blocker`, used by the schedule view and the publish preflight |
 | `alt.py` | `draft_alt`: alt text proposed by the vision model (`freellmapi_vision_model`); never saved here |
 
 Rows live in `core/database/media.py`. A draft copies its idea's image when
@@ -20,5 +20,6 @@ Uploads (M33) live in the clients: `publish_with_image` in `apis/mastodon.py`,
 `publish/run.draft_image` builds the `apis.Image` from the draft.
 
 Hosted images (M34): `apis/blossom.py` uploads to the `blossom_server`
-setting, signed with the Nostr key (`nostr.signed_event`); Nostr and
-Farcaster post the returned URL.
+setting, signed with the Nostr key (`nostr.signed_event`); Nostr,
+Farcaster and Threads post the returned URL, and Buffer copies it into its
+own storage first.

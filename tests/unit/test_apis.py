@@ -477,7 +477,11 @@ def test_a_refused_bluesky_upload_posts_nothing():
 
 
 def test_an_image_on_a_platform_without_an_upload_route_sends_nothing(monkeypatch):
-    monkeypatch.setattr(apis, "missing", lambda platform: None)
+    class TextOnly:
+        def missing(self):
+            return None
+
+    monkeypatch.setattr(apis, "clients", lambda: {"threads": TextOnly()})
     result = asyncio.run(
         apis.publish(
             "threads",

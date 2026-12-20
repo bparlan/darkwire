@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-20
+
+### Added
+- Images post on Threads and, through Buffer, on X, LinkedIn and Facebook
+  Pages (M34S2; closes M34 and the images plan). Threads creates an image
+  post from the Blossom-hosted URL with your alt text. Buffer first copies
+  the hosted image into its own storage (your Buffer API key needs the
+  `assets:write` and `assets:read` scopes), then posts with it attached;
+  Buffer has no alt-text field, so alt text does not reach X, LinkedIn or
+  Facebook. As everywhere, a failure before the post posts nothing.
+
+### Changed
+- Every platform can now post a draft's image on its API route. X,
+  LinkedIn and Facebook on the browser route stay held with "images post
+  only through <platform>'s API".
+
 ## [0.31.0] - 2026-12-20
 
 ### Added
