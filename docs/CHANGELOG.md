@@ -1,5 +1,31 @@
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-20
+
+### Added
+- Images, part one (M32S1; plan `plans/2026-12-20_IMAGES_PLAN.md`). Attach
+  one JPEG, PNG or WebP to an idea (`media.attach` by path or base64,
+  `POST /api/ideas/{id}/media`); the file is stored by hash beside the
+  database with EXIF, GPS and other metadata stripped. Drafts written
+  afterwards carry the image; attaching or detaching never changes drafts
+  already written. A draft with an image gets the review check `image` and
+  cannot be approved, singly or in bulk, until the image has alt text;
+  approval copies the alt text into the draft, so later edits do not change
+  what was approved. Alt text is the operator's (`media.set_alt`,
+  `PUT /api/media/{id}/alt`), or proposed by a vision model when the new
+  setting `freellmapi_vision_model` is set (`media.draft_alt`, never saved by
+  itself). `media/fit.py` brings an image within a platform's byte and edge
+  limits (used by the upload routes in M33 and M34).
+- Until a platform's upload route ships, a draft with an image is held in
+  the schedule and refused by the publish preflight ("images are not yet
+  supported on <platform>"); nothing posts without its image. Auto-approve
+  never takes a draft with an image.
+
+### Changed
+- Schema v17: a `media` table, `ideas.media_id`, `contents.media_id` and
+  `contents.media_alt`. New dependency: Pillow.
+- AI policy (`AGENTS.md`): alt-text drafts for attached images are permitted.
+
 ## [0.27.0] - 2026-12-20
 
 ### Added

@@ -15,6 +15,7 @@ from autonomedia.core.database import (
 from autonomedia.core.status import (
     PUBLISHED,
 )
+from autonomedia.media.gate import media_blocker
 from autonomedia.publish.errors import (
     PublishConflict,
     PublishDisabled,
@@ -132,6 +133,9 @@ def check_publish_ready(
     blocker = publish_blocker(content.get("body"), platform)
     if blocker:
         raise PublishConflict(blocker)
+    image_hold = media_blocker(content)
+    if image_hold:
+        raise PublishConflict(image_hold)
     state = sessions.session_state(platform)
     if not sessions.usable(state):
         raise PublishConflict(

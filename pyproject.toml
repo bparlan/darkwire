@@ -25,6 +25,7 @@ dependencies = [
     "mcp>=1.10",
     "segno>=1.6",
     "cryptography>=43",
+    "pillow>=11",
 ]
 
 [tool.setuptools.dynamic]

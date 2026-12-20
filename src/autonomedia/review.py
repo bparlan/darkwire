@@ -18,6 +18,7 @@ from autonomedia.core.database import (
     _db_lock,
     approve_content,
     get_idea,
+    get_media,
     get_pool,
     list_contents,
 )
@@ -50,6 +51,16 @@ def _last_published(idea_ids: set[str]) -> dict[tuple[str, str], str]:
     return {(row["idea_id"], row["platform"]): str(row["body"]) for row in rows}
 
 
+def _media_summary(media_id: str | None) -> dict[str, Any] | None:
+    """The draft's image as review shows it (M32S1), or ``None``."""
+    if not media_id:
+        return None
+    media = get_media(media_id)
+    if media is None:
+        return None
+    return {key: media[key] for key in ("id", "alt_text", "width", "height", "mime")}
+
+
 def queue(idea_id: str | None = None) -> list[dict[str, Any]]:
     """Drafts awaiting review, each with its checks; one idea with ``idea_id``."""
     rows = [
@@ -79,6 +90,7 @@ def queue(idea_id: str | None = None) -> list[dict[str, Any]]:
                 "ok": result["ok"],
                 "checks": result["checks"],
                 "last_published": published.get((row["idea_id"], row["platform"])),
+                "media": _media_summary(row.get("media_id")),
             }
         )
     items.sort(

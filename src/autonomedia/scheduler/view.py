@@ -19,6 +19,7 @@ from autonomedia.core.status import (
     NEEDS_REVIEW,
     UNINITIALIZED,
 )
+from autonomedia.media.gate import media_blocker
 from autonomedia.scheduler.pacing import (
     RECURRING_LEAD_DAYS,
     _in_window,
@@ -397,6 +398,10 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
     blocker = publish_blocker(content.get("body"), platform, ledger=facts.ledger)
     if blocker:
         reasons.append(blocker)
+    # M32S1: a draft never posts without its image (or its approved alt text).
+    image_hold = media_blocker(content)
+    if image_hold:
+        reasons.append(image_hold)
     if platform not in settings.publishable_platforms:
         reasons.append(f"platform {platform} is compose-only (PUBLISH_PLATFORMS)")
     elif platform not in facts.trusted:

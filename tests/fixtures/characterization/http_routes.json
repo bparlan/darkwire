@@ -1,5 +1,6 @@
 [
   "DELETE /api/connections/{platform}",
+  "DELETE /api/ideas/{idea_id}/media",
   "DELETE /api/settings/{key}",
   "GET /",
   "GET /api/alerts",
@@ -27,6 +28,8 @@
   "GET /api/ideas/{idea_id}/compose/{platform}/evidence.png",
   "GET /api/ideas/{idea_id}/posts",
   "GET /api/inbox",
+  "GET /api/media/{media_id}",
+  "GET /api/media/{media_id}/file",
   "GET /api/progress",
   "GET /api/rail",
   "GET /api/research/runs",
@@ -84,6 +87,7 @@
   "POST /api/ideas/{idea_id}/brand-tokens",
   "POST /api/ideas/{idea_id}/compose",
   "POST /api/ideas/{idea_id}/kind",
+  "POST /api/ideas/{idea_id}/media",
   "POST /api/ideas/{idea_id}/pause",
   "POST /api/ideas/{idea_id}/platforms/{platform}/draft",
   "POST /api/ideas/{idea_id}/platforms/{platform}/publish",
@@ -92,6 +96,7 @@
   "POST /api/ideas/{idea_id}/resume",
   "POST /api/ideas/{idea_id}/unarchive",
   "POST /api/inbox/read",
+  "POST /api/media/{media_id}/alt/draft",
   "POST /api/research/runs",
   "POST /api/review/scopes/approve-passing",
   "POST /api/schedule/clear-halt",
@@ -104,5 +109,6 @@
   "PUT /api/brands/{key}/handles/{platform}",
   "PUT /api/contents/{idea_id}/{platform}",
   "PUT /api/ideas/{idea_id}/platforms/{platform}",
+  "PUT /api/media/{media_id}/alt",
   "PUT /api/settings"
 ]

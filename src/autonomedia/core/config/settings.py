@@ -106,6 +106,19 @@ class Settings:
         return Path(raw) if raw == ":memory:" else project_path(raw)
 
     @property
+    def media_dir(self) -> Path:
+        """Stored images (M32S1): ``media/`` beside the database file.
+
+        Beside the database so a test's temporary database keeps its images
+        in the same temporary folder; ``:memory:`` uses ``runtime/media``.
+        """
+        db = self.db_path
+        base = (
+            project_path(DEFAULT_DB_PATH).parent if str(db) == ":memory:" else db.parent
+        )
+        return base / "media"
+
+    @property
     def launched_by(self) -> str:
         """``launchd`` when the login agent started this process, else ``hand``."""
         return os.getenv("AUTONOMEDIA_LAUNCHED_BY", "").strip() or "hand"
@@ -607,6 +620,11 @@ class Settings:
     def freellmapi_model(self) -> str:
         """Model name sent to the gateway; ``FREELLMAPI_MODEL``, default ``auto``."""
         return str(registry.get("freellmapi_model"))
+
+    @property
+    def freellmapi_vision_model(self) -> str:
+        """Model for alt-text drafts (M32S1); empty means no AI alt text."""
+        return str(registry.get("freellmapi_vision_model")).strip()
 
     @property
     def freellmapi_reasoning_effort(self) -> str:

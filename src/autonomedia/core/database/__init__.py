@@ -109,6 +109,7 @@ from autonomedia.core.database.connections import (
 )
 from autonomedia.core.database.contents import (
     ContentNotRejectable,
+    ImageNeedsAltText,
     _newest_live,
     approve_content,
     approve_latest_contents_for_idea,
@@ -150,6 +151,12 @@ from autonomedia.core.database.ideas import (
     unarchive_idea,
     update_idea_status,
     upsert_imported_idea,
+)
+from autonomedia.core.database.media import (
+    get_media,
+    set_idea_media,
+    set_media_alt,
+    store_media,
 )
 from autonomedia.core.database.post_history import (
     BACKOFF_BASE_SECONDS,
@@ -225,6 +232,10 @@ from autonomedia.core.status import (
 )
 
 __all__ = [
+    "get_media",
+    "set_idea_media",
+    "set_media_alt",
+    "store_media",
     "ATTEMPTING",
     "AttemptNotLinkable",
     "BACKOFF_BASE_SECONDS",
@@ -233,6 +244,7 @@ __all__ = [
     "CONTENT_FACT_COLUMNS",
     "CONTENT_FACT_NAMES",
     "ContentNotRejectable",
+    "ImageNeedsAltText",
     "FAILED",
     "HALT_PREFIX",
     "INIT_SCHEMA",

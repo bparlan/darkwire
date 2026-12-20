@@ -126,6 +126,11 @@ dashboard's Chat view; its reads run when the model asks for them.
 | `reserve.status` | read | The rewrite reserve: short pairs and queued jobs |
 | `brands.list` | read | The Brand Ledger |
 | `brands.add` | settings | Add a brand, or a handle to an existing brand (operator) |
+| `media.attach` | draft | Attach an image (JPEG, PNG, WebP) to an idea by `path`; drafts written afterwards carry it |
+| `media.detach` | draft | Remove an idea's image; existing drafts keep theirs |
+| `media.show` | read | One stored image: size, type, alt text, and whether AI alt text is on |
+| `media.set_alt` | draft | Save an image's alt text; a draft with an image needs it before approval |
+| `media.draft_alt` | draft | Propose alt text with the vision model; nothing is saved |
 | `connect.status` | read | Per platform: connected or not, how, what is missing |
 | `connect.start` | connect | Begin connecting a platform (operator) |
 | `connect.finish` | connect | Finish a connect flow with its signature or code (operator) |

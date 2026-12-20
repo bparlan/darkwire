@@ -50,7 +50,7 @@ vanilla-JS ES-module frontend.
 
 ## AI POLICY
 
-**Permitted:** rewrite generation, shortening, tone adaptation, CTA optimization, analytics summarization, operator-triggered topic clustering and summarization of fetched sources (citing item ids; brands matched in code).
+**Permitted:** rewrite generation, shortening, tone adaptation, CTA optimization, analytics summarization, operator-triggered topic clustering and summarization of fetched sources (citing item ids; brands matched in code), alt-text drafts for images the operator attached (the operator saves them).
 **Prohibited:** runtime orchestration, queue management, browser state control, recursive planning.
 **Proposals (amended 2026-12-20):** AI may propose operator actions; code executes them only after the operator confirms. A proposal names one typed action and its input; the model never executes it, and the system stays fully operable with AI off.
 
@@ -97,6 +97,7 @@ vanilla-JS ES-module frontend.
 │   ├── observe/         # own-post history, rules → suggestion cards, weekly job (M29)
 │   ├── progress/        # setup quest line, quests, read-only scorecard (M29S2)
 │   ├── chat/            # chat panel: answers from reads, changes as confirmed proposals (M30)
+│   ├── media/           # images: ingest (EXIF stripped), fit per platform, alt text, holds (M32)
 │   ├── web/             # FastAPI app, guard, routers (/api/...)
 │   ├── cli/             # autonomedia-ideas: commands/<area>.py + main.py
 │   └── rail.py, stats.py, alerts.py, timeline.py, forecast.py, review.py,

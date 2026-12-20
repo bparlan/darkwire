@@ -151,9 +151,12 @@ async def _drafts_generate(idea_ids: list[str]) -> dict[str, Any]:
 
 
 def _drafts_approve(content_id: str) -> dict[str, Any]:
-    from autonomedia.core.database import approve_content
+    from autonomedia.core.database import ImageNeedsAltText, approve_content
 
-    row = approve_content(content_id)
+    try:
+        row = approve_content(content_id)
+    except ImageNeedsAltText as exc:
+        raise ActionError("conflict", str(exc), "set it with media.set_alt") from None
     if row is None:
         raise ActionError("not_found", f"no draft {content_id}")
     return {"draft": row}
@@ -169,6 +172,121 @@ def _drafts_reject(content_id: str) -> dict[str, Any]:
     if row is None:
         raise ActionError("not_found", f"no draft {content_id}")
     return {"draft": row}
+
+
+# --- media (M32S1) ------------------------------------------------------------------
+def _media_row(media_id: str) -> dict[str, Any]:
+    from autonomedia.core.database import get_media
+
+    row = get_media(media_id)
+    if row is None:
+        raise ActionError("not_found", f"no image {media_id}")
+    return row
+
+
+def _media_public(row: dict[str, Any]) -> dict[str, Any]:
+    """A ``media`` row without its local path."""
+    return {key: value for key, value in row.items() if key != "path"}
+
+
+def _media_attach(
+    idea_id: str,
+    path: str | None = None,
+    data_base64: str | None = None,
+    filename: str | None = None,
+) -> dict[str, Any]:
+    import base64
+    import binascii
+    from pathlib import Path
+
+    from autonomedia.core.database import get_idea, set_idea_media
+    from autonomedia.media.files import MAX_SOURCE_BYTES, MediaRefused, ingest
+
+    if get_idea(idea_id) is None:
+        raise ActionError("not_found", f"no idea {idea_id}")
+    if bool(path) == bool(data_base64):
+        raise ActionError("invalid", "give exactly one of path or data_base64")
+    if path:
+        source = Path(path).expanduser()
+        if not source.is_file():
+            raise ActionError("invalid", f"no file at {path}")
+        if source.stat().st_size > MAX_SOURCE_BYTES:
+            raise ActionError("invalid", f"{path} is larger than the image limit")
+        data = source.read_bytes()
+    else:
+        try:
+            data = base64.b64decode(str(data_base64), validate=True)
+        except (binascii.Error, ValueError):
+            raise ActionError("invalid", "data_base64 is not valid base64") from None
+    try:
+        row = ingest(data)
+    except MediaRefused as exc:
+        name = filename or path or "the file"
+        raise ActionError("invalid", f"{name}: {exc}") from None
+    set_idea_media(idea_id, row["id"])
+    return {
+        "idea_id": idea_id,
+        "media": _media_public(row),
+        "note": "drafts written from now on carry the image; redraft existing ones",
+    }
+
+
+def _media_detach(idea_id: str) -> dict[str, Any]:
+    from autonomedia.core.database import set_idea_media
+
+    if not set_idea_media(idea_id, None):
+        raise ActionError("not_found", f"no idea {idea_id}")
+    return {
+        "idea_id": idea_id,
+        "note": "existing drafts keep their image; redraft to post text only",
+    }
+
+
+def _media_show(media_id: str) -> dict[str, Any]:
+    from autonomedia.media.alt import available
+
+    return {"media": _media_public(_media_row(media_id)), "ai_alt": available()}
+
+
+def _media_set_alt(
+    media_id: str, alt_text: str, drafted_by_ai: bool = False
+) -> dict[str, Any]:
+    from autonomedia.core import origin as work_origin
+    from autonomedia.core.database import set_media_alt
+    from autonomedia.media.alt import ALT_MAX_CHARS
+
+    text = " ".join(alt_text.split())
+    if len(text) > ALT_MAX_CHARS:
+        raise ActionError(
+            "invalid",
+            f"alt text is {len(text)} characters; the limit is {ALT_MAX_CHARS}",
+        )
+    origin = "ai" if drafted_by_ai else work_origin.current()
+    row = set_media_alt(media_id, text, origin)
+    if row is None:
+        raise ActionError("not_found", f"no image {media_id}")
+    return {
+        "media": _media_public(row),
+        "note": "approved drafts keep the alt text they were approved with",
+    }
+
+
+async def _media_draft_alt(media_id: str) -> dict[str, Any]:
+    import asyncio
+
+    from autonomedia.media.alt import AltUnavailable, draft_alt
+    from autonomedia.media.files import stored_file
+
+    row = await asyncio.to_thread(_media_row, media_id)
+    path = await asyncio.to_thread(stored_file, row)
+    if path is None:
+        raise ActionError("not_found", f"the file of image {media_id} is missing")
+    data = await asyncio.to_thread(path.read_bytes)
+    try:
+        text = await draft_alt(data)
+    except AltUnavailable as exc:
+        raise ActionError("refused", str(exc)) from None
+    return {"media_id": media_id, "alt_text": text, "saved": False}
 
 
 # --- queue, stats, alerts, review --------------------------------------------------
@@ -566,6 +684,50 @@ for _action in (
             Param("username", "str", "the handle on that platform", required=True),
             Param("display_name", "str", "the brand's name (new brands only)"),
         ),
+    ),
+    Action(
+        "media.attach",
+        "Attach an image (JPEG, PNG, WebP) to an idea; new drafts carry it",
+        Permission.DRAFT,
+        _media_attach,
+        (
+            Param("idea_id", "str", "the idea", required=True),
+            Param("path", "str", "a local image file"),
+            Param("data_base64", "str", "the image bytes, base64 (instead of path)"),
+            Param("filename", "str", "the file's name, for messages"),
+        ),
+    ),
+    Action(
+        "media.detach",
+        "Remove an idea's image; existing drafts keep theirs",
+        Permission.DRAFT,
+        _media_detach,
+        (Param("idea_id", "str", "the idea", required=True),),
+    ),
+    Action(
+        "media.show",
+        "One stored image: size, type and alt text",
+        Permission.READ,
+        _media_show,
+        (Param("media_id", "str", "the image", required=True),),
+    ),
+    Action(
+        "media.set_alt",
+        "Save an image's alt text (drafts need it before approval)",
+        Permission.DRAFT,
+        _media_set_alt,
+        (
+            Param("media_id", "str", "the image", required=True),
+            Param("alt_text", "str", "the alt text", required=True),
+            Param("drafted_by_ai", "bool", "the text is an AI draft the operator kept"),
+        ),
+    ),
+    Action(
+        "media.draft_alt",
+        "Propose alt text for an image with the vision model; nothing is saved",
+        Permission.DRAFT,
+        _media_draft_alt,
+        (Param("media_id", "str", "the image", required=True),),
     ),
     Action(
         "suggestions.list",

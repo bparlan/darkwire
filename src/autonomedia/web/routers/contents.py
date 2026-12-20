@@ -11,6 +11,7 @@ from autonomedia.content.render import decorate_draft
 from autonomedia.core.config import PLATFORMS
 from autonomedia.core.content_state import STATES
 from autonomedia.core.database import (
+    ImageNeedsAltText,
     async_approve_content,
     async_get_content,
     async_get_content_variants,
@@ -130,7 +131,10 @@ async def _stated(content_id: str) -> dict[str, Any]:
 @router.post("/{content_id}/approve")
 async def approve_content(content_id: str) -> dict[str, Any]:
     """Approve exactly this draft row; later text does not inherit it."""
-    row = await async_approve_content(content_id)
+    try:
+        row = await async_approve_content(content_id)
+    except ImageNeedsAltText as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     if row is None:
         raise HTTPException(status_code=404, detail=f"unknown content: {content_id}")
     return await _stated(content_id)

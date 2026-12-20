@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from autonomedia.ai.freellmapi import enabled as model_enabled
-from autonomedia.content.checks import as_dicts, failed
+from autonomedia.content.checks import Check, as_dicts, failed
 from autonomedia.content.drafts import VariantRejected, generate_variant
 from autonomedia.core import events, jobs
 from autonomedia.core.config import settings
@@ -241,11 +241,28 @@ def checks_for(row: dict[str, Any], idea: dict[str, Any]) -> dict[str, Any]:
         link=idea.get("link_url"),
         earlier=earlier_posts(row["idea_id"], row["platform"], exclude=row["id"]),
     )
+    if row.get("media_id"):
+        checks.append(_image_check(str(row["media_id"])))
     return {
         "content_id": row["id"],
         "ok": not failed(checks),
         "checks": as_dicts(checks),
     }
+
+
+def _image_check(media_id: str) -> Check:
+    """Review check ``image`` (M32S1): the draft's image has alt text."""
+    from autonomedia.core.database import get_media
+
+    media = get_media(media_id)
+    if media is None:
+        return Check("image", False, "the draft's image is missing; redraft it")
+    alt = str(media["alt_text"] or "").strip()
+    return Check(
+        "image",
+        bool(alt),
+        f"alt text, {len(alt)} characters" if alt else "the image has no alt text",
+    )
 
 
 def status(now: datetime | None = None) -> dict[str, Any]:

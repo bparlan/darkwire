@@ -24,6 +24,7 @@ Timestamps the code writes use `schema._sqlite_now()` (SQLite's
 | `connections.py` | per-platform connection rows |
 | `scheduling.py` | `schedule_snapshot`, the read the scheduler view is built from |
 | `brands.py` | the Brand Ledger |
+| `media.py` | `media`: stored images, alt text, an idea's image (M32) |
 | `async_api.py` | `async_*` wrappers (they run the sync function in a worker thread) |
 
 `__init__.py` re-exports every name: import from `autonomedia.core.database`.

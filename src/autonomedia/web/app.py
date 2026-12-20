@@ -35,6 +35,7 @@ from .routers import (
     first_post,
     health,
     ideas,
+    media,
     preview,
     publish,
     rail,
@@ -159,6 +160,7 @@ app.add_middleware(RequestGuard)
 
 app.include_router(health.router, prefix="/api")
 app.include_router(ideas.router, prefix="/api")
+app.include_router(media.router, prefix="/api")
 app.include_router(preview.router, prefix="/api")
 app.include_router(connections.router, prefix="/api")
 app.include_router(connect.router, prefix="/api")

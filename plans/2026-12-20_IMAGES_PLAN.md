@@ -116,3 +116,4 @@ rules are pure-function tests. One e2e test covers attach → alt text → appro
 
 - 2026-12-20: drafted from the grill answers.
 - 2026-12-20: approved by the operator. M32 starts on "start M32".
+- 2026-12-20: M32S1 shipped (v0.28.0): schema v17, ingest and fit, alt text, image check, holds, actions and routes.

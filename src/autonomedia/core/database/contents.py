@@ -82,9 +82,10 @@ def save_content(
             """
             INSERT INTO contents (
                 id, idea_id, platform, spec_id, provider, model, body, replaces,
-                origin
+                origin, media_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,
+                    (SELECT media_id FROM ideas WHERE id = ?))
             """,
             (
                 content_id,
@@ -96,6 +97,7 @@ def save_content(
                 body,
                 replaces,
                 work_origin.current(),
+                idea_id,
             ),
         )
         if replaced:
@@ -124,6 +126,9 @@ def save_content(
                     "UPDATE ideas SET verification_status = ? WHERE id = ?",
                     (json.dumps(verified), idea_id),
                 )
+        media_row = conn.execute(
+            "SELECT media_id FROM contents WHERE id = ?", (content_id,)
+        ).fetchone()
         _sync_idea_status(conn, idea_id)
         conn.commit()
         return {
@@ -136,6 +141,7 @@ def save_content(
             "body": body,
             "approved_at": None,
             "paused_at": None,
+            "media_id": media_row["media_id"] if media_row else None,
         }
 
 
@@ -199,7 +205,7 @@ def list_contents(
         WITH ranked AS (
             SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider,
                    c.model, c.body, c.approved_at, c.paused_at, c.created_at,
-                   c.origin, i.topic AS idea_topic,
+                   c.origin, c.media_id, c.media_alt, i.topic AS idea_topic,
                    {CONTENT_FACT_COLUMNS},
                    ROW_NUMBER() OVER (
                        PARTITION BY c.idea_id, c.platform
@@ -210,7 +216,8 @@ def list_contents(
             {inner_where}
         )
         SELECT id, idea_id, idea_topic, platform, spec_id, provider, model,
-               body, approved_at, paused_at, created_at, origin, {CONTENT_FACT_NAMES}
+               body, approved_at, paused_at, created_at, origin, media_id,
+               media_alt, {CONTENT_FACT_NAMES}
         FROM ranked
         {outer_where}
         ORDER BY idea_topic COLLATE NOCASE, platform, rank DESC
@@ -293,7 +300,7 @@ def get_content(content_id: str) -> dict[str, Any] | None:
                 f"""
             SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider, c.model,
                    c.body, c.approved_at, c.paused_at, c.created_at,
-                   c.auto_approved_at, c.veto_until,
+                   c.auto_approved_at, c.veto_until, c.media_id, c.media_alt,
                    {CONTENT_FACT_COLUMNS}
             FROM contents c WHERE c.id = ?
             """,
@@ -306,19 +313,46 @@ def get_content(content_id: str) -> dict[str, Any] | None:
         return {**dict(row), "is_latest": bool(row["is_latest"])}
 
 
+class ImageNeedsAltText(ValueError):
+    """A draft with an image cannot be approved before the image has alt text."""
+
+
+def _approved_alt(conn: sqlite3.Connection, content_id: str) -> str | None:
+    """The alt text an approval copies; ``None`` for a draft with no image.
+
+    Raises :class:`ImageNeedsAltText` when the draft's image has none (M32S1).
+    """
+    row = conn.execute(
+        "SELECT c.media_id, m.alt_text FROM contents c "
+        "LEFT JOIN media m ON m.id = c.media_id WHERE c.id = ?",
+        (content_id,),
+    ).fetchone()
+    if row is None or row["media_id"] is None:
+        return None
+    alt = str(row["alt_text"] or "").strip()
+    if not alt:
+        raise ImageNeedsAltText(
+            f"draft {content_id} has an image without alt text; add alt text first"
+        )
+    return alt
+
+
 def approve_content(content_id: str) -> dict[str, Any] | None:
     """Approve exactly one draft row; return ``None`` when it does not exist.
 
     Approval is the publishing gate from M21 onward: it names the row, not the
-    idea, so later text cannot inherit it.
+    idea, so later text cannot inherit it. A draft with an image copies the
+    image's alt text, so the alt text approved is the alt text posted; with no
+    alt text it raises :class:`ImageNeedsAltText`.
     """
     with _db_lock:
         conn = get_pool()
+        alt = _approved_alt(conn, content_id)
         cursor = conn.execute(
             "UPDATE contents SET approved_at = CURRENT_TIMESTAMP, paused_at = NULL, "
-            "rejected_at = NULL, auto_approved_at = NULL, veto_until = NULL "
-            "WHERE id = ?",
-            (content_id,),
+            "rejected_at = NULL, auto_approved_at = NULL, veto_until = NULL, "
+            "media_alt = ? WHERE id = ?",
+            (alt, content_id),
         )
         if cursor.rowcount == 0:
             conn.commit()
@@ -420,10 +454,15 @@ def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]:
             if item["provider"] == "operator":
                 skipped.append(item)
                 continue
+            try:
+                alt = _approved_alt(conn, item["id"])
+            except ImageNeedsAltText:
+                skipped.append(item)  # M32S1: an image waits for its alt text
+                continue
             conn.execute(
                 "UPDATE contents SET approved_at = CURRENT_TIMESTAMP, "
-                "paused_at = NULL WHERE id = ?",
-                (item["id"],),
+                "paused_at = NULL, media_alt = ? WHERE id = ?",
+                (alt, item["id"]),
             )
             approved.append(item)
         _sync_idea_status(conn, idea_id)
@@ -527,14 +566,16 @@ def mark_auto_approved(content_id: str, veto_until: str) -> dict[str, Any] | Non
     """Approve a draft for a delegated scope, held until ``veto_until`` (M31S2).
 
     Only a draft still in review (not approved, rejected or paused) is taken;
-    returns ``None`` otherwise, so a concurrent operator decision wins.
+    returns ``None`` otherwise, so a concurrent operator decision wins. A
+    draft with an image is never taken (M32S1): it waits for the operator.
     """
     with _db_lock:
         conn = get_pool()
         cursor = conn.execute(
             "UPDATE contents SET approved_at = CURRENT_TIMESTAMP, "
             "auto_approved_at = ?, veto_until = ? WHERE id = ? "
-            "AND approved_at IS NULL AND rejected_at IS NULL AND paused_at IS NULL",
+            "AND approved_at IS NULL AND rejected_at IS NULL AND paused_at IS NULL "
+            "AND media_id IS NULL",
             (datetime.now(UTC).isoformat(), veto_until, content_id),
         )
         if cursor.rowcount == 0:

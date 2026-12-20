@@ -1,0 +1,16 @@
+# `media/`
+
+Images (M32, plan `plans/2026-12-20_IMAGES_PLAN.md`). One image per idea,
+the operator's own JPEG, PNG or WebP file.
+
+| Module | Concern |
+|---|---|
+| `files.py` | `ingest`: decode, turn upright, re-encode without EXIF/XMP/text, store by SHA-256 in `settings.media_dir` (beside the database) |
+| `fit.py` | `fit(data, limits)`: pure; scale, re-encode and step quality down until a platform's limits hold |
+| `limits.py` | `PLATFORM_LIMITS`: bytes, longest edge and types per platform (confirmed per platform in M33/M34) |
+| `gate.py` | `IMAGE_PLATFORMS` (platforms whose publish path uploads) and `media_blocker`, used by the schedule view and the publish preflight |
+| `alt.py` | `draft_alt`: alt text proposed by the vision model (`freellmapi_vision_model`); never saved here |
+
+Rows live in `core/database/media.py`. A draft copies its idea's image when
+it is saved and the image's alt text when it is approved, so what was
+approved is what posts. Drafts with an image are never auto-approved.

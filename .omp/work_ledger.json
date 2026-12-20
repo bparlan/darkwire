@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 51,
+  "total_increments": 52,
   "increments": [
     {
       "id": "INC-01",
@@ -1210,6 +1210,33 @@
       ],
       "status": "VERIFIED",
       "spec": "docs/specs/M31S2.md"
+    },
+    {
+      "id": "INC-52",
+      "title": "M32S1: images: schema v17, ingest and fit, alt text, image check, holds, actions and routes",
+      "allowlist": [
+        "src/autonomedia/media/",
+        "src/autonomedia/core/database/media.py",
+        "src/autonomedia/core/database/contents.py",
+        "src/autonomedia/core/migrations.py",
+        "src/autonomedia/scheduler/view.py",
+        "src/autonomedia/publish/preflight.py",
+        "src/autonomedia/progress/delegation.py",
+        "src/autonomedia/reserve.py",
+        "src/autonomedia/review.py",
+        "src/autonomedia/actions/catalog.py",
+        "src/autonomedia/web/routers/media.py",
+        "tests/unit/test_media.py",
+        "tests/unit/test_media_api.py",
+        "tests/fixtures/schema/v17.sql"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_media.py tests/unit/test_media_api.py -q",
+      "acceptance": [
+        "stripped storage, drafts carry the image, alt text required for approval",
+        "held in schedule and preflight, never auto-approved, fit within limits"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M32S1.md"
     }
   ]
 }

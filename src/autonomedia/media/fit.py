@@ -1,0 +1,99 @@
+"""Fit one image within a platform's limits (M32S1); pure, bytes in and out.
+
+Unchanged when it already fits. Otherwise scaled down to the longest edge
+allowed, re-encoded (JPEG flattened on white, or PNG when the image has
+transparency and the platform takes PNG), the JPEG quality stepped down, and
+then scaled down further until it fits or reaches ``MIN_EDGE``.
+"""
+
+from __future__ import annotations
+
+import io
+from dataclasses import dataclass
+
+from PIL import Image
+
+from autonomedia.media.files import open_image
+from autonomedia.media.limits import JPEG, PNG, WEBP, Limits
+
+MIN_EDGE = 320
+QUALITY_STEPS = (90, 85, 80, 72, 64, 56)
+SHRINK_STEP = 0.85
+
+_MIME = {"JPEG": JPEG, "PNG": PNG, "WEBP": WEBP}
+
+
+class FitError(ValueError):
+    """The image cannot be brought within the limits; the message says why."""
+
+
+@dataclass(frozen=True)
+class Fitted:
+    """The image as a platform will receive it."""
+
+    data: bytes
+    mime: str
+    width: int
+    height: int
+
+
+def _has_alpha(image: Image.Image) -> bool:
+    return image.mode in ("RGBA", "LA") or (
+        image.mode == "P" and "transparency" in image.info
+    )
+
+
+def _scaled(image: Image.Image, edge: int) -> Image.Image:
+    if max(image.size) <= edge:
+        return image
+    copy = image.copy()
+    copy.thumbnail((edge, edge), Image.Resampling.LANCZOS)
+    return copy
+
+
+def _encode(image: Image.Image, mime: str, quality: int) -> bytes:
+    out = io.BytesIO()
+    if mime == PNG:
+        image.save(out, "PNG", optimize=True)
+    else:
+        if image.mode != "RGB":
+            if _has_alpha(image):
+                rgba = image.convert("RGBA")
+                flat = Image.new("RGB", rgba.size, (255, 255, 255))
+                flat.paste(rgba, mask=rgba.getchannel("A"))
+                image = flat
+            else:
+                image = image.convert("RGB")
+        image.save(out, "JPEG", quality=quality, optimize=True)
+    return out.getvalue()
+
+
+def fit(data: bytes, limits: Limits) -> Fitted:
+    """Return ``data`` within ``limits``, or raise :class:`FitError`."""
+    image = open_image(data)
+    mime = _MIME.get(image.format or "", "")
+    if (
+        mime in limits.mimes
+        and len(data) <= limits.max_bytes
+        and max(image.size) <= limits.max_edge
+    ):
+        return Fitted(data, mime, image.width, image.height)
+    # Transparency stays when the platform takes PNG; JPEG is the fallback.
+    targets = [
+        t for t in ((PNG,) if _has_alpha(image) else ()) + (JPEG,) if t in limits.mimes
+    ]
+    if not targets:
+        raise FitError(f"the platform takes none of {sorted(limits.mimes)}")
+    for target in targets:
+        edge = min(max(image.size), limits.max_edge)
+        while edge >= MIN_EDGE:
+            scaled = _scaled(image, edge)
+            steps = (100,) if target == PNG else QUALITY_STEPS
+            for quality in steps:
+                encoded = _encode(scaled, target, quality)
+                if len(encoded) <= limits.max_bytes:
+                    return Fitted(encoded, target, scaled.width, scaled.height)
+            edge = int(edge * SHRINK_STEP)
+    raise FitError(
+        f"cannot fit the image within {limits.max_bytes} bytes above {MIN_EDGE} px"
+    )

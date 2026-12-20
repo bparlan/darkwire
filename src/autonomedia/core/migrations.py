@@ -280,6 +280,21 @@ def _v16_auto_approval(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE contents ADD COLUMN {column} TEXT")
 
 
+def _v17_media(conn: sqlite3.Connection) -> None:
+    """Images (M32S1): stored files, the idea's image, the draft's image and alt."""
+    from autonomedia.core.database import media  # local: keep this module import-light
+
+    _script(conn, media.SCHEMA)
+    for table, columns in (
+        ("ideas", ("media_id",)),
+        ("contents", ("media_id", "media_alt")),
+    ):
+        existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        for column in columns:
+            if column not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -299,6 +314,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(14, "observed posts and suggestion cards", _v14_observe),
     Migration(15, "who asked for each draft: contents.origin", _v15_draft_origin),
     Migration(16, "auto-approval and veto window on contents", _v16_auto_approval),
+    Migration(17, "images: media table, ideas and contents media_id", _v17_media),
 )
 LATEST = MIGRATIONS[-1].version
 

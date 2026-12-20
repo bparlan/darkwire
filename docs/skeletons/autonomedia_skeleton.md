@@ -20,6 +20,13 @@ def _drafts_list(idea_id: str | None=None, platform: str | None=None, state: str
 async def _drafts_generate(idea_ids: list[str]) -> dict[str, Any]
 def _drafts_approve(content_id: str) -> dict[str, Any]
 def _drafts_reject(content_id: str) -> dict[str, Any]
+def _media_row(media_id: str) -> dict[str, Any]
+def _media_public(row: dict[str, Any]) -> dict[str, Any]
+def _media_attach(idea_id: str, path: str | None=None, data_base64: str | None=None, filename: str | None=None) -> dict[str, Any]
+def _media_detach(idea_id: str) -> dict[str, Any]
+def _media_show(media_id: str) -> dict[str, Any]
+def _media_set_alt(media_id: str, alt_text: str, drafted_by_ai: bool=False) -> dict[str, Any]
+async def _media_draft_alt(media_id: str) -> dict[str, Any]
 def _queue_show(rows: bool=False) -> dict[str, Any]
 def _stats_show(days: int=7) -> dict[str, Any]
 def _alerts_list() -> dict[str, Any]
@@ -82,6 +89,7 @@ def _notes_line(platform: str) -> str
 def _avoid_block(avoid: list[str] | None) -> str
 async def _complete(client: AsyncOpenAI, *, model: str, messages: list[ChatCompletionMessageParam], limit: int, temperature: float=DEFAULT_TEMPERATURE) -> tuple[str, str]
 async def complete(system: str, user: str, *, max_tokens: int, temperature: float, timeout_seconds: float, max_retries: int) -> str
+async def describe_image(data_url: str, prompt: str, *, max_tokens: int, timeout_seconds: float) -> str
 async def rewrite_for_platform(platform: str, content: str, *, topic: str='', hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, avoid: list[str] | None=None) -> Rewrite
 ```
 
@@ -870,6 +878,7 @@ class Settings
     def port(self) -> int
     def allowed_hosts(self) -> set[str]
     def db_path(self) -> Path
+    def media_dir(self) -> Path
     def launched_by(self) -> str
     def log_file(self) -> Path | None
     def log_max_bytes(self) -> int
@@ -943,6 +952,7 @@ class Settings
     def freellmapi_base_url(self) -> str
     def freellmapi_api_key(self) -> str
     def freellmapi_model(self) -> str
+    def freellmapi_vision_model(self) -> str
     def freellmapi_reasoning_effort(self) -> str
     def BASE_BROWSER_DATA_DIR(self) -> str
     def MASTODON_URL(self) -> str
@@ -1024,6 +1034,8 @@ def list_contents(*, latest_only: bool=False, q: str | None=None, platform: str 
 def latest_contents_for_ideas(idea_ids: list[str]) -> dict[str, list[dict[str, Any]]]
 def latest_content(idea_id: str, platform: str) -> dict[str, Any] | None
 def get_content(content_id: str) -> dict[str, Any] | None
+class ImageNeedsAltText(ValueError)
+def _approved_alt(conn: sqlite3.Connection, content_id: str) -> str | None
 def approve_content(content_id: str) -> dict[str, Any] | None
 class ContentNotRejectable(ValueError)
 def reject_content(content_id: str) -> dict[str, Any] | None
@@ -1061,6 +1073,15 @@ def unarchive_idea(idea_id: str) -> dict[str, Any] | None
 def _sync_idea_status(conn: sqlite3.Connection, idea_id: str) -> None
 def set_platform_publish_state(idea_id: str, platform: str, enabled: bool) -> dict[str, Any] | None
 def get_ready_ideas() -> list[dict[str, Any]]
+```
+
+### src/autonomedia/core/database/media.py
+_Images (``media`` rows, M32S1): stored files, alt text, the idea's image._
+```python
+def store_media(media_id: str, sha256: str, path: str, mime: str, width: int, height: int, size: int) -> dict[str, Any]
+def get_media(media_id: str) -> dict[str, Any] | None
+def set_idea_media(idea_id: str, media_id: str | None) -> bool
+def set_media_alt(media_id: str, alt_text: str, origin: str) -> dict[str, Any] | None
 ```
 
 ### src/autonomedia/core/database/post_history.py
@@ -1236,6 +1257,7 @@ def _v13_one_posted_format(conn: sqlite3.Connection) -> None
 def _v14_observe(conn: sqlite3.Connection) -> None
 def _v15_draft_origin(conn: sqlite3.Connection) -> None
 def _v16_auto_approval(conn: sqlite3.Connection) -> None
+def _v17_media(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -1453,6 +1475,51 @@ async def call(name: str, arguments: dict[str, Any] | None) -> types.CallToolRes
 def build_server() -> Server[Any]
 async def serve() -> None
 def main() -> None
+```
+
+### src/autonomedia/media/__init__.py
+_Images (M32): ingest the operator's files, fit them per platform, alt text, holds._
+
+### src/autonomedia/media/alt.py
+_Alt-text drafts for attached images (M32S1)._
+```python
+class AltUnavailable(RuntimeError)
+def available() -> bool
+async def draft_alt(data: bytes) -> str
+```
+
+### src/autonomedia/media/files.py
+_Ingest the operator's image files (M32S1)._
+```python
+class MediaRefused(ValueError)
+class Stripped
+def open_image(data: bytes) -> Image.Image
+def strip(data: bytes) -> Stripped
+def ingest(data: bytes) -> dict[str, Any]
+def stored_file(row: dict[str, Any]) -> Path | None
+```
+
+### src/autonomedia/media/fit.py
+_Fit one image within a platform's limits (M32S1); pure, bytes in and out._
+```python
+class FitError(ValueError)
+class Fitted
+def _has_alpha(image: Image.Image) -> bool
+def _scaled(image: Image.Image, edge: int) -> Image.Image
+def _encode(image: Image.Image, mime: str, quality: int) -> bytes
+def fit(data: bytes, limits: Limits) -> Fitted
+```
+
+### src/autonomedia/media/gate.py
+_Holds for drafts that carry an image (M32S1)._
+```python
+def media_blocker(content: dict[str, Any]) -> str | None
+```
+
+### src/autonomedia/media/limits.py
+_Per-platform image limits (M32S1)._
+```python
+class Limits
 ```
 
 ### src/autonomedia/observe/__init__.py
@@ -1917,6 +1984,7 @@ async def handle(job: dict[str, Any]) -> dict[str, Any]
 async def _handle(job: dict[str, Any]) -> dict[str, Any]
 def draft_checks(content_id: str) -> dict[str, Any] | None
 def checks_for(row: dict[str, Any], idea: dict[str, Any]) -> dict[str, Any]
+def _image_check(media_id: str) -> Check
 def status(now: datetime | None=None) -> dict[str, Any]
 ```
 
@@ -1924,6 +1992,7 @@ def status(now: datetime | None=None) -> dict[str, Any]
 _The review queue (plan P4.3): drafts waiting for the operator, with checks._
 ```python
 def _last_published(idea_ids: set[str]) -> dict[tuple[str, str], str]
+def _media_summary(media_id: str | None) -> dict[str, Any] | None
 def queue(idea_id: str | None=None) -> list[dict[str, Any]]
 def approve_passing(idea_id: str) -> dict[str, Any]
 ```
@@ -2232,6 +2301,20 @@ async def unarchive_idea(idea_id: str) -> dict[str, Any]
 async def set_policy(idea_id: str, payload: IdeaPolicy) -> dict[str, Any]
 async def set_kind(idea_id: str, payload: IdeaKind) -> dict[str, Any]
 async def approve_platform(idea_id: str, payload: PlatformApproval) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/media.py
+_Images (M32S1): attach to an idea, the stored file, alt text._
+```python
+class Upload(BaseModel)
+class AltText(BaseModel)
+def _run(name: str, params: dict[str, Any]) -> Any
+def attach_media(idea_id: str, upload: Upload) -> Any
+def detach_media(idea_id: str) -> Any
+def show_media(media_id: str) -> Any
+def media_file(media_id: str) -> FileResponse
+def set_alt(media_id: str, body: AltText) -> Any
+def draft_alt(media_id: str) -> Any
 ```
 
 ### src/autonomedia/web/routers/preview.py

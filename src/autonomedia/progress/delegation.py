@@ -263,6 +263,8 @@ def excluded(item: dict[str, Any]) -> str | None:
     from autonomedia.core.database import get_idea, list_brands, published_text_contains
 
     platform = item["platform"]
+    if item.get("media"):
+        return "drafts with an image always wait for the operator"
     if first_post.confirmed(platform) is None:
         return "the platform's first post is not confirmed"
     idea = get_idea(item["idea_id"]) or {}

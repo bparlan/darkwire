@@ -219,6 +219,36 @@ async def complete(
     return (response.choices[0].message.content or "").strip()
 
 
+async def describe_image(
+    data_url: str,
+    prompt: str,
+    *,
+    max_tokens: int,
+    timeout_seconds: float,
+) -> str:
+    """Alt text for one image from the vision model (M32S1); stripped text.
+
+    Only for an operator-attached image; the text is a proposal the operator
+    saves or edits. Uses ``freellmapi_vision_model``.
+    """
+    client = _client().with_options(timeout=timeout_seconds, max_retries=1)
+    response = await client.chat.completions.create(
+        model=settings.freellmapi_vision_model,
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": data_url}},
+                ],
+            }
+        ],
+        max_tokens=max_tokens,
+        temperature=0.2,
+    )
+    return (response.choices[0].message.content or "").strip()
+
+
 async def rewrite_for_platform(
     platform: str,
     content: str,

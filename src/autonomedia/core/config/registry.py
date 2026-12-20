@@ -338,6 +338,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         env="FREELLMAPI_MODEL",
     ),
     SettingSpec(
+        "freellmapi_vision_model",
+        "Drafts",
+        "Alt-text model",
+        "A vision model at the gateway that drafts alt text for images; "
+        "empty means you write alt text yourself.",
+        "text",
+        "",
+        env="FREELLMAPI_VISION_MODEL",
+    ),
+    SettingSpec(
         "freellmapi_reasoning_effort",
         "Drafts",
         "Reasoning effort",
