@@ -8,6 +8,7 @@ import { schedulerRows } from './scheduler.js';
 import { openDraftDialog, setContentState } from './contents.js';
 import { approveLatestDrafts, archiveIdea, generateDrafts, setIdeaKind, toggleIdeaPause } from './idea_actions.js';
 import { approvalNotes, closeIdeaDetails, expandedIdeas, refreshIdeaSurface } from './ideas_state.js';
+import { imageSection } from './media.js';
 
 export function metaEntry(list, label, value) {
     const dt = document.createElement('dt');
@@ -49,6 +50,7 @@ export function contentCard(idea, draft) {
     const facts = document.createElement('dl');
     facts.className = 'facts';
     metaEntry(facts, 'Source', `${draft.provider}/${draft.model}`);
+    metaEntry(facts, 'Image', draft.media_id ? 'carries the idea\'s image' : 'none');
     const limit = draft.limit == null ? 'no limit' : draft.limit;
     metaEntry(facts, 'Length', `${draft.chars ?? 0}/${limit}`);
     const warnings = Array.isArray(draft.warnings) ? draft.warnings : [];
@@ -256,6 +258,12 @@ export function buildIdeaDetailRow(idea, expanded) {
         left.append(note);
     }
     left.append(meta);
+    // M32S2: one image per idea; drafts written afterwards carry it.
+    left.append(imageSection(idea, async () => {
+        closeIdeaDetails();
+        expandedIdeas.add(idea.id);
+        await refreshIdeaSurface();
+    }));
 
     const right = document.createElement('div');
     const controlsTitle = document.createElement('h4');

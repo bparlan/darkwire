@@ -243,6 +243,7 @@ def latest_contents_for_ideas(
             WITH ranked AS (
                 SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider,
                        c.model, c.body, c.approved_at, c.paused_at, c.created_at,
+                       c.media_id,
                        {CONTENT_FACT_COLUMNS},
                        ROW_NUMBER() OVER (
                            PARTITION BY c.idea_id, c.platform
@@ -253,7 +254,7 @@ def latest_contents_for_ideas(
                   AND NOT EXISTS (SELECT 1 FROM contents x WHERE x.replaces = c.id)
             )
             SELECT id, idea_id, platform, spec_id, provider, model, body,
-                   approved_at, paused_at, created_at, {CONTENT_FACT_NAMES}
+                   approved_at, paused_at, created_at, media_id, {CONTENT_FACT_NAMES}
             FROM ranked
             WHERE rank = 1
             ORDER BY idea_id, platform

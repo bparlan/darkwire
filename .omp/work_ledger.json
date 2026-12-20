@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 52,
+  "total_increments": 53,
   "increments": [
     {
       "id": "INC-01",
@@ -1237,6 +1237,25 @@
       ],
       "status": "VERIFIED",
       "spec": "docs/specs/M32S1.md"
+    },
+    {
+      "id": "INC-53",
+      "title": "M32S2: dashboard Image section, alt-text editor, review thumbnails",
+      "allowlist": [
+        "frontend/static/media.js",
+        "frontend/static/idea_detail.js",
+        "frontend/static/review.js",
+        "frontend/static/app.css",
+        "src/autonomedia/core/database/contents.py",
+        "tests/e2e/use_cases/test_images.py"
+      ],
+      "test_command": "uv run python -m pytest tests/e2e/use_cases/test_images.py -q",
+      "acceptance": [
+        "attach, preview, alt text and remove on the idea; refusals shown",
+        "review thumbnail and alt-text editor; image check passes after save"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M32S2.md"
     }
   ]
 }

@@ -7,6 +7,7 @@
 
 import { getJSON, sendJSON } from './api.js';
 import { confirmAction, noticeAction } from './ui.js';
+import { altEditor, imagePreview } from './media.js';
 
 const PLATFORM_NAMES = {
     x: 'X',
@@ -104,7 +105,17 @@ function card(item) {
         head.append(tag);
     }
     const body = el('div', item.body, 'draft-body');
-    node.append(head, body, checkList(item));
+    node.append(head, body);
+    if (item.media) {
+        // M32S2: the draft's image and its alt text, which approval needs.
+        const image = el('div', null, 'review-image');
+        image.append(
+            imagePreview(item.media.id, item.media.alt_text, 'media-thumb'),
+            altEditor(item.media, item.idea_topic, () => loadReview()),
+        );
+        node.append(image);
+    }
+    node.append(checkList(item));
     if (item.last_published) {
         const before = el('details', null, 'review-last');
         before.append(el('summary', 'Last published on this platform'), el('div', item.last_published, 'draft-body'));

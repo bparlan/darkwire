@@ -1266,6 +1266,15 @@
         .review-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.15rem; font-size: 0.85rem; }
         .review-checks .check-ok .check-mark { color: var(--success); }
         .review-checks .check-fail { color: var(--warning); }
+        /* M32S2: images */
+        .idea-image { display: grid; gap: 0.5rem; margin-top: 1rem; }
+        .media-preview { max-width: 100%; max-height: 16rem; object-fit: contain; border-radius: 6px; border: 1px solid var(--border, #444); }
+        .review-image { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr; gap: 0.75rem; align-items: start; }
+        .media-thumb { width: 100%; max-height: 10rem; object-fit: contain; border-radius: 4px; border: 1px solid var(--border, #444); }
+        .alt-editor { display: grid; gap: 0.35rem; }
+        .alt-editor label { display: grid; gap: 0.25rem; }
+        .alt-editor textarea { width: 100%; resize: vertical; }
+        .alt-count { font-size: 0.8rem; }
         .review-last summary { cursor: pointer; font-size: 0.85rem; }
 
         /* Timeline (P5.4) */

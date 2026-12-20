@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-20
+
+### Added
+- Images in the dashboard (M32S2; closes M32). An idea's detail row has an
+  Image section: attach a JPEG, PNG or WebP (location and camera data are
+  removed before it is stored), see the preview, write its alt text, or
+  remove it. Each draft card says whether it carries the idea's image. A
+  Review card whose draft carries an image shows the thumbnail and the
+  alt-text editor next to the `image` check; "Draft alt text with AI"
+  appears only when an alt-text model is set, and its proposal is saved only
+  when you save it. Drafts with an image still do not post until M33 and
+  M34 add the upload routes.
+
 ## [0.28.0] - 2026-12-20
 
 ### Added
