@@ -38,7 +38,7 @@ Autonomedia aims to be the premier local-first autonomous publishing runtime, em
 
 Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
 
-- **M26** action layer, JSON CLI and agent guide (agreed).
+- **M26** action layer, JSON CLI and agent guide (closed 2026-12-20, v0.18.0).
 - **M27** local MCP server over the same actions (agreed).
 - **M28** shared connect flow for dashboard and CLI: sign in without typing keys (agreed; Lens external signing done).
 - **M29** quiet onboarding: observe the operator's own accounts (90 days), ask with suggestion cards, evolve weekly.

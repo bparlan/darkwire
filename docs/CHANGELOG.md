@@ -1,6 +1,50 @@
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-20
+
 ### Added
+- Agent surface (M26). `autonomedia-ideas actions` lists typed actions with their
+  parameters and permission class; `autonomedia-ideas do <action>` runs one, never
+  prompts, and prints one JSON document (`{"ok", "action", "result"}` or
+  `{"ok": false, "error": {"code", "message", "hint"}}`) with exit codes 2 invalid,
+  3 not found, 4 refused, 5 conflict. `--agent` (or `AUTONOMEDIA_AGENT=1`) runs as
+  the agent origin, which may read, draft and suggest but not approve, connect or
+  change settings; every action that changes something records `action.run` with
+  its origin. First actions: ideas, drafts, queue, stats, alerts, review, reserve,
+  brands and settings. Guide: `docs/AGENT_GUIDE.md`; skill file:
+  `docs/agent/SKILL.md`.
+- `lens-login --external`: sign Lens's sign-in message in your own wallet and paste
+  the signature; Darkwire checks it against the address before sending it, and no
+  recovery phrase or key is typed. A wallet added as a Lens account manager can
+  sign in too.
+- `backup_overdue` alert when the newest backup is more than 26 hours old.
+- Audit files: `AUDIT_2026-12-19_v1.0.md` and `AUDIT_2026-12-20_v2.0.md`, both fully
+  fixed; plan `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md` (M26–M31).
+
+### Changed
+- Publishing never repeats a post that may be live: a draft whose last attempt
+  needs review is not picked by the scheduler or the CLI without `--repost`; the
+  claim refuses published, needs-review and archived drafts; errors after a post
+  was sent end `needs_review` (and halt) instead of `failed`; browser failures
+  before the click end `failed` ("nothing was clicked"); idempotency keys are per
+  draft. A crashed attempt is parked after 32 minutes (was 10).
+- The event loop never waits on SQLite: the scheduler, publish path, sessions,
+  engagement and research run their database work in worker threads, and saved
+  settings are cached (refreshed every 2 s off the loop). A test guard enforces it.
+- A failed database write rolls back instead of being committed by the next
+  caller; writes a function forgets to commit are rolled back; migrations are
+  atomic; settings and their events save together.
+- Schema v11–v13 unify `approved_at` and `last_posted_at` formats and add a
+  `post_history` index by platform.
+- Security: the dashboard refuses to be framed; research refuses private hosts and
+  re-checks redirects; probing routes are POST; `/docs` and binding beyond loopback
+  need an explicit opt-in; error details no longer leak internals.
+- The code is split into packages (`core/database/`, `scheduler/`, `publish/`,
+  `cli/commands/`, frontend modules) with folder READMEs, a generated code
+  skeleton (`just skeleton`) and stricter tooling (ruff `B`/`SIM`, mypy over all of
+  `src/`).
+
+### Added (since 0.17.0)
 - Lens (API-only), through the Lens GraphQL API. `lens-login` signs Lens's sign-in message once
   with the wallet that owns the account (recovery phrase or private key, hidden prompt, never
   stored) and keeps the session in `runtime/api_tokens/lens.json` (0600); the access token is
@@ -58,7 +102,7 @@
   from the display name, and the Brands view adds a Baseline hashtag column with
   an inline editor.
 
-### Changed
+### Changed (since 0.17.0)
 - An API platform is green only after a check through its API (`api_checked:<platform>`); a
   browser check from before the switch no longer counts, and an API refusal expires it.
 - Tests start with every documented variable unset and restore the environment afterwards, so

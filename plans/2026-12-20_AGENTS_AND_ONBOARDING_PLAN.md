@@ -308,3 +308,5 @@ scorecard starts read-only in Phase 4 and drives unlocks in Phase 6 (M31).
 - 2026-12-20: decisions made (90 days; policy amended; earned approval through
   a confidence spectrum; Suggestions tab). Phase 6 and the gamification
   section added. Plan agreed.
+- 2026-12-20: M26 closed (v0.18.0): `actions/`, `actions` and `do` commands,
+  agent guide and skill file.
