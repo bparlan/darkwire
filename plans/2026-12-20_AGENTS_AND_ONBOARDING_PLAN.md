@@ -310,3 +310,5 @@ scorecard starts read-only in Phase 4 and drives unlocks in Phase 6 (M31).
   section added. Plan agreed.
 - 2026-12-20: M26 closed (v0.18.0): `actions/`, `actions` and `do` commands,
   agent guide and skill file.
+- 2026-12-20: M27 closed (v0.19.0): `autonomedia-mcp`, tools from the action
+  registry, agent origin enforced.

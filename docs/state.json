@@ -1,9 +1,9 @@
 {
-  "active_milestone": "M27",
-  "pipeline_stage": "Implement",
-  "status": "M27 open 2026-12-20: local MCP server",
-  "last_milestone": "M26",
-  "closure_record": "docs/archive/M26-closure.md",
-  "maintenance_tip": "v0.18.0 closes M26; evidence in docs/verifications/V-M26S1-01.md, behaviour in docs/CHANGELOG.md [0.18.0]",
-  "next_action": "Verify M27 (docs/verifications/V-M27S1-01.md), then close it at 0.19.0"
+  "active_milestone": null,
+  "pipeline_stage": "Closed",
+  "status": "M27 closed 2026-12-20 (v0.19.0)",
+  "last_milestone": "M27",
+  "closure_record": "docs/archive/M27-closure.md",
+  "maintenance_tip": "v0.19.0 closes M27; evidence in docs/verifications/V-M27S1-01.md, behaviour in docs/CHANGELOG.md [0.19.0]",
+  "next_action": "Open M28 (shared connect flow) from plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md"
 }

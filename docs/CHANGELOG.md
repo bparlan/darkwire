@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-20
+
+### Added
+- Local MCP server (M27): `autonomedia-mcp` speaks MCP over stdio, started by
+  the client on the operator's machine (no network port). One tool per action
+  the agent may run (`ideas_list`, `ideas_create`, `drafts_generate`, ...), with
+  a JSON Schema each and a read-only hint for reads. Every call runs as the
+  agent: approving, connecting and settings are not listed and are refused by
+  name. Answers are the `do` envelope as text and structured content. Setup for
+  Claude Code: `claude mcp add darkwire -- uv run --directory <checkout>
+  autonomedia-mcp`. New dependency `mcp` (official Python SDK).
+
 ## [0.18.0] - 2026-12-20
 
 ### Added

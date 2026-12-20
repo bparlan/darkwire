@@ -722,9 +722,9 @@
         "operator-only actions are refused by name",
         "stdout carries MCP messages only"
       ],
-      "status": "in_progress",
+      "status": "VERIFIED",
       "spec": "docs/specs/M27S1.md",
-      "shipped_in": null
+      "shipped_in": "297aa70"
     },
     {
       "id": "INC-29",
@@ -739,9 +739,9 @@
       "acceptance": [
         "the guide shows claude mcp add and a generic mcpServers config"
       ],
-      "status": "in_progress",
+      "status": "VERIFIED",
       "spec": "docs/specs/M27S1.md",
-      "shipped_in": null
+      "shipped_in": "297aa70"
     }
   ]
 }
