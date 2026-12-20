@@ -37,6 +37,8 @@ from autonomedia.core.database import (
 )
 from autonomedia.core.database.schema import MAX_PAGE_SIZE
 from autonomedia.core.idea_kind import (
+    IDEA_CONTENT_MAX_CHARS,
+    IDEA_TOPIC_MAX_CHARS,
     LIFETIME_DAYS_LIMIT,
     MAX_GAP_DAYS_LIMIT,
     ONE_SHOT,
@@ -52,11 +54,6 @@ logger = logging.getLogger("api_ideas")
 
 router = APIRouter(prefix="/ideas", tags=["ideas"])
 
-# Input bounds (audit A7). Generous: a topic is a short label (the edit form
-# already capped it at 200); the base text is longer than any platform's post
-# limit (Facebook's 63,206 is the largest).
-IDEA_TOPIC_MAX_CHARS = 200
-IDEA_CONTENT_MAX_CHARS = 100_000
 # ``GET /ideas`` page size: the dashboard asks for 500; larger asks are clamped.
 # One page size for the router and the database (audit v2.0 D7).
 IDEAS_LIST_MAX_LIMIT = MAX_PAGE_SIZE

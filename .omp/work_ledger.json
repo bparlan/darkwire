@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 24,
+  "total_increments": 27,
   "increments": [
     {
       "id": "INC-01",
@@ -649,6 +649,64 @@
       ],
       "notes": "Implemented 2026-12-14. Gate reproduced before commit: just check clean, 563 unit, 9 integration, 15 e2e; upgrade path and legacy post_history rebuild covered in tests/unit/test_interval_policy.py.",
       "verification": "docs/verifications/V-M25-01.md"
+    },
+    {
+      "id": "INC-25",
+      "title": "M26S1: actions registry, permission classes, origins, audit event, first actions",
+      "allowlist": [
+        "src/autonomedia/actions/",
+        "src/autonomedia/core/events.py",
+        "src/autonomedia/core/idea_kind.py",
+        "src/autonomedia/web/routers/ideas.py",
+        "tests/unit/test_actions.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_actions.py -q",
+      "acceptance": [
+        "every action is described with name, summary, class and params",
+        "the agent origin is refused approve and settings, and nothing changes",
+        "every non-read action records action.run with its origin"
+      ],
+      "status": "in_progress",
+      "spec": "docs/specs/M26S1.md",
+      "shipped_in": null
+    },
+    {
+      "id": "INC-26",
+      "title": "M26S1: CLI actions and do, JSON envelope, error codes, agent origin",
+      "allowlist": [
+        "src/autonomedia/cli/commands/actions.py",
+        "src/autonomedia/cli/main.py",
+        "tests/unit/test_actions_cli.py",
+        "tests/fixtures/characterization/cli_parser.json"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_actions_cli.py -q",
+      "acceptance": [
+        "do prints one JSON document per run",
+        "error codes map to exit codes 2, 3, 4, 5 and 1",
+        "--agent and AUTONOMEDIA_AGENT select the agent origin"
+      ],
+      "status": "in_progress",
+      "spec": "docs/specs/M26S1.md",
+      "shipped_in": null
+    },
+    {
+      "id": "INC-27",
+      "title": "M26S1: agent guide and skill file",
+      "allowlist": [
+        "docs/AGENT_GUIDE.md",
+        "docs/agent/SKILL.md",
+        "tests/unit/test_agent_guide.py",
+        "AGENTS.md",
+        "src/autonomedia/actions/README.md"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_agent_guide.py -q",
+      "acceptance": [
+        "the guide names every action with its class",
+        "the guide documents every error and exit code"
+      ],
+      "status": "in_progress",
+      "spec": "docs/specs/M26S1.md",
+      "shipped_in": null
     }
   ]
 }

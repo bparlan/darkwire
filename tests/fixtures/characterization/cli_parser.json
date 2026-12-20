@@ -1,5 +1,11 @@
 {
   "commands": {
+    "actions": {
+      "commands": {},
+      "options": [
+        "--json"
+      ]
+    },
     "alerts": {
       "commands": {},
       "options": [
@@ -45,6 +51,15 @@
         "--handle",
         "--wait-seconds",
         "<platform>"
+      ]
+    },
+    "do": {
+      "commands": {},
+      "options": [
+        "--agent",
+        "--input",
+        "-p/--param",
+        "<action>"
       ]
     },
     "farcaster-signer": {

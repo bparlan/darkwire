@@ -6,6 +6,49 @@
 ### src/autonomedia/__init__.py
 _Autonomedia — local-first publish-by-hand runtime._
 
+### src/autonomedia/actions/__init__.py
+_Typed actions every front end goes through (plan 2026-12-20, M26)._
+
+### src/autonomedia/actions/catalog.py
+_The first actions: ideas, drafts, queue, stats, alerts, review, settings._
+```python
+def _platforms(names: list[str]) -> list[str]
+def _ideas_list(status: str | None=None, q: str | None=None, platform: str | None=None, archived: bool=False, limit: int=LIST_DEFAULT_LIMIT, offset: int=0) -> dict[str, Any]
+def _ideas_get(idea_id: str) -> dict[str, Any]
+def _ideas_create(topic: str, content: str, platforms: list[str], kind: str=ONE_SHOT, cooldown_hours: float=DEFAULT_COOLDOWN_HOURS, lifetime_days: float | None=None) -> dict[str, Any]
+def _drafts_list(idea_id: str | None=None, platform: str | None=None, state: str | None=None, latest_only: bool=True, limit: int=LIST_DEFAULT_LIMIT, offset: int=0) -> dict[str, Any]
+async def _drafts_generate(idea_ids: list[str]) -> dict[str, Any]
+def _drafts_approve(content_id: str) -> dict[str, Any]
+def _drafts_reject(content_id: str) -> dict[str, Any]
+def _queue_show(rows: bool=False) -> dict[str, Any]
+def _stats_show(days: int=7) -> dict[str, Any]
+def _alerts_list() -> dict[str, Any]
+def _review_list(idea_id: str | None=None) -> dict[str, Any]
+def _reserve_status() -> dict[str, Any]
+def _brands_list(archived: bool=False) -> dict[str, Any]
+def _settings_list() -> dict[str, Any]
+def _settings_set(key: str, value: str) -> dict[str, Any]
+```
+
+### src/autonomedia/actions/registry.py
+_The action registry: typed actions, permission classes and origins._
+```python
+class Permission(StrEnum)
+class ActionError(Exception)
+    def __init__(self, code: str, message: str, hint: str='') -> None
+    def as_dict(self) -> dict[str, str]
+class Param
+    def __post_init__(self) -> None
+    def describe(self) -> dict[str, Any]
+class Action
+    def describe(self) -> dict[str, Any]
+def register(action: Action) -> Action
+def describe() -> list[dict[str, Any]]
+def _coerce(param: Param, value: Any) -> Any
+def _validate(action: Action, params: dict[str, Any]) -> dict[str, Any]
+def run(name: str, params: dict[str, Any] | None=None, *, origin: str) -> Any
+```
+
 ### src/autonomedia/ai/__init__.py
 _AI helpers allowed by the AI policy: draft rewriting only._
 
@@ -347,6 +390,20 @@ _Run the CLI as ``python -m autonomedia.cli``._
 
 ### src/autonomedia/cli/commands/__init__.py
 _One module per command area; ``autonomedia.cli.main`` assembles the parser._
+
+### src/autonomedia/cli/commands/actions.py
+_Agent commands: ``actions`` lists the action registry, ``do`` runs one action._
+```python
+def _origin(args: argparse.Namespace) -> str
+def _value(text: str) -> Any
+def _params(args: argparse.Namespace) -> dict[str, Any]
+def _emit(document: dict[str, Any]) -> None
+def cmd_do(args: argparse.Namespace) -> None
+def cmd_actions(args: argparse.Namespace) -> None
+def _origins() -> dict[str, list[str]]
+def add_actions(subparsers: Subparsers) -> None
+def add_do(subparsers: Subparsers) -> None
+```
 
 ### src/autonomedia/cli/commands/apis.py
 _API sign-in commands: Farcaster signer setup and Lens login (interactive)._

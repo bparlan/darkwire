@@ -98,6 +98,9 @@ _KINDS: tuple[EventKind, ...] = (
     EventKind("compose.prepared", INFO, "a draft was typed into a composer"),
     EventKind("compose.failed", WARNING, "typing a draft into a composer failed"),
     EventKind("settings.changed", INFO, "an operator setting was saved"),
+    EventKind(
+        "action.run", INFO, "an action that changes something ran (with its origin)"
+    ),
     EventKind("settings.reset", INFO, "an operator setting returned to its default"),
     EventKind("backup.created", INFO, "a verified database backup was written"),
     EventKind("backup.failed", ERROR, "a scheduled backup could not be written"),

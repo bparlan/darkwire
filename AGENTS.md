@@ -88,9 +88,10 @@ vanilla-JS ES-module frontend.
 │   ├── platforms/       # Playwright composer handlers (never submit)
 │   ├── browser/         # profiles, session.json, connect, liveness probes
 │   ├── content/         # drafts, deterministic render, brand tokens, mention rules
-│   ├── ai/freellmapi/   # the only AI call site (rewrites); off in tests
+│   ├── ai/freellmapi/   # the only AI call site (rewrites, clustering); off in tests
 │   ├── research/        # hot topics, operator-triggered only
 │   ├── engagement/      # numbers per post + replies inbox
+│   ├── actions/         # typed actions + permission classes; every front end goes through them
 │   ├── web/             # FastAPI app, guard, routers (/api/...)
 │   ├── cli/             # autonomedia-ideas: commands/<area>.py + main.py
 │   └── rail.py, stats.py, alerts.py, timeline.py, forecast.py, review.py,
@@ -109,6 +110,7 @@ vanilla-JS ES-module frontend.
 | Run (dashboard + scheduler) | `just start` → http://127.0.0.1:8000 |
 | Scheduler only | `just run-scheduler` |
 | CLI | `uv run autonomedia-ideas --help` |
+| Agent surface | `uv run autonomedia-ideas actions --json`, then `do <action> --agent` (see `docs/AGENT_GUIDE.md`) |
 | Tests (fast) | `just test` (unit + ai) |
 | Lint | `just lint` (no fixes) |
 | Typecheck | `just typecheck` (strict mypy over all of `src/autonomedia/`) |

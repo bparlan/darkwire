@@ -1,0 +1,405 @@
+"""The first actions: ideas, drafts, queue, stats, alerts, review, settings.
+
+Each one wraps existing code; none adds business logic. Read actions return
+what the dashboard shows; draft actions create ideas and drafts; approving,
+rejecting and settings are operator-only (see ``registry.ORIGINS``).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from autonomedia.actions.registry import (
+    Action,
+    ActionError,
+    Param,
+    Permission,
+    register,
+)
+from autonomedia.core.config import CONNECTABLE_PLATFORMS
+from autonomedia.core.idea_kind import (
+    IDEA_CONTENT_MAX_CHARS,
+    IDEA_TOPIC_MAX_CHARS,
+    KINDS,
+    LIFETIME_DAYS_LIMIT,
+    ONE_SHOT,
+)
+
+#: Default and largest page of ``ideas.list`` and ``drafts.list``.
+LIST_DEFAULT_LIMIT = 50
+#: The repeat floor ``store_idea`` uses when none is given (one week).
+DEFAULT_COOLDOWN_HOURS = 168.0
+#: The largest repeat floor the web API accepts (one year).
+COOLDOWN_HOURS_LIMIT = 8760.0
+
+
+def _platforms(names: list[str]) -> list[str]:
+    unknown = sorted(set(names) - set(CONNECTABLE_PLATFORMS))
+    if unknown:
+        raise ActionError(
+            "invalid",
+            f"unknown platform {', '.join(unknown)}",
+            f"use any of {', '.join(CONNECTABLE_PLATFORMS)}",
+        )
+    if not names:
+        raise ActionError("invalid", "name at least one platform")
+    return names
+
+
+# --- ideas -----------------------------------------------------------------------
+def _ideas_list(
+    status: str | None = None,
+    q: str | None = None,
+    platform: str | None = None,
+    archived: bool = False,
+    limit: int = LIST_DEFAULT_LIMIT,
+    offset: int = 0,
+) -> dict[str, Any]:
+    from autonomedia.core.database import get_ideas_by_status
+
+    rows = get_ideas_by_status(
+        status, q=q, platform=platform, archived=archived, limit=limit, offset=offset
+    )
+    return {"ideas": rows, "count": len(rows)}
+
+
+def _ideas_get(idea_id: str) -> dict[str, Any]:
+    from autonomedia.core.database import get_contents, get_idea
+
+    idea = get_idea(idea_id)
+    if idea is None:
+        raise ActionError("not_found", f"no idea {idea_id}")
+    return {"idea": idea, "drafts": get_contents(idea_id)}
+
+
+def _ideas_create(
+    topic: str,
+    content: str,
+    platforms: list[str],
+    kind: str = ONE_SHOT,
+    cooldown_hours: float = DEFAULT_COOLDOWN_HOURS,
+    lifetime_days: float | None = None,
+) -> dict[str, Any]:
+    from autonomedia.core.database import get_idea, store_idea
+
+    if not topic.strip() or len(topic) > IDEA_TOPIC_MAX_CHARS:
+        raise ActionError(
+            "invalid", f"topic must be 1 to {IDEA_TOPIC_MAX_CHARS} characters"
+        )
+    if not content.strip() or len(content) > IDEA_CONTENT_MAX_CHARS:
+        raise ActionError(
+            "invalid", f"content must be 1 to {IDEA_CONTENT_MAX_CHARS} characters"
+        )
+    if kind not in KINDS:
+        raise ActionError("invalid", f"kind must be one of {', '.join(KINDS)}")
+    if not 0 <= cooldown_hours <= COOLDOWN_HOURS_LIMIT:
+        raise ActionError(
+            "invalid", f"cooldown_hours must be 0 to {COOLDOWN_HOURS_LIMIT:.0f}"
+        )
+    if lifetime_days is not None and not 0 < lifetime_days <= LIFETIME_DAYS_LIMIT:
+        raise ActionError(
+            "invalid",
+            f"lifetime_days must be above 0 and at most {LIFETIME_DAYS_LIMIT:.0f}",
+        )
+    idea_id = store_idea(
+        topic,
+        content,
+        _platforms(platforms),
+        cooldown_hours=cooldown_hours,
+        lifetime_days=lifetime_days,
+        kind=kind,
+    )
+    return {"idea": get_idea(idea_id)}
+
+
+# --- drafts ----------------------------------------------------------------------
+def _drafts_list(
+    idea_id: str | None = None,
+    platform: str | None = None,
+    state: str | None = None,
+    latest_only: bool = True,
+    limit: int = LIST_DEFAULT_LIMIT,
+    offset: int = 0,
+) -> dict[str, Any]:
+    from autonomedia.core.database import get_contents, list_contents
+    from autonomedia.lifecycle import filter_state, with_states
+
+    if idea_id is not None:
+        rows = [
+            row
+            for row in get_contents(idea_id)
+            if platform is None or row["platform"] == platform
+        ]
+    else:
+        rows = list_contents(
+            latest_only=latest_only, platform=platform, limit=limit, offset=offset
+        )
+    try:
+        drafts = filter_state(with_states(rows), state)
+    except ValueError as exc:
+        raise ActionError("invalid", str(exc)) from None
+    return {"drafts": drafts, "count": len(drafts)}
+
+
+async def _drafts_generate(idea_ids: list[str]) -> dict[str, Any]:
+    from autonomedia.content.generate import generate_drafts
+
+    if not idea_ids:
+        raise ActionError("invalid", "name at least one idea id")
+    return {"report": await generate_drafts(idea_ids=idea_ids)}
+
+
+def _drafts_approve(content_id: str) -> dict[str, Any]:
+    from autonomedia.core.database import approve_content
+
+    row = approve_content(content_id)
+    if row is None:
+        raise ActionError("not_found", f"no draft {content_id}")
+    return {"draft": row}
+
+
+def _drafts_reject(content_id: str) -> dict[str, Any]:
+    from autonomedia.core.database import ContentNotRejectable, reject_content
+
+    try:
+        row = reject_content(content_id)
+    except ContentNotRejectable as exc:
+        raise ActionError("conflict", str(exc)) from None
+    if row is None:
+        raise ActionError("not_found", f"no draft {content_id}")
+    return {"draft": row}
+
+
+# --- queue, stats, alerts, review --------------------------------------------------
+def _queue_show(rows: bool = False) -> dict[str, Any]:
+    from autonomedia.scheduler import schedule_view, select_next
+
+    view = schedule_view()
+    result: dict[str, Any] = {
+        "mode": view.get("mode"),
+        "publish_enabled": view.get("publish_enabled"),
+        "halted": view.get("halted"),
+        "platform_halts": view.get("platform_halts"),
+        "window": view.get("window"),
+        "counts": view.get("counts"),
+        "next": select_next(view),
+    }
+    if rows:
+        result["rows"] = view.get("rows")
+    return result
+
+
+def _stats_show(days: int = 7) -> dict[str, Any]:
+    from autonomedia.stats import collect
+
+    return collect(days)
+
+
+def _alerts_list() -> dict[str, Any]:
+    from autonomedia.alerts import active
+
+    found = active()
+    return {"alerts": found, "count": len(found)}
+
+
+def _review_list(idea_id: str | None = None) -> dict[str, Any]:
+    from autonomedia.review import queue
+
+    items = queue(idea_id)
+    return {"drafts": items, "count": len(items)}
+
+
+def _reserve_status() -> dict[str, Any]:
+    from autonomedia.reserve import status
+
+    return status()
+
+
+def _brands_list(archived: bool = False) -> dict[str, Any]:
+    from autonomedia.core.database import list_brands
+
+    found = list_brands(include_archived=archived)
+    return {"brands": found, "count": len(found)}
+
+
+# --- settings --------------------------------------------------------------------
+def _settings_list() -> dict[str, Any]:
+    from autonomedia.core.config import registry
+
+    return registry.describe()
+
+
+def _settings_set(key: str, value: str) -> dict[str, Any]:
+    import json
+
+    from autonomedia.core.config import registry
+
+    if key not in registry.SPECS:
+        raise ActionError("not_found", f"no setting {key}")
+    try:
+        parsed: Any = json.loads(value)
+    except ValueError:
+        parsed = value
+    try:
+        saved = registry.save({key: parsed})
+    except registry.SettingsError as exc:
+        raise ActionError("invalid", str(exc)) from None
+    return {
+        "saved": {
+            name: registry.to_json(registry.SPECS[name], v) for name, v in saved.items()
+        }
+    }
+
+
+_LIMIT_HELP = "rows per page (at most 500)"
+
+for _action in (
+    Action(
+        "ideas.list",
+        "List ideas, newest first, with their draft coverage",
+        Permission.READ,
+        _ideas_list,
+        (
+            Param("status", "str", "only this status (for example ready_to_post)"),
+            Param("q", "str", "text in the topic, body or id"),
+            Param("platform", "str", "only ideas targeting this platform"),
+            Param("archived", "bool", "list archived ideas instead", default=False),
+            Param("limit", "int", _LIMIT_HELP, default=LIST_DEFAULT_LIMIT),
+            Param("offset", "int", "rows to skip", default=0),
+        ),
+    ),
+    Action(
+        "ideas.get",
+        "One idea with every stored draft",
+        Permission.READ,
+        _ideas_get,
+        (Param("idea_id", "str", "the idea's id", required=True),),
+    ),
+    Action(
+        "ideas.create",
+        "Add an idea (a draft per platform is generated separately)",
+        Permission.DRAFT,
+        _ideas_create,
+        (
+            Param("topic", "str", "a short label (1-200 characters)", required=True),
+            Param(
+                "content",
+                "str",
+                "the base text the drafts are written from",
+                required=True,
+            ),
+            Param("platforms", "list[str]", "target platforms", required=True),
+            Param("kind", "str", "one_shot or recurring", default=ONE_SHOT),
+            Param(
+                "cooldown_hours",
+                "float",
+                "hours between repeats of a recurring idea",
+                default=DEFAULT_COOLDOWN_HOURS,
+            ),
+            Param(
+                "lifetime_days",
+                "float",
+                "repeat window from the first post; empty = evergreen",
+            ),
+        ),
+    ),
+    Action(
+        "drafts.list",
+        "List drafts with their lifecycle state",
+        Permission.READ,
+        _drafts_list,
+        (
+            Param("idea_id", "str", "only this idea's drafts (all versions)"),
+            Param("platform", "str", "only this platform"),
+            Param("state", "str", "only this state (for example draft, approved)"),
+            Param(
+                "latest_only",
+                "bool",
+                "only the live version of each line",
+                default=True,
+            ),
+            Param("limit", "int", _LIMIT_HELP, default=LIST_DEFAULT_LIMIT),
+            Param("offset", "int", "rows to skip", default=0),
+        ),
+    ),
+    Action(
+        "drafts.generate",
+        "Write the missing drafts of the given ideas (model or template)",
+        Permission.DRAFT,
+        _drafts_generate,
+        (Param("idea_ids", "list[str]", "ideas to draft", required=True),),
+    ),
+    Action(
+        "drafts.approve",
+        "Approve one draft so the scheduler may publish it",
+        Permission.APPROVE,
+        _drafts_approve,
+        (Param("content_id", "str", "the draft's id", required=True),),
+    ),
+    Action(
+        "drafts.reject",
+        "Reject one draft in review (kept; approving undoes it)",
+        Permission.APPROVE,
+        _drafts_reject,
+        (Param("content_id", "str", "the draft's id", required=True),),
+    ),
+    Action(
+        "queue.show",
+        "The scheduler's mode, queue summary and next pick",
+        Permission.READ,
+        _queue_show,
+        (Param("rows", "bool", "include every queue row", default=False),),
+    ),
+    Action(
+        "stats.show",
+        "Posts per day, outcomes, queue, runway and recurring compliance",
+        Permission.READ,
+        _stats_show,
+        (Param("days", "int", "days to cover", default=7),),
+    ),
+    Action(
+        "alerts.list",
+        "Alert rules that hold now",
+        Permission.READ,
+        _alerts_list,
+    ),
+    Action(
+        "review.list",
+        "Drafts awaiting review, each with its checks",
+        Permission.READ,
+        _review_list,
+        (Param("idea_id", "str", "only this idea"),),
+    ),
+    Action(
+        "reserve.status",
+        "The rewrite reserve: short pairs and queued jobs",
+        Permission.READ,
+        _reserve_status,
+    ),
+    Action(
+        "brands.list",
+        "The Brand Ledger: names, hashtags and official handles",
+        Permission.READ,
+        _brands_list,
+        (Param("archived", "bool", "include archived brands", default=False),),
+    ),
+    Action(
+        "settings.list",
+        "Every operator setting with its value and source",
+        Permission.READ,
+        _settings_list,
+    ),
+    Action(
+        "settings.set",
+        "Save one operator setting (value as JSON, or plain text)",
+        Permission.SETTINGS,
+        _settings_set,
+        (
+            Param("key", "str", "the setting's key (see settings.list)", required=True),
+            Param(
+                "value", "str", "the new value as JSON (or plain text)", required=True
+            ),
+        ),
+    ),
+):
+    register(_action)

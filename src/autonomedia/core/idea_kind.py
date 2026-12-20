@@ -27,6 +27,11 @@ MAX_GAP_DAYS_LIMIT = 365.0
 # The longest repeat window an idea may have (ten years; audit v2.0 D5). Larger
 # values overflow ``datetime`` arithmetic and broke every schedule view.
 LIFETIME_DAYS_LIMIT = 3650.0
+# Input bounds (audit A7), shared by the web API and the action layer.
+# Generous: a topic is a short label; the base text is longer than any
+# platform's post limit (Facebook's 63,206 is the largest).
+IDEA_TOPIC_MAX_CHARS = 200
+IDEA_CONTENT_MAX_CHARS = 100_000
 
 
 def kind_for_type(idea_type: str | None) -> str:

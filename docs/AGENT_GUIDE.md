@@ -1,0 +1,114 @@
+# Driving Darkwire from an agent
+
+This guide is for an AI agent (Claude Code, ohmypi, or your own) that has a
+shell on the machine where Darkwire runs. It covers the agent surface added in
+M26: two commands that list and run typed actions and always answer in JSON.
+
+A local MCP server over the same actions follows in M27.
+
+## Rules
+
+- **You draft; the operator approves.** As an agent you may read, draft and
+  suggest. Approving drafts, connecting platforms and changing settings belong
+  to the operator. Darkwire publishes only drafts the operator approved.
+- **Always pass `--agent`** (or set `AUTONOMEDIA_AGENT=1` in your
+  environment). Your actions are then checked against the agent's grant and
+  recorded with origin `agent`. In a shell this is honesty, not a lock: the MCP
+  server (M27) enforces it.
+- **Never touch** `runtime/` (the database, browser profiles, backups), the
+  operator's `.env` files, or port 8000 (the operator's running app).
+- **Never prompt.** `do` never asks a question; give every parameter up front.
+
+## Commands
+
+```bash
+uv run autonomedia-ideas actions --json
+```
+
+Lists every action with its name, summary, permission class and parameters,
+plus which classes each origin may use. Read this first.
+
+```bash
+uv run autonomedia-ideas do <action> --agent -p key=value [-p key=value ...]
+uv run autonomedia-ideas do <action> --agent --input '{"key": "value"}'
+```
+
+Runs one action. `-p` values are parsed as JSON when they parse
+(`-p limit=5`, `-p archived=true`, `-p platforms='["mastodon","bluesky"]'`),
+otherwise taken as text. A list can also be comma-separated
+(`-p platforms=mastodon,bluesky`). `--input` takes one JSON object and is
+applied after `-p`.
+
+stdout is exactly one JSON document; logs go to stderr.
+
+```json
+{"ok": true, "action": "ideas.list", "result": {"ideas": [], "count": 0}}
+```
+
+```json
+{"ok": false, "error": {"code": "refused", "message": "...", "hint": "..."}}
+```
+
+## Error codes and exit codes
+
+| Code | Exit | Meaning |
+|---|---|---|
+| `invalid` | 2 | unknown action, unknown or missing parameter, a value of the wrong kind, bad JSON |
+| `not_found` | 3 | the id names nothing |
+| `refused` | 4 | your origin may not run this action's class |
+| `conflict` | 5 | the change is not possible in the current state (for example rejecting a published draft) |
+| `error` | 1 | anything unexpected; the log on stderr has the details |
+
+## Permission classes
+
+| Class | Agent | Operator |
+|---|---|---|
+| `read` | yes | yes |
+| `draft` | yes | yes |
+| `suggest` | yes | yes |
+| `connect` | no | yes |
+| `approve` | no | yes |
+| `settings` | no | yes |
+
+## Actions
+
+| Action | Class | What it does |
+|---|---|---|
+| `ideas.list` | read | List ideas, newest first, with their draft coverage |
+| `ideas.get` | read | One idea with every stored draft |
+| `ideas.create` | draft | Add an idea (drafts are generated separately) |
+| `drafts.list` | read | List drafts with their lifecycle state |
+| `drafts.generate` | draft | Write the missing drafts of the given ideas |
+| `drafts.approve` | approve | Approve one draft so the scheduler may publish it |
+| `drafts.reject` | approve | Reject one draft in review |
+| `queue.show` | read | The scheduler's mode, queue counts and next pick |
+| `stats.show` | read | Posts per day, outcomes, queue, runway, recurring compliance |
+| `alerts.list` | read | Alert rules that hold now |
+| `review.list` | read | Drafts awaiting review, each with its checks |
+| `reserve.status` | read | The rewrite reserve: short pairs and queued jobs |
+| `brands.list` | read | The Brand Ledger |
+| `settings.list` | read | Every operator setting with its value and source |
+| `settings.set` | settings | Save one operator setting |
+
+`actions --json` is the source of truth for parameters; this table is a
+summary, and a test keeps it in step with the registry.
+
+## A typical session
+
+```bash
+# What is waiting, and is anything wrong?
+uv run autonomedia-ideas do queue.show --agent
+uv run autonomedia-ideas do alerts.list --agent
+
+# Add an idea and draft it for two platforms.
+uv run autonomedia-ideas do ideas.create --agent \
+  -p topic="Spring launch" -p content="We ship the new release today." \
+  -p platforms=mastodon,bluesky
+uv run autonomedia-ideas do drafts.generate --agent -p idea_ids=<idea id>
+
+# Show the drafts for the operator to review.
+uv run autonomedia-ideas do review.list --agent -p idea_id=<idea id>
+```
+
+Then tell the operator the drafts are ready for review in the dashboard
+(http://127.0.0.1:8000, Review). Do not try to approve them.

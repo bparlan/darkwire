@@ -4,13 +4,14 @@
 Each command lives in ``autonomedia.cli.commands.<area>`` with its handler and
 an ``add_<command>`` that registers its arguments; ``COMMANDS`` lists them in
 ``--help`` order. Areas: ideas, review, schedule, publishing, platforms, apis,
-research and ops.
+research, ops and actions (the agent surface).
 """
 
 import argparse
 import sys
 from collections.abc import Sequence
 
+from autonomedia.cli.commands.actions import add_actions, add_do
 from autonomedia.cli.commands.apis import add_farcaster_signer, add_lens_login
 from autonomedia.cli.commands.ideas import (
     add_archive,
@@ -86,6 +87,8 @@ COMMANDS = [
     add_generate,
     add_backup,
     add_settings,
+    add_actions,
+    add_do,
 ]
 
 
