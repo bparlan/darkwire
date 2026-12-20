@@ -24,6 +24,7 @@ dependencies = [
     "websockets>=13",
     "mcp>=1.10",
     "segno>=1.6",
+    "cryptography>=43",
 ]
 
 [tool.setuptools.dynamic]

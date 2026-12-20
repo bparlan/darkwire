@@ -35,6 +35,7 @@
   "GET /api/settings",
   "GET /api/stats",
   "GET /api/timeline",
+  "GET /connect/callback/bluesky",
   "GET /docs",
   "GET /docs/oauth2-redirect",
   "GET /openapi.json",

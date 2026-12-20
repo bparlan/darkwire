@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 32,
+  "total_increments": 35,
   "increments": [
     {
       "id": "INC-01",
@@ -804,6 +804,71 @@
       "status": "VERIFIED",
       "spec": "docs/specs/M28S1.md",
       "shipped_in": "af2af22"
+    },
+    {
+      "id": "INC-33",
+      "title": "M28S2: Threads connect flow (OAuth code, long-lived token)",
+      "allowlist": [
+        "src/autonomedia/connect/flows.py",
+        "src/autonomedia/apis/threads.py",
+        "src/autonomedia/core/config/settings.py",
+        "src/autonomedia/actions/catalog.py",
+        "src/autonomedia/web/routers/connect.py",
+        "frontend/static/connect_dialog.js",
+        ".env.example",
+        "docs/PLAYBOOK.md",
+        "tests/unit/test_connect.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_connect.py -q -k threads",
+      "acceptance": [
+        "the code or the redirected address is exchanged for a long-lived token, stored and used",
+        "an env token wins"
+      ],
+      "status": "in_progress",
+      "spec": "docs/specs/M28S2.md",
+      "shipped_in": null
+    },
+    {
+      "id": "INC-34",
+      "title": "M28S2: Nostr remote signer (NIP-44, NIP-46 bunker and nostrconnect)",
+      "allowlist": [
+        "src/autonomedia/apis/nip44.py",
+        "src/autonomedia/apis/nip46.py",
+        "src/autonomedia/apis/nostr.py",
+        "tests/unit/test_nip44.py",
+        "tests/unit/test_nip46.py",
+        "tests/fixtures/nip44/"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_nip44.py tests/unit/test_nip46.py -q",
+      "acceptance": [
+        "NIP-44 matches the reference vectors",
+        "a post is signed by the signer app and verified before it is sent"
+      ],
+      "status": "in_progress",
+      "spec": "docs/specs/M28S2.md",
+      "shipped_in": null
+    },
+    {
+      "id": "INC-35",
+      "title": "M28S2: Bluesky atproto OAuth (PAR, PKCE, DPoP) and callback",
+      "allowlist": [
+        "src/autonomedia/apis/atproto_oauth.py",
+        "src/autonomedia/apis/bluesky.py",
+        "src/autonomedia/web/routers/connect.py",
+        "src/autonomedia/web/app.py",
+        "tests/unit/test_bluesky_oauth.py",
+        "pyproject.toml",
+        "uv.lock"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_bluesky_oauth.py -q",
+      "acceptance": [
+        "iss, sub and scope are checked",
+        "PDS calls are DPoP-bound with per-server nonces",
+        "an app password wins"
+      ],
+      "status": "in_progress",
+      "spec": "docs/specs/M28S2.md",
+      "shipped_in": null
     }
   ]
 }

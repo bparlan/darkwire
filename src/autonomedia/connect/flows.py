@@ -36,13 +36,25 @@ MASTODON_OOB = "urn:ietf:wg:oauth:2.0:oob"
 MASTODON_SCOPES = "read write:statuses"
 #: Pixels per QR module in the SVG the dashboard shows.
 QR_SCALE = 5
+#: Meta's Threads authorize page and token endpoint (M28S2).
+THREADS_AUTHORIZE = "https://threads.net/oauth/authorize"
+THREADS_GRAPH = "https://graph.threads.net"
+#: Post, and read numbers and replies for engagement.
+THREADS_SCOPES = (
+    "threads_basic,threads_content_publish,threads_manage_insights,threads_read_replies"
+)
 
 METHODS: dict[str, tuple[str, ...]] = {
     "lens": ("wallet",),
     "farcaster": ("wallet",),
     "mastodon": ("oauth",),
+    "threads": ("oauth",),
+    "nostr": ("bunker", "nostrconnect"),
+    "bluesky": ("oauth",),
 }
 
+APPROVE_IN_APP = "approve_in_app"
+SCAN_QR = "scan_qr"
 SIGN_MESSAGE = "sign_message"
 SIGN_TYPED_DATA = "sign_typed_data"
 OPEN_URL = "open_url"
@@ -77,8 +89,13 @@ def _save_pending(flows: dict[str, dict[str, Any]]) -> None:
     write_private_json(_flows_path(), flows)
 
 
-def _new_flow(platform: str, method: str, private: dict[str, Any]) -> dict[str, Any]:
-    flow_id = secrets.token_urlsafe(12)
+def _new_flow(
+    platform: str,
+    method: str,
+    private: dict[str, Any],
+    flow_id: str | None = None,
+) -> dict[str, Any]:
+    flow_id = flow_id or secrets.token_urlsafe(12)
     expires_at = time.time() + FLOW_TTL_SECONDS
     flows = _pending()
     flows[flow_id] = {
@@ -153,8 +170,14 @@ def _api_source(platform: str) -> str:
     """``store`` when the credential came from the connect flow, else ``env``."""
     if platform == "lens":
         return "store"
+    if platform == "nostr":
+        return "env" if settings.nostr_secret_key else "store"
+    if platform == "bluesky":
+        has_password = settings.bluesky_handle and settings.bluesky_app_password
+        return "env" if has_password else "store"
     stored = {
         "mastodon": ("MASTODON_ACCESS_TOKEN", "access_token"),
+        "threads": ("THREADS_ACCESS_TOKEN", "access_token"),
         "farcaster": ("NEYNAR_SIGNER_UUID", "signer_uuid"),
     }.get(platform)
     if stored is None:
@@ -185,11 +208,18 @@ async def start(
         )
     from autonomedia import apis
 
+    # These need no HTTP: Threads builds a URL, Nostr talks to relays.
+    if platform == "threads":
+        return _threads_start(params)
+    if platform == "nostr":
+        return _nostr_start(method, params)
     async with apis.http_client(transport) as client:
         if platform == "lens":
             return await _lens_start(client, params)
         if platform == "farcaster":
             return await _farcaster_start(client, params)
+        if platform == "bluesky":
+            return await _bluesky_start(client, params)
         return await _mastodon_start(client, params)
 
 
@@ -203,11 +233,19 @@ async def finish(
     from autonomedia import apis
 
     flow = _take(flow_id)
+    if flow["platform"] == "nostr":  # relays only, no HTTP
+        result = await _nostr_finish(flow)
+        _done(flow_id)
+        return result
     async with apis.http_client(transport) as client:
         if flow["platform"] == "lens":
             result = await _lens_finish(client, flow, params)
         elif flow["platform"] == "farcaster":
             result = await _farcaster_finish(client, flow, params)
+        elif flow["platform"] == "threads":
+            result = await _threads_finish(client, flow, params)
+        elif flow["platform"] == "bluesky":
+            result = await _bluesky_finish(client, flow_id, flow, params)
         else:
             result = await _mastodon_finish(client, flow, params)
     _done(flow_id)
@@ -505,4 +543,258 @@ async def _mastodon_finish(
         "platform": "mastodon",
         "connected": True,
         "detail": f"connected as @{me.get('acct')} on {instance}",
+    }
+
+
+# --- Threads (M28S2) -------------------------------------------------------------
+def _threads_start(params: dict[str, Any]) -> dict[str, Any]:
+    if not settings.threads_app_id or not settings.threads_app_secret:
+        raise ActionError(
+            "invalid",
+            "THREADS_APP_ID and THREADS_APP_SECRET are not both set",
+            "add them to .env from your Meta app (Threads API > Settings)",
+        )
+    redirect = str(params.get("redirect_uri") or settings.threads_redirect_uri).strip()
+    if not redirect.startswith("https://"):
+        raise ActionError(
+            "invalid",
+            "this step needs redirect_uri: the https address registered in the app",
+            "set THREADS_REDIRECT_URI in .env, or pass redirect_uri",
+        )
+    flow = _new_flow("threads", "oauth", {"redirect_uri": redirect})
+    url = f"{THREADS_AUTHORIZE}?" + urlencode(
+        {
+            "client_id": settings.threads_app_id,
+            "redirect_uri": redirect,
+            "scope": THREADS_SCOPES,
+            "response_type": "code",
+            "state": flow["flow_id"],
+        }
+    )
+    return {
+        **flow,
+        "step": OPEN_URL,
+        "url": url,
+        "note": (
+            "Open the page and allow Darkwire. Meta then opens your redirect "
+            "address with ?code=... : paste that code, or the whole address."
+        ),
+    }
+
+
+def threads_code(raw: str) -> str:
+    """The code from a pasted value: the code itself, or the redirected URL."""
+    from urllib.parse import parse_qs, urlparse
+
+    value = raw.strip()
+    if "code=" in value:
+        query = urlparse(value).query or value.split("?", 1)[-1]
+        value = (parse_qs(query).get("code") or [""])[0]
+    return value.removesuffix("#_").strip()
+
+
+async def _threads_finish(
+    client: httpx.AsyncClient, flow: dict[str, Any], params: dict[str, Any]
+) -> dict[str, Any]:
+    from autonomedia.apis import check, threads
+    from autonomedia.apis._http import bearer
+
+    code = threads_code(_need(params, "code", "the code from the redirected address"))
+    if not code:
+        raise ActionError("invalid", "no code found in what was pasted")
+    response = await client.post(
+        f"{THREADS_GRAPH}/oauth/access_token",
+        data={
+            "client_id": settings.threads_app_id,
+            "client_secret": settings.threads_app_secret,
+            "grant_type": "authorization_code",
+            "redirect_uri": flow["redirect_uri"],
+            "code": code,
+        },
+    )
+    if response.status_code in (400, 401):
+        raise ActionError(
+            "invalid", "the code was refused", "authorize again for a new code"
+        )
+    short = str(check(response, "Threads token").get("access_token") or "")
+    if not short:
+        raise ActionError("conflict", "Threads returned no access token")
+    exchanged = await client.get(
+        f"{THREADS_GRAPH}/access_token",
+        params={
+            "grant_type": "th_exchange_token",
+            "client_secret": settings.threads_app_secret,
+            "access_token": short,
+        },
+    )
+    long_lived = str(
+        check(exchanged, "Threads long-lived token").get("access_token") or ""
+    )
+    if not long_lived:
+        raise ActionError("conflict", "Threads returned no long-lived token")
+    me = check(
+        await client.get(
+            f"{THREADS_GRAPH}/v1.0/me",
+            params={"fields": "username"},
+            headers=bearer(long_lived),
+        ),
+        "Threads account",
+    )
+    threads.save_connected_token(long_lived)
+    return {
+        "platform": "threads",
+        "connected": True,
+        "detail": f"connected as @{me.get('username')}",
+    }
+
+
+# --- Nostr remote signer (NIP-46, M28S2) -------------------------------------------
+def _nostr_start(method: str, params: dict[str, Any]) -> dict[str, Any]:
+    import segno
+
+    from autonomedia.apis import nip46, nostr
+
+    client_secret = nip46.new_client_secret()
+    if method == "bunker":
+        raw = _need(params, "bunker", "the bunker:// address your signer app shows")
+        try:
+            remote, relays, secret = nip46.parse_bunker(raw)
+        except ValueError as exc:
+            raise ActionError("invalid", str(exc)) from None
+        flow = _new_flow(
+            "nostr",
+            "bunker",
+            {
+                "client_secret": client_secret.hex(),
+                "remote_pubkey": remote,
+                "relays": relays,
+                "secret": secret,
+            },
+        )
+        return {
+            **flow,
+            "step": APPROVE_IN_APP,
+            "note": (
+                "Press Finish, then approve Darkwire in your signer app when it "
+                f"asks (Darkwire waits {nip46.APPROVAL_WAIT_SECONDS} s)."
+            ),
+        }
+    secret = secrets.token_hex(8)
+    relays = nostr.relays()
+    uri = nip46.nostrconnect_uri(nostr.public_key(client_secret), relays, secret)
+    flow = _new_flow(
+        "nostr",
+        "nostrconnect",
+        {
+            "client_secret": client_secret.hex(),
+            "remote_pubkey": "",
+            "relays": relays,
+            "secret": secret,
+        },
+    )
+    return {
+        **flow,
+        "step": SCAN_QR,
+        "uri": uri,
+        "qr_svg": segno.make(uri).svg_inline(scale=QR_SCALE),
+        "note": (
+            "Scan the code with your signer app (or paste the address into it); "
+            f"Darkwire waits {nip46.APPROVAL_WAIT_SECONDS} s."
+        ),
+    }
+
+
+async def _nostr_finish(flow: dict[str, Any]) -> dict[str, Any]:
+    from autonomedia.apis import nip46, nostr
+
+    signer = nip46.RemoteSigner(
+        client_secret=bytes.fromhex(flow["client_secret"]),
+        remote_pubkey=str(flow["remote_pubkey"]),
+        relays=list(flow["relays"]),
+        secret=str(flow["secret"]),
+    )
+    try:
+        if flow["method"] == "bunker":
+            pubkey = await nip46.connect_bunker(signer)
+        else:
+            pubkey = await nip46.await_nostrconnect(signer)
+    except nip46.AuthChallenge as exc:
+        raise ActionError(
+            "conflict", "the signer asks you to approve first", exc.url
+        ) from None
+    except nip46.Nip46Error as exc:
+        raise ActionError(
+            "conflict", str(exc), "try again; keep the signer app open"
+        ) from None
+    nostr.save_remote_signer(signer)
+    return {
+        "platform": "nostr",
+        "connected": True,
+        "detail": f"signing through your signer app as {nostr.short_npub(pubkey)}",
+    }
+
+
+# --- Bluesky OAuth (M28S2) ---------------------------------------------------------
+async def _bluesky_start(
+    client: httpx.AsyncClient, params: dict[str, Any]
+) -> dict[str, Any]:
+    from autonomedia.apis import ApiError, AuthError, atproto_oauth
+
+    handle = _need(params, "handle", "your Bluesky handle, for example you.bsky.social")
+    flow_id = secrets.token_urlsafe(12)  # also the OAuth state
+    try:
+        url, private = await atproto_oauth.begin(client, handle, flow_id)
+    except (ApiError, AuthError) as exc:
+        raise ActionError("invalid", str(exc)) from None
+    flow = _new_flow("bluesky", "oauth", {"private": private}, flow_id=flow_id)
+    return {
+        **flow,
+        "step": OPEN_URL,
+        "url": url,
+        "redirects": True,
+        "note": (
+            "Open the page and approve Darkwire. Bluesky then sends you back to "
+            "your Darkwire app, which finishes by itself; if that page does not "
+            "load, paste its whole address here."
+        ),
+    }
+
+
+def bluesky_callback(raw: str) -> dict[str, str]:
+    """``code``, ``state`` and ``iss`` from the redirected address (or a code)."""
+    from urllib.parse import parse_qs, urlparse
+
+    value = raw.strip()
+    if "code=" not in value:
+        return {"code": value}
+    query = urlparse(value).query or value.split("?", 1)[-1]
+    found = parse_qs(query)
+    return {key: values[0] for key, values in found.items() if values}
+
+
+async def _bluesky_finish(
+    client: httpx.AsyncClient,
+    flow_id: str,
+    flow: dict[str, Any],
+    params: dict[str, Any],
+) -> dict[str, Any]:
+    from autonomedia.apis import ApiError, AuthError, atproto_oauth
+
+    answer = bluesky_callback(_need(params, "code", "the redirected address or code"))
+    if answer.get("error"):
+        raise ActionError("conflict", f"Bluesky refused: {answer['error']}")
+    if answer.get("state") and answer["state"] != flow_id:
+        raise ActionError("invalid", "that answer belongs to another connect flow")
+    if not answer.get("code"):
+        raise ActionError("invalid", "no code found in what was pasted")
+    try:
+        session = await atproto_oauth.complete(
+            client, flow["private"], answer["code"], answer.get("iss")
+        )
+    except (ApiError, AuthError) as exc:
+        raise ActionError("invalid", str(exc)) from None
+    return {
+        "platform": "bluesky",
+        "connected": True,
+        "detail": f"connected as @{session['handle']} (OAuth)",
     }

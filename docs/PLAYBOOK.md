@@ -492,6 +492,19 @@ server's name:
   in the Farcaster app. `NEYNAR_API_KEY` must be in `.env` first.
 - **Mastodon:** open the authorize page on your server, approve Darkwire, paste
   the code.
+- **Threads:** with `THREADS_APP_ID`, `THREADS_APP_SECRET` (and
+  `THREADS_REDIRECT_URI`, the https address registered in your Meta app) in
+  `.env`, allow Darkwire on Meta's page, then paste the code (or the whole
+  address) it redirects to. Darkwire keeps the 60-day token fresh.
+- **Bluesky:** enter your handle, approve Darkwire on Bluesky's own page; it
+  sends you back to your Darkwire app (`http://127.0.0.1:8000`), which
+  finishes by itself. No app password is needed; if `BLUESKY_HANDLE` and
+  `BLUESKY_APP_PASSWORD` are in `.env`, they still win.
+- **Nostr:** keep your key in a signer app (nsec.app, Amber, nsecBunker):
+  paste its `bunker://` address and approve, or show the QR code and scan it
+  with the app. Darkwire then asks the app to sign every post, so the app
+  must be reachable (or set to approve Darkwire automatically) when the
+  scheduler posts. `NOSTR_SECRET_KEY` in `.env` still wins.
 
 The same steps run from the CLI as the operator: `uv run autonomedia-ideas do
 connect.start -p platform=mastodon -p method=oauth -p instance=mastodon.social`,

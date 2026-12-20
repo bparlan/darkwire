@@ -120,6 +120,26 @@ def _token() -> str:
     return str(current()["access_token"])
 
 
+def stored_token() -> str:
+    """The token the connect flow stored, used while ``.env`` has none."""
+    store = _read_store()
+    if store.get("seed") == _seed_hash("") and store.get("access_token"):
+        return str(store["access_token"])
+    return ""
+
+
+def save_connected_token(token: str) -> None:
+    """Keep a long-lived token from the connect flow (``.env`` still wins)."""
+    _write_store(
+        {
+            "seed": _seed_hash(""),
+            "access_token": token,
+            "since": _now().isoformat(),
+            "exchanged": True,
+        }
+    )
+
+
 async def keep_fresh(client: httpx.AsyncClient) -> None:
     """Exchange a short-lived token once; refresh a long-lived one weekly.
 
@@ -271,7 +291,12 @@ class ThreadsClient:
     """Threads Graph API client using the stored (and refreshed) access token."""
 
     def missing(self) -> str | None:
-        """The missing ``.env`` setting (the access token), or ``None``."""
+        """The missing ``.env`` setting (the access token), or ``None``.
+
+        A token the connect flow stored counts as well (M28S2).
+        """
+        if not settings.threads_access_token and stored_token():
+            return None
         return missing_env(("THREADS_ACCESS_TOKEN", settings.threads_access_token))
 
     async def _me(self, client: httpx.AsyncClient) -> dict[str, Any]:

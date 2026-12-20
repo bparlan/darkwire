@@ -402,6 +402,20 @@ class Settings:
         return os.getenv("THREADS_ACCESS_TOKEN", "").strip()
 
     @property
+    def threads_app_id(self) -> str:
+        """Threads app id from ``THREADS_APP_ID`` (for the connect flow).
+
+        Empty when unset.
+        """
+        return os.getenv("THREADS_APP_ID", "").strip()
+
+    @property
+    def threads_redirect_uri(self) -> str:
+        """The redirect URI registered in the Threads app, from
+        ``THREADS_REDIRECT_URI``; empty when unset (the connect flow asks)."""
+        return os.getenv("THREADS_REDIRECT_URI", "").strip()
+
+    @property
     def threads_app_secret(self) -> str:
         """Threads app secret from ``THREADS_APP_SECRET``; empty when unset."""
         return os.getenv("THREADS_APP_SECRET", "").strip()

@@ -373,3 +373,116 @@ def test_start_and_finish_are_refused_to_agents(db):
         with pytest.raises(ActionError) as caught:
             actions.run(name, params, origin="agent")
         assert caught.value.code == "refused"
+
+
+# --- Threads (M28S2) -------------------------------------------------------------
+def _threads_transport(seen: list[httpx.Request], *, code_ok: bool = True):
+    def route(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        path = request.url.path
+        if path == "/oauth/access_token":
+            if not code_ok:
+                return httpx.Response(400, json={"error": {"message": "bad code"}})
+            return httpx.Response(200, json={"access_token": "short-1", "user_id": 7})
+        if path == "/access_token":
+            return httpx.Response(200, json={"access_token": "long-1", "expires_in": 5})
+        if path == "/v1.0/me":
+            return httpx.Response(200, json={"id": "7", "username": "me"})
+        return httpx.Response(404)
+
+    return httpx.MockTransport(route)
+
+
+def _threads_env(monkeypatch):
+    monkeypatch.setenv("THREADS_APP_ID", "app-1")
+    monkeypatch.setenv("THREADS_APP_SECRET", "sec-1")
+    monkeypatch.delenv("THREADS_ACCESS_TOKEN", raising=False)
+    monkeypatch.delenv("THREADS_REDIRECT_URI", raising=False)
+
+
+def test_threads_oauth_flow_stores_a_long_lived_token(db, monkeypatch):
+    from autonomedia.apis import threads
+
+    _threads_env(monkeypatch)
+    seen: list[httpx.Request] = []
+    transport = _threads_transport(seen)
+
+    step = _run(
+        flows.start(
+            "threads",
+            "oauth",
+            {"redirect_uri": "https://example.org/cb"},
+            transport=transport,
+        )
+    )
+    query = parse_qs(urlparse(step["url"]).query)
+    assert query["client_id"] == ["app-1"] and query["state"] == [step["flow_id"]]
+    assert "threads_content_publish" in query["scope"][0]
+
+    pasted = "https://example.org/cb?code=abc123#_"
+    done = _run(flows.finish(step["flow_id"], {"code": pasted}, transport=transport))
+
+    assert done["connected"] is True and "@me" in done["detail"]
+    exchange = parse_qs(seen[0].content.decode())
+    assert exchange["code"] == ["abc123"]
+    assert exchange["redirect_uri"] == ["https://example.org/cb"]
+    assert threads.stored_token() == "long-1"
+    assert threads.CLIENT.missing() is None  # the stored token counts
+    assert threads.current()["access_token"] == "long-1"
+
+
+def test_threads_env_token_wins_over_the_connected_one(db, monkeypatch):
+    from autonomedia.apis import threads
+
+    _threads_env(monkeypatch)
+    threads.save_connected_token("stored")
+    monkeypatch.setenv("THREADS_ACCESS_TOKEN", "from-env")
+    assert threads.current()["access_token"] == "from-env"
+
+
+def test_threads_needs_the_app_and_an_https_redirect(db, monkeypatch):
+    monkeypatch.delenv("THREADS_APP_ID", raising=False)
+    with pytest.raises(ActionError, match="THREADS_APP_ID"):
+        _run(flows.start("threads", "oauth", {}, transport=_threads_transport([])))
+
+    _threads_env(monkeypatch)
+    with pytest.raises(ActionError, match="redirect_uri"):
+        _run(
+            flows.start(
+                "threads",
+                "oauth",
+                {"redirect_uri": "http://x"},
+                transport=_threads_transport([]),
+            )
+        )
+
+
+def test_threads_refuses_a_bad_code_and_stores_nothing(db, monkeypatch):
+    from autonomedia.apis import threads
+
+    _threads_env(monkeypatch)
+    transport = _threads_transport([], code_ok=False)
+    step = _run(
+        flows.start(
+            "threads",
+            "oauth",
+            {"redirect_uri": "https://example.org/cb"},
+            transport=transport,
+        )
+    )
+    with pytest.raises(ActionError, match="refused"):
+        _run(flows.finish(step["flow_id"], {"code": "nope"}, transport=transport))
+    assert threads.stored_token() == ""
+
+
+@pytest.mark.parametrize(
+    ("pasted", "code"),
+    [
+        ("abc", "abc"),
+        ("abc#_", "abc"),
+        ("https://example.org/cb?code=xyz#_", "xyz"),
+        ("https://example.org/cb?state=s&code=xyz", "xyz"),
+    ],
+)
+def test_threads_code_takes_the_code_or_the_redirected_address(pasted, code):
+    assert flows.threads_code(pasted) == code

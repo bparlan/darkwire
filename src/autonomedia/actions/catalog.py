@@ -265,10 +265,21 @@ async def _connect_start(
     fid: str | None = None,
     instance: str | None = None,
     account: str | None = None,
+    redirect_uri: str | None = None,
+    bunker: str | None = None,
+    handle: str | None = None,
 ) -> dict[str, Any]:
     from autonomedia.connect import flows
 
-    given = {"address": address, "fid": fid, "instance": instance, "account": account}
+    given = {
+        "handle": handle,
+        "bunker": bunker,
+        "address": address,
+        "fid": fid,
+        "instance": instance,
+        "account": account,
+        "redirect_uri": redirect_uri,
+    }
     return await flows.start(
         platform, method, {k: v for k, v in given.items() if v is not None}
     )
@@ -441,6 +452,13 @@ for _action in (
                 "instance", "str", "mastodon: your server, for example mastodon.social"
             ),
             Param("account", "str", "lens: @name when the wallet has several accounts"),
+            Param(
+                "redirect_uri",
+                "str",
+                "threads: the https redirect registered in the app (or .env)",
+            ),
+            Param("bunker", "str", "nostr bunker: the bunker:// address from the app"),
+            Param("handle", "str", "bluesky: your handle, for example you.bsky.social"),
         ),
     ),
     Action(

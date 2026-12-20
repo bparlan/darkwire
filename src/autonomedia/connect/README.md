@@ -8,8 +8,9 @@ Connect a platform without pasting a key (M28; plan
 | `flows.py` | `status`, `start`, `finish`, the per-platform flows, pending-flow and credential files |
 
 - A flow's `start` returns one step: `sign_message` (Lens), `sign_typed_data`
-  (Farcaster's signer request, EIP-712) or `open_url` (Mastodon's authorize
-  page). `finish` takes the signature or code, checks it, stores the
+  (Farcaster's signer request, EIP-712), `open_url` (Mastodon, Threads,
+  Bluesky), `approve_in_app` (Nostr bunker) or `scan_qr` (Nostr
+  nostrconnect). `finish` takes the signature or code, checks it, stores the
   credential, and drops the flow.
 - Pending flows: `runtime/api_tokens/connect_flows.json` (0600), 10-minute
   expiry, so a flow can start in the dashboard and finish in the CLI.

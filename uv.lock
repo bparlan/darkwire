@@ -104,6 +104,7 @@ name = "autonomedia"
 source = { editable = "." }
 dependencies = [
     { name = "coincurve" },
+    { name = "cryptography" },
     { name = "defusedxml" },
     { name = "eth-account" },
     { name = "fastapi" },
@@ -136,6 +137,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "coincurve", specifier = ">=20" },
+    { name = "cryptography", specifier = ">=43" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "eth-account", specifier = ">=0.13" },
     { name = "fastapi", specifier = ">=0.111.0" },

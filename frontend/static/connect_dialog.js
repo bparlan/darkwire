@@ -11,6 +11,9 @@ const TITLES = {
     lens: 'Connect Lens',
     farcaster: 'Connect Farcaster',
     mastodon: 'Connect Mastodon',
+    threads: 'Connect Threads',
+    bluesky: 'Connect Bluesky',
+    nostr: 'Connect Nostr',
 };
 
 let dialog = null;
@@ -131,9 +134,47 @@ function signStep(platform, step) {
     ], buttons);
 }
 
+function qrImage(svg, alt) {
+    const img = el('img', { alt, className: 'connect-qr' });
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    return img;
+}
+
+// Nostr: the dialog waits while the signer app approves (Darkwire listens).
+async function waitForSigner(platform, step, status, button) {
+    if (button) button.disabled = true;
+    status.textContent = 'Waiting for your signer app (up to two minutes)...';
+    try {
+        await finish(platform, step.flow_id, {});
+    } catch (err) {
+        status.textContent = errorText(err);
+        if (button) button.disabled = false;
+    }
+}
+
+function approveStep(platform, step) {
+    const status = note('');
+    const go = el('button', { type: 'button', className: 'primary', text: 'Finish' });
+    go.addEventListener('click', () => waitForSigner(platform, step, status, go));
+    render(TITLES[platform], [note(step.note || ''), status], [go]);
+}
+
+function scanStep(platform, step) {
+    const status = note('');
+    const uri = el('textarea', { readonly: 'readonly', rows: '3', className: 'connect-sign-text' });
+    uri.value = step.uri;
+    render(TITLES[platform], [
+        note(step.note || ''),
+        qrImage(step.qr_svg, 'QR code: scan with your Nostr signer app'),
+        uri,
+        status,
+    ], []);
+    waitForSigner(platform, step, status, null);
+}
+
 function urlStep(platform, step) {
     const link = el('a', { href: step.url, target: '_blank', rel: 'noopener noreferrer', text: 'Open the authorize page' });
-    const code = field('connect-code', 'Code shown after you authorize', '');
+    const code = field('connect-code', step.redirects ? 'Only if the page that opens does not load: paste its whole address' : 'Code shown after you authorize (or the whole address)', '');
     const status = note('');
     const submit = el('button', { type: 'button', className: 'primary', text: 'Connect' });
     submit.addEventListener('click', async () => {
@@ -155,12 +196,30 @@ function firstStep(platform) {
         lens: field('connect-input', 'Wallet address that owns or manages your Lens account', '0x...'),
         farcaster: field('connect-input', 'FID of the account that signs (yours)', '12345'),
         mastodon: field('connect-input', 'Your Mastodon server', 'mastodon.social'),
+        threads: field('connect-input', 'Redirect address registered in your Meta app (empty: THREADS_REDIRECT_URI)', 'https://'),
+        bluesky: field('connect-input', 'Your Bluesky handle', 'you.bsky.social'),
+        nostr: field('connect-input', 'bunker:// address from your signer app (or show a QR code instead)', 'bunker://...'),
     };
-    const key = { lens: 'address', farcaster: 'fid', mastodon: 'instance' }[platform];
-    const method = platform === 'mastodon' ? 'oauth' : 'wallet';
+    const key = { lens: 'address', farcaster: 'fid', mastodon: 'instance', threads: 'redirect_uri', bluesky: 'handle', nostr: 'bunker' }[platform];
+    const method = { lens: 'wallet', farcaster: 'wallet', mastodon: 'oauth', threads: 'oauth', bluesky: 'oauth', nostr: 'bunker' }[platform];
+    const optional = platform === 'threads';
     const input = inputs[platform];
     const status = note('');
     const buttons = [];
+    if (platform === 'nostr') {
+        const qr = el('button', { type: 'button', text: 'Show a QR code instead' });
+        qr.addEventListener('click', async () => {
+            qr.disabled = true;
+            try {
+                const step = await sendJSON('POST', '/api/connect/start', { platform, method: 'nostrconnect' });
+                scanStep(platform, step);
+            } catch (err) {
+                status.textContent = errorText(err);
+                qr.disabled = false;
+            }
+        });
+        buttons.push(qr);
+    }
     if (platform === 'lens' && wallet()) {
         const fromWallet = el('button', { type: 'button', text: 'Use browser wallet' });
         fromWallet.addEventListener('click', async () => {
@@ -171,12 +230,16 @@ function firstStep(platform) {
     const next = el('button', { type: 'button', className: 'primary', text: 'Continue' });
     next.addEventListener('click', async () => {
         const value = input.input.value.trim();
-        if (!value) { status.textContent = 'Fill this in first.'; return; }
+        if (!value && !optional) { status.textContent = 'Fill this in first.'; return; }
         next.disabled = true;
         status.textContent = 'Asking the platform...';
         try {
-            const step = await sendJSON('POST', '/api/connect/start', { platform, method, [key]: value });
+            const payload = { platform, method };
+            if (value) payload[key] = value;
+            const step = await sendJSON('POST', '/api/connect/start', payload);
             if (step.step === 'open_url') urlStep(platform, step);
+            else if (step.step === 'approve_in_app') approveStep(platform, step);
+            else if (step.step === 'scan_qr') scanStep(platform, step);
             else signStep(platform, step);
         } catch (err) {
             status.textContent = errorText(err);
@@ -188,6 +251,9 @@ function firstStep(platform) {
         lens: 'No recovery phrase: you sign Lens\'s sign-in message in your wallet.',
         farcaster: 'No recovery phrase: you sign the signer request in your wallet, then approve it in the Farcaster app.',
         mastodon: 'No token to paste: you authorize Darkwire on your server and paste the code it shows.',
+        threads: 'No token to paste: you allow Darkwire in Meta\'s page, then paste the code from the address it opens. THREADS_APP_ID and THREADS_APP_SECRET must be in .env.',
+        bluesky: 'No app password: you approve Darkwire on Bluesky\'s own page, and it sends you back to this app.',
+        nostr: 'Your key stays in your signer app (nsec.app, Amber, ...): Darkwire asks it to sign each post.',
     }[platform];
     render(TITLES[platform], [note(intro), input.row, status], buttons);
     input.input.focus();

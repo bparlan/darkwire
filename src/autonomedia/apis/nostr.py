@@ -34,7 +34,8 @@ from autonomedia.apis import (
     Posted,
     metrics_row,
 )
-from autonomedia.apis._http import missing_env
+from autonomedia.apis._http import before_send, missing_env
+from autonomedia.apis.token_store import read_private_json, write_private_json
 from autonomedia.core.config import settings
 
 #: Reactions, reposts and replies read per metrics query.
@@ -143,6 +144,42 @@ def secret_key() -> bytes:
     if len(data) != 32:
         raise AuthError("NOSTR_SECRET_KEY is not 32 bytes")
     return data
+
+
+# --- remote signer (NIP-46, M28S2) ---------------------------------------------
+def remote_store_path() -> Any:
+    """Where the remote signer connection is kept (0600, beside the database)."""
+    return settings.db_path.parent / "api_tokens" / "nostr.json"
+
+
+def remote_signer() -> Any:
+    """The stored NIP-46 signer, or ``None`` (``NOSTR_SECRET_KEY`` wins)."""
+    from autonomedia.apis import nip46
+
+    if settings.nostr_secret_key:
+        return None
+    data = read_private_json(remote_store_path())
+    if not data.get("remote_pubkey"):
+        return None
+    try:
+        return nip46.RemoteSigner.from_store(data)
+    except nip46.Nip46Error:
+        return None
+
+
+def save_remote_signer(signer: Any) -> None:
+    """Keep a connected NIP-46 signer (the connect flow calls this)."""
+    write_private_json(remote_store_path(), signer.as_store())
+
+
+def own_pubkey() -> str:
+    """The operator's public key: from ``NOSTR_SECRET_KEY``, else the signer's."""
+    if settings.nostr_secret_key:
+        return public_key(secret_key())
+    signer = remote_signer()
+    if signer is None or not signer.user_pubkey:
+        raise AuthError("no Nostr key: set NOSTR_SECRET_KEY or connect a signer app")
+    return str(signer.user_pubkey)
 
 
 def public_key(secret: bytes) -> str:
@@ -320,11 +357,35 @@ def _reply_parent(event: dict[str, Any]) -> str | None:
     return str(tags[-1][1]) if tags else None
 
 
+async def _signed_note(text: str) -> dict[str, Any]:
+    """A kind 1 note signed locally, or by the connected signer app (NIP-46).
+
+    Nothing has reached a relay yet, so any failure is "nothing sent".
+    """
+    if settings.nostr_secret_key:
+        return sign_event(secret_key(), text)
+    from autonomedia.apis import nip46
+
+    signer = remote_signer()
+    if signer is None:
+        raise AuthError("no Nostr key: set NOSTR_SECRET_KEY or connect a signer app")
+    template = {
+        "kind": 1,
+        "content": text,
+        "tags": hashtag_tags(text),
+        "created_at": int(time.time()),
+    }
+    with before_send("Nostr signer (before sending)"):
+        return await nip46.sign(signer, template)
+
+
 class NostrClient:
     """Nostr client that signs notes locally and talks to relays over websockets."""
 
     def missing(self) -> str | None:
         """The missing ``.env`` setting (the secret key), or ``None``."""
+        if not settings.nostr_secret_key and remote_signer() is not None:
+            return None
         return missing_env(("NOSTR_SECRET_KEY", settings.nostr_secret_key))
 
     async def verify(self, client: httpx.AsyncClient) -> str:
@@ -339,7 +400,7 @@ class NostrClient:
             AuthError: ``NOSTR_SECRET_KEY`` is not a valid 32-byte key.
             ApiError: no relay answered.
         """
-        pubkey = public_key(secret_key())
+        pubkey = own_pubkey()
         found, answered = await query([{"authors": [pubkey], "kinds": [0], "limit": 1}])
         if not answered:
             raise ApiError("Nostr check: no relay answered", None)
@@ -373,7 +434,7 @@ class NostrClient:
                 every relay that answered refused the note (422).
             httpx.ConnectError: no relay was reachable, so nothing was sent.
         """
-        event = sign_event(secret_key(), text)
+        event = await _signed_note(text)
         urls = relays()
         outcomes = await asyncio.gather(*(_send_event(url, event) for url in urls))
         by_url = dict(zip(urls, outcomes, strict=True))
@@ -439,7 +500,7 @@ class NostrClient:
         """
         if not external_ids:
             return {}
-        mine = public_key(secret_key())
+        mine = own_pubkey()
         found, answered = await query(
             [{"kinds": [1, 6, 7, 16], "#e": external_ids, "limit": METRICS_EVENT_LIMIT}]
         )
@@ -470,7 +531,7 @@ class NostrClient:
         self, client: httpx.AsyncClient, own_ids: list[str]
     ) -> list[InboxItem]:
         """Notes that tag the account: replies, quotes and mentions."""
-        mine = public_key(secret_key())
+        mine = own_pubkey()
         found, answered = await query([{"kinds": [1], "#p": [mine], "limit": 50}])
         if not answered:
             raise ApiError("Nostr inbox: no relay answered", None)

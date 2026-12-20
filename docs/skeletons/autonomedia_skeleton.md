@@ -29,7 +29,7 @@ def _brands_list(archived: bool=False) -> dict[str, Any]
 def _settings_list() -> dict[str, Any]
 def _settings_set(key: str, value: str) -> dict[str, Any]
 def _connect_status(platform: str | None=None) -> dict[str, Any]
-async def _connect_start(platform: str, method: str, address: str | None=None, fid: str | None=None, instance: str | None=None, account: str | None=None) -> dict[str, Any]
+async def _connect_start(platform: str, method: str, address: str | None=None, fid: str | None=None, instance: str | None=None, account: str | None=None, redirect_uri: str | None=None, bunker: str | None=None, handle: str | None=None) -> dict[str, Any]
 async def _connect_finish(flow_id: str, signature: str | None=None, code: str | None=None) -> dict[str, Any]
 ```
 
@@ -136,6 +136,31 @@ def before_send(what: str) -> Iterator[None]
 def after_send(what: str) -> Iterator[None]
 ```
 
+### src/autonomedia/apis/atproto_oauth.py
+_atproto OAuth for Bluesky: PAR, PKCE and DPoP-bound tokens (M28S2)._
+```python
+def _b64url(data: bytes) -> str
+def _int_bytes(value: int) -> bytes
+def store_path() -> Any
+def read_session() -> dict[str, Any]
+def _write_session(data: dict[str, Any]) -> None
+def redirect_uri() -> str
+def client_id(redirect: str | None=None) -> str
+def pkce_pair() -> tuple[str, str]
+def new_dpop_key() -> dict[str, str]
+def _private_key(jwk: dict[str, str]) -> ec.EllipticCurvePrivateKey
+def dpop_proof(jwk: dict[str, str], method: str, url: str, *, nonce: str | None=None, access_token: str | None=None) -> str
+def _wants_nonce(response: httpx.Response) -> bool
+async def _dpop_post(client: httpx.AsyncClient, url: str, form: dict[str, str], jwk: dict[str, str], nonce: str | None) -> tuple[httpx.Response, str | None]
+async def resolve(client: httpx.AsyncClient, handle: str) -> dict[str, str]
+async def begin(client: httpx.AsyncClient, handle: str, state: str) -> tuple[str, dict[str, Any]]
+async def complete(client: httpx.AsyncClient, private: dict[str, Any], code: str, iss: str | None) -> dict[str, Any]
+def _token_fields(tokens: dict[str, Any]) -> dict[str, Any]
+async def _refresh(client: httpx.AsyncClient, session: dict[str, Any]) -> dict[str, Any]
+async def _current(client: httpx.AsyncClient, *, force: bool=False) -> dict[str, Any]
+async def request(client: httpx.AsyncClient, method: str, url: str, **kwargs: Any) -> httpx.Response
+```
+
 ### src/autonomedia/apis/bluesky.py
 _Bluesky's official API (AT Protocol) with an app password._
 ```python
@@ -144,9 +169,11 @@ def _span(text: str, start: int, end: int) -> dict[str, int]
 def link_and_tag_facets(text: str) -> list[dict[str, Any]]
 async def facets(client: httpx.AsyncClient, text: str) -> list[dict[str, Any]]
 class BlueskyClient
+    def _oauth(self) -> bool
     def missing(self) -> str | None
     async def _login(self, client: httpx.AsyncClient, *, fresh: bool=False) -> _Session
     async def verify(self, client: httpx.AsyncClient) -> str
+    async def _pds(self, client: httpx.AsyncClient, session: _Session, method: str, path: str, **kwargs: Any) -> httpx.Response
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
@@ -249,6 +276,44 @@ class MastodonClient
     async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
 ```
 
+### src/autonomedia/apis/nip44.py
+_NIP-44 version 2: the encryption NIP-46 remote signing uses (M28S2)._
+```python
+class Nip44Error(ValueError)
+def conversation_key(private_key: bytes, public_key_x: bytes) -> bytes
+def message_keys(conv_key: bytes, nonce: bytes) -> tuple[bytes, bytes, bytes]
+def calc_padded_len(length: int) -> int
+def _pad(plaintext: str) -> bytes
+def _unpad(padded: bytes) -> str
+def _chacha(key: bytes, nonce: bytes, data: bytes) -> bytes
+def encrypt(plaintext: str, conv_key: bytes, nonce: bytes | None=None) -> str
+def decrypt(payload: str, conv_key: bytes) -> str
+```
+
+### src/autonomedia/apis/nip46.py
+_NIP-46 remote signing: Darkwire asks the operator's signer app to sign (M28S2)._
+```python
+class Nip46Error(RuntimeError)
+class AuthChallenge(Nip46Error)
+    def __init__(self, url: str) -> None
+class RemoteSigner
+    def client_pubkey(self) -> str
+    def as_store(self) -> dict[str, Any]
+    def from_store(cls, data: dict[str, Any]) -> RemoteSigner
+def new_client_secret() -> bytes
+def _is_pubkey(value: str) -> bool
+def parse_bunker(uri: str) -> tuple[str, list[str], str]
+def nostrconnect_uri(client_pubkey: str, relays: list[str], secret: str) -> str
+def _request_event(signer: RemoteSigner, request_id: str, method: str, params: list[str]) -> dict[str, Any]
+def _answer(event: dict[str, Any], client_secret: bytes, sender: str | None) -> dict[str, Any] | None
+async def _listen(relays: list[str], client_secret: bytes, *, sender: str | None, accept: Any, wait_seconds: float, send: dict[str, Any] | None=None) -> dict[str, Any]
+async def rpc(signer: RemoteSigner, method: str, params: list[str], *, wait_seconds: float=SIGN_WAIT_SECONDS) -> str
+async def connect_bunker(signer: RemoteSigner) -> str
+async def await_nostrconnect(signer: RemoteSigner) -> str
+async def _user_pubkey(signer: RemoteSigner) -> str
+async def sign(signer: RemoteSigner, template: dict[str, Any]) -> dict[str, Any]
+```
+
 ### src/autonomedia/apis/nostr.py
 _Nostr: sign a note with your own key and send it to relays (NIP-01)._
 ```python
@@ -261,6 +326,10 @@ def npub(pubkey_hex: str) -> str
 def note_id(event_hex: str) -> str
 def short_npub(pubkey_hex: str) -> str
 def secret_key() -> bytes
+def remote_store_path() -> Any
+def remote_signer() -> Any
+def save_remote_signer(signer: Any) -> None
+def own_pubkey() -> str
 def public_key(secret: bytes) -> str
 def event_id(event: dict[str, Any]) -> str
 def sign_event(secret: bytes, content: str, *, kind: int=1, tags: list[list[str]] | None=None, created_at: int | None=None) -> dict[str, Any]
@@ -274,6 +343,7 @@ async def query(filters: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], in
 def _e_refs(event: dict[str, Any]) -> list[str]
 def _q_refs(event: dict[str, Any]) -> list[str]
 def _reply_parent(event: dict[str, Any]) -> str | None
+async def _signed_note(text: str) -> dict[str, Any]
 class NostrClient
     def missing(self) -> str | None
     async def verify(self, client: httpx.AsyncClient) -> str
@@ -296,6 +366,8 @@ def _now() -> datetime
 def _parse(value: Any) -> datetime | None
 def current() -> dict[str, Any]
 def _token() -> str
+def stored_token() -> str
+def save_connected_token(token: str) -> None
 async def keep_fresh(client: httpx.AsyncClient) -> None
 async def _keep_fresh(client: httpx.AsyncClient) -> None
 def _exchange_due(store: dict[str, Any]) -> bool
@@ -542,7 +614,7 @@ def _flows_path() -> Path
 def store_credential(platform: str, **values: Any) -> None
 def _pending(now: float | None=None) -> dict[str, dict[str, Any]]
 def _save_pending(flows: dict[str, dict[str, Any]]) -> None
-def _new_flow(platform: str, method: str, private: dict[str, Any]) -> dict[str, Any]
+def _new_flow(platform: str, method: str, private: dict[str, Any], flow_id: str | None=None) -> dict[str, Any]
 def _take(flow_id: str) -> dict[str, Any]
 def _done(flow_id: str) -> None
 def status(platform: str | None=None) -> list[dict[str, Any]]
@@ -559,6 +631,14 @@ async def _farcaster_start(client: httpx.AsyncClient, params: dict[str, Any]) ->
 async def _farcaster_finish(client: httpx.AsyncClient, flow: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
 async def _mastodon_start(client: httpx.AsyncClient, params: dict[str, Any]) -> dict[str, Any]
 async def _mastodon_finish(client: httpx.AsyncClient, flow: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
+def _threads_start(params: dict[str, Any]) -> dict[str, Any]
+def threads_code(raw: str) -> str
+async def _threads_finish(client: httpx.AsyncClient, flow: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
+def _nostr_start(method: str, params: dict[str, Any]) -> dict[str, Any]
+async def _nostr_finish(flow: dict[str, Any]) -> dict[str, Any]
+async def _bluesky_start(client: httpx.AsyncClient, params: dict[str, Any]) -> dict[str, Any]
+def bluesky_callback(raw: str) -> dict[str, str]
+async def _bluesky_finish(client: httpx.AsyncClient, flow_id: str, flow: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
 ```
 
 ### src/autonomedia/content/__init__.py
@@ -776,6 +856,8 @@ class Settings
     def bluesky_app_password(self) -> str
     def bluesky_pds_url(self) -> str
     def threads_access_token(self) -> str
+    def threads_app_id(self) -> str
+    def threads_redirect_uri(self) -> str
     def threads_app_secret(self) -> str
     def neynar_api_key(self) -> str
     def neynar_signer_uuid(self) -> str
@@ -1817,6 +1899,7 @@ def _run(name: str, params: dict[str, Any]) -> Any
 def connect_status() -> Any
 def connect_start(payload: StartRequest) -> Any
 def connect_finish(payload: FinishRequest) -> Any
+def bluesky_callback(request: Request) -> HTMLResponse
 ```
 
 ### src/autonomedia/web/routers/connections.py

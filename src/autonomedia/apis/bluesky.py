@@ -57,6 +57,8 @@ class _Session:
     handle: str
     token: str
     at: float
+    pds: str = ""
+    oauth: bool = False
 
 
 _session: dict[str, _Session] = {}
@@ -130,8 +132,24 @@ async def facets(client: httpx.AsyncClient, text: str) -> list[dict[str, Any]]:
 class BlueskyClient:
     """Bluesky (AT Protocol) client signing in with the handle and app password."""
 
+    def _oauth(self) -> bool:
+        """Sign in through the connect flow's OAuth session (M28S2)?
+
+        Only when no app password is set: ``.env`` always wins.
+        """
+        from autonomedia.apis import atproto_oauth
+
+        if settings.bluesky_handle and settings.bluesky_app_password:
+            return False
+        return bool(atproto_oauth.read_session().get("access_token"))
+
     def missing(self) -> str | None:
-        """The missing ``.env`` settings (handle, app password), or ``None``."""
+        """The missing ``.env`` settings (handle, app password), or ``None``.
+
+        An OAuth session from the connect flow counts as well.
+        """
+        if self._oauth():
+            return None
         return missing_env(
             ("BLUESKY_HANDLE", settings.bluesky_handle),
             ("BLUESKY_APP_PASSWORD", settings.bluesky_app_password),
@@ -140,6 +158,18 @@ class BlueskyClient:
     async def _login(
         self, client: httpx.AsyncClient, *, fresh: bool = False
     ) -> _Session:
+        if self._oauth():
+            from autonomedia.apis import atproto_oauth
+
+            stored = atproto_oauth.read_session()
+            return _Session(
+                did=str(stored["did"]),
+                handle=str(stored["handle"]),
+                token="",
+                at=time.monotonic(),
+                pds=str(stored["pds"]),
+                oauth=True,
+            )
         key = f"{settings.bluesky_pds_url}|{settings.bluesky_handle}"
         cached = _session.get(key)
         if cached and not fresh and time.monotonic() - cached.at < SESSION_REUSE:
@@ -159,6 +189,7 @@ class BlueskyClient:
             handle=str(body.get("handle") or settings.bluesky_handle),
             token=str(body.get("accessJwt") or ""),
             at=time.monotonic(),
+            pds=settings.bluesky_pds_url,
         )
         if not session.did or not session.token:
             raise AuthError("Bluesky sign-in: no session in the answer")
@@ -176,7 +207,35 @@ class BlueskyClient:
             ApiError: any other error answer.
         """
         session = await self._login(client, fresh=True)
+        if session.oauth:  # prove the tokens work, not just that they exist
+            response = await self._pds(
+                client,
+                session,
+                "GET",
+                "/xrpc/com.atproto.server.getSession",
+            )
+            if response.status_code == 401:
+                raise AuthError("Bluesky: the OAuth session was refused", 401)
+            check(response, "Bluesky session")
         return f"@{session.handle}"
+
+    async def _pds(
+        self,
+        client: httpx.AsyncClient,
+        session: _Session,
+        method: str,
+        path: str,
+        **kwargs: Any,
+    ) -> httpx.Response:
+        """An authenticated call to the account's PDS (app password or OAuth)."""
+        url = f"{session.pds}{path}"
+        if session.oauth:
+            from autonomedia.apis import atproto_oauth
+
+            return await atproto_oauth.request(client, method, url, **kwargs)
+        return await client.request(
+            method, url, headers=bearer(session.token), **kwargs
+        )
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
         """Post ``text`` as a record through ``com.atproto.repo.createRecord``.
@@ -208,9 +267,11 @@ class BlueskyClient:
         }
         if rich:
             record["facets"] = rich
-        response = await client.post(
-            f"{settings.bluesky_pds_url}/xrpc/com.atproto.repo.createRecord",
-            headers=bearer(session.token),
+        response = await self._pds(
+            client,
+            session,
+            "POST",
+            "/xrpc/com.atproto.repo.createRecord",
             json={"repo": session.did, "collection": POST, "record": record},
         )
         body = check(response, "Bluesky post")
@@ -238,8 +299,9 @@ class BlueskyClient:
             ApiError: any other error answer.
         """
         session = await self._login(client)
+        pds = session.pds or settings.bluesky_pds_url
         response = await client.get(
-            f"{settings.bluesky_pds_url}/xrpc/com.atproto.repo.getRecord",
+            f"{pds}/xrpc/com.atproto.repo.getRecord",
             params={"repo": session.did, "collection": POST, "rkey": post_id},
         )
         value = check(response, "Bluesky read-back").get("value") or {}
@@ -284,9 +346,11 @@ class BlueskyClient:
     ) -> list[InboxItem]:
         """Replies, mentions and quotes from the account's notifications."""
         session = await self._login(client)
-        response = await client.get(
-            f"{settings.bluesky_pds_url}/xrpc/app.bsky.notification.listNotifications",
-            headers=bearer(session.token),
+        response = await self._pds(
+            client,
+            session,
+            "GET",
+            "/xrpc/app.bsky.notification.listNotifications",
             params={"limit": 50},
         )
         items: list[InboxItem] = []
