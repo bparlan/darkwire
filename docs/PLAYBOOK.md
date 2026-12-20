@@ -487,13 +487,25 @@ ordinary Buffer use, and X's paid API costs you nothing.
    sign in once:
 
    ```bash
-   uv run autonomedia-ideas lens-login
+   uv run autonomedia-ideas lens-login --external
    ```
 
-   It asks for the recovery phrase (or private key) of the wallet that owns
-   your Lens account in a hidden prompt, finds your Lens account, and signs
-   Lens's sign-in message with it. The phrase is used once in memory and never
-   stored, logged or sent. What is kept is the session, in
+   It asks only for your wallet address, finds the Lens account it owns or
+   manages, and prints Lens's sign-in message. Sign that message in your own
+   wallet ("Sign message"; it cannot move funds or approve anything) and paste
+   the signature back. Darkwire checks the signature comes from that address
+   before sending it, and you type no secret here. Sign within a few minutes:
+   Lens's message expires.
+
+   Safer still, keep your main wallet out of it entirely: in your Lens app,
+   add a fresh, empty wallet as an *account manager* (with token transfers
+   off), and sign in with that wallet. If it ever leaks, remove it in the Lens
+   app; your funds and other accounts are not exposed.
+
+   Without `--external`, `lens-login` asks for the recovery phrase (or private
+   key) in a hidden prompt and signs the message itself; the secret is used
+   once in memory and never stored, logged or sent. Never type the phrase of a
+   wallet that holds funds. What is kept is the session, in
    `runtime/api_tokens/lens.json` (readable by you only). It renews itself
    while Darkwire runs. If Darkwire was off for over a week, run `lens-login`
    again. `--account @name` picks one of several accounts; `--status` shows

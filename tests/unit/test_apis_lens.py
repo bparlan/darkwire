@@ -634,3 +634,83 @@ def test_a_wrong_signer_is_refused_and_nothing_is_stored():
 def test_lens_app_address_overrides_the_public_app(monkeypatch):
     monkeypatch.setenv("LENS_APP_ADDRESS", "0x" + "9" * 40)
     assert lens.app_address() == "0x" + "9" * 40
+
+
+# --- lens-login --external: the wallet app signs, no secret is typed ------------
+def _external_transport(token: str):
+    return fake(
+        {
+            "Accounts": {
+                "accountsAvailable": {
+                    "items": [
+                        {
+                            "__typename": "AccountManaged",
+                            "account": {
+                                "address": ACCOUNT,
+                                "owner": "0x" + "1" * 40,
+                                "username": {"localName": "me"},
+                            },
+                        }
+                    ]
+                }
+            },
+            "Challenge": {"challenge": {"id": "c-1", "text": "Sign in to Lens"}},
+            "Authenticate": {
+                "authenticate": {
+                    "__typename": "AuthenticationTokens",
+                    "accessToken": token,
+                    "refreshToken": "r-1",
+                    "idToken": "i-1",
+                }
+            },
+        }
+    )
+
+
+def _run_external(transport, answers, monkeypatch):
+    import argparse
+
+    from autonomedia.cli.commands import apis as cli_apis
+
+    replies = iter(answers)
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(replies))
+    args = argparse.Namespace(address=TEST_ADDRESS, account=None)
+
+    async def run():
+        async with apis.http_client(transport) as client:
+            await cli_apis._lens_login_external(client, args)
+
+    asyncio.run(run())
+
+
+def test_external_sign_in_uses_the_pasted_signature_as_a_manager(monkeypatch):
+    wallet = lens.wallet_key(TEST_KEY, "")  # stands in for the wallet app
+    transport, seen = _external_transport(jwt(time.time() + 600))
+
+    _run_external(
+        transport, [lens.sign_challenge(wallet, "Sign in to Lens")], monkeypatch
+    )
+
+    challenge = json.loads(seen[1].content)["variables"]["request"]
+    assert challenge["accountManager"]["manager"] == TEST_ADDRESS
+    assert lens.read_store()["refresh_token"] == "r-1"
+
+
+def test_external_sign_in_refuses_a_signature_from_another_wallet(monkeypatch):
+    from eth_account import Account
+
+    other = Account.create()
+    transport, seen = _external_transport(jwt(time.time() + 600))
+
+    with pytest.raises(SystemExit, match="nothing was sent"):
+        _run_external(
+            transport, [lens.sign_challenge(other, "Sign in to Lens")], monkeypatch
+        )
+
+    assert len(seen) == 2  # accounts and challenge; no authenticate
+    assert lens.read_store() == {}
+
+
+def test_a_malformed_signature_is_refused_before_sending():
+    with pytest.raises(ValueError, match="not a valid message signature"):
+        lens.signer_of("Sign in to Lens", "0x1234")

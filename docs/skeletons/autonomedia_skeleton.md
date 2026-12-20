@@ -182,6 +182,9 @@ class LensClient
 def wallet_key(secret: str, path: str) -> Any
 def sign_challenge(wallet: Any, text: str) -> str
 async def accounts(client: httpx.AsyncClient, owner: str) -> list[dict[str, Any]]
+async def challenge(client: httpx.AsyncClient, signer: str, account: dict[str, Any]) -> dict[str, str]
+def signer_of(text: str, signature: str) -> str
+async def authenticate(client: httpx.AsyncClient, challenge_id: str, signature: str, account: dict[str, Any]) -> dict[str, Any]
 async def login(client: httpx.AsyncClient, wallet: Any, account: dict[str, Any]) -> dict[str, Any]
 ```
 
@@ -352,6 +355,9 @@ async def _farcaster_signer(args: argparse.Namespace) -> None
 def cmd_farcaster_signer(args: argparse.Namespace) -> None
 async def _lens_status(client: Any) -> None
 async def _lens_login(args: argparse.Namespace) -> None
+async def _lens_pick_account(client: Any, address: str, wanted: str | None) -> dict[str, Any]
+async def _lens_login_external(client: Any, args: argparse.Namespace) -> None
+async def _lens_login_with_secret(client: Any, args: argparse.Namespace) -> None
 def cmd_lens_login(args: argparse.Namespace) -> None
 def add_farcaster_signer(subparsers: Subparsers) -> None
 def add_lens_login(subparsers: Subparsers) -> None

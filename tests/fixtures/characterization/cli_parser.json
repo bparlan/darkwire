@@ -115,6 +115,8 @@
       "commands": {},
       "options": [
         "--account",
+        "--address",
+        "--external",
         "--path",
         "--status"
       ]

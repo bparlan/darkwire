@@ -34,6 +34,19 @@ Autonomedia aims to be the premier local-first autonomous publishing runtime, em
 * **Goal:** Normalize project structure, enforce 3-layer registry patterns, and unify entry points.
 * **Status:** MVP shipped as v0.9.0 (INC-01..INC-17); v0.10.0 removed the publish path (INC-18, M18S1); v0.11.0 adds the session plane, contents matrix and rail (INC-19, M18S2); v0.12.0 restores a bounded, operator-triggered Mastodon publish (M19, closed - `docs/archive/M19-closure.md`); v0.16.0 closes the brand ledger and per-platform handle rendering (M24, closed - `docs/archive/M24-closure.md`); v0.17.0 adds the per-idea repeat policy and lifetime window (M25, closed - `docs/archive/M25-closure.md`). Historical record: `_archive/2026-12-16_P0.5/plans/autonomedia-mvp-plan-v2.md`; current plan: `plans/autonomedia-mvp-plan-v4.md` (M20–M23) with `docs/specs/M24S1.md` covering M24.
 
+## Next: Agents, onboarding and one action layer (agreed 2026-12-20)
+
+Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
+
+- **M26** action layer, JSON CLI and agent guide (agreed).
+- **M27** local MCP server over the same actions (agreed).
+- **M28** shared connect flow for dashboard and CLI: sign in without typing keys (agreed; Lens external signing done).
+- **M29** quiet onboarding: observe the operator's own accounts (90 days), ask with suggestion cards, evolve weekly.
+- **M29** also brings the setup quest line, capability unlocks and agent quests (plan §9).
+- **M30** chat panel that proposes actions the operator confirms (AI policy amended 2026-12-20).
+- **M31** confidence spectrum: auto-approve earned per scope from a measured track record, offered to the operator, demoted automatically.
+- **Roadmap:** HTTP API with scoped tokens, then an optional UTCP manual.
+
 ## Long-Term Backlog
 
 The following epics represent future growth areas and are currently **[Speculative / Pending Architectural Evaluation]**:

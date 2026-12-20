@@ -1,9 +1,12 @@
 """Lens through its official GraphQL API: post, check the session, read back.
 
-Setup is one command, ``autonomedia-ideas lens-login``: it asks for the
-recovery phrase (or private key) of the wallet that owns your Lens account,
-typed into a hidden prompt and never stored, signs Lens's sign-in challenge
-with it, and keeps the session tokens in ``runtime/api_tokens/lens.json``
+Setup is one command, ``autonomedia-ideas lens-login``. With ``--external``
+it asks only for the wallet address, prints Lens's sign-in message, and takes
+the signature you make in your own wallet: no secret is typed here. Without
+it, it asks for the recovery phrase (or private key) of the wallet that owns
+or manages your Lens account, typed into a hidden prompt and never stored,
+and signs the message itself. Either way it keeps the session tokens in
+``runtime/api_tokens/lens.json``
 (0600, never in git). The access token lasts 10 minutes and is renewed here
 with the refresh token, which lasts 7 days and is replaced on every renewal:
 while Darkwire runs (engagement reads every couple of hours), it never
@@ -725,17 +728,22 @@ async def accounts(client: httpx.AsyncClient, owner: str) -> list[dict[str, Any]
     return found
 
 
-async def login(
-    client: httpx.AsyncClient, wallet: Any, account: dict[str, Any]
-) -> dict[str, Any]:
-    """Sign in to ``account`` with ``wallet``; store and return the session."""
+async def challenge(
+    client: httpx.AsyncClient, signer: str, account: dict[str, Any]
+) -> dict[str, str]:
+    """Ask Lens for the sign-in message ``signer`` must sign for ``account``.
+
+    Returns ``{"id", "text"}``. ``text`` is a Sign-In with Ethereum message:
+    signing it proves the address, and it cannot move funds or approve
+    anything. ``signer`` is the account's owner or one of its managers.
+    """
     app = app_address()
     role = (
         {
             "accountOwner": {
                 "app": app,
                 "account": account["address"],
-                "owner": wallet.address,
+                "owner": signer,
             }
         }
         if account["owned"]
@@ -743,11 +751,11 @@ async def login(
             "accountManager": {
                 "app": app,
                 "account": account["address"],
-                "manager": wallet.address,
+                "manager": signer,
             }
         }
     )
-    challenge = (
+    found = (
         await gql(
             client,
             Q_CHALLENGE,
@@ -756,14 +764,40 @@ async def login(
             mutation="challenge",
         )
     ).get("challenge") or {}
-    if not challenge.get("id") or not challenge.get("text"):
+    if not found.get("id") or not found.get("text"):
         raise ApiError("Lens sign-in challenge: no challenge in the answer", None)
-    signature = sign_challenge(wallet, str(challenge["text"]))
+    return {"id": str(found["id"]), "text": str(found["text"])}
+
+
+def signer_of(text: str, signature: str) -> str:
+    """The address that produced ``signature`` over ``text`` (EIP-191).
+
+    ``ValueError`` when the signature is malformed.
+    """
+    from eth_account import Account
+    from eth_account.messages import encode_defunct
+
+    value = signature.strip()
+    if not value.startswith("0x"):
+        value = "0x" + value
+    try:
+        return str(Account.recover_message(encode_defunct(text=text), signature=value))
+    except Exception:  # noqa: BLE001 - eth-account raises several kinds
+        raise ValueError("that is not a valid message signature") from None
+
+
+async def authenticate(
+    client: httpx.AsyncClient,
+    challenge_id: str,
+    signature: str,
+    account: dict[str, Any],
+) -> dict[str, Any]:
+    """Trade a signed challenge for session tokens; store and return them."""
     result = (
         await gql(
             client,
             Q_AUTHENTICATE,
-            {"request": {"id": challenge["id"], "signature": signature}},
+            {"request": {"id": challenge_id, "signature": signature}},
             "Lens sign-in",
             mutation="authenticate",
         )
@@ -776,8 +810,17 @@ async def login(
         result,
         account=account["address"],
         username=account["handle"],
-        app=app,
+        app=app_address(),
     )
+
+
+async def login(
+    client: httpx.AsyncClient, wallet: Any, account: dict[str, Any]
+) -> dict[str, Any]:
+    """Sign in to ``account`` with a local ``wallet``; store and return the session."""
+    found = await challenge(client, wallet.address, account)
+    signature = sign_challenge(wallet, found["text"])
+    return await authenticate(client, found["id"], signature, account)
 
 
 CLIENT = LensClient()

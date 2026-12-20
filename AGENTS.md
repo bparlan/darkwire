@@ -52,6 +52,7 @@ vanilla-JS ES-module frontend.
 
 **Permitted:** rewrite generation, shortening, tone adaptation, CTA optimization, analytics summarization, operator-triggered topic clustering and summarization of fetched sources (citing item ids; brands matched in code).
 **Prohibited:** runtime orchestration, queue management, browser state control, recursive planning.
+**Proposals (amended 2026-12-20):** AI may propose operator actions; code executes them only after the operator confirms. A proposal names one typed action and its input; the model never executes it, and the system stays fully operable with AI off.
 
 ## ARCHITECTURE MAP
 

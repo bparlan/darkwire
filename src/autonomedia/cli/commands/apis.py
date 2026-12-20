@@ -6,6 +6,9 @@ from typing import Any
 
 from autonomedia.cli.commands.parsing import Subparsers
 
+#: "0x" plus 40 hex characters.
+ETH_ADDRESS_LENGTH = 42
+
 
 async def _farcaster_signer(args: argparse.Namespace) -> None:
     import getpass
@@ -111,57 +114,115 @@ async def _lens_status(client: Any) -> None:
 
 
 async def _lens_login(args: argparse.Namespace) -> None:
-    import getpass
-
     from autonomedia import apis
-    from autonomedia.apis import lens
 
     async with apis.http_client() as client:
         if args.status:
             await _lens_status(client)
             return
-        print(
-            "The recovery phrase (or private key) of the wallet that owns your Lens "
-            "account is read here, used once to sign Lens's sign-in message, and "
-            "never stored or shown."
-        )
-        secret = await asyncio.to_thread(
-            getpass.getpass, "Recovery phrase or private key (hidden): "
-        )
-        try:
-            wallet = lens.wallet_key(secret, args.path)
-        except ValueError as exc:
-            raise SystemExit(f"{exc}; nothing was sent.") from None
-        finally:
-            secret = ""
-        print(f"Wallet {wallet.address}")
-        found = await lens.accounts(client, wallet.address)
-        if args.account:
-            want = args.account.lower().lstrip("@")
-            found = [
-                a
-                for a in found
-                if want in (a["address"].lower(), a["handle"].lower().lstrip("@"))
-            ]
-        if not found:
-            raise SystemExit(
-                "This wallet owns or manages no Lens account"
-                + (f" matching {args.account}" if args.account else "")
-                + ". Try --path if the wallet uses another account."
-            )
-        if len(found) > 1:
-            for number, item in enumerate(found, 1):
-                print(f"  {number}. {item['handle'] or item['address']}")
-            pick = await asyncio.to_thread(input, "Which account? ")
-            try:
-                account = found[int(pick) - 1]
-            except (ValueError, IndexError):
-                raise SystemExit("No such account; nothing was stored.") from None
+        if args.external:
+            await _lens_login_external(client, args)
         else:
-            account = found[0]
-        await lens.login(client, wallet, account)
-        print(f"Signed in to {account['handle'] or account['address']}.")
+            await _lens_login_with_secret(client, args)
         await _lens_status(client)
+
+
+async def _lens_pick_account(
+    client: Any, address: str, wanted: str | None
+) -> dict[str, Any]:
+    """The Lens account ``address`` owns or manages (asks when there are several)."""
+    from autonomedia.apis import lens
+
+    found = await lens.accounts(client, address)
+    if wanted:
+        want = wanted.lower().lstrip("@")
+        found = [
+            a
+            for a in found
+            if want in (a["address"].lower(), a["handle"].lower().lstrip("@"))
+        ]
+    if not found:
+        raise SystemExit(
+            "This wallet owns or manages no Lens account"
+            + (f" matching {wanted}" if wanted else "")
+            + ". Add it as an account manager in your Lens app, or check the address."
+        )
+    if len(found) == 1:
+        return found[0]
+    for number, item in enumerate(found, 1):
+        role = "owner" if item["owned"] else "manager"
+        print(f"  {number}. {item['handle'] or item['address']} ({role})")
+    pick = await asyncio.to_thread(input, "Which account? ")
+    try:
+        return found[int(pick) - 1]
+    except (ValueError, IndexError):
+        raise SystemExit("No such account; nothing was stored.") from None
+
+
+async def _lens_login_external(client: Any, args: argparse.Namespace) -> None:
+    """Sign in with a signature made in the operator's own wallet app.
+
+    No recovery phrase or private key is typed into Darkwire: it prints Lens's
+    sign-in message, the wallet signs it ("Sign message", EIP-191
+    ``personal_sign``), and the pasted signature is checked against the
+    address before it is sent.
+    """
+    from autonomedia.apis import lens
+
+    address = (args.address or "").strip() or (
+        await asyncio.to_thread(input, "Wallet address (0x...): ")
+    ).strip()
+    if not (address.startswith("0x") and len(address) == ETH_ADDRESS_LENGTH):
+        raise SystemExit("That is not a wallet address (0x and 40 hex characters).")
+    account = await _lens_pick_account(client, address, args.account)
+    found = await lens.challenge(client, address, account)
+    print(
+        '\nSign this message in your wallet (its "Sign message" feature). It '
+        "proves the address and cannot move funds or approve anything. Lens "
+        "accepts the signature for a few minutes only.\n"
+    )
+    print("----- message -----")
+    print(found["text"])
+    print("----- end -----\n")
+    signature = (await asyncio.to_thread(input, "Signature (0x...): ")).strip()
+    try:
+        signer = lens.signer_of(found["text"], signature)
+    except ValueError as exc:
+        raise SystemExit(f"{exc}; nothing was sent.") from None
+    if signer.lower() != address.lower():
+        raise SystemExit(
+            f"That signature is from {signer}, not {address}; nothing was sent. "
+            "Sign with the same wallet, and copy the message exactly."
+        )
+    await lens.authenticate(client, found["id"], signature, account)
+    print(f"Signed in to {account['handle'] or account['address']}.")
+
+
+async def _lens_login_with_secret(client: Any, args: argparse.Namespace) -> None:
+    import getpass
+
+    from autonomedia.apis import lens
+
+    print(
+        "The recovery phrase (or private key) of a wallet that owns or manages "
+        "your Lens account is read here, used once to sign Lens's sign-in "
+        "message, and never stored or shown. To type no secret at all, use "
+        "--external; to keep your main wallet out of it, add a fresh wallet as "
+        "an account manager in your Lens app and sign in with that one."
+    )
+    secret = await asyncio.to_thread(
+        getpass.getpass, "Recovery phrase or private key (hidden): "
+    )
+    try:
+        wallet = lens.wallet_key(secret, args.path)
+    except ValueError as exc:
+        raise SystemExit(f"{exc}; nothing was sent.") from None
+    finally:
+        secret = ""
+    print(f"Wallet {wallet.address}")
+    account = await _lens_pick_account(client, wallet.address, args.account)
+    await lens.login(client, wallet, account)
+    print(f"Signed in to {account['handle'] or account['address']}.")
 
 
 def cmd_lens_login(args: argparse.Namespace) -> None:
@@ -193,7 +254,7 @@ def add_lens_login(subparsers: Subparsers) -> None:
     """Register ``lens-login``."""
     lens_parser = subparsers.add_parser(
         "lens-login",
-        help="Sign in to Lens once with the wallet that owns the account",
+        help="Sign in to Lens once with a wallet that owns or manages the account",
     )
     lens_parser.add_argument(
         "--account", help="Lens account to use (@name or address) if there are several"
@@ -202,6 +263,14 @@ def add_lens_login(subparsers: Subparsers) -> None:
         "--path",
         default="m/44'/60'/0'/0/0",
         help="HD path of the wallet account in the recovery phrase",
+    )
+    lens_parser.add_argument(
+        "--external",
+        action="store_true",
+        help="Sign Lens's message in your own wallet app; no secret is typed here",
+    )
+    lens_parser.add_argument(
+        "--address", help="With --external: the wallet address (default: asked)"
     )
     lens_parser.add_argument(
         "--status", action="store_true", help="Only show the stored session's state"
