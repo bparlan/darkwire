@@ -38,8 +38,8 @@ operator confirms.
 
 - Not tried with the operator's configured model. A model that does not keep
   to the JSON protocol degrades to plain answers without proposals.
-- AI is off in the operator's settings, so the Chat view stays hidden until
-  model rewrites are turned on.
+- AI is on in the operator's settings: after the restart to v0.25.0,
+  `/api/chat/status` answered `{"enabled": true}` and the Chat view shows.
 
 ## Artifacts retired
 
