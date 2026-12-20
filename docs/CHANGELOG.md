@@ -1,5 +1,19 @@
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-20
+
+### Added
+- Chat panel (M30S1; closes M30). A Chat view, shown only when AI is on,
+  answers questions from Darkwire's own data: the model names read actions and
+  code runs them (at most two rounds). A requested change comes back as
+  proposal cards, each one typed action and its input; code checks them and
+  drops unknown actions, invalid input and anything that would approve a
+  draft or connect a platform. A proposal runs only when the operator presses
+  Confirm, as the new origin `chat` (`action.run` and drafts record it). Chat
+  proposals stay apart from suggestion cards. Routes `/api/chat`,
+  `/api/chat/status`, `/api/chat/proposals` (confirm, dismiss); with AI off
+  the view is hidden and `/api/chat` answers 503.
+
 ## [0.24.0] - 2026-12-20
 
 ### Added

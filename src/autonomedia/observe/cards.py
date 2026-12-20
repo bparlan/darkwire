@@ -39,7 +39,10 @@ def accept(card_id: int) -> dict[str, Any]:
     from autonomedia.actions import registry
 
     card = _open_card(card_id)
-    result = registry.run(card["action"], card["input"], origin="operator")
+    # A chat proposal runs as ``chat`` (M30): the event log shows where the
+    # change came from, and the chat origin's grants apply.
+    origin = "chat" if card["rule"] == "chat" else "operator"
+    result = registry.run(card["action"], card["input"], origin=origin)
     closed = store.decide(card_id, store.ACCEPTED)
     if closed is None:  # decided by someone else in the meantime
         raise ActionError("conflict", f"suggestion {card_id} was already decided")

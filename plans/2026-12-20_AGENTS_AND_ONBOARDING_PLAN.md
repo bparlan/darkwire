@@ -323,3 +323,5 @@ scorecard starts read-only in Phase 4 and drives unlocks in Phase 6 (M31).
   their origin).
 - 2026-12-20: M29 closed (v0.24.0): history readers for Threads, Farcaster,
   Nostr and Lens; rewrite-note cards; posting streak with grace; weekly recap.
+- 2026-12-20: M30 closed (v0.25.0): chat panel; answers from reads code runs,
+  changes as proposals confirmed by the operator (origin `chat`).

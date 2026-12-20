@@ -32,9 +32,15 @@ class Permission(StrEnum):
 
 #: Who may run what. ``agent`` covers any AI caller: it may read, draft and
 #: suggest; approving, connecting and settings stay with the operator.
+#: ``chat`` runs only what the operator confirmed in the chat panel.
 ORIGINS: dict[str, frozenset[Permission]] = {
     "operator": frozenset(Permission),
     "agent": frozenset({Permission.READ, Permission.DRAFT, Permission.SUGGEST}),
+    # A chat proposal the operator confirmed (M30): it may change settings,
+    # never approve a draft or connect a platform.
+    "chat": frozenset(
+        {Permission.READ, Permission.DRAFT, Permission.SUGGEST, Permission.SETTINGS}
+    ),
 }
 
 #: Parameter kinds and what a value must be after coercion.
@@ -197,6 +203,21 @@ def _validate(action: Action, params: dict[str, Any]) -> dict[str, Any]:
     return coerced
 
 
+def validate(name: str, params: dict[str, Any]) -> dict[str, Any]:
+    """Check ``params`` for action ``name`` without running it (M30 proposals).
+
+    Returns:
+        The coerced parameters.
+
+    Raises:
+        ActionError: unknown action, or invalid parameters.
+    """
+    action = ACTIONS.get(name)
+    if action is None:
+        raise ActionError("invalid", f"no action named {name!r}")
+    return _validate(action, params)
+
+
 def run(name: str, params: dict[str, Any] | None = None, *, origin: str) -> Any:
     """Run one action for ``origin`` and return its JSON-serializable result.
 
@@ -250,4 +271,5 @@ __all__ = [
     "describe",
     "register",
     "run",
+    "validate",
 ]

@@ -58,6 +58,9 @@
                     <span class="nav-label">Suggestions</span>
                     <span class="nav-metric" id="nav-suggestions-status"><span class="sr-only">Open </span><span class="status-value" id="status-suggestions" data-tone="muted">—</span></span>
                 </button>
+                <button type="button" class="nav-item" data-view="chat" aria-label="Chat" id="nav-chat" hidden>
+                    <span class="nav-label">Chat</span>
+                </button>
                 <button type="button" class="nav-item" data-view="brands" aria-label="Brand Ledger">
                     <span class="nav-label">Brand Ledger</span>
                 </button>
@@ -604,6 +607,29 @@
                         <thead><tr><th scope="col">Origin</th><th scope="col">Platform</th><th scope="col">Kind</th><th scope="col">Reviewed</th><th scope="col">Unchanged</th><th scope="col">Edited</th><th scope="col">Rejected</th><th scope="col">Band</th><th scope="col">Next</th></tr></thead>
                         <tbody id="progress-scorecard"></tbody>
                     </table>
+                </div>
+            </section>
+
+            <section id="view-chat" class="view" role="region" aria-label="Chat view" hidden>
+                <div class="card">
+                    <div class="view-head">
+                        <h2 class="page-title">Chat</h2>
+                        <div class="stats-controls">
+                            <button id="chat-clear" type="button">New conversation</button>
+                        </div>
+                    </div>
+                    <p class="muted">Ask about your queue, posts and numbers. The model reads Darkwire's data through the same read actions agents use. It can only propose changes; each one runs when you confirm it, and approving drafts or connecting platforms is never proposed.</p>
+                    <ol id="chat-thread" class="chat-thread" aria-label="Conversation" aria-live="polite"></ol>
+                    <form id="chat-form" class="chat-form">
+                        <label for="chat-input" class="sr-only">Your question</label>
+                        <textarea id="chat-input" rows="2" maxlength="4000" placeholder="Why did nothing post yesterday?"></textarea>
+                        <button id="chat-send" class="primary" type="submit">Ask</button>
+                    </form>
+                    <p id="chat-status" class="view-summary" role="status" aria-live="polite"></p>
+                </div>
+                <div class="card">
+                    <h3>Proposals waiting</h3>
+                    <ol id="chat-proposals" class="inbox-list" aria-label="Chat proposals"></ol>
                 </div>
             </section>
 

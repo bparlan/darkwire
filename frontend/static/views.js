@@ -8,13 +8,14 @@ import { loadTopics } from './topics.js';
 import { loadStats } from './stats.js';
 import { loadInbox } from './inbox.js';
 import { loadSuggestions } from './suggestions.js';
+import { loadChat } from './chat.js';
 import { loadConnections } from './platforms.js';
 import { loadScheduler } from './scheduler.js';
 import { loadContents } from './contents.js';
 import { loadBrands } from './brands.js';
 
 // Sidebar navigation: swap views without a page reload.
-export const VIEW_NAMES = ['ideas', 'topics', 'contents', 'review', 'inbox', 'suggestions', 'brands', 'platforms', 'scheduler', 'timeline', 'stats', 'settings'];
+export const VIEW_NAMES = ['ideas', 'topics', 'contents', 'review', 'inbox', 'suggestions', 'chat', 'brands', 'platforms', 'scheduler', 'timeline', 'stats', 'settings'];
 
 export function switchView(viewName) {
     for (const name of VIEW_NAMES) {
@@ -46,6 +47,8 @@ export function switchView(viewName) {
         loadInbox();
     } else if (viewName === 'suggestions') {
         loadSuggestions();
+    } else if (viewName === 'chat') {
+        loadChat();
     } else if (viewName === 'timeline') {
         loadTimeline();
     } else if (viewName === 'stats') {

@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 44,
+  "total_increments": 46,
   "increments": [
     {
       "id": "INC-01",
@@ -1014,7 +1014,8 @@
         "paging stops at since"
       ],
       "status": "VERIFIED",
-      "spec": "docs/specs/M29S3.md"
+      "spec": "docs/specs/M29S3.md",
+      "shipped_in": "9be9644"
     },
     {
       "id": "INC-43",
@@ -1035,7 +1036,8 @@
         "model prompt reads it"
       ],
       "status": "VERIFIED",
-      "spec": "docs/specs/M29S3.md"
+      "spec": "docs/specs/M29S3.md",
+      "shipped_in": "9be9644"
     },
     {
       "id": "INC-44",
@@ -1056,7 +1058,49 @@
         "recap against 90-day baseline with one suggestion"
       ],
       "status": "VERIFIED",
-      "spec": "docs/specs/M29S3.md"
+      "spec": "docs/specs/M29S3.md",
+      "shipped_in": "9be9644"
+    },
+    {
+      "id": "INC-45",
+      "title": "M30S1: chat origin, proposal cards apart from rule cards, registry.validate",
+      "allowlist": [
+        "src/autonomedia/actions/registry.py",
+        "src/autonomedia/core/origin.py",
+        "src/autonomedia/observe/store.py",
+        "src/autonomedia/observe/cards.py",
+        "docs/AGENT_GUIDE.md",
+        "tests/unit/test_chat.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_chat.py -q -k \"confirming or never_remove or approve\"",
+      "acceptance": [
+        "chat may not approve or connect",
+        "confirmed proposals run as chat",
+        "rules never delete chat cards"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M30S1.md"
+    },
+    {
+      "id": "INC-46",
+      "title": "M30S1: conversation (reads by code, JSON protocol, proposal checks), /api/chat, Chat view",
+      "allowlist": [
+        "src/autonomedia/chat/",
+        "src/autonomedia/web/routers/chat.py",
+        "src/autonomedia/web/app.py",
+        "frontend/",
+        "tests/unit/test_chat.py",
+        "tests/unit/test_chat_api.py",
+        "tests/e2e/use_cases/test_chat_view.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_chat.py tests/unit/test_chat_api.py tests/e2e/use_cases/test_chat_view.py -q",
+      "acceptance": [
+        "answers from reads code ran",
+        "invalid proposals dropped with a reason",
+        "hidden and 503 with AI off"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M30S1.md"
     }
   ]
 }

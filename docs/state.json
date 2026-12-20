@@ -1,9 +1,9 @@
 {
   "active_milestone": null,
   "pipeline_stage": "Closed",
-  "status": "M29 closed 2026-12-20 (v0.24.0)",
-  "last_milestone": "M29",
-  "closure_record": "docs/archive/M29-closure.md",
-  "maintenance_tip": "v0.24.0 closes M29; evidence in docs/verifications/V-M29S3-01.md, behaviour in docs/CHANGELOG.md [0.24.0]",
-  "next_action": "Open M30 (chat panel that proposes actions the operator confirms) from plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md"
+  "status": "M30 closed 2026-12-20 (v0.25.0)",
+  "last_milestone": "M30",
+  "closure_record": "docs/archive/M30-closure.md",
+  "maintenance_tip": "v0.25.0 closes M30; evidence in docs/verifications/V-M30S1-01.md, behaviour in docs/CHANGELOG.md [0.25.0]",
+  "next_action": "Open M31 (confidence spectrum: earned auto-approve) from plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md"
 }

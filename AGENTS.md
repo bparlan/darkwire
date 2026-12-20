@@ -96,6 +96,7 @@ vanilla-JS ES-module frontend.
 │   ├── connect/         # connect flows: wallet signing, OAuth; stored credentials (M28)
 │   ├── observe/         # own-post history, rules → suggestion cards, weekly job (M29)
 │   ├── progress/        # setup quest line, quests, read-only scorecard (M29S2)
+│   ├── chat/            # chat panel: answers from reads, changes as confirmed proposals (M30)
 │   ├── web/             # FastAPI app, guard, routers (/api/...)
 │   ├── cli/             # autonomedia-ideas: commands/<area>.py + main.py
 │   └── rail.py, stats.py, alerts.py, timeline.py, forecast.py, review.py,

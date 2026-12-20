@@ -96,14 +96,17 @@ stdout is exactly one JSON document; logs go to stderr.
 
 ## Permission classes
 
-| Class | Agent | Operator |
-|---|---|---|
-| `read` | yes | yes |
-| `draft` | yes | yes |
-| `suggest` | yes | yes |
-| `connect` | no | yes |
-| `approve` | no | yes |
-| `settings` | no | yes |
+| Class | Agent | Chat (confirmed) | Operator |
+|---|---|---|---|
+| `read` | yes | yes | yes |
+| `draft` | yes | yes | yes |
+| `suggest` | yes | yes | yes |
+| `connect` | no | no | yes |
+| `approve` | no | no | yes |
+| `settings` | no | yes | yes |
+
+The `chat` origin (M30) runs only proposals the operator confirmed in the
+dashboard's Chat view; its reads run when the model asks for them.
 
 ## Actions
 

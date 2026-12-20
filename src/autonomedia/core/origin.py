@@ -1,4 +1,4 @@
-"""Who asked for the work in progress: ``operator``, ``agent`` or ``reserve``.
+"""Who asked for the work in progress: ``operator``, ``agent``, ``reserve``, ``chat``.
 
 A context variable, so it follows the call into ``asyncio.to_thread`` and
 ``asyncio.run`` without being passed down. ``actions.registry.run`` sets it for
@@ -12,8 +12,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-OPERATOR, AGENT, RESERVE = "operator", "agent", "reserve"
-ORIGINS = (OPERATOR, AGENT, RESERVE)
+OPERATOR, AGENT, RESERVE, CHAT = "operator", "agent", "reserve", "chat"
+ORIGINS = (OPERATOR, AGENT, RESERVE, CHAT)
 
 _current: ContextVar[str] = ContextVar("autonomedia_origin", default=OPERATOR)
 
@@ -35,4 +35,4 @@ def acting_as(origin: str) -> Iterator[None]:
         _current.reset(token)
 
 
-__all__ = ["AGENT", "OPERATOR", "ORIGINS", "RESERVE", "acting_as", "current"]
+__all__ = ["AGENT", "CHAT", "OPERATOR", "ORIGINS", "RESERVE", "acting_as", "current"]

@@ -60,6 +60,7 @@ def register(action: Action) -> Action
 def describe() -> list[dict[str, Any]]
 def _coerce(param: Param, value: Any) -> Any
 def _validate(action: Action, params: dict[str, Any]) -> dict[str, Any]
+def validate(name: str, params: dict[str, Any]) -> dict[str, Any]
 def run(name: str, params: dict[str, Any] | None=None, *, origin: str) -> Any
 ```
 
@@ -473,6 +474,27 @@ def write_session(profile_dir: str | Path, handle: str, *, now: datetime | None=
 def delete_session(profile_dir: str | Path) -> bool
 def _verified_at(session: dict[str, Any]) -> datetime | None
 def connection_status(profile_dir: str | Path, *, now: datetime | None=None, ttl: timedelta=SESSION_TTL) -> str
+```
+
+### src/autonomedia/chat/__init__.py
+_The chat panel (M30): answers from read actions, changes as proposals._
+
+### src/autonomedia/chat/converse.py
+_The chat panel's conversation: answers from reads, changes as proposals (M30)._
+```python
+class ChatOff(RuntimeError)
+class ChatError(RuntimeError)
+def enabled() -> bool
+def catalog() -> list[dict[str, Any]]
+def system_prompt() -> str
+def check_thread(messages: list[dict[str, Any]]) -> list[dict[str, str]]
+def parse(text: str) -> dict[str, Any]
+def _input(entry: dict[str, Any]) -> dict[str, Any]
+def _entries(value: Any) -> list[dict[str, Any]]
+def _run_reads(requests: list[dict[str, Any]]) -> tuple[list[str], str]
+def check_proposal(entry: dict[str, Any]) -> tuple[str, dict[str, Any]]
+def _proposals(entries: list[dict[str, Any]], question: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]
+async def reply(messages: list[dict[str, Any]]) -> dict[str, Any]
 ```
 
 ### src/autonomedia/checks/healthcheck.py
@@ -1214,7 +1236,7 @@ def check_public_url(url: str) -> str
 ```
 
 ### src/autonomedia/core/origin.py
-_Who asked for the work in progress: ``operator``, ``agent`` or ``reserve``._
+_Who asked for the work in progress: ``operator``, ``agent``, ``reserve``, ``chat``._
 ```python
 def current() -> str
 def acting_as(origin: str) -> Iterator[None]
@@ -1468,10 +1490,11 @@ def last_read(platform: str) -> dict[str, Any] | None
 def input_hash(action: str, payload: dict[str, Any]) -> str
 def _card(row: Any) -> dict[str, Any]
 def sync_cards(cards: list[dict[str, Any]]) -> dict[str, int]
-def list_cards(status: str=OPEN, *, limit: int | None=None) -> list[dict[str, Any]]
+def list_cards(status: str=OPEN, *, limit: int | None=None, chat: bool=False) -> list[dict[str, Any]]
 def get_card(card_id: int) -> dict[str, Any] | None
 def decide(card_id: int, status: str) -> dict[str, Any] | None
 def open_count() -> int
+def add_chat_proposal(action: str, payload: dict[str, Any], *, title: str, why: str, question: str) -> dict[str, Any]
 ```
 
 ### src/autonomedia/platforms/__init__.py
@@ -2026,6 +2049,20 @@ async def put_handle(key: str, platform: str, payload: HandleWrite) -> dict[str,
 async def recheck_brand(key: str) -> dict[str, Any]
 async def archive_brand(key: str) -> dict[str, Any]
 async def unarchive_brand(key: str) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/chat.py
+_``/api/chat``: the chat panel (M30S1)._
+```python
+class Message(BaseModel)
+class Thread(BaseModel)
+def _error(exc: ActionError) -> HTTPException
+def chat_status() -> dict[str, Any]
+def ask(thread: Thread) -> dict[str, Any]
+def proposals() -> dict[str, Any]
+def _chat_card(card_id: int) -> None
+def confirm(card_id: int) -> dict[str, Any]
+def dismiss(card_id: int) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/compose.py

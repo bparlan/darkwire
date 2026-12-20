@@ -58,6 +58,8 @@ CREATE INDEX IF NOT EXISTS ix_suggestions_status ON suggestions(status, score);
 OBSERVE_DAYS = 90
 #: Open cards shown at a time; the rest wait, ranked by score.
 MAX_OPEN = 5
+#: Chat proposals listed at once (M30).
+CHAT_LIST_LIMIT = 20
 READ_FLAG = "observe_read:{platform}"
 OPEN, ACCEPTED, DISMISSED = "open", "accepted", "dismissed"
 STATUSES = (OPEN, ACCEPTED, DISMISSED)
@@ -257,8 +259,11 @@ def sync_cards(cards: list[dict[str, Any]]) -> dict[str, int]:
                 )
                 counts["opened" if known["status"] != OPEN else "refreshed"] += 1
         marks = ",".join("?" * len(keys))
+        # Chat proposals (M30) are not the rules' to remove.
         where = (
-            f"status = 'open' AND key NOT IN ({marks})" if keys else "status = 'open'"
+            f"status = 'open' AND rule != 'chat' AND key NOT IN ({marks})"
+            if keys
+            else "status = 'open' AND rule != 'chat'"
         )
         counts["removed"] = conn.execute(
             f"DELETE FROM suggestions WHERE {where}", keys
@@ -267,14 +272,26 @@ def sync_cards(cards: list[dict[str, Any]]) -> dict[str, int]:
     return counts
 
 
-def list_cards(status: str = OPEN, *, limit: int | None = None) -> list[dict[str, Any]]:
-    """Cards with ``status``, best first; open cards stop at :data:`MAX_OPEN`."""
-    cap = limit if limit is not None else (MAX_OPEN if status == OPEN else 100)
+def list_cards(
+    status: str = OPEN, *, limit: int | None = None, chat: bool = False
+) -> list[dict[str, Any]]:
+    """Cards with ``status``, best first; open cards stop at :data:`MAX_OPEN`.
+
+    Rule cards by default; ``chat`` lists the chat panel's proposals instead
+    (M30), newest first and not capped by :data:`MAX_OPEN`.
+    """
+    if chat:
+        cap = limit if limit is not None else CHAT_LIST_LIMIT
+        order = "id DESC"
+    else:
+        cap = limit if limit is not None else (MAX_OPEN if status == OPEN else 100)
+        order = "score DESC, id" if status == OPEN else "decided_at DESC, id DESC"
+    which = "rule = 'chat'" if chat else "rule != 'chat'"
     lock, conn = _db()
-    order = "score DESC, id" if status == OPEN else "decided_at DESC, id DESC"
     with lock:
         rows = conn.execute(
-            f"SELECT * FROM suggestions WHERE status = ? ORDER BY {order} LIMIT ?",
+            f"SELECT * FROM suggestions WHERE status = ? AND {which} "
+            f"ORDER BY {order} LIMIT ?",
             (status, cap),
         ).fetchall()
     return [_card(row) for row in rows]
@@ -313,19 +330,53 @@ def open_count() -> int:
     lock, conn = _db()
     with lock:
         row = conn.execute(
-            "SELECT COUNT(*) FROM suggestions WHERE status = 'open'"
+            "SELECT COUNT(*) FROM suggestions WHERE status = 'open' AND rule != 'chat'"
         ).fetchone()
     return min(int(row[0]), MAX_OPEN)
 
 
+def add_chat_proposal(
+    action: str, payload: dict[str, Any], *, title: str, why: str, question: str
+) -> dict[str, Any]:
+    """Store one proposal from the chat panel as an open card (M30)."""
+    import uuid
+
+    lock, conn = _db()
+    now = _now()
+    with lock:
+        cursor = conn.execute(
+            "INSERT INTO suggestions (key, rule, platform, title, detail, action, "
+            "input, evidence, score, input_hash, status, created_at, updated_at) "
+            "VALUES (?, 'chat', '', ?, ?, ?, ?, ?, 0, ?, 'open', ?, ?)",
+            (
+                f"chat:{uuid.uuid4()}",
+                title,
+                why,
+                action,
+                json.dumps(payload),
+                json.dumps({"question": question, "why": why}),
+                input_hash(action, payload),
+                now,
+                now,
+            ),
+        )
+        conn.commit()
+        card_id = int(cursor.lastrowid or 0)
+    card = get_card(card_id)
+    assert card is not None
+    return card
+
+
 __all__ = [
     "ACCEPTED",
+    "CHAT_LIST_LIMIT",
     "DISMISSED",
     "MAX_OPEN",
     "OBSERVE_DAYS",
     "OPEN",
     "SCHEMA",
     "STATUSES",
+    "add_chat_proposal",
     "decide",
     "get_card",
     "input_hash",
