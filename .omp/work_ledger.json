@@ -759,9 +759,9 @@
         "an env value wins over a stored one",
         "flows expire"
       ],
-      "status": "in_progress",
+      "status": "VERIFIED",
       "spec": "docs/specs/M28S1.md",
-      "shipped_in": null
+      "shipped_in": "af2af22"
     },
     {
       "id": "INC-31",
@@ -779,9 +779,9 @@
         "connect.status is read; start and finish are operator only",
         "action errors map to 422, 404, 403, 409"
       ],
-      "status": "in_progress",
+      "status": "VERIFIED",
       "spec": "docs/specs/M28S1.md",
-      "shipped_in": null
+      "shipped_in": "af2af22"
     },
     {
       "id": "INC-32",
@@ -801,9 +801,9 @@
       "acceptance": [
         "the Lens card opens the dialog; wallet steps sign in the browser wallet or take a pasted signature"
       ],
-      "status": "in_progress",
+      "status": "VERIFIED",
       "spec": "docs/specs/M28S1.md",
-      "shipped_in": null
+      "shipped_in": "af2af22"
     }
   ]
 }

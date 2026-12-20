@@ -312,3 +312,5 @@ scorecard starts read-only in Phase 4 and drives unlocks in Phase 6 (M31).
   agent guide and skill file.
 - 2026-12-20: M27 closed (v0.19.0): `autonomedia-mcp`, tools from the action
   registry, agent origin enforced.
+- 2026-12-20: M28S1 shipped (v0.20.0): connect flows for Lens, Farcaster and
+  Mastodon, Connect dialog, stored credentials.

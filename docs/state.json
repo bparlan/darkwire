@@ -1,9 +1,9 @@
 {
   "active_milestone": "M28",
-  "pipeline_stage": "Implement",
-  "status": "M28 open 2026-12-20: connect flow (M28S1)",
+  "pipeline_stage": "Spec",
+  "status": "M28 open: M28S1 shipped (v0.20.0); M28S2 next",
   "last_milestone": "M27",
   "closure_record": "docs/archive/M27-closure.md",
-  "maintenance_tip": "v0.19.0 closes M27; evidence in docs/verifications/V-M27S1-01.md, behaviour in docs/CHANGELOG.md [0.19.0]",
-  "next_action": "Verify M28S1 (docs/verifications/V-M28S1-01.md); then M28S2 (Bluesky OAuth, Nostr NIP-46, Threads login)"
+  "maintenance_tip": "v0.20.0 ships M28S1; evidence in docs/verifications/V-M28S1-01.md",
+  "next_action": "Open M28S2 (Bluesky OAuth, Nostr NIP-46, Threads login)"
 }

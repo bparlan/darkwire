@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-20
+
+### Added
+- Connect without pasting keys (M28S1). Lens: sign Lens's sign-in message in your
+  wallet. Farcaster: sign the signer request (EIP-712) in the wallet that holds
+  the custody address, then approve the signer in the Farcaster app by QR code.
+  Mastodon: authorize Darkwire on your server and paste the code. From the
+  Platforms page's new Connect dialog (one click with a browser wallet) or the
+  CLI ( / , operator only);
+   shows what each platform misses. Credentials are stored in
+   (0600); an  value still wins. New
+  dependency  (QR codes).
+
 ## [0.19.0] - 2026-12-20
 
 ### Added
