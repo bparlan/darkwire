@@ -32,6 +32,9 @@ def _observable() -> list[str]
 def _suggestions_accept(id: int) -> dict[str, Any]
 def _suggestions_dismiss(id: int) -> dict[str, Any]
 async def _observe_run(platform: str | None=None) -> dict[str, Any]
+def _progress_show(platform: str | None=None) -> dict[str, Any]
+def _quests_list(kind: str | None=None, platform: str | None=None) -> dict[str, Any]
+def _scorecard_show(origin: str | None=None) -> dict[str, Any]
 def _settings_list() -> dict[str, Any]
 def _settings_set(key: str, value: str) -> dict[str, Any]
 def _connect_status(platform: str | None=None) -> dict[str, Any]
@@ -841,6 +844,7 @@ class Settings
     def profile_dir(self, platform: str) -> Path
     def timezone(self) -> str
     def posting_windows(self) -> str
+    def show_progress(self) -> bool
     def publish_enabled(self) -> bool
     def brand_stale_days(self) -> int
     def publish_min_interval_seconds(self) -> float
@@ -980,6 +984,8 @@ def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]
 def pause_content(content_id: str) -> dict[str, Any] | None
 def resume_content(content_id: str) -> dict[str, Any] | None
 def get_content_variants(idea_id: str, platform: str) -> list[dict[str, Any]]
+def live_draft_platforms() -> set[str]
+def draft_outcomes() -> list[dict[str, Any]]
 ```
 
 ### src/autonomedia/core/database/ideas.py
@@ -1177,6 +1183,7 @@ def _v11_one_approval_format(conn: sqlite3.Connection) -> None
 def _v12_history_platform_index(conn: sqlite3.Connection) -> None
 def _v13_one_posted_format(conn: sqlite3.Connection) -> None
 def _v14_observe(conn: sqlite3.Connection) -> None
+def _v15_draft_origin(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -1191,6 +1198,13 @@ def _is_ip(text: str) -> bool
 def public_hostname(raw: str) -> str
 def is_web_url(url: str) -> bool
 def check_public_url(url: str) -> str
+```
+
+### src/autonomedia/core/origin.py
+_Who asked for the work in progress: ``operator``, ``agent`` or ``reserve``._
+```python
+def current() -> str
+def acting_as(origin: str) -> Iterator[None]
 ```
 
 ### src/autonomedia/core/platform/__init__.py
@@ -1339,6 +1353,7 @@ def posts_with_metrics(days: int, platform: str | None=None) -> list[dict[str, A
 def totals(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]
 def inbox(*, unread_only: bool=False, platform: str | None=None, limit: int=100) -> list[dict[str, Any]]
 def unread_count() -> int
+def unread_by_platform() -> dict[str, int]
 def mark_read(item_ids: list[int] | None=None, *, unread: bool=False) -> int
 ```
 
@@ -1571,6 +1586,35 @@ class XHandler(PlatformHandler)
     async def compose(self, content: str, options: dict[str, Any] | None=None) -> dict[str, Any]
 ```
 
+### src/autonomedia/progress/__init__.py
+_Progress (M29S2): the setup quest line, quests, and the read-only scorecard._
+
+### src/autonomedia/progress/ladder.py
+_The setup quest line per platform, and its trust level (M29S2, plan §5, §9)._
+```python
+def trust_level(platform: str, *, connected: bool, confirmed: bool, has_drafts: bool) -> str | None
+def ladder(platform: str | None=None) -> list[dict[str, Any]]
+```
+
+### src/autonomedia/progress/quests.py
+_Quests: gaps any front end can pick up (M29S2, plan §9)._
+```python
+def _missing_drafts() -> list[dict[str, Any]]
+def _reserve_short() -> list[dict[str, Any]]
+def _replies_waiting() -> list[dict[str, Any]]
+def quests(kind: str | None=None, platform: str | None=None) -> list[dict[str, Any]]
+```
+
+### src/autonomedia/progress/scorecard.py
+_The scorecard: each origin's review record per scope, read-only (M29S2)._
+```python
+def _when(value: Any) -> datetime | None
+def outcome(row: dict[str, Any]) -> str
+def _decided_at(row: dict[str, Any], result: str) -> datetime | None
+def band(reviewed: int, unchanged_pct: float | None, days: float, recent_rejected: int) -> tuple[int, str]
+def scorecard(origin: str | None=None) -> list[dict[str, Any]]
+```
+
 ### src/autonomedia/publish/__init__.py
 _The single publish path: claim, attempt, one click, evidence, finalize._
 
@@ -1758,6 +1802,7 @@ def ready(now: datetime | None=None) -> bool
 def earlier_posts(idea_id: str, platform: str, *, exclude: str | None=None) -> list[str]
 def _still_short(idea_id: str, platform: str) -> bool
 async def handle(job: dict[str, Any]) -> dict[str, Any]
+async def _handle(job: dict[str, Any]) -> dict[str, Any]
 def draft_checks(content_id: str) -> dict[str, Any] | None
 def checks_for(row: dict[str, Any], idea: dict[str, Any]) -> dict[str, Any]
 def status(now: datetime | None=None) -> dict[str, Any]
@@ -2141,12 +2186,13 @@ def get_stats(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS, description='Wind
 ```
 
 ### src/autonomedia/web/routers/suggestions.py
-_``/api/suggestions``: cards from the operator's own history (M29S1)._
+_``/api/suggestions`` (M29S1) and ``/api/progress`` (M29S2)._
 ```python
 def _run(name: str, params: dict[str, Any]) -> Any
 def list_suggestions(status: str='open') -> Any
 def accept_suggestion(card_id: int) -> Any
 def dismiss_suggestion(card_id: int) -> Any
+def progress() -> dict[str, Any]
 def read_now() -> dict[str, Any]
 ```
 

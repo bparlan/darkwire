@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 38,
+  "total_increments": 41,
   "increments": [
     {
       "id": "INC-01",
@@ -929,6 +929,67 @@
       ],
       "status": "VERIFIED",
       "spec": "docs/specs/M29S1.md"
+    },
+    {
+      "id": "INC-39",
+      "title": "M29S2: draft origin (schema v15, core/origin.py)",
+      "allowlist": [
+        "src/autonomedia/core/origin.py",
+        "src/autonomedia/core/migrations.py",
+        "src/autonomedia/core/database/contents.py",
+        "src/autonomedia/actions/registry.py",
+        "src/autonomedia/reserve.py",
+        "tests/fixtures/schema/v15.sql",
+        "tests/unit/test_progress.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_progress.py -q -k origin",
+      "acceptance": [
+        "agent, reserve and operator drafts record their origin",
+        "older rows stay unknown"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M29S2.md"
+    },
+    {
+      "id": "INC-40",
+      "title": "M29S2: quest line, quests, read-only scorecard and their actions",
+      "allowlist": [
+        "src/autonomedia/progress/",
+        "src/autonomedia/actions/catalog.py",
+        "src/autonomedia/engagement/store.py",
+        "src/autonomedia/core/database/__init__.py",
+        "docs/AGENT_GUIDE.md",
+        "tests/unit/test_progress.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_progress.py -q",
+      "acceptance": [
+        "five steps with unlocks and a trust level",
+        "quests readable by agents",
+        "bands reported, nothing unlocked"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M29S2.md"
+    },
+    {
+      "id": "INC-41",
+      "title": "M29S2: /api/progress, show_progress setting, Setup/Quests/Scorecard cards",
+      "allowlist": [
+        "src/autonomedia/web/routers/suggestions.py",
+        "src/autonomedia/web/app.py",
+        "src/autonomedia/core/config/registry.py",
+        "src/autonomedia/core/config/settings.py",
+        ".env.example",
+        "frontend/",
+        "tests/unit/test_suggestions_api.py",
+        "tests/e2e/use_cases/test_suggestions_view.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_suggestions_api.py tests/e2e/use_cases/test_suggestions_view.py -q",
+      "acceptance": [
+        "off switch hides strip and quests only",
+        "the view renders each platform's line"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M29S2.md"
     }
   ]
 }

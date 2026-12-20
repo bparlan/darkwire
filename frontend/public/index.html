@@ -580,6 +580,24 @@
                 <div class="card">
                     <ol id="suggestions-list" class="inbox-list" aria-label="Suggestion cards"></ol>
                 </div>
+                <div class="card" id="progress-setup-card">
+                    <h3>Setup</h3>
+                    <p class="muted">Each platform's steps, from connected to two weeks of runway. Every step says what it unlocks. Hide this and the quests under Settings → General.</p>
+                    <ol id="progress-ladder" class="progress-ladder" aria-label="Setup progress per platform"></ol>
+                </div>
+                <div class="card" id="progress-quests-card">
+                    <h3>Quests</h3>
+                    <p class="muted">Gaps you or an agent can pick up. Agents read the same list (<code>quests.list</code>) and work missing drafts with <code>drafts.generate</code>.</p>
+                    <ol id="progress-quests" class="inbox-list" aria-label="Quests"></ol>
+                </div>
+                <div class="card" id="progress-scorecard-card">
+                    <h3>Scorecard</h3>
+                    <p class="muted">How review treated the drafts each origin asked for, per platform and idea kind. Bands are reported only; nothing unlocks yet.</p>
+                    <table class="stats-table" aria-label="Scorecard">
+                        <thead><tr><th scope="col">Origin</th><th scope="col">Platform</th><th scope="col">Kind</th><th scope="col">Reviewed</th><th scope="col">Unchanged</th><th scope="col">Edited</th><th scope="col">Rejected</th><th scope="col">Band</th><th scope="col">Next</th></tr></thead>
+                        <tbody id="progress-scorecard"></tbody>
+                    </table>
+                </div>
             </section>
 
             <section id="view-stats" class="view" role="region" aria-label="Stats view" hidden>

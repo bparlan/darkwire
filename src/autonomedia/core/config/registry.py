@@ -134,6 +134,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "UTC",
     ),
     SettingSpec(
+        "show_progress",
+        "General",
+        "Show setup progress and quests",
+        "The Suggestions page's setup strip and quest list. Off hides them; "
+        "the scorecard stays, because it is a safety record.",
+        "bool",
+        True,
+        env="SHOW_PROGRESS",
+    ),
+    SettingSpec(
         "scheduler_mode",
         "Publishing",
         "Scheduler mode",

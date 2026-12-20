@@ -318,3 +318,6 @@ scorecard starts read-only in Phase 4 and drives unlocks in Phase 6 (M31).
   Nostr remote signer (NIP-46) join the connect flow.
 - 2026-12-20: M29 opened; M29S1 shipped (v0.22.0): own-post history for
   Mastodon and Bluesky, window and brand cards, Suggestions tab, weekly job.
+- 2026-12-20: M29S2 shipped (v0.23.0): setup quest line with unlocks and trust
+  levels, quests for operator and agents, read-only scorecard (drafts record
+  their origin).

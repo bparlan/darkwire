@@ -168,8 +168,16 @@ def _still_short(idea_id: str, platform: str) -> bool:
 async def handle(job: dict[str, Any]) -> dict[str, Any]:
     """Write one variant for the job's pair, or skip when it is no longer short.
 
-    Raises on failure after recording ``rewrite.failed``; the worker retries.
+    The variant records ``reserve`` as its origin (M29S2). Raises on failure
+    after recording ``rewrite.failed``; the worker retries.
     """
+    from autonomedia.core import origin
+
+    with origin.acting_as(origin.RESERVE):
+        return await _handle(job)
+
+
+async def _handle(job: dict[str, Any]) -> dict[str, Any]:
     import asyncio
 
     idea_id = job["payload"]["idea_id"]

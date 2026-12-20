@@ -5,6 +5,7 @@ import sqlite3
 import uuid
 from typing import Any
 
+from autonomedia.core import origin as work_origin
 from autonomedia.core.database.connection import _db_lock, get_pool
 from autonomedia.core.database.ideas import _sync_idea_status
 from autonomedia.core.database.schema import (
@@ -79,11 +80,22 @@ def save_content(
         conn.execute(
             """
             INSERT INTO contents (
-                id, idea_id, platform, spec_id, provider, model, body, replaces
+                id, idea_id, platform, spec_id, provider, model, body, replaces,
+                origin
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (content_id, idea_id, platform, spec_id, provider, model, body, replaces),
+            (
+                content_id,
+                idea_id,
+                platform,
+                spec_id,
+                provider,
+                model,
+                body,
+                replaces,
+                work_origin.current(),
+            ),
         )
         if replaced:
             # The whole line the edit continues loses approval: every row of
@@ -464,6 +476,43 @@ def get_content_variants(idea_id: str, platform: str) -> list[dict[str, Any]]:
             ORDER BY CAST(SUBSTR(spec_id, 2) AS INTEGER) DESC
             """,
                 (idea_id, platform),
+            )
+            .fetchall()
+        )
+    return [dict(row) for row in rows]
+
+
+def live_draft_platforms() -> set[str]:
+    """Platforms with at least one draft that is not rejected (M29S2)."""
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute("SELECT DISTINCT platform FROM contents WHERE rejected_at IS NULL")
+            .fetchall()
+        )
+    return {row["platform"] for row in rows}
+
+
+def draft_outcomes() -> list[dict[str, Any]]:
+    """Drafts with a known origin and what review made of them (M29S2).
+
+    Each row: ``id``, ``platform``, ``origin``, ``kind`` (the idea's),
+    ``approved_at``, ``rejected_at``, ``created_at`` and ``edited_at``: when
+    an operator row first replaced it (``NULL`` if none did).
+    """
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                """
+            SELECT c.id, c.platform, c.origin, i.kind, c.approved_at,
+                   c.rejected_at, c.created_at,
+                   (SELECT MIN(e.created_at) FROM contents e
+                    WHERE e.replaces = c.id AND e.origin = 'operator') AS edited_at
+            FROM contents c JOIN ideas i ON i.id = c.idea_id
+            WHERE c.origin IS NOT NULL
+            ORDER BY c.created_at, c.id
+            """
             )
             .fetchall()
         )

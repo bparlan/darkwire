@@ -24,6 +24,7 @@
   "GET /api/ideas/{idea_id}/compose/{platform}/evidence.png",
   "GET /api/ideas/{idea_id}/posts",
   "GET /api/inbox",
+  "GET /api/progress",
   "GET /api/rail",
   "GET /api/research/runs",
   "GET /api/research/runs/{run_id}",

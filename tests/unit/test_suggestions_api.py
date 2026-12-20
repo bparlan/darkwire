@@ -81,3 +81,18 @@ def test_read_now_queues_readable_platforms(client, monkeypatch):
 
     assert answer["queued"] == ["mastodon"]
     assert [j["key"] for j in jobs.active(job.JOB_KIND)] == ["mastodon"]
+
+
+def test_progress_route_and_the_off_switch(client):
+    from autonomedia.core.config import registry
+
+    data = client.get("/api/progress").json()
+    assert data["show_progress"] is True
+    assert {line["platform"] for line in data["ladder"]} >= {"mastodon"}
+    assert data["quests"] == []
+    assert data["scorecard"] == []
+
+    registry.save({"show_progress": False})
+    hidden = client.get("/api/progress").json()
+    assert hidden["show_progress"] is False
+    assert hidden["ladder"]  # the data still answers; the dashboard hides it

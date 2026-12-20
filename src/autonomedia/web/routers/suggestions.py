@@ -1,4 +1,4 @@
-"""``/api/suggestions``: cards from the operator's own history (M29S1).
+"""``/api/suggestions`` (M29S1) and ``/api/progress`` (M29S2).
 
 Plain ``def`` routes: each calls one action as the operator in FastAPI's
 threadpool, so SQLite never runs on the event loop. "Read now" queues an
@@ -15,6 +15,8 @@ from autonomedia.core import jobs
 from autonomedia.observe import job as observe
 
 router = APIRouter(prefix="/suggestions", tags=["suggestions"])
+#: ``/api/progress``: the setup quest line, quests and scorecard (M29S2).
+progress_router = APIRouter(prefix="/progress", tags=["progress"])
 
 #: HTTP status per action error code.
 HTTP_STATUS = {"invalid": 422, "not_found": 404, "refused": 403, "conflict": 409}
@@ -43,6 +45,19 @@ def accept_suggestion(card_id: int) -> Any:
 def dismiss_suggestion(card_id: int) -> Any:
     """Close the card until its proposal changes."""
     return _run("suggestions.dismiss", {"id": card_id})
+
+
+@progress_router.get("")
+def progress() -> dict[str, Any]:
+    """The quest line, quests and scorecard, with the ``show_progress`` switch."""
+    from autonomedia.core.config import settings
+
+    return {
+        "show_progress": settings.show_progress,
+        "ladder": _run("progress.show", {})["platforms"],
+        "quests": _run("quests.list", {})["quests"],
+        "scorecard": _run("scorecard.show", {})["scopes"],
+    }
 
 
 @router.post("/read")

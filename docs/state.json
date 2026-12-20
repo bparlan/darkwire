@@ -1,9 +1,9 @@
 {
   "active_milestone": "M29",
-  "pipeline_stage": "Shipped M29S1",
-  "status": "M29 open 2026-12-20; M29S1 shipped (v0.22.0)",
+  "pipeline_stage": "Shipped M29S2",
+  "status": "M29 open; M29S2 shipped (v0.23.0)",
   "last_milestone": "M28",
   "closure_record": "docs/archive/M28-closure.md",
-  "maintenance_tip": "v0.22.0 ships M29S1; evidence in docs/verifications/V-M29S1-01.md, behaviour in docs/CHANGELOG.md [0.22.0]",
-  "next_action": "Write docs/specs/M29S2.md (more history readers, hint cards, quest line, agent quests, read-only scorecard)"
+  "maintenance_tip": "v0.23.0 ships M29S2; evidence in docs/verifications/V-M29S2-01.md, behaviour in docs/CHANGELOG.md [0.23.0]",
+  "next_action": "Write docs/specs/M29S3.md (history readers for Threads, Farcaster, Nostr, Lens; hint cards; cadence streak; weekly recap)"
 }

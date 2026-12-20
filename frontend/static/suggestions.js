@@ -1,6 +1,7 @@
 // frontend/static/suggestions.js
 //
-// The Suggestions view (M29): cards that rules derived from the operator's own
+// The Suggestions view (M29): setup progress, quests and the scorecard
+// (M29S2) below the suggestion cards (M29S1): cards that rules derived from the operator's own
 // posts of the last 90 days. Each card proposes one change and shows the
 // numbers and posts behind it. Accept runs that one change; Dismiss hides the
 // card until its proposal changes. No card posts or approves anything.
@@ -132,7 +133,76 @@ function renderReads(reads) {
     }));
 }
 
+const LEVEL_LABELS = { observe: 'Observe', draft: 'Draft', rehearse: 'Rehearse', live: 'Live' };
+
+function ladderLine(line) {
+    const item = el('li', null, 'progress-line');
+    item.dataset.platform = line.platform;
+    const head = el('div', null, 'inbox-head');
+    head.append(
+        el('strong', label(line.platform)),
+        el('span', line.level ? `Level: ${LEVEL_LABELS[line.level] || line.level}` : 'Not connected', 'muted'),
+        el('span', `${line.done} of ${line.steps.length}`, 'muted'),
+    );
+    const steps = el('div', null, 'progress-steps');
+    for (const step of line.steps) {
+        const chip = el('span', `${step.done ? '✓' : '○'} ${step.label}`, `progress-step${step.done ? ' progress-step--done' : ''}`);
+        chip.title = `${step.detail} — ${step.unlocks}`;
+        steps.append(chip);
+    }
+    item.append(head, steps);
+    const next = line.steps.find((step) => step.key === line.next);
+    item.append(el('p', next ? `Next: ${next.label}. Unlocks: ${next.unlocks}` : 'Every step done.', 'progress-next'));
+    return item;
+}
+
+function questItem(quest) {
+    const item = el('li', null, 'inbox-item');
+    item.dataset.questId = quest.id;
+    item.append(el('p', quest.title, 'inbox-text'));
+    const how = quest.action ? `Work it: ${quest.action} ${JSON.stringify(quest.input)}` : `Worked by ${quest.worked_by}`;
+    item.append(el('p', how, 'muted'));
+    return item;
+}
+
+function scoreRow(scope) {
+    const row = el('tr');
+    const pct = scope.unchanged_pct == null ? '·' : `${scope.unchanged_pct}%`;
+    for (const value of [scope.origin, label(scope.platform), scope.kind, scope.reviewed, pct, scope.edited, scope.rejected, scope.band_name, scope.next]) {
+        row.append(el('td', value));
+    }
+    return row;
+}
+
+async function loadProgress() {
+    try {
+        const data = await getJSON('/api/progress');
+        for (const id of ['progress-setup-card', 'progress-quests-card']) {
+            document.getElementById(id).hidden = !data.show_progress;
+        }
+        document.getElementById('progress-ladder').replaceChildren(...(data.ladder || []).map(ladderLine));
+        const quests = data.quests || [];
+        document.getElementById('progress-quests').replaceChildren(
+            ...(quests.length ? quests.map(questItem) : [el('li', 'No quests open.', 'muted')]),
+        );
+        const scopes = data.scorecard || [];
+        const body = document.getElementById('progress-scorecard');
+        if (!scopes.length) {
+            const empty = el('tr');
+            const cell = el('td', 'No reviewed drafts with a known origin yet.', 'muted');
+            cell.colSpan = 9;
+            empty.append(cell);
+            body.replaceChildren(empty);
+        } else {
+            body.replaceChildren(...scopes.map(scoreRow));
+        }
+    } catch (err) {
+        say(`Progress failed to load: ${err.message}`, 'error');
+    }
+}
+
 export async function loadSuggestions(options = {}) {
+    loadProgress();
     try {
         const data = await getJSON('/api/suggestions');
         renderReads(data.reads);

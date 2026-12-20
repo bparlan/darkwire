@@ -78,3 +78,18 @@ def test_accept_a_brand_suggestion(page: Page, dashboard_base_url: str) -> None:
     brand = page.request.get(f"{dashboard_base_url}/api/brands").json()
     found = {b["key"]: b for b in brand}
     assert found["e2e-suggested"]["handles"]["mastodon"]["username"] == HANDLE
+
+
+def test_the_setup_strip_names_what_each_step_unlocks(
+    page: Page, dashboard_base_url: str
+) -> None:
+    page.goto(f"{dashboard_base_url}/")
+    page.get_by_role("navigation", name="Main navigation").get_by_role(
+        "button", name="Suggestions", exact=True
+    ).click()
+    view = page.get_by_role("region", name="Suggestions view")
+    line = view.locator('.progress-line[data-platform="mastodon"]')
+    expect(line).to_contain_text("Mastodon")
+    expect(line).to_contain_text("First post confirmed")
+    expect(line).to_contain_text("Next:")
+    expect(view.get_by_role("table", name="Scorecard")).to_be_visible()

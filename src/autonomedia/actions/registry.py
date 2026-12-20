@@ -222,10 +222,14 @@ def run(name: str, params: dict[str, Any] | None = None, *, origin: str) -> Any:
             "the operator runs it, from the dashboard or without --agent",
         )
     coerced = _validate(action, params or {})
-    if inspect.iscoroutinefunction(action.fn):
-        result = asyncio.run(action.fn(**coerced))
-    else:
-        result = action.fn(**coerced)
+    from autonomedia.core import origin as work_origin  # local: keep imports light
+
+    # Drafts written by this action record who asked for them (M29S2).
+    with work_origin.acting_as(origin):
+        if inspect.iscoroutinefunction(action.fn):
+            result = asyncio.run(action.fn(**coerced))
+        else:
+            result = action.fn(**coerced)
     if action.cls is not Permission.READ:
         from autonomedia.core import events  # local: events imports database
 

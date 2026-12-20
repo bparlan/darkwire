@@ -288,6 +288,36 @@ async def _observe_run(platform: str | None = None) -> dict[str, Any]:
     return {"reads": reads, "cards": await asyncio.to_thread(job.refresh_cards)}
 
 
+# --- progress (M29S2) ------------------------------------------------------------
+def _progress_show(platform: str | None = None) -> dict[str, Any]:
+    from autonomedia.progress import ladder
+
+    if platform is not None:
+        _platforms([platform])
+    return {"platforms": ladder.ladder(platform), "levels": list(ladder.LEVELS)}
+
+
+def _quests_list(
+    kind: str | None = None, platform: str | None = None
+) -> dict[str, Any]:
+    from autonomedia.progress import quests
+
+    if kind is not None and kind not in quests.KINDS:
+        raise ActionError("invalid", f"unknown kind {kind}", ", ".join(quests.KINDS))
+    found = quests.quests(kind, platform)
+    return {"quests": found, "count": len(found)}
+
+
+def _scorecard_show(origin: str | None = None) -> dict[str, Any]:
+    from autonomedia.core.origin import ORIGINS
+    from autonomedia.progress import scorecard
+
+    if origin is not None and origin not in ORIGINS:
+        raise ActionError("invalid", f"unknown origin {origin}", ", ".join(ORIGINS))
+    scopes = scorecard.scorecard(origin)
+    return {"scopes": scopes, "count": len(scopes), "bands": list(scorecard.BANDS)}
+
+
 # --- settings --------------------------------------------------------------------
 def _settings_list() -> dict[str, Any]:
     from autonomedia.core.config import registry
@@ -531,6 +561,30 @@ for _action in (
         Permission.SETTINGS,
         _observe_run,
         (Param("platform", "str", "only this platform (default: every readable one)"),),
+    ),
+    Action(
+        "progress.show",
+        "Per platform: the setup quest line, what each step unlocks, trust level",
+        Permission.READ,
+        _progress_show,
+        (Param("platform", "str", "only this platform"),),
+    ),
+    Action(
+        "quests.list",
+        "Gaps to pick up: missing drafts, short reserves, waiting replies",
+        Permission.READ,
+        _quests_list,
+        (
+            Param("kind", "str", "missing_draft, reserve_short or replies_waiting"),
+            Param("platform", "str", "only this platform"),
+        ),
+    ),
+    Action(
+        "scorecard.show",
+        "Review record per origin, platform and idea kind; band and what's next",
+        Permission.READ,
+        _scorecard_show,
+        (Param("origin", "str", "operator, agent or reserve"),),
     ),
     Action(
         "connect.status",

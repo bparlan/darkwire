@@ -265,6 +265,13 @@ def _v14_observe(conn: sqlite3.Connection) -> None:
     _script(conn, store.SCHEMA)
 
 
+def _v15_draft_origin(conn: sqlite3.Connection) -> None:
+    """Who asked for each draft (M29S2); older rows stay ``NULL`` (unknown)."""
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(contents)")}
+    if "origin" not in existing:
+        conn.execute("ALTER TABLE contents ADD COLUMN origin TEXT")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -282,6 +289,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(12, "post_history index by platform", _v12_history_platform_index),
     Migration(13, "one last_posted_at format", _v13_one_posted_format),
     Migration(14, "observed posts and suggestion cards", _v14_observe),
+    Migration(15, "who asked for each draft: contents.origin", _v15_draft_origin),
 )
 LATEST = MIGRATIONS[-1].version
 

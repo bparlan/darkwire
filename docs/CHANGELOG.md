@@ -1,5 +1,25 @@
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-20
+
+### Added
+- Setup progress, quests and a read-only scorecard (M29S2). The Suggestions
+  page gains three cards. Setup: per platform, connected → checked → first
+  post confirmed → reserve full → runway 14 days, each step saying what it
+  unlocks, plus the trust level (observe, draft, rehearse, live) that
+  describes the state. Quests: missing drafts (agents work them with
+  `drafts.generate`), short reserves and waiting replies, the same list for
+  the operator and agents. Scorecard: per origin × platform × idea kind, drafts
+  approved unchanged, edited and rejected, the band the record reaches and what
+  the next needs; nothing unlocks until M31. New read actions `progress.show`,
+  `quests.list`, `scorecard.show`; route `GET /api/progress`; setting
+  `show_progress` (`SHOW_PROGRESS`) hides the setup strip and quests.
+
+### Changed
+- Every new draft records who asked for it: `operator`, `agent` (an action run
+  as the agent) or `reserve` (the reserve job). Schema v15 adds
+  `contents.origin`; older drafts stay unknown.
+
 ## [0.22.0] - 2026-12-20
 
 ### Added

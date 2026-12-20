@@ -208,6 +208,11 @@ class Settings:
         return str(registry.get("posting_windows"))
 
     @property
+    def show_progress(self) -> bool:
+        """Whether the dashboard shows the setup strip and quests (M29S2)."""
+        return bool(registry.get("show_progress"))
+
+    @property
     def publish_enabled(self) -> bool:
         """Kill switch for the only irreversible action; off by default."""
         return bool(registry.get("publish_enabled"))

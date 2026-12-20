@@ -252,6 +252,17 @@ def unread_count() -> int:
     return int(row[0])
 
 
+def unread_by_platform() -> dict[str, int]:
+    """Unread inbox items per platform (M29S2 quests)."""
+    lock, conn = _db()
+    with lock:
+        rows = conn.execute(
+            "SELECT platform, COUNT(*) AS n FROM inbox_items WHERE read_at IS NULL "
+            "GROUP BY platform"
+        ).fetchall()
+    return {row["platform"]: int(row["n"]) for row in rows}
+
+
 def mark_read(item_ids: list[int] | None = None, *, unread: bool = False) -> int:
     """Mark items read (all unread ones when ``item_ids`` is ``None``)."""
     lock, conn = _db()
@@ -282,5 +293,6 @@ __all__ = [
     "save_inbox",
     "save_metrics",
     "totals",
+    "unread_by_platform",
     "unread_count",
 ]
