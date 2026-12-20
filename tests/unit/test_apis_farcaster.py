@@ -431,3 +431,54 @@ def test_a_failed_check_keeps_the_cached_account():
 
     asyncio.run(run())
     assert farcaster._account["fid"] == 42
+
+
+# --- images (M34S1) ----------------------------------------------------------------
+def _picture():
+    import io
+
+    from PIL import Image as PILImage
+
+    out = io.BytesIO()
+    PILImage.new("RGB", (60, 40), (9, 9, 9)).save(out, "PNG")
+    return apis.Image(out.getvalue(), "image/png", 60, 40, "A box.")
+
+
+def _blob(request: httpx.Request) -> httpx.Response:
+    import hashlib
+
+    digest = hashlib.sha256(request.content).hexdigest()
+    return httpx.Response(
+        201, json={"url": f"https://blossom.primal.net/{digest}.png", "sha256": digest}
+    )
+
+
+def test_an_image_is_hosted_on_blossom_and_cast_as_an_embed(monkeypatch):
+    monkeypatch.setenv("NOSTR_SECRET_KEY", (bytes(31) + b"\x01").hex())
+    cast = httpx.Response(200, json={"cast": {"hash": "0xabc", "text": "hi"}})
+    transport, seen = _neynar(_base(**{"/upload": _blob, "/cast/": cast}))
+    result = asyncio.run(
+        apis.publish(
+            "farcaster", "hi", "k-1", image=_picture(), transport_override=transport
+        )
+    )
+    assert result["status"] == PUBLISHED
+    upload = next(r for r in seen if r.url.path == "/upload")
+    assert upload.url.host == "blossom.primal.net"
+    body = json.loads(next(r for r in seen if r.url.path.endswith("/cast/")).content)
+    assert body["embeds"] == [{"url": json.loads(_blob(upload).content)["url"]}]
+
+
+def test_without_a_nostr_key_a_farcaster_image_sends_nothing(monkeypatch):
+    from autonomedia.apis import nostr
+
+    monkeypatch.delenv("NOSTR_SECRET_KEY", raising=False)
+    monkeypatch.setattr(nostr, "remote_signer", lambda: None)
+    transport, seen = _neynar(_base(**{"/cast/": httpx.Response(200, json={})}))
+    result = asyncio.run(
+        apis.publish(
+            "farcaster", "hi", "k-1", image=_picture(), transport_override=transport
+        )
+    )
+    assert result["status"] == FAILED and "connect Nostr" in result["error"]
+    assert not any(r.url.path.endswith("/cast/") for r in seen)

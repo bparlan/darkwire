@@ -9,9 +9,13 @@ from __future__ import annotations
 
 from typing import Any
 
-# Platforms whose publish path uploads the draft's image: M33 native upload;
-# M34 adds the platforms that need a public URL.
-IMAGE_PLATFORMS: frozenset[str] = frozenset({"mastodon", "bluesky", "lens"})
+# Platforms whose publish path uploads the draft's image: M33 native upload
+# (Mastodon, Bluesky, Lens), M34S1 through Blossom (Farcaster, Nostr).
+IMAGE_PLATFORMS: frozenset[str] = frozenset(
+    {"mastodon", "bluesky", "lens", "farcaster", "nostr"}
+)
+# Platforms that take an image only as a public URL, hosted on Blossom (M34).
+HOSTED_PLATFORMS: frozenset[str] = frozenset({"farcaster", "nostr"})
 
 NO_ALT_REASON = "image has no approved alt text; approve the draft again"
 
@@ -30,6 +34,12 @@ def media_blocker(content: dict[str, Any]) -> str | None:
             f"images are not yet supported on {platform}; "
             "detach the image and redraft to post text only"
         )
+    if platform in HOSTED_PLATFORMS:
+        from autonomedia.apis import blossom
+
+        gap = blossom.missing()
+        if gap:
+            return f"images on {platform} are hosted on Blossom: {gap}"
     if not uses_api(platform):
         return (
             f"images post only through {platform}'s API; switch {platform} "

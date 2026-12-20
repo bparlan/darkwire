@@ -1,9 +1,9 @@
 {
-  "active_milestone": null,
-  "pipeline_stage": "Closed",
-  "status": "M33 closed 2026-12-20 (v0.30.0); images post on Mastodon, Bluesky and Lens",
+  "active_milestone": "M34",
+  "pipeline_stage": "Implemented",
+  "status": "M34S1 shipped 2026-12-20 (v0.31.0); images post on Nostr and Farcaster through Blossom; M34S2 next",
   "last_milestone": "M33",
   "closure_record": "docs/archive/M33-closure.md",
-  "maintenance_tip": "v0.30.0 closes M33; evidence in docs/verifications/V-M33S1-01.md, behaviour in docs/CHANGELOG.md [0.30.0]",
-  "next_action": "M34: Blossom public hosting for Threads, Farcaster, Nostr and Buffer; first real image post per platform as a live check"
+  "maintenance_tip": "v0.31.0 ships M34S1; evidence in docs/verifications/V-M34S1-01.md, behaviour in docs/CHANGELOG.md [0.31.0]",
+  "next_action": "M34S2: Threads image containers and Buffer uploads (X, LinkedIn, Facebook) from the Blossom URL"
 }

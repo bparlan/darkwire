@@ -47,6 +47,7 @@ Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
 - **M31** confidence spectrum: auto-approve earned per scope from a measured track record, offered to the operator, demoted automatically (closed 2026-12-20; v0.26.0 M31S1 bands as settings, Familiar and Trusted unlocks, band events; v0.27.0 M31S2 Delegated with veto window and automatic demotion).
 - **M32** images: attach one image per idea, stripped storage, fit per platform, alt text required (closed 2026-12-20; v0.28.0 M32S1 back end; v0.29.0 M32S2 dashboard; plan `plans/2026-12-20_IMAGES_PLAN.md`; next M33 native upload, M34 Blossom).
 - **M33** images on Mastodon, Bluesky and Lens: native upload with alt text before the post; a failed upload posts nothing (closed 2026-12-20; v0.30.0 M33S1; next M34 Blossom).
+- **M34** images through Blossom (in progress; v0.31.0 M34S1 Nostr and Farcaster; M34S2 Threads and Buffer next).
 - **Roadmap:** HTTP API with scoped tokens, then an optional UTCP manual.
 
 ## Long-Term Backlog

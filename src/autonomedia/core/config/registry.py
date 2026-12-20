@@ -338,6 +338,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         env="FREELLMAPI_MODEL",
     ),
     SettingSpec(
+        "blossom_server",
+        "Publishing",
+        "Image host (Blossom)",
+        "Public server that hosts images for Nostr and Farcaster posts; "
+        "uploads are signed with your Nostr key and anyone with the link can "
+        "see them.",
+        "text",
+        "https://blossom.primal.net",
+        env="BLOSSOM_SERVER",
+    ),
+    SettingSpec(
         "freellmapi_vision_model",
         "Drafts",
         "Alt-text model",

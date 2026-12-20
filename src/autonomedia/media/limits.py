@@ -38,8 +38,9 @@ PLATFORM_LIMITS: dict[str, Limits] = {
     "x": Limits(5 * MB, 4096, STILL),
     "linkedin": Limits(5 * MB, 4096, JPEG_PNG),
     "facebook_pages": Limits(4 * MB, 4096, JPEG_PNG),
-    "farcaster": Limits(10 * MB, 4096, STILL),
-    "nostr": Limits(10 * MB, 4096, STILL),
+    # Hosted on Blossom (M34): kept small, since readers load it from there.
+    "farcaster": Limits(5 * MB, 4096, STILL),
+    "nostr": Limits(5 * MB, 4096, STILL),
     # Grove takes up to 125 MB; a feed image needs far less.
     "lens": Limits(8 * MB, 4096, STILL),
 }

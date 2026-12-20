@@ -188,6 +188,16 @@ async def _current(client: httpx.AsyncClient, *, force: bool=False) -> dict[str,
 async def request(client: httpx.AsyncClient, method: str, url: str, **kwargs: Any) -> httpx.Response
 ```
 
+### src/autonomedia/apis/blossom.py
+_Blossom: public image hosting signed with the operator's Nostr key (M34)._
+```python
+class Blob
+def server() -> str
+def missing() -> str | None
+def _token(event: dict[str, object]) -> str
+async def upload(client: httpx.AsyncClient, data: bytes, mime: str) -> Blob
+```
+
 ### src/autonomedia/apis/bluesky.py
 _Bluesky's official API (AT Protocol) with an app password._
 ```python
@@ -248,6 +258,8 @@ class FarcasterClient
     async def account(self, client: httpx.AsyncClient, *, fresh: bool=False) -> dict[str, Any]
     async def verify(self, client: httpx.AsyncClient) -> str
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def publish_with_image(self, client: httpx.AsyncClient, text: str, key: str, image: Image) -> Posted
+    async def _cast(self, client: httpx.AsyncClient, text: str, key: str, image_url: str | None) -> Posted
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
     async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
@@ -389,11 +401,15 @@ async def query(filters: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], in
 def _e_refs(event: dict[str, Any]) -> list[str]
 def _q_refs(event: dict[str, Any]) -> list[str]
 def _reply_parent(event: dict[str, Any]) -> str | None
-async def _signed_note(text: str) -> dict[str, Any]
+async def signed_event(kind: int, content: str, tags: list[list[str]]) -> dict[str, Any]
+async def _signed_note(text: str, extra_tags: list[list[str]] | None=None) -> dict[str, Any]
+def has_key() -> bool
 class NostrClient
     def missing(self) -> str | None
     async def verify(self, client: httpx.AsyncClient) -> str
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
+    async def publish_with_image(self, client: httpx.AsyncClient, text: str, key: str, image: Image) -> Posted
+    async def _send(self, text: str, key: str, event: dict[str, Any]) -> Posted
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
     async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
@@ -962,6 +978,7 @@ class Settings
     def freellmapi_base_url(self) -> str
     def freellmapi_api_key(self) -> str
     def freellmapi_model(self) -> str
+    def blossom_server(self) -> str
     def freellmapi_vision_model(self) -> str
     def freellmapi_reasoning_effort(self) -> str
     def BASE_BROWSER_DATA_DIR(self) -> str

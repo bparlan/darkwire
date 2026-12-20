@@ -30,6 +30,7 @@ import httpx
 from autonomedia.apis import (
     ApiError,
     AuthError,
+    Image,
     InboxItem,
     Metrics,
     OwnPost,
@@ -362,26 +363,41 @@ def _reply_parent(event: dict[str, Any]) -> str | None:
     return str(tags[-1][1]) if tags else None
 
 
-async def _signed_note(text: str) -> dict[str, Any]:
-    """A kind 1 note signed locally, or by the connected signer app (NIP-46).
+async def signed_event(
+    kind: int, content: str, tags: list[list[str]]
+) -> dict[str, Any]:
+    """An event signed locally, or by the connected signer app (NIP-46).
 
-    Nothing has reached a relay yet, so any failure is "nothing sent".
+    Used for notes and for Blossom upload authorizations (kind 24242, M34).
+    Nothing has been sent yet, so any failure is "nothing sent".
     """
     if settings.nostr_secret_key:
-        return sign_event(secret_key(), text)
+        return sign_event(secret_key(), content, kind=kind, tags=tags)
     from autonomedia.apis import nip46
 
     signer = remote_signer()
     if signer is None:
         raise AuthError("no Nostr key: set NOSTR_SECRET_KEY or connect a signer app")
     template = {
-        "kind": 1,
-        "content": text,
-        "tags": hashtag_tags(text),
+        "kind": kind,
+        "content": content,
+        "tags": tags,
         "created_at": int(time.time()),
     }
     with before_send("Nostr signer (before sending)"):
         return await nip46.sign(signer, template)
+
+
+async def _signed_note(
+    text: str, extra_tags: list[list[str]] | None = None
+) -> dict[str, Any]:
+    """A kind 1 note: hashtags become ``t`` tags, plus ``extra_tags``."""
+    return await signed_event(1, text, hashtag_tags(text) + list(extra_tags or []))
+
+
+def has_key() -> bool:
+    """Whether a Nostr key can sign: ``NOSTR_SECRET_KEY`` or a connected signer."""
+    return bool(settings.nostr_secret_key) or remote_signer() is not None
 
 
 class NostrClient:
@@ -420,14 +436,44 @@ class NostrClient:
         return short_npub(pubkey)
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
-        """Sign ``text`` as a kind 1 note and send it to every relay at once.
+        """Sign ``text`` as a kind 1 note and send it (see :meth:`_send`)."""
+        return await self._send(text, key, await _signed_note(text))
 
-        Hashtags in the text become ``t`` tags.
+    async def publish_with_image(
+        self, client: httpx.AsyncClient, text: str, key: str, image: Image
+    ) -> Posted:
+        """Host ``image`` on Blossom, then send a note naming it (M34).
+
+        The URL ends the note's content and an ``imeta`` tag (NIP-92) carries
+        its type, size, hash and alt text. A failed upload sends nothing.
+        """
+        from autonomedia.apis import blossom
+        from autonomedia.media.fit import fit
+        from autonomedia.media.limits import PLATFORM_LIMITS
+
+        with before_send("Nostr image upload (before sending)"):
+            fitted = await asyncio.to_thread(fit, image.data, PLATFORM_LIMITS["nostr"])
+            blob = await blossom.upload(client, fitted.data, fitted.mime)
+            meta = [
+                "imeta",
+                f"url {blob.url}",
+                f"m {blob.mime}",
+                f"dim {fitted.width}x{fitted.height}",
+                f"x {blob.sha256}",
+            ]
+            if image.alt.strip():
+                meta.append(f"alt {image.alt.strip()}")
+            content = f"{text}\n\n{blob.url}"
+            event = await _signed_note(content, [meta])
+        return await self._send(content, key, event)
+
+    async def _send(self, text: str, key: str, event: dict[str, Any]) -> Posted:
+        """Send a signed note to every relay at once.
 
         Args:
-            client: unused; relays are reached over websockets.
-            text: the note content.
+            text: the note content (hashtags were made ``t`` tags when signed).
             key: kept in ``raw`` only; relays have no idempotency key.
+            event: the signed note.
 
         Returns:
             The note, with its event id as ``post_id`` and ``external_id`` and an
@@ -439,7 +485,6 @@ class NostrClient:
                 every relay that answered refused the note (422).
             httpx.ConnectError: no relay was reachable, so nothing was sent.
         """
-        event = await _signed_note(text)
         urls = relays()
         outcomes = await asyncio.gather(*(_send_event(url, event) for url in urls))
         by_url = dict(zip(urls, outcomes, strict=True))

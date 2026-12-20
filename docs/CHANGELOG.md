@@ -1,5 +1,20 @@
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-20
+
+### Added
+- Images post on Nostr and Farcaster through Blossom (M34S1). Images are
+  hosted on a public Blossom server (new setting `blossom_server`, default
+  `https://blossom.primal.net`) with uploads signed by your Nostr key or
+  connected signer app. Nostr notes carry the image URL and an `imeta` tag
+  with its alt text; Farcaster casts carry it as an embed (Farcaster has no
+  alt text). A failed upload posts nothing. Hosted images are public and stay
+  on the server after a post is deleted.
+
+### Changed
+- Without a Blossom server or a Nostr key, drafts with an image on Nostr or
+  Farcaster are held with the reason.
+
 ## [0.30.0] - 2026-12-20
 
 ### Added

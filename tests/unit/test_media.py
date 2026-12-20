@@ -354,7 +354,18 @@ def test_the_gate_names_missing_approved_alt_text_and_passes_text_drafts(monkeyp
     assert (
         gate.media_blocker({**held, "platform": "lens", "media_alt": "A dog."}) is None
     )
-    assert {"mastodon", "bluesky", "lens"} == gate.IMAGE_PLATFORMS
+    assert {"mastodon", "bluesky", "lens", "farcaster", "nostr"} == gate.IMAGE_PLATFORMS
+
+
+def test_hosted_platforms_need_a_blossom_host_and_a_nostr_key(monkeypatch):
+    from autonomedia.apis import nostr
+
+    held = {"platform": "farcaster", "media_id": "m", "media_alt": "A dog."}
+    monkeypatch.setenv("NOSTR_SECRET_KEY", (bytes(31) + b"\x01").hex())
+    assert gate.media_blocker(held) is None
+    monkeypatch.delenv("NOSTR_SECRET_KEY")
+    monkeypatch.setattr(nostr, "remote_signer", lambda: None)
+    assert "hosted on Blossom: connect Nostr" in gate.media_blocker(held)
 
 
 def test_auto_approval_never_takes_a_draft_with_an_image(monkeypatch):

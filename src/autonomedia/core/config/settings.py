@@ -622,6 +622,11 @@ class Settings:
         return str(registry.get("freellmapi_model"))
 
     @property
+    def blossom_server(self) -> str:
+        """Blossom server for public image hosting (M34)."""
+        return str(registry.get("blossom_server")).strip()
+
+    @property
     def freellmapi_vision_model(self) -> str:
         """Model for alt-text drafts (M32S1); empty means no AI alt text."""
         return str(registry.get("freellmapi_vision_model")).strip()

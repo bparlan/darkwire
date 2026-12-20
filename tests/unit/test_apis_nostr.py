@@ -307,3 +307,70 @@ def test_tests_cannot_reach_a_real_relay():
     with pytest.raises(RuntimeError, match="real Nostr relay"):
         nostr.open_relay(nostr.relays()[0])
     assert settings.nostr_relays == "wss://one.test,wss://two.test"
+
+
+# --- images (M34S1) ----------------------------------------------------------------
+def _picture(alt: str = "A dark box."):
+    import io
+
+    from PIL import Image as PILImage
+
+    out = io.BytesIO()
+    PILImage.new("RGB", (60, 40), (5, 5, 5)).save(out, "PNG")
+    return apis.Image(out.getvalue(), "image/png", 60, 40, alt)
+
+
+def _blossom(status: int = 201):
+    seen: list[httpx.Request] = []
+
+    def route(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if status != 201:
+            return httpx.Response(status)
+        import hashlib
+
+        digest = hashlib.sha256(request.content).hexdigest()
+        return httpx.Response(
+            201,
+            json={"url": f"https://blossom.primal.net/{digest}.png", "sha256": digest},
+        )
+
+    return httpx.MockTransport(route), seen
+
+
+def test_an_image_is_hosted_on_blossom_and_named_by_url_and_imeta(monkeypatch):
+    opened = _relays(
+        monkeypatch, {"wss://one.test": _ok(True), "wss://two.test": _ok(True)}
+    )
+    transport, seen = _blossom()
+    picture = _picture()
+    result = asyncio.run(
+        apis.publish(
+            "nostr", "hello #Nostr", "k-1", image=picture, transport_override=transport
+        )
+    )
+    assert result["status"] == PUBLISHED
+    assert seen[0].content == picture.data  # small PNG: unchanged
+    event = opened["wss://one.test"][0].sent[0][1]
+    assert nostr.verify_event(event)
+    url = event["content"].rsplit("\n", 1)[-1]
+    assert event["content"].startswith("hello #Nostr\n\nhttps://blossom.primal.net/")
+    imeta = next(tag for tag in event["tags"] if tag[0] == "imeta")
+    assert imeta[1] == f"url {url}"
+    assert "m image/png" in imeta and "dim 60x40" in imeta
+    assert "alt A dark box." in imeta
+    assert ["t", "nostr"] in event["tags"]
+
+
+def test_a_failed_blossom_upload_sends_no_note(monkeypatch):
+    opened = _relays(
+        monkeypatch, {"wss://one.test": _ok(True), "wss://two.test": _ok(True)}
+    )
+    transport, _ = _blossom(status=503)
+    result = asyncio.run(
+        apis.publish(
+            "nostr", "hello", "k-1", image=_picture(), transport_override=transport
+        )
+    )
+    assert result["status"] == FAILED and "nothing was sent" in result["error"]
+    assert not opened

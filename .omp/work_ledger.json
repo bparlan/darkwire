@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 54,
+  "total_increments": 55,
   "increments": [
     {
       "id": "INC-01",
@@ -1278,6 +1278,28 @@
       ],
       "status": "VERIFIED",
       "spec": "docs/specs/M33S1.md"
+    },
+    {
+      "id": "INC-55",
+      "title": "M34S1: Blossom client and setting; Nostr and Farcaster image posts; hosted hold",
+      "allowlist": [
+        "src/autonomedia/apis/blossom.py",
+        "src/autonomedia/apis/nostr.py",
+        "src/autonomedia/apis/farcaster.py",
+        "src/autonomedia/media/",
+        "src/autonomedia/core/config/",
+        "tests/unit/test_blossom.py",
+        "tests/unit/test_apis_nostr.py",
+        "tests/unit/test_apis_farcaster.py",
+        "tests/unit/test_media.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_blossom.py tests/unit/test_apis_nostr.py tests/unit/test_apis_farcaster.py tests/unit/test_media.py -q",
+      "acceptance": [
+        "signed Blossom uploads; Nostr imeta note; Farcaster embed",
+        "failed upload or no key posts nothing; hosted hold"
+      ],
+      "status": "VERIFIED",
+      "spec": "docs/specs/M34S1.md"
     }
   ]
 }

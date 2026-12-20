@@ -84,7 +84,7 @@ vanilla-JS ES-module frontend.
 │   │                    #   sessions, migrations, backup, retention, platform/ (handler base)
 │   ├── scheduler/       # view (gates per draft), ranking, tick, loop, compose
 │   ├── publish/         # preflight → claim → API or browser_flow → finish
-│   ├── apis/            # official-API clients, one per platform (+ Buffer)
+│   ├── apis/            # official-API clients, one per platform (+ Buffer, Blossom image host)
 │   ├── platforms/       # Playwright composer handlers (never submit)
 │   ├── browser/         # profiles, session.json, connect, liveness probes
 │   ├── content/         # drafts, deterministic render, brand tokens, mention rules

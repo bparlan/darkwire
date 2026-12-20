@@ -14,6 +14,7 @@ twice. Regular casts hold 320 bytes of text.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import time
 from datetime import UTC, datetime
@@ -24,6 +25,7 @@ import httpx
 from autonomedia.apis import (
     ApiError,
     AuthError,
+    Image,
     InboxItem,
     Metrics,
     OwnPost,
@@ -167,6 +169,31 @@ class FarcasterClient:
         return f"@{(await self.account(client, fresh=True))['username']}"
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:
+        """Cast ``text`` (no image); see :meth:`_cast`."""
+        return await self._cast(client, text, key, None)
+
+    async def publish_with_image(
+        self, client: httpx.AsyncClient, text: str, key: str, image: Image
+    ) -> Posted:
+        """Host ``image`` on Blossom, then cast with it as an embed (M34).
+
+        Farcaster embeds carry no alt text; the image is fitted to
+        ``PLATFORM_LIMITS["farcaster"]``. A failed upload sends nothing.
+        """
+        from autonomedia.apis import blossom
+        from autonomedia.media.fit import fit
+        from autonomedia.media.limits import PLATFORM_LIMITS
+
+        with before_send("Farcaster image upload (before sending)"):
+            fitted = await asyncio.to_thread(
+                fit, image.data, PLATFORM_LIMITS["farcaster"]
+            )
+            blob = await blossom.upload(client, fitted.data, fitted.mime)
+        return await self._cast(client, text, key, blob.url)
+
+    async def _cast(
+        self, client: httpx.AsyncClient, text: str, key: str, image_url: str | None
+    ) -> Posted:
         """Cast ``text`` with ``POST /cast/`` through the approved signer.
 
         Args:
@@ -198,6 +225,7 @@ class FarcasterClient:
                 "signer_uuid": settings.neynar_signer_uuid,
                 "text": text,
                 "idem": idem(key),
+                **({"embeds": [{"url": image_url}]} if image_url else {}),
             },
         )
         cast = check(response, "Farcaster post").get("cast") or {}
