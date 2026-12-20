@@ -23,6 +23,7 @@ dependencies = [
     "coincurve>=20",
     "websockets>=13",
     "mcp>=1.10",
+    "segno>=1.6",
 ]
 
 [tool.setuptools.dynamic]

@@ -1,6 +1,6 @@
 {
   "spec_id": "SPEC-AUTONOMEDIA-MVP-V2",
-  "total_increments": 29,
+  "total_increments": 32,
   "increments": [
     {
       "id": "INC-01",
@@ -742,6 +742,68 @@
       "status": "VERIFIED",
       "spec": "docs/specs/M27S1.md",
       "shipped_in": "297aa70"
+    },
+    {
+      "id": "INC-30",
+      "title": "M28S1: connect flows (Lens, Farcaster, Mastodon), pending flows, stored credentials",
+      "allowlist": [
+        "src/autonomedia/connect/",
+        "src/autonomedia/core/config/settings.py",
+        "pyproject.toml",
+        "uv.lock",
+        "tests/unit/test_connect.py"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_connect.py -q",
+      "acceptance": [
+        "each flow stores its credential only after its check passes",
+        "an env value wins over a stored one",
+        "flows expire"
+      ],
+      "status": "in_progress",
+      "spec": "docs/specs/M28S1.md",
+      "shipped_in": null
+    },
+    {
+      "id": "INC-31",
+      "title": "M28S1: connect actions and /api/connect routes",
+      "allowlist": [
+        "src/autonomedia/actions/catalog.py",
+        "src/autonomedia/web/routers/connect.py",
+        "src/autonomedia/web/app.py",
+        "tests/unit/test_connect_api.py",
+        "tests/fixtures/characterization/http_routes.json",
+        "docs/AGENT_GUIDE.md"
+      ],
+      "test_command": "uv run python -m pytest tests/unit/test_connect_api.py -q",
+      "acceptance": [
+        "connect.status is read; start and finish are operator only",
+        "action errors map to 422, 404, 403, 409"
+      ],
+      "status": "in_progress",
+      "spec": "docs/specs/M28S1.md",
+      "shipped_in": null
+    },
+    {
+      "id": "INC-32",
+      "title": "M28S1: dashboard Connect dialog",
+      "allowlist": [
+        "frontend/static/connect_dialog.js",
+        "frontend/static/platforms.js",
+        "frontend/static/app.js",
+        "frontend/static/api.js",
+        "frontend/static/activity.js",
+        "frontend/static/app.css",
+        "frontend/README.md",
+        "tests/e2e/use_cases/test_connect_dialog.py",
+        "docs/PLAYBOOK.md"
+      ],
+      "test_command": "uv run python -m pytest tests/e2e/use_cases/test_connect_dialog.py -q",
+      "acceptance": [
+        "the Lens card opens the dialog; wallet steps sign in the browser wallet or take a pasted signature"
+      ],
+      "status": "in_progress",
+      "spec": "docs/specs/M28S1.md",
+      "shipped_in": null
     }
   ]
 }

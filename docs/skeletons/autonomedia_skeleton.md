@@ -28,6 +28,9 @@ def _reserve_status() -> dict[str, Any]
 def _brands_list(archived: bool=False) -> dict[str, Any]
 def _settings_list() -> dict[str, Any]
 def _settings_set(key: str, value: str) -> dict[str, Any]
+def _connect_status(platform: str | None=None) -> dict[str, Any]
+async def _connect_start(platform: str, method: str, address: str | None=None, fid: str | None=None, instance: str | None=None, account: str | None=None) -> dict[str, Any]
+async def _connect_finish(flow_id: str, signature: str | None=None, code: str | None=None) -> dict[str, Any]
 ```
 
 ### src/autonomedia/actions/registry.py
@@ -528,6 +531,36 @@ def parse_args(argv: Sequence[str] | None=None) -> argparse.Namespace
 def main(argv: Sequence[str] | None=None) -> None
 ```
 
+### src/autonomedia/connect/__init__.py
+_Connect platforms without pasting keys (M28); see ``flows``._
+
+### src/autonomedia/connect/flows.py
+_Connect a platform without pasting a key: start a flow, finish it (M28S1)._
+```python
+def _token_dir() -> Path
+def _flows_path() -> Path
+def store_credential(platform: str, **values: Any) -> None
+def _pending(now: float | None=None) -> dict[str, dict[str, Any]]
+def _save_pending(flows: dict[str, dict[str, Any]]) -> None
+def _new_flow(platform: str, method: str, private: dict[str, Any]) -> dict[str, Any]
+def _take(flow_id: str) -> dict[str, Any]
+def _done(flow_id: str) -> None
+def status(platform: str | None=None) -> list[dict[str, Any]]
+def _api_source(platform: str) -> str
+async def start(platform: str, method: str, params: dict[str, Any], *, transport: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
+async def finish(flow_id: str, params: dict[str, Any], *, transport: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
+def _need(params: dict[str, Any], name: str, hint: str) -> str
+def _address(params: dict[str, Any]) -> str
+async def _lens_start(client: httpx.AsyncClient, params: dict[str, Any]) -> dict[str, Any]
+async def _lens_finish(client: httpx.AsyncClient, flow: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
+def farcaster_typed_data(fid: int, public_key: str, deadline: int) -> dict[str, Any]
+def typed_data_signer(typed_data: dict[str, Any], signature: str) -> str
+async def _farcaster_start(client: httpx.AsyncClient, params: dict[str, Any]) -> dict[str, Any]
+async def _farcaster_finish(client: httpx.AsyncClient, flow: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
+async def _mastodon_start(client: httpx.AsyncClient, params: dict[str, Any]) -> dict[str, Any]
+async def _mastodon_finish(client: httpx.AsyncClient, flow: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
+```
+
 ### src/autonomedia/content/__init__.py
 _Draft text: brand tokens, mentions, rendering, generation and checks._
 
@@ -711,6 +744,7 @@ class Settings
     def log_backups(self) -> int
     def browser_data_dir(self) -> Path
     def platform_url(self, platform: str) -> str
+    def stored_credential(self, platform: str, key: str) -> str
     def profile_dir(self, platform: str) -> Path
     def timezone(self) -> str
     def posting_windows(self) -> str
@@ -1772,6 +1806,17 @@ async def _compose_state(idea_id: str, platform: str) -> dict[str, Any]
 async def compose_state(idea_id: str, platform: str) -> dict[str, Any]
 async def compose_idea(idea_id: str, payload: ComposeRequest) -> dict[str, Any]
 async def compose_evidence(idea_id: str, platform: str) -> FileResponse
+```
+
+### src/autonomedia/web/routers/connect.py
+_``/api/connect``: connect platforms without pasting keys (M28S1)._
+```python
+class StartRequest(BaseModel)
+class FinishRequest(BaseModel)
+def _run(name: str, params: dict[str, Any]) -> Any
+def connect_status() -> Any
+def connect_start(payload: StartRequest) -> Any
+def connect_finish(payload: FinishRequest) -> Any
 ```
 
 ### src/autonomedia/web/routers/connections.py

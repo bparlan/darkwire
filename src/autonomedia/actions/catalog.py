@@ -251,6 +251,38 @@ def _settings_set(key: str, value: str) -> dict[str, Any]:
     }
 
 
+# --- connect (M28) ---------------------------------------------------------------
+def _connect_status(platform: str | None = None) -> dict[str, Any]:
+    from autonomedia.connect import flows
+
+    return {"platforms": flows.status(platform)}
+
+
+async def _connect_start(
+    platform: str,
+    method: str,
+    address: str | None = None,
+    fid: str | None = None,
+    instance: str | None = None,
+    account: str | None = None,
+) -> dict[str, Any]:
+    from autonomedia.connect import flows
+
+    given = {"address": address, "fid": fid, "instance": instance, "account": account}
+    return await flows.start(
+        platform, method, {k: v for k, v in given.items() if v is not None}
+    )
+
+
+async def _connect_finish(
+    flow_id: str, signature: str | None = None, code: str | None = None
+) -> dict[str, Any]:
+    from autonomedia.connect import flows
+
+    given = {"signature": signature, "code": code}
+    return await flows.finish(flow_id, {k: v for k, v in given.items() if v})
+
+
 _LIMIT_HELP = "rows per page (at most 500)"
 
 for _action in (
@@ -382,6 +414,47 @@ for _action in (
         Permission.READ,
         _brands_list,
         (Param("archived", "bool", "include archived brands", default=False),),
+    ),
+    Action(
+        "connect.status",
+        "Per platform: connected or not, how, what is missing, connect methods",
+        Permission.READ,
+        _connect_status,
+        (Param("platform", "str", "only this platform"),),
+    ),
+    Action(
+        "connect.start",
+        "Begin connecting a platform; returns what to sign or open",
+        Permission.CONNECT,
+        _connect_start,
+        (
+            Param("platform", "str", "lens, farcaster or mastodon", required=True),
+            Param(
+                "method",
+                "str",
+                "wallet (lens, farcaster) or oauth (mastodon)",
+                required=True,
+            ),
+            Param("address", "str", "lens: the wallet address that signs"),
+            Param("fid", "str", "farcaster: the fid of the account that signs"),
+            Param(
+                "instance", "str", "mastodon: your server, for example mastodon.social"
+            ),
+            Param("account", "str", "lens: @name when the wallet has several accounts"),
+        ),
+    ),
+    Action(
+        "connect.finish",
+        "Finish a started connect flow with its signature or code",
+        Permission.CONNECT,
+        _connect_finish,
+        (
+            Param(
+                "flow_id", "str", "the flow_id connect.start returned", required=True
+            ),
+            Param("signature", "str", "lens and farcaster: the wallet's signature"),
+            Param("code", "str", "mastodon: the code the authorize page showed"),
+        ),
     ),
     Action(
         "settings.list",

@@ -11,6 +11,7 @@ import { bindStats } from './stats.js';
 import { bindInbox } from './inbox.js';
 import { updateHealth } from './status.js';
 import { connectPlatform, loadConnections, refreshPlatform, removePlatform } from './platforms.js';
+import { openConnectDialog } from './connect_dialog.js';
 import { loadIdeas, toggleIdeaDetail } from './ideas.js';
 import { applyPolicy, buildPlatformPicker, closeIdeaDialog, createIdea, openIdeaDialog, setPlatformPicker, setSourceTopic, syncKindInputs, topicDraft } from './idea_form.js';
 import { closeIdeaDetails, refreshIdeaSurface, takeCreatedIdeaToReveal } from './ideas_state.js';
@@ -138,12 +139,15 @@ document.getElementById('view-platforms').addEventListener('click', (event) => {
     const platform = button.dataset.platform;
     if (button.dataset.action === 'connect') {
         connectPlatform(platform, button);
+    } else if (button.dataset.action === 'setup') {
+        openConnectDialog(platform);
     } else if (button.dataset.action === 'refresh') {
         refreshPlatform(platform, button);
     } else if (button.dataset.action === 'remove') {
         removePlatform(platform, button);
     }
 });
+document.addEventListener('darkwire:connected', () => loadConnections());
 document.querySelectorAll('.nav-item[data-view]').forEach((button) => {
     button.addEventListener('click', () => switchView(button.dataset.view));
 });

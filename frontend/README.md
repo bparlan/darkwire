@@ -13,6 +13,7 @@ The dashboard: `public/index.html` plus ES modules in `static/` (no bundler).
   `idea_detail.js` (an idea's detail row and draft cards), `idea_actions.js`
   (what an idea's buttons do), `ideas_state.js` (state they share and the
   refresh they call), `contents.js`, `scheduler.js`, `platforms.js`,
+  `connect_dialog.js` (connect a platform without pasting a key, M28),
   `brands.js`, `composer_check.js`, `views.js` (section switching), `status.js`
   (header indicators), `shared.js` (formatting and labels).
 - Page modules: `rail.js`, `review.js`, `inbox.js`, `topics.js`, `timeline.js`,

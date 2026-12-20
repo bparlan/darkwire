@@ -20,7 +20,7 @@ export function actionButton(row, action, text, extraClass) {
     return button;
 }
 
-export function platformCard(row, typedHandles, firstPost) {
+export function platformCard(row, typedHandles, firstPost, methods = []) {
     const card = document.createElement('div');
     card.className = 'platform-card';
     card.dataset.platform = row.platform;
@@ -96,6 +96,10 @@ export function platformCard(row, typedHandles, firstPost) {
     if (row.transport === 'api') {
         const actions = document.createElement('div');
         actions.className = 'platform-actions';
+        if (methods.length) {
+            // Connect without pasting a key (M28): opens the connect dialog.
+            actions.append(actionButton(row, 'setup', 'Connect'));
+        }
         actions.append(actionButton(row, 'refresh', 'Check'));
         card.appendChild(actions);
         if (firstPost) {
@@ -138,7 +142,7 @@ export function platformCard(row, typedHandles, firstPost) {
     return card;
 }
 
-export function renderPlatformCards(rows, firstPosts = {}) {
+export function renderPlatformCards(rows, firstPosts = {}, methods = {}) {
     const grid = document.getElementById('platform-grid');
     // Keep a half-typed handle across the periodic refresh.
     const typed = {};
@@ -156,7 +160,7 @@ export function renderPlatformCards(rows, firstPosts = {}) {
         return at === -1 ? PLATFORM_ORDER.length : at;
     };
     const ordered = [...rows].sort((a, b) => rank(a) - rank(b));
-    grid.replaceChildren(...ordered.map((row) => platformCard(row, typed, firstPosts[row.platform])));
+    grid.replaceChildren(...ordered.map((row) => platformCard(row, typed, firstPosts[row.platform], methods[row.platform] || [])));
     for (const block of grid.querySelectorAll('details.first-post')) {
         if (block.dataset.platform in open) block.open = open[block.dataset.platform];
     }
@@ -179,15 +183,26 @@ export function renderPlatformOptions(rows) {
 
 export async function loadConnections() {
     try {
-        const [rows, firstPosts] = await Promise.all([
+        const [rows, firstPosts, methods] = await Promise.all([
             getJSON('/api/connections'),
             loadFirstPosts(),
+            loadConnectMethods(),
         ]);
         updateSessionStatus(rows);
-        renderPlatformCards(rows, firstPosts);
+        renderPlatformCards(rows, firstPosts, methods);
         renderPlatformOptions(rows);
     } catch (err) {
         updateSessionStatus([]);
+    }
+}
+
+// Which platforms the connect dialog can set up, from /api/connect/status.
+async function loadConnectMethods() {
+    try {
+        const status = await getJSON('/api/connect/status');
+        return Object.fromEntries((status.platforms || []).map((row) => [row.platform, row.methods || []]));
+    } catch (err) {
+        return {};
     }
 }
 

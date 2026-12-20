@@ -1314,3 +1314,19 @@
         .timeline-item.tone-failed, .timeline-item.tone-halted, .timeline-item.tone-interrupted { border-left-color: var(--error); }
         .timeline-item.tone-needs_review, .timeline-item.tone-needs_auth { border-left-color: var(--warning); }
         .timeline-item.tone-forecast { border-left-style: dashed; border-left-color: var(--accent, #4af); }
+
+/* Connect dialog (M28): the text to sign and the Farcaster QR code. */
+.connect-sign-text {
+    width: 100%;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.8rem;
+}
+
+.connect-qr {
+    display: block;
+    width: 220px;
+    height: 220px;
+    margin: 0.75rem auto;
+    background: #fff;
+    padding: 8px;
+}

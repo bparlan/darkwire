@@ -1,0 +1,199 @@
+// frontend/static/connect_dialog.js
+// Connect a platform without pasting a key (M28S1): one dialog drives
+// /api/connect/start and /api/connect/finish. Wallet steps sign in the
+// browser wallet when there is one (window.ethereum), else show the text to
+// sign and take the signature; Mastodon opens the authorize page and takes
+// the code. Everything is built with createElement and textContent.
+
+import { sendJSON } from './api.js';
+
+const TITLES = {
+    lens: 'Connect Lens',
+    farcaster: 'Connect Farcaster',
+    mastodon: 'Connect Mastodon',
+};
+
+let dialog = null;
+
+function el(tag, props = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+        if (key === 'className') node.className = value;
+        else if (key === 'text') node.textContent = value;
+        else node.setAttribute(key, value);
+    }
+    node.append(...children);
+    return node;
+}
+
+function field(id, labelText, placeholder) {
+    const input = el('input', { type: 'text', id, placeholder, autocomplete: 'off' });
+    return { input, row: el('div', { className: 'form-group' }, [el('label', { for: id, text: labelText }), input]) };
+}
+
+function ensureDialog() {
+    if (dialog) return dialog;
+    dialog = el('dialog', { id: 'connect-dialog', className: 'app-dialog', 'aria-labelledby': 'connect-dialog-title' });
+    document.body.appendChild(dialog);
+    return dialog;
+}
+
+function render(title, body, buttons) {
+    const box = ensureDialog();
+    const close = el('button', { type: 'button', text: 'Close' });
+    close.addEventListener('click', () => box.close());
+    box.replaceChildren(
+        el('h3', { id: 'connect-dialog-title', text: title }),
+        ...body,
+        el('div', { className: 'dialog-actions' }, [...buttons, close]),
+    );
+    if (!box.open) box.showModal();
+}
+
+function note(text, className = 'muted') {
+    return el('p', { className, text });
+}
+
+function wallet() {
+    return typeof window !== 'undefined' ? window.ethereum : undefined;
+}
+
+async function walletAddress() {
+    const accounts = await wallet().request({ method: 'eth_requestAccounts' });
+    return accounts && accounts[0];
+}
+
+function errorText(err) {
+    return err && err.message ? err.message : String(err);
+}
+
+async function finish(platform, flowId, payload) {
+    const result = await sendJSON('POST', '/api/connect/finish', { flow_id: flowId, ...payload });
+    const body = [note(result.detail || 'Connected.', 'success')];
+    if (result.approval_url) {
+        if (result.qr_svg) {
+            const img = el('img', { alt: 'QR code: open in the Farcaster app', className: 'connect-qr' });
+            img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(result.qr_svg)}`;
+            body.push(img);
+        }
+        body.push(note('Scan with your phone, or open the link on it, and approve in the Farcaster app.'));
+        const link = el('a', { href: result.approval_url, text: result.approval_url });
+        body.push(el('p', {}, [link]));
+    }
+    render(TITLES[platform], body, []);
+    document.dispatchEvent(new CustomEvent('darkwire:connected', { detail: { platform } }));
+}
+
+function signStep(platform, step) {
+    const isTyped = step.step === 'sign_typed_data';
+    const shown = isTyped ? JSON.stringify(step.typed_data, null, 2) : step.message;
+    const text = el('textarea', { readonly: 'readonly', rows: isTyped ? '10' : '6', className: 'connect-sign-text' });
+    text.value = shown;
+    const sig = field('connect-signature', 'Signature (only if you signed elsewhere)', '0x...');
+    const status = note('');
+    const buttons = [];
+    if (wallet()) {
+        const signNow = el('button', { type: 'button', className: 'primary', text: 'Sign in browser wallet' });
+        signNow.addEventListener('click', async () => {
+            signNow.disabled = true;
+            status.textContent = 'Waiting for your wallet...';
+            try {
+                const signature = isTyped
+                    ? await wallet().request({ method: 'eth_signTypedData_v4', params: [step.address, JSON.stringify(step.typed_data)] })
+                    : await wallet().request({ method: 'personal_sign', params: [step.message, step.address] });
+                await finish(platform, step.flow_id, { signature });
+            } catch (err) {
+                status.textContent = errorText(err);
+                signNow.disabled = false;
+            }
+        });
+        buttons.push(signNow);
+    }
+    const submit = el('button', { type: 'button', text: 'Use pasted signature' });
+    submit.addEventListener('click', async () => {
+        const signature = sig.input.value.trim();
+        if (!signature) { status.textContent = 'Paste the signature first.'; return; }
+        submit.disabled = true;
+        try {
+            await finish(platform, step.flow_id, { signature });
+        } catch (err) {
+            status.textContent = errorText(err);
+            submit.disabled = false;
+        }
+    });
+    buttons.push(submit);
+    render(TITLES[platform], [
+        note(step.note || ''),
+        note(`Sign as ${step.address}${step.account ? ` for ${step.account}` : ''}.`),
+        text,
+        sig.row,
+        status,
+    ], buttons);
+}
+
+function urlStep(platform, step) {
+    const link = el('a', { href: step.url, target: '_blank', rel: 'noopener noreferrer', text: 'Open the authorize page' });
+    const code = field('connect-code', 'Code shown after you authorize', '');
+    const status = note('');
+    const submit = el('button', { type: 'button', className: 'primary', text: 'Connect' });
+    submit.addEventListener('click', async () => {
+        const value = code.input.value.trim();
+        if (!value) { status.textContent = 'Paste the code first.'; return; }
+        submit.disabled = true;
+        try {
+            await finish(platform, step.flow_id, { code: value });
+        } catch (err) {
+            status.textContent = errorText(err);
+            submit.disabled = false;
+        }
+    });
+    render(TITLES[platform], [note(step.note || ''), el('p', {}, [link]), code.row, status], [submit]);
+}
+
+function firstStep(platform) {
+    const inputs = {
+        lens: field('connect-input', 'Wallet address that owns or manages your Lens account', '0x...'),
+        farcaster: field('connect-input', 'FID of the account that signs (yours)', '12345'),
+        mastodon: field('connect-input', 'Your Mastodon server', 'mastodon.social'),
+    };
+    const key = { lens: 'address', farcaster: 'fid', mastodon: 'instance' }[platform];
+    const method = platform === 'mastodon' ? 'oauth' : 'wallet';
+    const input = inputs[platform];
+    const status = note('');
+    const buttons = [];
+    if (platform === 'lens' && wallet()) {
+        const fromWallet = el('button', { type: 'button', text: 'Use browser wallet' });
+        fromWallet.addEventListener('click', async () => {
+            try { input.input.value = (await walletAddress()) || ''; } catch (err) { status.textContent = errorText(err); }
+        });
+        buttons.push(fromWallet);
+    }
+    const next = el('button', { type: 'button', className: 'primary', text: 'Continue' });
+    next.addEventListener('click', async () => {
+        const value = input.input.value.trim();
+        if (!value) { status.textContent = 'Fill this in first.'; return; }
+        next.disabled = true;
+        status.textContent = 'Asking the platform...';
+        try {
+            const step = await sendJSON('POST', '/api/connect/start', { platform, method, [key]: value });
+            if (step.step === 'open_url') urlStep(platform, step);
+            else signStep(platform, step);
+        } catch (err) {
+            status.textContent = errorText(err);
+            next.disabled = false;
+        }
+    });
+    buttons.push(next);
+    const intro = {
+        lens: 'No recovery phrase: you sign Lens\'s sign-in message in your wallet.',
+        farcaster: 'No recovery phrase: you sign the signer request in your wallet, then approve it in the Farcaster app.',
+        mastodon: 'No token to paste: you authorize Darkwire on your server and paste the code it shows.',
+    }[platform];
+    render(TITLES[platform], [note(intro), input.row, status], buttons);
+    input.input.focus();
+}
+
+export function openConnectDialog(platform) {
+    if (!(platform in TITLES)) return;
+    firstStep(platform);
+}

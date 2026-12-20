@@ -1,9 +1,9 @@
 {
-  "active_milestone": null,
-  "pipeline_stage": "Closed",
-  "status": "M27 closed 2026-12-20 (v0.19.0)",
+  "active_milestone": "M28",
+  "pipeline_stage": "Implement",
+  "status": "M28 open 2026-12-20: connect flow (M28S1)",
   "last_milestone": "M27",
   "closure_record": "docs/archive/M27-closure.md",
   "maintenance_tip": "v0.19.0 closes M27; evidence in docs/verifications/V-M27S1-01.md, behaviour in docs/CHANGELOG.md [0.19.0]",
-  "next_action": "Open M28 (shared connect flow) from plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md"
+  "next_action": "Verify M28S1 (docs/verifications/V-M28S1-01.md); then M28S2 (Bluesky OAuth, Nostr NIP-46, Threads login)"
 }

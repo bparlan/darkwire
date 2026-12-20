@@ -27,6 +27,7 @@ from .routers import (
     alerts,
     brands,
     compose,
+    connect,
     connections,
     contents,
     engagement,
@@ -158,6 +159,7 @@ app.include_router(health.router, prefix="/api")
 app.include_router(ideas.router, prefix="/api")
 app.include_router(preview.router, prefix="/api")
 app.include_router(connections.router, prefix="/api")
+app.include_router(connect.router, prefix="/api")
 app.include_router(contents.router, prefix="/api")
 app.include_router(brands.router, prefix="/api")
 app.include_router(compose.router, prefix="/api")

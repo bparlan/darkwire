@@ -480,6 +480,25 @@ ordinary Buffer use, and X's paid API costs you nothing.
    A note is published when at least one relay confirms it; the link opens on
    njump.me. **Check** reads your profile name from the relays. If you would
    rather not use your main key, make a separate Nostr account for Darkwire.
+**Connect without pasting keys (dashboard or CLI).** On the Platforms page,
+Lens, Farcaster (and Mastodon once it posts through its API) have a **Connect**
+button. It opens a dialog that asks only for a wallet address, an fid or your
+server's name:
+
+- **Lens:** sign Lens's sign-in message in your browser wallet (or anywhere,
+  and paste the signature).
+- **Farcaster:** sign the signer request in the wallet that holds your
+  account's custody address, then scan the QR code with your phone and approve
+  in the Farcaster app. `NEYNAR_API_KEY` must be in `.env` first.
+- **Mastodon:** open the authorize page on your server, approve Darkwire, paste
+  the code.
+
+The same steps run from the CLI as the operator: `uv run autonomedia-ideas do
+connect.start -p platform=mastodon -p method=oauth -p instance=mastodon.social`,
+then `do connect.finish -p flow_id=<id> -p code=<code>`. Stored credentials go
+to `runtime/api_tokens/<platform>.json` (readable by you only); a value in
+`.env` still wins. `do connect.status` shows what each platform is missing.
+
 6. **Lens (always the Lens API; there is no browser path):** first turn on
    *signless* for your account in your Lens app (on Hey: settings, signless
    transactions). Signless lets the Lens API sign and send your posts with

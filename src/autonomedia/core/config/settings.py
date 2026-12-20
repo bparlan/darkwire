@@ -12,6 +12,7 @@ Values are resolved lazily, so tests can change the environment without
 re-importing.
 """
 
+import json
 import os
 import re
 from pathlib import Path
@@ -154,7 +155,28 @@ class Settings:
         """
         if platform not in _DEFAULT_URLS:
             raise ValueError(f"Unknown platform: {platform}")
-        return os.getenv(f"{platform.upper()}_URL", _DEFAULT_URLS[platform])
+        given = os.getenv(f"{platform.upper()}_URL", "").strip()
+        if given:
+            return given
+        if platform == "mastodon":
+            instance = self.stored_credential("mastodon", "instance")
+            if instance:
+                return f"https://{instance}"
+        return _DEFAULT_URLS[platform]
+
+    def stored_credential(self, platform: str, key: str) -> str:
+        """One value from ``runtime/api_tokens/<platform>.json``; empty if none.
+
+        The connect flow (M28) writes these files (0600); an ``.env`` value
+        always wins over a stored one.
+        """
+        path = self.db_path.parent / "api_tokens" / f"{platform}.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return ""
+        value = data.get(key) if isinstance(data, dict) else None
+        return str(value).strip() if value else ""
 
     def profile_dir(self, platform: str) -> Path:
         """The browser profile directory for one platform.
@@ -346,8 +368,11 @@ class Settings:
     # Official-API credentials: secrets, so .env only, never settings.
     @property
     def mastodon_access_token(self) -> str:
-        """Mastodon API token from ``MASTODON_ACCESS_TOKEN``; empty when unset."""
-        return os.getenv("MASTODON_ACCESS_TOKEN", "").strip()
+        """Mastodon API token: ``MASTODON_ACCESS_TOKEN``, else the connect flow's
+        stored token; empty when neither is set."""
+        return os.getenv("MASTODON_ACCESS_TOKEN", "").strip() or (
+            self.stored_credential("mastodon", "access_token")
+        )
 
     @property
     def bluesky_handle(self) -> str:
@@ -388,8 +413,11 @@ class Settings:
 
     @property
     def neynar_signer_uuid(self) -> str:
-        """Neynar signer UUID from ``NEYNAR_SIGNER_UUID``; empty when unset."""
-        return os.getenv("NEYNAR_SIGNER_UUID", "").strip()
+        """Neynar signer UUID: ``NEYNAR_SIGNER_UUID``, else the connect flow's
+        stored signer; empty when neither is set."""
+        return os.getenv("NEYNAR_SIGNER_UUID", "").strip() or (
+            self.stored_credential("farcaster", "signer_uuid")
+        )
 
     @property
     def nostr_secret_key(self) -> str:

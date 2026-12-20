@@ -122,6 +122,9 @@ stdout is exactly one JSON document; logs go to stderr.
 | `review.list` | read | Drafts awaiting review, each with its checks |
 | `reserve.status` | read | The rewrite reserve: short pairs and queued jobs |
 | `brands.list` | read | The Brand Ledger |
+| `connect.status` | read | Per platform: connected or not, how, what is missing |
+| `connect.start` | connect | Begin connecting a platform (operator) |
+| `connect.finish` | connect | Finish a connect flow with its signature or code (operator) |
 | `settings.list` | read | Every operator setting with its value and source |
 | `settings.set` | settings | Save one operator setting |
 

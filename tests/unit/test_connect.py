@@ -1,0 +1,375 @@
+"""M28S1: connect flows for Lens, Farcaster and Mastodon (APIs mocked)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from urllib.parse import parse_qs, urlparse
+
+import httpx
+import pytest
+from eth_account import Account
+from eth_account.messages import encode_defunct
+
+from autonomedia import actions
+from autonomedia.actions import ActionError
+from autonomedia.apis import lens
+from autonomedia.connect import flows
+from autonomedia.core.config import settings
+from autonomedia.core.database import close_connection, init_db
+
+TEST_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+WALLET = Account.from_key(TEST_KEY)
+LENS_ACCOUNT = "0x1111111111111111111111111111111111111111"
+PUBLIC_KEY = "0x" + "ab" * 32
+
+
+@pytest.fixture
+def db(tmp_path, monkeypatch):
+    close_connection()
+    monkeypatch.setenv("AUTONOMEDIA_DB_PATH", str(tmp_path / "connect.db"))
+    init_db()
+    try:
+        yield
+    finally:
+        close_connection()
+
+
+def _jwt(exp: float) -> str:
+    import base64
+
+    def part(data):
+        return base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=")
+
+    return f"{part({'alg': 'none'})}.{part({'exp': int(exp)})}.sig"
+
+
+def _run(coro):
+    return asyncio.run(coro)
+
+
+# --- Lens ------------------------------------------------------------------------
+def _lens_transport(seen: list[httpx.Request]):
+    def route(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        query = json.loads(request.content)["query"]
+        name = query.split("(")[0].split("{")[0].split()[-1]
+        answers = {
+            "Accounts": {
+                "accountsAvailable": {
+                    "items": [
+                        {
+                            "__typename": "AccountManaged",
+                            "account": {
+                                "address": LENS_ACCOUNT,
+                                "owner": "0x" + "2" * 40,
+                                "username": {"localName": "me"},
+                            },
+                        }
+                    ]
+                }
+            },
+            "Challenge": {"challenge": {"id": "c-1", "text": "Sign in to Lens"}},
+            "Authenticate": {
+                "authenticate": {
+                    "__typename": "AuthenticationTokens",
+                    "accessToken": _jwt(time.time() + 600),
+                    "refreshToken": "r-1",
+                    "idToken": "i-1",
+                }
+            },
+        }
+        return httpx.Response(200, json={"data": answers[name]})
+
+    return httpx.MockTransport(route)
+
+
+def _sign_message(text: str) -> str:
+    signed = Account.sign_message(encode_defunct(text=text), private_key=WALLET.key)
+    return "0x" + signed.signature.hex().removeprefix("0x")
+
+
+def test_lens_wallet_flow_signs_in_without_a_secret(db):
+    seen: list[httpx.Request] = []
+    transport = _lens_transport(seen)
+
+    step = _run(
+        flows.start("lens", "wallet", {"address": WALLET.address}, transport=transport)
+    )
+    assert step["step"] == flows.SIGN_MESSAGE
+    assert step["message"] == "Sign in to Lens"
+
+    done = _run(
+        flows.finish(
+            step["flow_id"],
+            {"signature": _sign_message(step["message"])},
+            transport=transport,
+        )
+    )
+
+    assert done["connected"] is True
+    assert lens.read_store()["refresh_token"] == "r-1"
+    assert flows._pending() == {}  # the finished flow is gone
+
+
+def test_lens_refuses_a_signature_from_another_wallet(db):
+    transport = _lens_transport([])
+    step = _run(
+        flows.start("lens", "wallet", {"address": WALLET.address}, transport=transport)
+    )
+    other = Account.create()
+    bad = Account.sign_message(
+        encode_defunct(text=step["message"]), private_key=other.key
+    )
+
+    with pytest.raises(ActionError, match="not") as caught:
+        _run(
+            flows.finish(
+                step["flow_id"],
+                {"signature": "0x" + bad.signature.hex()},
+                transport=transport,
+            )
+        )
+
+    assert caught.value.code == "invalid"
+    assert lens.read_store() == {}
+
+
+# --- Farcaster -------------------------------------------------------------------
+def _neynar_transport(seen: list[httpx.Request]):
+    def route(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        path = request.url.path
+        if path.endswith("/signer/signed_key/"):
+            return httpx.Response(
+                200,
+                json={
+                    "signer_uuid": "s-1",
+                    "status": "pending_approval",
+                    "signer_approval_url": "farcaster://signed-key-request?token=t",
+                },
+            )
+        if path.endswith("/signer/"):
+            return httpx.Response(
+                200, json={"signer_uuid": "s-1", "public_key": PUBLIC_KEY}
+            )
+        if path.endswith("/user/bulk/"):
+            return httpx.Response(
+                200,
+                json={
+                    "users": [
+                        {"fid": 42, "username": "me", "custody_address": WALLET.address}
+                    ]
+                },
+            )
+        return httpx.Response(404, json={"message": "not found"})
+
+    return httpx.MockTransport(route)
+
+
+def test_farcaster_wallet_flow_registers_a_signer_and_shows_a_qr(db, monkeypatch):
+    monkeypatch.setenv("NEYNAR_API_KEY", "nk")
+    monkeypatch.delenv("NEYNAR_SIGNER_UUID", raising=False)
+    seen: list[httpx.Request] = []
+    transport = _neynar_transport(seen)
+
+    step = _run(flows.start("farcaster", "wallet", {"fid": "42"}, transport=transport))
+    assert step["step"] == flows.SIGN_TYPED_DATA
+    typed = step["typed_data"]
+    signed = Account.sign_typed_data(WALLET.key, full_message=typed)
+    signature = "0x" + signed.signature.hex().removeprefix("0x")
+
+    done = _run(
+        flows.finish(step["flow_id"], {"signature": signature}, transport=transport)
+    )
+
+    assert done["approval_url"].startswith("farcaster://")
+    assert done["qr_svg"].startswith("<svg")
+    registered = json.loads(seen[-1].content)
+    assert registered["signature"] == signature
+    assert settings.neynar_signer_uuid == "s-1"  # stored, used without .env
+
+
+def test_the_wallet_signature_matches_the_phrase_signature(db):
+    """The typed data the wallet signs is the same request the CLI signs."""
+    from autonomedia.apis import farcaster
+
+    deadline = 1_900_000_000
+    typed = flows.farcaster_typed_data(42, PUBLIC_KEY, deadline)
+    from_wallet = Account.sign_typed_data(WALLET.key, full_message=typed)
+    domain = farcaster.EIP712_DOMAIN
+    from_cli = Account.sign_typed_data(
+        WALLET.key,
+        domain_data=domain,
+        message_types=farcaster.EIP712_TYPES,
+        message_data={
+            "requestFid": 42,
+            "key": bytes.fromhex(PUBLIC_KEY[2:]),
+            "deadline": deadline,
+        },
+    )
+    assert from_wallet.signature == from_cli.signature
+
+
+def test_farcaster_refuses_a_signature_not_from_custody(db, monkeypatch):
+    monkeypatch.setenv("NEYNAR_API_KEY", "nk")
+    seen: list[httpx.Request] = []
+    transport = _neynar_transport(seen)
+    step = _run(flows.start("farcaster", "wallet", {"fid": "42"}, transport=transport))
+    other = Account.create()
+    bad = Account.sign_typed_data(other.key, full_message=step["typed_data"])
+
+    with pytest.raises(ActionError, match="custody"):
+        _run(
+            flows.finish(
+                step["flow_id"],
+                {"signature": "0x" + bad.signature.hex()},
+                transport=transport,
+            )
+        )
+    assert not any(r.url.path.endswith("/signed_key/") for r in seen)
+
+
+def test_farcaster_needs_a_neynar_key(db, monkeypatch):
+    monkeypatch.delenv("NEYNAR_API_KEY", raising=False)
+    with pytest.raises(ActionError, match="NEYNAR_API_KEY"):
+        _run(
+            flows.start(
+                "farcaster", "wallet", {"fid": "42"}, transport=_neynar_transport([])
+            )
+        )
+
+
+# --- Mastodon --------------------------------------------------------------------
+def _mastodon_transport(seen: list[httpx.Request], *, code_ok: bool = True):
+    def route(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        path = request.url.path
+        if path == "/api/v1/apps":
+            return httpx.Response(200, json={"client_id": "cid", "client_secret": "cs"})
+        if path == "/oauth/token":
+            if not code_ok:
+                return httpx.Response(400, json={"error": "invalid_grant"})
+            return httpx.Response(200, json={"access_token": "tok-1"})
+        if path == "/api/v1/accounts/verify_credentials":
+            return httpx.Response(200, json={"acct": "me"})
+        return httpx.Response(404)
+
+    return httpx.MockTransport(route)
+
+
+def test_mastodon_oauth_flow_stores_a_token_the_client_uses(db, monkeypatch):
+    monkeypatch.delenv("MASTODON_ACCESS_TOKEN", raising=False)
+    monkeypatch.delenv("MASTODON_URL", raising=False)
+    seen: list[httpx.Request] = []
+    transport = _mastodon_transport(seen)
+
+    step = _run(
+        flows.start(
+            "mastodon",
+            "oauth",
+            {"instance": "https://example.social/"},
+            transport=transport,
+        )
+    )
+    assert step["step"] == flows.OPEN_URL
+    query = parse_qs(urlparse(step["url"]).query)
+    assert query["client_id"] == ["cid"] and query["response_type"] == ["code"]
+    assert urlparse(step["url"]).netloc == "example.social"
+
+    done = _run(flows.finish(step["flow_id"], {"code": "abc"}, transport=transport))
+
+    assert done["connected"] is True and "@me" in done["detail"]
+    assert settings.mastodon_access_token == "tok-1"
+    assert settings.platform_url("mastodon") == "https://example.social"
+
+
+def test_an_env_token_wins_over_a_stored_one(db, monkeypatch):
+    flows.store_credential("mastodon", instance="example.social", access_token="stored")
+    monkeypatch.setenv("MASTODON_ACCESS_TOKEN", "from-env")
+    assert settings.mastodon_access_token == "from-env"
+
+
+def test_mastodon_refuses_a_private_instance_and_a_bad_code(db):
+    with pytest.raises(ActionError, match="localhost") as caught:
+        _run(
+            flows.start(
+                "mastodon",
+                "oauth",
+                {"instance": "localhost"},
+                transport=_mastodon_transport([]),
+            )
+        )
+    assert caught.value.code == "invalid"
+
+    transport = _mastodon_transport([], code_ok=False)
+    step = _run(
+        flows.start(
+            "mastodon", "oauth", {"instance": "example.social"}, transport=transport
+        )
+    )
+    with pytest.raises(ActionError, match="refused"):
+        _run(flows.finish(step["flow_id"], {"code": "bad"}, transport=transport))
+    assert settings.stored_credential("mastodon", "access_token") == ""
+
+
+# --- flows, status, actions -------------------------------------------------------
+def test_an_expired_or_unknown_flow_is_not_found(db, monkeypatch):
+    transport = _mastodon_transport([])
+    step = _run(
+        flows.start(
+            "mastodon", "oauth", {"instance": "example.social"}, transport=transport
+        )
+    )
+    later = time.time() + flows.FLOW_TTL_SECONDS + 1
+    monkeypatch.setattr(flows.time, "time", lambda: later)
+
+    with pytest.raises(ActionError) as caught:
+        _run(flows.finish(step["flow_id"], {"code": "abc"}, transport=transport))
+    assert caught.value.code == "not_found"
+
+
+def test_a_platform_without_the_method_is_invalid(db):
+    with pytest.raises(ActionError, match="no connect method"):
+        _run(flows.start("x", "wallet", {}))
+
+
+def test_the_flow_file_is_private(db):
+    transport = _mastodon_transport([])
+    _run(
+        flows.start(
+            "mastodon", "oauth", {"instance": "example.social"}, transport=transport
+        )
+    )
+    mode = flows._flows_path().stat().st_mode & 0o777
+    assert mode == 0o600
+
+
+def test_status_reports_every_platform_and_agents_may_read_it(db):
+    result = actions.run("connect.status", {}, origin="agent")
+    rows = {row["platform"]: row for row in result["platforms"]}
+    from autonomedia.core.config import CONNECTABLE_PLATFORMS
+
+    assert set(rows) == set(CONNECTABLE_PLATFORMS)
+    assert rows["mastodon"]["methods"] == ["oauth"]
+    for row in rows.values():
+        assert set(row) == {
+            "platform",
+            "label",
+            "transport",
+            "connected",
+            "source",
+            "missing",
+            "methods",
+        }
+
+
+def test_start_and_finish_are_refused_to_agents(db):
+    for name, params in [
+        ("connect.start", {"platform": "mastodon", "method": "oauth"}),
+        ("connect.finish", {"flow_id": "x"}),
+    ]:
+        with pytest.raises(ActionError) as caught:
+            actions.run(name, params, origin="agent")
+        assert caught.value.code == "refused"

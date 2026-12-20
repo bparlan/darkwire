@@ -1,0 +1,22 @@
+# `connect/`
+
+Connect a platform without pasting a key (M28; plan
+`plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md` §3 Phase 3).
+
+| Module | Holds |
+|---|---|
+| `flows.py` | `status`, `start`, `finish`, the per-platform flows, pending-flow and credential files |
+
+- A flow's `start` returns one step: `sign_message` (Lens), `sign_typed_data`
+  (Farcaster's signer request, EIP-712) or `open_url` (Mastodon's authorize
+  page). `finish` takes the signature or code, checks it, stores the
+  credential, and drops the flow.
+- Pending flows: `runtime/api_tokens/connect_flows.json` (0600), 10-minute
+  expiry, so a flow can start in the dashboard and finish in the CLI.
+- Credentials: `runtime/api_tokens/<platform>.json` (0600). `settings` reads
+  them when the `.env` value is unset (`settings.stored_credential`).
+- Front ends: actions `connect.status` (read), `connect.start` and
+  `connect.finish` (operator only); routes `/api/connect/*`; the dashboard's
+  Connect dialog (`frontend/static/connect_dialog.js`).
+- Adding a method: a `_<platform>_start` / `_<platform>_finish` pair, an entry
+  in `METHODS`, tests with a mock transport.

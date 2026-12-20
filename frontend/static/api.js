@@ -97,6 +97,10 @@ export function errorMessage(response, data) {
         const lines = detail.map(formatDetailItem).filter(Boolean);
         if (lines.length) return lines.join('; ');
     }
+    // An action error: {code, message, hint} (the connect routes, M28).
+    if (detail && typeof detail === 'object' && typeof detail.message === 'string') {
+        return detail.hint ? `${detail.message} (${detail.hint})` : detail.message;
+    }
     return `HTTP ${response.status}`;
 }
 
