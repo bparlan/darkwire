@@ -1,0 +1,231 @@
+# Getting started: from an empty dashboard to a live channel
+
+This guide takes one pass through Darkwire: connect every platform, write
+one idea, review its drafts, watch the first post go out on each platform,
+and hand the rest to the scheduler. At the end each platform is **live**: it
+is connected, checked and confirmed, and the scheduler may post there on its
+own.
+
+It is written for the dashboard at <http://127.0.0.1:8000>. Every step also
+has a CLI form (`uv run autonomedia-ideas --help`). Detailed setup for each
+platform, and the failure modes, are in [PLAYBOOK.md](PLAYBOOK.md).
+
+```mermaid
+flowchart LR
+    A[Connect] --> B[Check] --> C[Brands] --> D[Idea] --> E[Drafts]
+    E --> F[Review + approve] --> G[Publish now] --> H[Confirm first post]
+    H --> I[Scheduler: dry] --> J[Scheduler: live]
+```
+
+The interactive version of the publish path is
+[diagrams/publish-flow.html](diagrams/publish-flow.html); the module map is
+[diagrams/architecture.html](diagrams/architecture.html).
+
+---
+
+## 0. Before you start
+
+1. **Start the app:** `just start` (dashboard and scheduler in one process).
+   On start it backs up the database and runs any pending migration.
+2. **Keep the scheduler on `dry` while you set up.** Scheduler view → mode.
+   `dry` shows what it would post and posts nothing; `off` stops selection;
+   `live` posts. Manual **Publish now** works in every mode, as long as
+   publishing is enabled.
+3. **Know the two publishing switches** (Settings → Publishing):
+   - *Publishing enabled* (`publish_enabled`): no post leaves Darkwire
+     without it.
+   - *Platforms allowed to publish* (`publishable_platforms`): the
+     platforms the scheduler and **Publish now** may post to.
+
+   Both are operator-only: agents and chat cannot change them.
+4. **Open the Suggestions view.** Its **Setup** card is your checklist. Each
+   platform climbs five steps, and the card shows the next one and what it
+   unlocks:
+
+   | Step | Unlocks |
+   |---|---|
+   | Connected | Darkwire can read your posts and numbers there |
+   | Checked | drafts for that platform can be trusted to post |
+   | First post confirmed | the scheduler may publish there |
+   | Reserve full | recurring posts never wait for a rewrite |
+   | Runway 14 days | you can take two weeks off without the queue running dry |
+
+   A platform's trust level follows from these steps and the scheduler mode.
+   It is *observe* (connected, no drafts yet), *draft* (it has drafts),
+   *rehearse* (scheduler on `dry` or `live`, with drafts) or *live*
+   (scheduler `live`, publishing on, platform publishable, first post
+   confirmed).
+
+## 1. Connect the platforms
+
+Go to **Platforms**. Each card shows its route and what is missing. Prefer
+the **Connect** button: it asks for no key, and Darkwire stores the
+credential in `runtime/api_tokens/<platform>.json`, readable by you only. A
+value in `.env` still wins over a stored one. After editing `.env`, restart
+the app.
+
+| Platform | Easiest route | What you do |
+|---|---|---|
+| Mastodon | **Connect Mastodon** (OAuth) | enter your server, approve Darkwire on its page, paste the code |
+| Bluesky | **Connect Bluesky** (OAuth) | enter your handle, approve on Bluesky's page; it returns to the dashboard and finishes by itself |
+| Threads | **Connect Threads** (OAuth) | needs `THREADS_APP_ID`, `THREADS_APP_SECRET` and `THREADS_REDIRECT_URI` in `.env`; allow on Meta's page, paste the code or the whole address |
+| Farcaster | **Connect Farcaster** | needs `NEYNAR_API_KEY` in `.env`; sign the signer request in the wallet holding your custody address, scan the QR code, approve in the Farcaster app |
+| Nostr | **Connect Nostr** (signer app) | paste a `bunker://` address from nsec.app, Amber or nsecBunker, or scan the QR code; the app must be reachable when the scheduler posts |
+| Lens | **Connect Lens** | turn on *signless* in your Lens app first; enter your wallet address and sign Lens's sign-in message (it cannot move funds) |
+| X, LinkedIn, Facebook Page | Buffer | connect each network in Buffer, put `BUFFER_API_KEY` in `.env`, restart |
+
+Notes:
+
+- **Lens without your main wallet:** in your Lens app, add a fresh, empty
+  wallet as an *account manager* (token transfers off) and sign in with that
+  one. The CLI form is `uv run autonomedia-ideas lens-login --external`. The
+  session renews itself while Darkwire runs; after a week off, sign in again.
+- **Nostr with a raw key:** `NOSTR_SECRET_KEY` in `.env` also works and wins
+  over a signer app. That key *is* your identity and cannot be rotated.
+- **Buffer's free plan** has three channels: spend them on X, LinkedIn and
+  the Facebook Page, not on platforms that post directly.
+- **Browser route** (any platform not switched to its API): **Connect** opens
+  a browser window and you sign in yourself. Read
+  [Use with caution](../README.md#use-with-caution-browser-automation) first.
+  X forbids scripting its website, so use Buffer for X.
+
+Then, for every platform that posts through an API:
+
+1. **Settings → Publishing → Post through the official API:** tick it
+   ("X via Buffer" and so on) and save.
+2. **Platforms → Check** on its card. It should turn green with your handle
+   and say "posts through the official API" (or "through Buffer").
+3. **Settings → Publishing → Platforms allowed to publish:** tick it.
+
+**Remove platform** on a card wipes its browser profile and deletes the
+credentials Connect stored. It never edits `.env`: if a token there still
+connects the platform, the dialog says so.
+
+## 2. Record your brands
+
+**Brands** view: add every account you mention, with its handle on each
+platform. In an idea, `{{brand:key}}` then becomes the right handle per
+platform, or a hashtag where none is recorded. An unknown brand blocks
+publishing until you add it, so Darkwire never guesses a handle.
+
+## 3. Write the first idea
+
+**Ideas → New idea:**
+
+- **Topic:** a short name (only you see it).
+- **Content:** what you want to say, with the link, using **Insert brand**
+  for mentions.
+- **Kind:** *One-shot* posts once per platform. *Recurring* repeats on a
+  cadence and keeps a reserve of fresh rewrites. Start with a one-shot for
+  the first round.
+- **Target platforms:** **Select all** for the first round, since each
+  platform needs its own confirmed first post.
+
+Press **Create Idea**, open it, and press **Generate drafts**. A language
+model rewrites the idea for each platform when one is configured (`FREELLMAPI_*`
+in `.env`); otherwise a deterministic template renders it. Either way, each
+draft stays within its platform's limits.
+
+**Optional: an image.** In the idea's **Image** section, **Attach an image
+(JPEG, PNG or WebP)**. Darkwire strips its metadata and fits it to each
+platform. Write the alt text, or press **Draft alt text with AI** and edit
+it, then **Save alt text**. Save it before you approve: a draft carries the
+alt text that was saved when it was approved, and a draft without one is
+held. Threads, Farcaster, Nostr and the Buffer platforms get the image
+through a Blossom host signed with your Nostr identity, so connect Nostr
+first if you want images there. Drafts with an image are never approved
+automatically.
+
+## 4. Review and approve
+
+**Review** lists the drafts waiting for you. Each draft runs five checks: the
+link is present, every brand is resolved, only recorded mentions are used,
+it fits the character limit, and it is not a near-copy of an earlier
+version. A failed check is shown on the draft.
+
+- **Approve** (or press `a`) the drafts you want posted.
+- **Edit** to change the text. An edit is a new version and drops the old
+  approval, so what you approved is exactly what posts.
+- Reject or pause anything you don't want.
+
+## 5. The supervised first post, once per platform
+
+The scheduler never posts on a platform until you have watched one post go
+out there and confirmed it. Do this once for each platform; the card's
+**first-post checklist** tracks it.
+
+1. **Contents:** find the approved draft for the platform and press
+   **Publish now**.
+2. Wait for the result. *Published* comes with the post's link.
+3. Open the link and look at the post.
+4. **Platforms → Confirm first post** on that card. To take it back, press
+   **Withdraw**: the platform then gets manual posts only.
+
+Suggested order: start with the platforms that already work (for example
+Mastodon or Bluesky), then the Buffer ones, then the signer-based ones
+(Nostr, Farcaster, Lens).
+
+If the result is not *Published*:
+
+| Result | Meaning | Do |
+|---|---|---|
+| *needs review* | sent, but not proven; the platform is halted | open your profile; if it posted, don't retry. Press **Clear** on the halt banner when ready |
+| *needs auth* | signed out; the platform is halted | reconnect it, clear the halt, retry |
+| refused (`409`) | a gate failed, nothing was sent | the message names the gate: approval, brand, platform not publishable… |
+| too soon (`429`) | inside the minimum publish interval | wait |
+
+Darkwire never retries an unclear result on its own.
+
+## 6. Hand over to the scheduler
+
+1. Stay on **dry** for a while. The **Scheduler** view shows the next due
+   draft and why each other draft is waiting (a daily cap, a gap, the
+   posting window, the link-reuse window, an image or alt text missing). The
+   **Timeline** shows what it expects to post.
+2. When the dry picks look right, switch to **live** and confirm the dialog.
+   From then on the scheduler posts at most one approved draft per tick,
+   under your caps and gaps.
+3. **Halt scheduler** stops every publish at once; approved drafts stay
+   queued. A halted platform stays halted until you press **Clear** on the
+   halt banner.
+
+## 7. Keep it alive
+
+- **Runway:** add a few **recurring** ideas. Each keeps a reserve of
+  rewrites, so the queue does not run dry. The Setup card's last step asks
+  for 14 days of runway.
+- **Suggestions:** the weekly observer turns your own post history into
+  cards: posting windows that work better, handles worth adding to the brand
+  ledger, rewrite hints per platform. Accepting a card runs its action;
+  nothing changes without your click.
+- **Trust, step by step:** as you approve a scope's drafts unchanged, its
+  band rises: *Familiar* sorts its passing drafts first, and *Trusted* offers
+  "approve all passing". After enough clean days at Trusted, Darkwire offers
+  **Delegated** (auto-approve). You switch it on, and it is capped per day.
+  It never covers a first post, a new link or handle, an edited idea or an
+  image draft, and each automatically approved draft waits out a veto window
+  before it can post.
+- **Inbox:** replies, mentions and quotes from the API platforms. Open one
+  to answer it where it lives; Darkwire never replies for you.
+- **Topics:** on request, Darkwire reads public feeds for your watch terms;
+  **Use topic** starts an idea from one.
+
+## You are done when
+
+- every platform's Setup card shows *Connected*, *Checked* and *First post
+  confirmed*, and its trust level reads **live**;
+- the Scheduler view is on `live`, with a next due draft and no halts;
+- the Setup card shows a full reserve and 14 days of runway, once your
+  recurring ideas are in place.
+
+## Optional extras
+
+- **Chat:** with a language model configured, the Chat view answers from your
+  data and proposes changes as cards you confirm.
+- **Agents:** an agent (Claude Code or another MCP client) can work through
+  `uv run autonomedia-mcp` or `autonomedia-ideas do <action> --agent`. It may
+  read, draft and suggest, never approve or publish. See
+  [AGENT_GUIDE.md](AGENT_GUIDE.md).
+- **Start at login (macOS):** `just install-agent`.
+- **Backups:** `just backup` lists them; one is taken before every migration
+  and daily.

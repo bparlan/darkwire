@@ -50,6 +50,22 @@ Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
   platforms, read through the official APIs. Open an item to answer it where
   it lives; Darkwire never replies for you.
 - **Stats.** Posts per day, outcomes, queue runway and recurring coverage.
+- **Connect without pasting keys.** OAuth for Mastodon, Bluesky and Threads,
+  a wallet signature for Lens and Farcaster, a signer app for Nostr. The
+  credential is stored for you only, and `.env` still wins.
+- **Images.** One image per idea, your own file: metadata stripped, fitted
+  to each platform, posted with alt text you approved (the model may draft
+  it; you save it).
+- **Setup and suggestions.** A setup checklist per platform, a weekly
+  observer that turns your own post history into suggestion cards, a weekly
+  recap and streak. Nothing changes without your click.
+- **Trust that is earned.** Review outcomes per scope raise a band:
+  *Familiar* sorts drafts first, *Trusted* offers "approve all passing",
+  *Delegated* auto-approves under a daily cap and a veto window, only after
+  you switch it on, and switches itself off on the first sign of trouble.
+- **Chat and agents.** An optional chat panel answers from your data and
+  proposes changes as cards you confirm. Agents (any MCP client) may read,
+  draft and suggest through `autonomedia-mcp`; they never approve or publish.
 
 Everything runs on your machine: one SQLite file, no hosted service, no
 message broker.
@@ -59,17 +75,17 @@ message broker.
 Darkwire prefers each platform's official route. The browser is a fallback,
 and the composer check (it types a draft, you press Post) never submits.
 
-| Platform | Route | Credentials (`.env`) |
-|---|---|---|
-| Mastodon | Mastodon API | `MASTODON_ACCESS_TOKEN` |
-| Bluesky | AT Protocol API (app password) | `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD` |
-| Threads | Threads API | `THREADS_ACCESS_TOKEN` (optional `THREADS_APP_SECRET`) |
-| Farcaster | Neynar API (API-only) | `NEYNAR_API_KEY`, `NEYNAR_SIGNER_UUID` |
-| Nostr | signed notes to relays (API-only) | `NOSTR_SECRET_KEY` (optional `NOSTR_RELAYS`) |
-| Lens | Lens API, signless (API-only) | none: run `lens-login` once (optional `LENS_APP_ADDRESS`) |
-| X | Buffer's API | `BUFFER_API_KEY` |
-| LinkedIn | Buffer's API | `BUFFER_API_KEY` |
-| Facebook Page | Buffer's API | `BUFFER_API_KEY` |
+| Platform | Route | Connect button | Or in `.env` |
+|---|---|---|---|
+| Mastodon | Mastodon API | OAuth: approve on your server | `MASTODON_ACCESS_TOKEN` |
+| Bluesky | AT Protocol API | OAuth: approve on Bluesky | `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD` |
+| Threads | Threads API | OAuth (needs `THREADS_APP_ID`, `THREADS_APP_SECRET`, `THREADS_REDIRECT_URI`) | `THREADS_ACCESS_TOKEN` |
+| Farcaster | Neynar API (API-only) | sign the signer request, approve in the app (needs `NEYNAR_API_KEY`) | `NEYNAR_API_KEY`, `NEYNAR_SIGNER_UUID` |
+| Nostr | signed notes to relays (API-only) | a signer app (`bunker://` or QR) | `NOSTR_SECRET_KEY` (optional `NOSTR_RELAYS`) |
+| Lens | Lens API, signless (API-only) | sign Lens's sign-in message in your wallet | none (`lens-login` in the CLI) |
+| X | Buffer's API | none | `BUFFER_API_KEY` |
+| LinkedIn | Buffer's API | none | `BUFFER_API_KEY` |
+| Facebook Page | Buffer's API | none | `BUFFER_API_KEY` |
 
 Buffer posts through each network's official API, so these accounts see
 ordinary Buffer use; Buffer's free plan covers three channels. Each platform
@@ -90,26 +106,37 @@ git clone https://github.com/bparlan/darkwire.git
 cd darkwire
 uv sync
 uv run playwright install chromium
-cp .env.example .env      # then add the credentials for your platforms
+cp .env.example .env      # Buffer, Neynar and model keys; the rest can use Connect
 just init-db
 just start                # dashboard and scheduler at http://127.0.0.1:8000
 ```
 
-Then, in the dashboard:
+## First run: from idea to a live channel
 
-1. **Settings → Publishing:** tick the platforms that post through their API.
-2. **Platforms:** press **Check** on each card; it should turn green with your
-   account. Browser-route platforms are connected here instead: a browser
-   window opens and you sign in yourself.
+The full walk-through is **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)**.
+In short:
+
+1. **Keep the scheduler on `dry`** (Scheduler view) while you set up. The
+   **Suggestions → Setup** card is your checklist: each platform climbs
+   *Connected → Checked → First post confirmed → Reserve full → Runway 14
+   days*.
+2. **Platforms:** press **Connect** on each card (or add its `.env` keys and
+   restart). Tick it under Settings → Publishing → *Post through the
+   official API* and *Platforms allowed to publish*, then press **Check**: it
+   should turn green with your handle.
 3. **Brands:** add the accounts you mention, with a handle per platform.
-4. **Ideas:** write an idea, pick its platforms, generate drafts.
-5. **Review:** approve the drafts you want posted.
-6. **First post:** each platform walks through a supervised first post
-   (Platforms → first-post checklist) before the scheduler may post there.
+4. **Ideas → New idea:** topic, content with the link, kind, target
+   platforms; then **Generate drafts**. Attach an image and save its alt text
+   now if you want one.
+5. **Review:** read the five checks and approve.
+6. **First post, per platform:** **Publish now** in Contents, open the link,
+   then **Confirm first post** on the Platforms card. Until then the
+   scheduler never posts there.
+7. **Scheduler:** watch `dry` pick drafts, then switch to `live`. Add
+   recurring ideas for runway.
 
-Publishing is off until you turn it on (`PUBLISH_ENABLED=true` and the
-platform listed in Settings → Publishing), and the scheduler starts in `off`
-mode; `dry` shows what it would post without posting.
+Publishing needs *Publishing enabled* (`PUBLISH_ENABLED`) and the platform in
+*Platforms allowed to publish*; the scheduler starts in `off` mode.
 
 ## Daily use
 
@@ -125,6 +152,8 @@ mode; `dry` shows what it would post without posting.
 | Timeline | what was posted and what the scheduler expects to post next |
 | Topics | hot-topic research runs and their topics |
 | Stats | output, outcomes, runway, engagement per post and platform |
+| Suggestions | setup checklist, quests, scorecard, weekly recap, suggestion cards |
+| Chat | questions about your data; changes come back as cards you confirm (shown when a model is configured) |
 | Settings | every operator setting, grouped, with its description |
 
 The same actions are available from the command line
@@ -151,6 +180,7 @@ uv run autonomedia-ideas backup                 # copy the database
 | `just backup [list\|create\|restore FILE]` | verified database backups (`runtime/backups/`) |
 | `just research [run\|list\|show ID]` | hot topics now, or browse runs |
 | `just install-agent` / `uninstall-agent` / `agent-status` | start at login (macOS LaunchAgent) |
+| `uv run autonomedia-mcp` | the MCP server (stdio; an MCP client starts it) |
 | `just test` / `lint` / `typecheck` / `fmt` | fast tests, ruff (no fixes), strict mypy, ruff format |
 | `just skeleton` | regenerate the code map in `docs/skeletons/` |
 | `just verify` | the full gate CI runs |
@@ -211,6 +241,11 @@ Settings page (or `autonomedia-ideas settings set KEY VALUE`) wins.
   *needs review*, halts that platform and is never retried automatically.
 - **Composer check never submits.** It types into the live composer and
   stops.
+- **First post by hand.** The scheduler posts on a platform only after you
+  watched one post there and confirmed it.
+- **The operator decides.** Agents and chat may read, draft and suggest;
+  approving, publishing, connecting, brands and the publishing switches stay
+  with you. AI proposes, code acts only after your confirmation.
 
 ## Use with caution: browser automation
 
@@ -250,19 +285,45 @@ while respecting each platform's rules.
 
 One Python process: a FastAPI dashboard and JSON API, an asyncio scheduler
 loop and a job worker, a synchronous SQLite store, and one adapter per route
-(official API clients in `apis/`, Playwright handlers in `platforms/`).
+(official API clients in `apis/`, Playwright handlers in `platforms/`). Every
+front end (dashboard, CLI, MCP server, chat) goes through one typed actions
+layer, which checks who may do what.
 
-```text
-Dashboard (FastAPI + plain JS)  ──>  SQLite store (ideas, contents, brands,
-                                     connections, post_history, research)
-                                          │
-                     Scheduler loop ──────┤  one approved draft per tick
-                     Job worker ──────────┤  reserve drafts, research, engagement
-                                          │
-                     publish/ ──> apis/ (Mastodon, Bluesky, Threads, Buffer,
-                              │          Farcaster, Nostr, Lens)
-                              └─> platforms/ (Playwright, per-platform profile)
+```mermaid
+flowchart LR
+    operator([Operator<br/>browser, CLI]) -->|HTTP :8000| web[Dashboard + API]
+    agents([Agents<br/>MCP clients]) -->|stdio| mcp[MCP server]
+    web --> actions[Actions layer<br/>typed, permission-classed]
+    mcp -->|agent origin| actions
+    actions -->|draft| content[Drafts<br/>content, ai, media]
+    actions -->|approve| db[(SQLite<br/>WAL)]
+    content --> db
+    worker[Worker<br/>reserve, observe, confidence] --> db
+    db --> scheduler[Scheduler<br/>gates per draft]
+    scheduler -->|1 per tick| publish[Publish<br/>preflight, claim, finish]
+    publish --> transports[apis/ or browser flow]
+    transports -->|HTTPS| platforms([9 platforms + Blossom])
 ```
+
+And the path a post takes:
+
+```mermaid
+flowchart LR
+    idea[Idea<br/>text, image, link] -->|generate| draft[Draft per platform]
+    draft --> checks[Review checks]
+    checks -->|pass| approve[Approve<br/>operator click]
+    approve --> view[Schedule view]
+    view -->|1 per tick| preflight[Preflight<br/>re-check, claim]
+    preflight --> post[Upload + post]
+    post -->|posted| live[Live post<br/>read back, linked]
+    view -.->|gate fails| held[Held<br/>window, veto, image]
+    post -.->|refused| failed[Failed<br/>nothing sent]
+```
+
+Interactive versions (pan, zoom, search, guided views, export) are in
+[docs/diagrams/](docs/diagrams/): open
+[architecture.html](docs/diagrams/architecture.html) and
+[publish-flow.html](docs/diagrams/publish-flow.html) in a browser.
 
 Components, data flow and the reasons behind the main decisions are in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Each source folder has its own
@@ -277,6 +338,10 @@ Components, data flow and the reasons behind the main decisions are in
 | `src/autonomedia/platforms/`, `browser/` | Playwright handlers and the session plane |
 | `src/autonomedia/content/`, `ai/` | drafting, rendering, brand resolution, checks; the model rewrite |
 | `src/autonomedia/research/`, `engagement/` | hot topics; numbers per post and the inbox |
+| `src/autonomedia/actions/`, `mcp_server/` | typed actions and permission classes; the MCP server over them |
+| `src/autonomedia/connect/` | Connect flows: OAuth, wallet signing, signer apps; stored credentials |
+| `src/autonomedia/media/` | image ingest, fitting per platform, alt text, holds |
+| `src/autonomedia/observe/`, `progress/`, `chat/` | suggestion cards; setup checklist, scorecard and trust bands; the chat panel |
 | `src/autonomedia/web/`, `cli/` | API routers; `autonomedia-ideas` commands |
 | `frontend/` | the dashboard (ES modules, no build step) |
 | `tests/` | unit, simulation, integration (local site copies), e2e |
@@ -306,6 +371,10 @@ just verify      # all of the above + skeleton check, simulation, integration, e
 
 | Document | Covers |
 |---|---|
+| [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) | first run: connect, first idea, first posts, scheduler live |
+| [docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md) | the actions surface for agents, CLI and MCP |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | components, data flow, design decisions |
+| [docs/diagrams/](docs/diagrams/) | interactive architecture and publish-flow diagrams |
 | [docs/SPEC.md](docs/SPEC.md) | functional contract and invariants |
 | [docs/PLAYBOOK.md](docs/PLAYBOOK.md) | operator procedures, platform setup, failure modes |
 | [docs/DATA.md](docs/DATA.md) | database schema |
