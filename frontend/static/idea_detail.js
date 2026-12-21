@@ -2,13 +2,14 @@
 // An idea's detail row: base content, facts, controls and its draft cards.
 
 import { openIdeaEditor, useBrandTokens } from './idea_edit.js';
+import { getJSON } from './api.js';
 import { noticeAction } from './ui.js';
 import { PLATFORM_LABELS, draftStateAction, formatWhen, statusChip } from './shared.js';
 import { schedulerRows } from './scheduler.js';
 import { openDraftDialog, setContentState } from './contents.js';
 import { approveLatestDrafts, archiveIdea, generateDrafts, setIdeaKind, toggleIdeaPause } from './idea_actions.js';
 import { approvalNotes, closeIdeaDetails, expandedIdeas, refreshIdeaSurface } from './ideas_state.js';
-import { imageSection } from './media.js';
+import { imagePreview, imageSection } from './media.js';
 
 export function metaEntry(list, label, value) {
     const dt = document.createElement('dt');
@@ -28,6 +29,49 @@ export function draftStateLabel(action) {
 
 export function scheduledRow(contentId) {
     return schedulerRows.find((row) => row.content_id === contentId);
+}
+
+// The draft's own image and its approved alt text (audit A5): a draft keeps
+// the image it was written with, which may no longer be the idea's. One
+// request per rendered idea object, shared by its cards.
+const draftImagesByIdea = new WeakMap();
+
+function draftImages(idea) {
+    let pending = draftImagesByIdea.get(idea);
+    if (!pending) {
+        pending = getJSON(`/api/ideas/${encodeURIComponent(idea.id)}/draft-images`)
+            .then((result) => new Map((result.drafts || []).map((row) => [row.content_id, row])));
+        draftImagesByIdea.set(idea, pending);
+    }
+    return pending;
+}
+
+function draftImageNote(idea, draft, row) {
+    const alt = ((row && row.media_alt) || '').trim();
+    const parts = [alt ? `Approved alt text: ${alt}` : 'no approved alt text yet'];
+    if (draft.media_id !== idea.media_id) {
+        parts.push(idea.media_id
+            ? 'not the idea\'s current image'
+            : 'the idea no longer has this image');
+    }
+    return parts.join(' · ');
+}
+
+export function draftImageFact(idea, draft) {
+    if (!draft.media_id) return 'none';
+    const box = document.createElement('div');
+    box.className = 'draft-image';
+    const preview = imagePreview(draft.media_id, '', 'media-thumb');
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = draftImageNote(idea, draft, null);
+    box.append(preview, note);
+    draftImages(idea).then((rows) => {
+        const row = rows.get(draft.id);
+        preview.alt = (row && row.media_alt) || '';
+        note.textContent = draftImageNote(idea, draft, row);
+    }).catch(() => {});
+    return box;
 }
 
 export function contentCard(idea, draft) {
@@ -50,7 +94,7 @@ export function contentCard(idea, draft) {
     const facts = document.createElement('dl');
     facts.className = 'facts';
     metaEntry(facts, 'Source', `${draft.provider}/${draft.model}`);
-    metaEntry(facts, 'Image', draft.media_id ? 'carries the idea\'s image' : 'none');
+    metaEntry(facts, 'Image', draftImageFact(idea, draft));
     const limit = draft.limit == null ? 'no limit' : draft.limit;
     metaEntry(facts, 'Length', `${draft.chars ?? 0}/${limit}`);
     const warnings = Array.isArray(draft.warnings) ? draft.warnings : [];

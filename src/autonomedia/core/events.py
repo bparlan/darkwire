@@ -101,6 +101,11 @@ _KINDS: tuple[EventKind, ...] = (
     EventKind(
         "action.run", INFO, "an action that changes something ran (with its origin)"
     ),
+    EventKind(
+        "action.refused",
+        WARNING,
+        "an action was refused for its origin (who tried, which action)",
+    ),
     EventKind("settings.reset", INFO, "an operator setting returned to its default"),
     EventKind("observe.read", INFO, "the operator's own posts were read (M29)"),
     EventKind("confidence.promoted", INFO, "a scope's confidence band went up (M31)"),
@@ -125,6 +130,11 @@ _KINDS: tuple[EventKind, ...] = (
     EventKind("media.attached", INFO, "an image was attached to an idea"),
     EventKind("media.detached", INFO, "an idea's image was removed"),
     EventKind("media.alt_set", INFO, "an image's alt text was saved"),
+    EventKind(
+        "content.unapproved",
+        WARNING,
+        "an approved draft lost its approval after its idea's image changed",
+    ),
     EventKind("suggestion.accepted", INFO, "the operator accepted a suggestion card"),
     EventKind("suggestion.dismissed", INFO, "the operator dismissed a suggestion card"),
     EventKind("backup.created", INFO, "a verified database backup was written"),

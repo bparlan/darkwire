@@ -5,9 +5,12 @@
 // M32S1 routes; nothing here approves or posts.
 
 import { getJSON, sendJSON } from './api.js';
-import { noticeAction } from './ui.js';
+import { confirmAction, noticeAction } from './ui.js';
+import { PLATFORM_LABELS } from './shared.js';
 
 export const ALT_MAX_CHARS = 1000;
+// media/files.py MAX_SOURCE_BYTES: a larger file is refused before it is read.
+export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const ACCEPTED = 'image/jpeg,image/png,image/webp';
 
 function el(tag, text, className) {
@@ -110,6 +113,35 @@ export function altEditor(media, subject, onSaved) {
     return box;
 }
 
+// After a detach or a swap: approved drafts that still post the old image
+// (audit A5). Offers to unapprove them; nothing changes without a yes.
+export async function offerUnapprove(result, subject) {
+    const still = (result && result.approved_with_old_image) || [];
+    if (!still.length || !result.old_media_id) return false;
+    const names = still
+        .map((draft) => `${PLATFORM_LABELS[draft.platform] || draft.platform} ${draft.spec_id}`)
+        .join(', ');
+    const yes = await confirmAction({
+        title: 'Approved drafts still post the old image',
+        message: `${still.length} approved draft(s) of ${subject} still carry the image you `
+            + `replaced or removed: ${names}. Unapprove them, so they post nothing until `
+            + 'you approve them again?',
+        confirmLabel: 'Unapprove them',
+        cancelLabel: 'Keep them approved',
+        danger: true,
+    });
+    if (!yes) return false;
+    try {
+        await sendJSON('POST', `/api/media/${encodeURIComponent(result.old_media_id)}/unapprove`, {
+            content_ids: still.map((draft) => draft.id),
+        });
+        return true;
+    } catch (err) {
+        await noticeAction({ title: 'Could not unapprove the drafts', message: err.message });
+        return false;
+    }
+}
+
 // The Image section of an idea's detail row. `onChange()` re-renders it.
 export function imageSection(idea, onChange) {
     const subject = idea.topic || idea.id;
@@ -126,12 +158,22 @@ export function imageSection(idea, onChange) {
         input.addEventListener('change', async () => {
             const file = input.files && input.files[0];
             if (!file) return;
+            if (file.size > MAX_IMAGE_BYTES) {
+                input.value = '';
+                await noticeAction({
+                    title: 'Could not attach the image',
+                    message: `${file.name} is ${(file.size / 1048576).toFixed(1)} MB; `
+                        + `the limit is ${MAX_IMAGE_BYTES / 1048576} MB.`,
+                });
+                return;
+            }
             input.disabled = true;
             try {
-                await sendJSON('POST', `/api/ideas/${encodeURIComponent(idea.id)}/media`, {
+                const result = await sendJSON('POST', `/api/ideas/${encodeURIComponent(idea.id)}/media`, {
                     filename: file.name,
                     data_base64: await readBase64(file),
                 });
+                await offerUnapprove(result, subject);
                 await onChange();
             } catch (err) {
                 input.disabled = false;
@@ -156,7 +198,8 @@ export function imageSection(idea, onChange) {
         remove.addEventListener('click', async () => {
             remove.disabled = true;
             try {
-                await sendJSON('DELETE', `/api/ideas/${encodeURIComponent(idea.id)}/media`);
+                const result = await sendJSON('DELETE', `/api/ideas/${encodeURIComponent(idea.id)}/media`);
+                await offerUnapprove(result, subject);
                 await onChange();
             } catch (err) {
                 remove.disabled = false;
@@ -167,7 +210,8 @@ export function imageSection(idea, onChange) {
             imagePreview(media.id, media.alt_text),
             el('p', `${media.width}×${media.height} · ${media.mime}`, 'muted'),
             altEditor(media, subject, onChange),
-            el('p', 'Drafts written from now on carry this image; redraft existing ones to include it.', 'muted'),
+            el('p', 'Drafts written from now on carry this image; redraft existing ones to include it. '
+                + 'Removing it asks whether approved drafts that carry it should be unapproved.', 'muted'),
             remove,
         );
     }).catch((err) => {

@@ -88,11 +88,12 @@ def trusted_scopes(items: list[dict[str, Any]] | None = None) -> list[dict[str, 
 def approve_scope(origin: str, platform: str, kind: str) -> dict[str, Any]:
     """Approve every queued passing draft of a Trusted-or-better scope.
 
+    Drafts with an image are left for their own look, like auto-approve does.
+
     Raises:
         ActionError: ``conflict`` below Trusted.
     """
     from autonomedia import review
-    from autonomedia.core.database import approve_content
 
     key = scope_key(origin, platform, kind)
     band = bands().get(key, 0)
@@ -102,22 +103,9 @@ def approve_scope(origin: str, platform: str, kind: str) -> dict[str, Any]:
             f"scope {key} is at band {band}; approving a whole scope needs Trusted",
             "see scorecard.show for what the scope still needs",
         )
-    approved: list[str] = []
-    skipped: list[dict[str, Any]] = []
-    for item in review.queue():
-        if item["scope"] != key:
-            continue
-        if item["ok"]:
-            approve_content(item["id"])
-            approved.append(item["id"])
-        else:
-            skipped.append(
-                {
-                    "id": item["id"],
-                    "failed": [c["name"] for c in item["checks"] if not c["ok"]],
-                }
-            )
-    return {"scope": key, "approved": approved, "skipped": skipped}
+    items = [item for item in review.queue() if item["scope"] == key]
+    # Drafts with an image and failures are skipped per item (audit v3.0 A6).
+    return {"scope": key, **review.approve_each(items)}
 
 
 def sync() -> dict[str, Any]:
@@ -128,22 +116,39 @@ def sync() -> dict[str, Any]:
         scope, ``was`` and ``now`` (bands) and the record's counts.
     """
     from autonomedia.core import events
-    from autonomedia.core.database import set_runtime_flag
+    from autonomedia.core.database import set_runtime_flag, update_runtime_json
 
-    before = stored()
     stamp = datetime.now(UTC).isoformat()
     current = scopes()
-    kept: dict[str, dict[str, Any]] = {}
     changes: dict[str, list[str]] = {"promoted": [], "demoted": []}
-    for key, card in sorted(current.items()):
-        was = int(before.get(key, {}).get("band", 0))
-        now = int(card["band"])
-        kept[key] = {"band": now, "since": before.get(key, {}).get("since") or stamp}
-        if now == was:
-            continue
-        kept[key]["since"] = stamp
+    moves: list[tuple[str, int, int]] = []
+
+    def apply(raw: dict[str, Any]) -> dict[str, Any]:
+        # Read and written in one transaction (audit v3.0 A2): a reset_since
+        # or another sync cannot land in between and be lost.
+        before = _parse_store(raw)
+        moves.clear()
+        kept: dict[str, dict[str, Any]] = {}
+        for key, card in sorted(current.items()):
+            was = int(before.get(key, {}).get("band", 0))
+            now = int(card["band"])
+            since = before.get(key, {}).get("since") or stamp
+            kept[key] = {"band": now, "since": stamp if now != was else since}
+            if now != was:
+                moves.append((key, was, now))
+        for key, entry in before.items():
+            if key not in current and int(entry.get("band", 0)):
+                moves.append((key, int(entry["band"]), 0))
+        return kept
+
+    update_runtime_json(BANDS_FLAG, apply)
+    for key, was, now in moves:
         kind = "promoted" if now > was else "demoted"
         changes[kind].append(key)
+        card = current.get(key)
+        if card is None:
+            events.record("confidence.demoted", scope=key, was=was, now=now)
+            continue
         events.record(
             f"confidence.{kind}",
             platform=card["platform"],
@@ -154,13 +159,6 @@ def sync() -> dict[str, Any]:
             unchanged_pct=card["unchanged_pct"],
             rejected_in_last_10=card["rejected_in_last_10"],
         )
-    for key, entry in before.items():
-        if key not in current and int(entry.get("band", 0)):
-            changes["demoted"].append(key)
-            events.record(
-                "confidence.demoted", scope=key, was=int(entry["band"]), now=0
-            )
-    set_runtime_flag(BANDS_FLAG, json.dumps(kept))
     set_runtime_flag(SYNC_FLAG, stamp)
     return changes
 
@@ -176,6 +174,10 @@ def stored() -> dict[str, dict[str, Any]]:
         raw = json.loads(runtime_flag(BANDS_FLAG) or "{}")
     except ValueError:
         return {}
+    return _parse_store(raw)
+
+
+def _parse_store(raw: Any) -> dict[str, dict[str, Any]]:
     found: dict[str, dict[str, Any]] = {}
     for key, value in raw.items() if isinstance(raw, dict) else []:
         if isinstance(value, dict):
@@ -190,12 +192,16 @@ def stored() -> dict[str, dict[str, Any]]:
 
 def reset_since(key: str) -> None:
     """Start a scope's time at its band again (after a demotion, M31S2)."""
-    from autonomedia.core.database import set_runtime_flag
+    from autonomedia.core.database import update_runtime_json
 
-    current = stored()
-    if key in current:
-        current[key]["since"] = datetime.now(UTC).isoformat()
-        set_runtime_flag(BANDS_FLAG, json.dumps(current))
+    def restart(raw: dict[str, Any]) -> dict[str, Any]:
+        current = _parse_store(raw)
+        if key in current:
+            current[key]["since"] = datetime.now(UTC).isoformat()
+        return current
+
+    # One transaction (audit v3.0 A2): a concurrent sync cannot undo it.
+    update_runtime_json(BANDS_FLAG, restart)
 
 
 def plan() -> dict[str, Any]:

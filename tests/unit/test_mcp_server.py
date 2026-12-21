@@ -101,6 +101,22 @@ async def test_invalid_calls_answer_invalid(db, name, arguments):
     assert answer.structured_content["error"]["code"] == "invalid"
 
 
+async def test_an_unexpected_exception_keeps_the_envelope(db, monkeypatch):
+    """Audit v3.0 D7: a crash answers ``ok: false`` with ``code: error``."""
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("disk on fire")
+
+    monkeypatch.setattr(mcp_server.actions, "run", boom)
+    answer = await _call("queue_show")
+
+    assert answer.is_error
+    error = answer.structured_content["error"]
+    assert answer.structured_content["ok"] is False
+    assert error["code"] == "error"
+    assert "RuntimeError: disk on fire" in error["message"]
+
+
 async def test_the_answer_is_also_json_text(db):
     import json
 

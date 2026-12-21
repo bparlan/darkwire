@@ -17,6 +17,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from autonomedia import actions
 from autonomedia.browser.connect import ConnectTimeoutError, connect, revoke
 from autonomedia.browser.health import check_all
 from autonomedia.core import sessions
@@ -142,7 +143,13 @@ async def refresh_platform(platform: str) -> dict[str, Any]:
 
 @router.delete("/{platform}")
 async def remove_platform(platform: str, confirm: bool = False) -> dict[str, Any]:
-    """Wipe one platform's profile and session; ``confirm`` is mandatory."""
+    """Wipe one platform's profile, session and stored API credentials.
+
+    ``confirm`` is mandatory. The stored API credentials go through the
+    ``connect.forget`` action, so the scheduler stops posting through the API
+    too (audit v3.0 C2); the answer's ``forgotten`` says whether ``.env``
+    still connects the platform.
+    """
     require_platform(platform, allowed=CONNECTABLE_PLATFORMS)
     if not confirm:
         raise HTTPException(status_code=400, detail="removal requires confirm=true")
@@ -158,7 +165,10 @@ async def remove_platform(platform: str, confirm: bool = False) -> dict[str, Any
             detail="the recorded profile is outside the browser data directory",
         )
     await asyncio.to_thread(revoke, platform, profile_path)  # rmtree
-    return await asyncio.to_thread(_row, platform)
+    forgotten = await asyncio.to_thread(
+        actions.run, "connect.forget", {"platform": platform}, origin="operator"
+    )
+    return {**await asyncio.to_thread(_row, platform), "forgotten": forgotten}
 
 
 def removable_profile(platform: str, path: Path) -> bool:

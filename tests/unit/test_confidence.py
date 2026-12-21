@@ -183,3 +183,35 @@ def test_plan_queues_a_sync_only_when_due():
     jobs.finish(job["id"])
     confidence.sync()
     assert confidence.plan() == {"queued": 0}
+
+
+def test_approve_scope_skips_per_item_and_never_lists_a_missing_row(monkeypatch):
+    """Audit v3.0 A6: a ``None`` return or an error is skipped, not approved."""
+    _reviewed(4)
+    gone, kept = _queued("Gone meanwhile."), _queued("Still here.")
+    real = review.approve_content
+    monkeypatch.setattr(
+        review,
+        "approve_content",
+        lambda content_id: None if content_id == gone else real(content_id),
+    )
+
+    result = confidence.approve_scope("agent", "mastodon", "one_shot")
+
+    assert result["approved"] == [kept]
+    assert [(row["id"], row["reason"]) for row in result["skipped"]] == [
+        (gone, "the draft no longer exists")
+    ]
+
+
+def test_a_reset_between_reads_survives_a_sync():
+    """Audit v3.0 A2: sync reads and writes the band store in one transaction."""
+    _reviewed(4)
+    confidence.sync()
+    key = "agent|mastodon|one_shot"
+    confidence.reset_since(key)
+    after_reset = confidence.stored()[key]["since"]
+
+    confidence.sync()
+
+    assert confidence.stored()[key]["since"] == after_reset

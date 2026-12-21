@@ -361,3 +361,25 @@ def test_delete_wipes_a_profile_under_the_platform_override(
 
     assert response.status_code == 200
     assert not own.exists()
+
+
+def test_delete_also_forgets_the_stored_api_credentials(client, tmp_path, monkeypatch):
+    # Audit v3.0 C2: removing a platform must stop API posting too.
+    from autonomedia.connect import flows
+    from autonomedia.core.config import registry, settings
+
+    monkeypatch.setenv("BROWSER_DATA_DIR", str(tmp_path))
+    database.upsert_connection("mastodon", str(tmp_path / "p" / "mastodon"))
+    monkeypatch.delenv("MASTODON_ACCESS_TOKEN", raising=False)
+    monkeypatch.delenv("MASTODON_URL", raising=False)
+    registry.save({"api_platforms": ["mastodon"]})
+    flows.store_credential("mastodon", instance="example.social", access_token="tok")
+    assert settings.mastodon_access_token == "tok"
+
+    response = client.delete("/api/connections/mastodon?confirm=true")
+
+    assert response.status_code == 200
+    forgotten = response.json()["forgotten"]
+    assert forgotten["removed"] is True and forgotten["still_connected"] is False
+    assert not flows.credential_path("mastodon").exists()
+    assert settings.mastodon_access_token == ""

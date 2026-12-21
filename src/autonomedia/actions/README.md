@@ -9,12 +9,14 @@ Typed actions every front end goes through (M26; plan
 | `catalog.py` | the registered actions; each wraps existing code |
 
 - **Permission classes:** `read`, `draft`, `suggest`, `connect`, `approve`,
-  `settings`. The `agent` origin may use `read`, `draft` and `suggest`; the
+  `settings`, `brands`. The `agent` origin may use `read`, `draft` and
+  `suggest`; `chat` also `settings` (not the operator-only settings); the
   `operator` origin may use all.
 - **`run(name, params, origin=...)`** checks the class, validates and coerces
   the parameters, calls the function (a coroutine runs with `asyncio.run`: call
   it from sync code or a worker thread), records `action.run` for anything
-  that is not a read, and returns plain JSON.
+  that is not a read (`action.refused` for a refused origin), and returns
+  plain JSON.
 - **Adding an action:** one `Action(...)` in `catalog.py` wrapping an existing
   function, a test in `tests/unit/test_actions.py`, and a row in
   `docs/AGENT_GUIDE.md` (`tests/unit/test_agent_guide.py` fails without it).

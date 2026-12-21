@@ -29,7 +29,12 @@ def _open_card(card_id: int) -> dict[str, Any]:
 
 
 def accept(card_id: int) -> dict[str, Any]:
-    """Run the card's action as the operator, then close the card as accepted.
+    """Claim the card, run its action, and keep it accepted if the action ran.
+
+    The claim is the atomic ``open -> accepted`` update, taken before the
+    action runs: a second confirm of the same card (two tabs, or the chat and
+    the suggestions route) gets ``conflict`` instead of running it twice
+    (audit v3.0 B3). If the action fails, the card is open again.
 
     Raises:
         ActionError: ``not_found`` for an unknown id, ``conflict`` for a card
@@ -39,17 +44,21 @@ def accept(card_id: int) -> dict[str, Any]:
     from autonomedia.actions import registry
 
     card = _open_card(card_id)
+    closed = store.decide(card_id, store.ACCEPTED)
+    if closed is None:  # claimed or decided by someone else in the meantime
+        raise ActionError("conflict", f"suggestion {card_id} was already decided")
     # A chat proposal runs as ``chat`` (M30): the event log shows where the
     # change came from, and the chat origin's grants apply.
     origin = "chat" if card["rule"] == "chat" else "operator"
-    result = registry.run(card["action"], card["input"], origin=origin)
-    closed = store.decide(card_id, store.ACCEPTED)
-    if closed is None:  # decided by someone else in the meantime
-        raise ActionError("conflict", f"suggestion {card_id} was already decided")
+    try:
+        result = registry.run(card["action"], card["input"], origin=origin)
+    except BaseException:
+        store.reopen(card_id)
+        raise
     from autonomedia.observe import job  # local: job imports this module's peers
 
-    # The accepted change may alter other cards (a hint card carries the whole
-    # map of notes): propose them again from the new state.
+    # The accepted change may alter other cards (a new posting window, a new
+    # brand handle): propose them again from the new state.
     job.refresh_cards()
     events.record(
         "suggestion.accepted",

@@ -321,3 +321,181 @@ def test_the_callback_page_finishes_the_flow(db, monkeypatch):
     assert "Bluesky connected" in page.text
     assert "&lt;b&gt;" in page.text  # escaped, never raw markup
     assert calls["flow_id"] == "f-1" and "code=c" in calls["params"]["code"]
+
+
+def test_a_nonce_rotation_never_writes_back_a_spent_refresh_token(db):
+    # Audit v3.0 B1: request B renews after a 401 (refresh-1 is spent, the store
+    # holds refresh-2); request A's answer then brings a new DPoP nonce. A must
+    # merge only the nonce, never write back its stale copy with refresh-1.
+    stack = Stack()
+    _connect(stack)
+    assert atproto_oauth.read_session()["refresh_token"] == "refresh-1"
+    stack.access = "access-2"
+    renewed = asyncio.Event()  # B came back with the renewed token
+
+    async def route(request: httpx.Request) -> httpx.Response:
+        url = str(request.url).split("?")[0]
+        if url == f"{ISSUER}/token":
+            return stack._auth_server(request, url)
+        token = request.headers["Authorization"].removeprefix("DPoP ")
+        if url.endswith("/xrpc/a"):
+            # Answer only after B's renewal is stored.
+            await renewed.wait()
+            return httpx.Response(200, json={}, headers={"DPoP-Nonce": "pds-n2"})
+        if token == "access-1":
+            return httpx.Response(401, json={"error": "invalid_token"})
+        renewed.set()
+        return httpx.Response(200, json={})
+
+    async def both() -> list[int]:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(route)) as client:
+            answers = await asyncio.gather(
+                atproto_oauth.request(client, "GET", f"{PDS}/xrpc/a"),
+                atproto_oauth.request(client, "GET", f"{PDS}/xrpc/b"),
+            )
+        return [answer.status_code for answer in answers]
+
+    assert asyncio.run(both()) == [200, 200]
+    session = atproto_oauth.read_session()
+    assert session["refresh_token"] == "refresh-2"  # not the spent refresh-1
+    assert session["access_token"] == "access-2"
+    assert session["pds_nonce"] == "pds-n2"
+    assert len(stack.token_calls) == 2  # the code exchange and one renewal
+
+
+def test_a_refused_token_renews_once_for_concurrent_requests(db):
+    # Two requests refused with the same access token: the second waiter finds
+    # the token already replaced and does not renew again.
+    stack = Stack()
+    _connect(stack)
+    stack.access = "access-2"
+
+    def route(request: httpx.Request) -> httpx.Response:
+        url = str(request.url).split("?")[0]
+        if url == f"{ISSUER}/token":
+            return stack._auth_server(request, url)
+        token = request.headers["Authorization"].removeprefix("DPoP ")
+        if token == "access-1":
+            return httpx.Response(401, json={"error": "invalid_token"})
+        return httpx.Response(200, json={})
+
+    async def both() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(route)) as client:
+            await asyncio.gather(
+                atproto_oauth.request(client, "GET", f"{PDS}/xrpc/a"),
+                atproto_oauth.request(client, "GET", f"{PDS}/xrpc/b"),
+            )
+
+    asyncio.run(both())
+    assert len(stack.token_calls) == 2  # the code exchange and one renewal
+    assert atproto_oauth.read_session()["refresh_token"] == "refresh-2"
+
+
+def test_a_nonce_for_a_forgotten_session_does_not_bring_it_back(db):
+    stack = Stack()
+    _connect(stack)
+
+    def route(request: httpx.Request) -> httpx.Response:
+        atproto_oauth.store_path().unlink()  # forgotten while the request ran
+        return httpx.Response(200, json={}, headers={"DPoP-Nonce": "pds-n9"})
+
+    async def one() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(route)) as client:
+            await atproto_oauth.request(client, "GET", f"{PDS}/xrpc/a")
+
+    asyncio.run(one())
+    assert atproto_oauth.read_session() == {}
+
+
+@pytest.mark.parametrize(
+    ("meta", "match"),
+    [
+        ({"token_endpoint": "http://auth.test/token"}, "not an https URL"),
+        ({"token_endpoint": "https://127.0.0.1:8000/api/x"}, "not on a public host"),
+        ({"par_endpoint_host": "https://evil.test/par"}, "another origin"),
+        ({"authorization_endpoint": "javascript:alert(1)"}, "not an https URL"),
+    ],
+)
+def test_discovery_refuses_unsafe_endpoints(db, meta, match):
+    # Audit v3.0 C6: endpoints must be https, public and on the issuer's origin.
+    stack = Stack()
+    base = stack.route
+
+    def route(request: httpx.Request) -> httpx.Response:
+        url = str(request.url).split("?")[0]
+        if url == f"{ISSUER}/.well-known/oauth-authorization-server":
+            body = {
+                "issuer": ISSUER,
+                "pushed_authorization_request_endpoint": meta.get(
+                    "par_endpoint_host", f"{ISSUER}/par"
+                ),
+                "authorization_endpoint": meta.get(
+                    "authorization_endpoint", f"{ISSUER}/authorize"
+                ),
+                "token_endpoint": meta.get("token_endpoint", f"{ISSUER}/token"),
+            }
+            return httpx.Response(200, json=body)
+        return base(request)
+
+    with pytest.raises(ActionError, match=match):
+        asyncio.run(
+            flows.start(
+                "bluesky",
+                "oauth",
+                {"handle": HANDLE},
+                transport=httpx.MockTransport(route),
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    ("pds", "issuer", "match"),
+    [
+        ("http://pds.test", ISSUER, "PDS is not an https URL"),
+        ("https://localhost", ISSUER, "PDS is not on a public host"),
+        (PDS, "http://auth.test", "authorization server is not an https URL"),
+        (PDS, "https://10.0.0.1", "authorization server is not on a public host"),
+    ],
+)
+def test_discovery_refuses_a_local_or_plain_http_pds_or_issuer(db, pds, issuer, match):
+    stack = Stack()
+    base = stack.route
+
+    def route(request: httpx.Request) -> httpx.Response:
+        url = str(request.url).split("?")[0]
+        if url == f"{atproto_oauth.PLC_DIRECTORY}/{DID}":
+            return httpx.Response(
+                200,
+                json={
+                    "alsoKnownAs": [f"at://{HANDLE}"],
+                    "service": [{"id": "#atproto_pds", "serviceEndpoint": pds}],
+                },
+            )
+        if url == f"{pds}/.well-known/oauth-protected-resource":
+            return httpx.Response(200, json={"authorization_servers": [issuer]})
+        return base(request)
+
+    with pytest.raises(ActionError, match=match):
+        asyncio.run(
+            flows.start(
+                "bluesky",
+                "oauth",
+                {"handle": HANDLE},
+                transport=httpx.MockTransport(route),
+            )
+        )
+
+
+def test_discovery_refuses_a_did_web_on_a_local_host(db):
+    def route(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"did": "did:web:localhost"})
+
+    with pytest.raises(ActionError, match="unsupported DID"):
+        asyncio.run(
+            flows.start(
+                "bluesky",
+                "oauth",
+                {"handle": HANDLE},
+                transport=httpx.MockTransport(route),
+            )
+        )

@@ -373,3 +373,18 @@ def test_recap_compares_last_week_with_the_ninety_day_average():
 def test_streak_and_recap_are_read_actions():
     assert actions.run("streak.show", {}, origin="agent")["current"] == 0
     assert "numbers" in actions.run("recap.show", {}, origin="agent")
+
+
+def test_the_streak_reads_only_weeks_whose_events_are_kept():
+    """Audit v3.0 D6: weeks older than events_days could not show a halt."""
+    from autonomedia.progress import streak
+
+    _published_at("2026-10-06")
+    _published_at("2026-11-17")
+    assert min(_states(streak.streak(NOW))) == "2026-10-05"
+    registry.save({"events_days": 30, "confidence_delegated_days": 14})
+
+    weeks = _states(streak.streak(NOW))
+
+    assert min(weeks) == "2026-11-16"
+    assert weeks["2026-11-16"] == "kept"

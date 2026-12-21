@@ -25,6 +25,8 @@ logger = logging.getLogger("autonomedia.observe")
 JOB_KIND = "observe"
 #: Days between two reads of the same platform.
 OBSERVE_EVERY_DAYS = 7
+#: Hours before a read that failed is tried again (audit v3.0 B5).
+OBSERVE_RETRY_HOURS = 6
 
 
 def platforms() -> list[str]:
@@ -50,6 +52,17 @@ def refresh_cards() -> dict[str, int]:
     return store.sync_cards(found)
 
 
+def _history_reader(platform: str) -> tuple[Any, str]:
+    """The platform's ``history`` call, or ``None`` and why it cannot be read."""
+    client_api = apis.clients().get(platform)
+    reader = getattr(client_api, "history", None)
+    if client_api is None or reader is None:
+        return None, "this platform has no history reader"
+    if (missing := client_api.missing()) is not None:
+        return None, f"not connected: {missing}"
+    return reader, ""
+
+
 async def observe(
     platform: str, *, transport_override: httpx.AsyncBaseTransport | None = None
 ) -> dict[str, Any]:
@@ -66,12 +79,11 @@ async def observe(
         "stored": 0,
         "errors": [],
     }
-    client_api = apis.clients().get(platform)
-    reader = getattr(client_api, "history", None)
-    if client_api is None or reader is None:
-        result["errors"].append("this platform has no history reader")
-    elif (missing := client_api.missing()) is not None:
-        result["errors"].append(f"not connected: {missing}")
+    # Building the clients and ``missing()`` read token files: off the loop
+    # (audit v3.0 E2).
+    reader, problem = await asyncio.to_thread(_history_reader, platform)
+    if reader is None:
+        result["errors"].append(problem)
     else:
         try:
             async with apis.http_client(transport_override) as client:
@@ -98,12 +110,18 @@ async def observe(
 
 
 def _due(platform: str, now: datetime) -> bool:
+    """A week after a clean read; :data:`OBSERVE_RETRY_HOURS` after a failed one."""
     last = store.last_read(platform)
     try:
         at = datetime.fromisoformat(str((last or {}).get("at")))
     except ValueError:
         return True
-    return now - at >= timedelta(days=OBSERVE_EVERY_DAYS)
+    wait = (
+        timedelta(hours=OBSERVE_RETRY_HOURS)
+        if (last or {}).get("errors")
+        else timedelta(days=OBSERVE_EVERY_DAYS)
+    )
+    return now - at >= wait
 
 
 def plan() -> dict[str, Any]:
@@ -137,6 +155,7 @@ async def handle(job: dict[str, Any]) -> dict[str, Any]:
 __all__ = [
     "JOB_KIND",
     "OBSERVE_EVERY_DAYS",
+    "OBSERVE_RETRY_HOURS",
     "handle",
     "observe",
     "plan",

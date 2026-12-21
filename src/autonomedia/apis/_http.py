@@ -9,15 +9,21 @@ endpoints and how each platform's error codes map onto :class:`ApiError`).
 from __future__ import annotations
 
 import asyncio
+import fcntl
 import logging
+import os
+import time
 import weakref
-from collections.abc import Awaitable, Callable, Iterable, Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
+from contextlib import asynccontextmanager, contextmanager
+from pathlib import Path
 from typing import Any
 
 import httpx
 
 from autonomedia.apis import ApiError, AuthError, NotSent, check
+from autonomedia.apis.token_store import PRIVATE_FILE_MODE
+from autonomedia.core.config import settings
 
 logger = logging.getLogger("autonomedia.apis")
 
@@ -31,15 +37,63 @@ _renewal_locks: weakref.WeakKeyDictionary[
 ] = weakref.WeakKeyDictionary()
 
 
-def renewal_lock(name: str) -> asyncio.Lock:
-    """The lock that serialises ``name``'s token renewal on the running loop.
+#: How often a renewal waiting on another process tries the file lock again.
+RENEWAL_LOCK_POLL_SECONDS = 0.05
+#: How long a renewal waits for another process's renewal before giving up.
+RENEWAL_LOCK_TIMEOUT_SECONDS = 60.0
+
+
+def renewal_lock_path(name: str) -> Path:
+    """The file every process locks while renewing ``name``'s token."""
+    return settings.db_path.parent / "api_tokens" / f"{name}.renew.lock"
+
+
+async def _acquire_file_lock(path: Path, what: str) -> int:
+    """An exclusive ``flock`` on ``path``, waited for without blocking the loop."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, PRIVATE_FILE_MODE)
+    deadline = time.monotonic() + RENEWAL_LOCK_TIMEOUT_SECONDS
+    try:
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return fd
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise ApiError(
+                        f"{what}: another process is still renewing the token", None
+                    ) from None
+                await asyncio.sleep(RENEWAL_LOCK_POLL_SECONDS)
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+@asynccontextmanager
+async def renewal_lock(name: str) -> AsyncIterator[None]:
+    """Serialise ``name``'s token renewal across tasks *and* processes.
 
     Hold it while renewing, and re-read the stored token inside: a caller that
     waited finds the token another caller just renewed, instead of renewing
-    again with a refresh token that renewal used up.
+    again with a refresh token that renewal used up. Bluesky and Lens refresh
+    tokens are single-use, and the app, the CLI, ``autonomedia-mcp`` and
+    actions run in a fresh loop all renew, so an ``asyncio.Lock`` per loop
+    is not enough: the lock also holds an ``flock`` on
+    ``api_tokens/<name>.renew.lock``, polled without blocking the event loop
+    (audit v3.0 B2).
+
+    Raises:
+        ApiError: another process held the file lock for
+            ``RENEWAL_LOCK_TIMEOUT_SECONDS``.
     """
     locks = _renewal_locks.setdefault(asyncio.get_running_loop(), {})
-    return locks.setdefault(name, asyncio.Lock())
+    lock = locks.setdefault(name, asyncio.Lock())
+    async with lock:
+        fd = await _acquire_file_lock(renewal_lock_path(name), name)
+        try:
+            yield
+        finally:
+            os.close(fd)  # closing the descriptor releases the flock
 
 
 def bearer(token: str) -> dict[str, str]:

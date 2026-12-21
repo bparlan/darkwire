@@ -355,9 +355,13 @@ class ThreadsClient:
         """Host ``image`` on Blossom, then post an IMAGE thread from its URL (M34S2).
 
         Threads fetches the image from the public URL; the alt text goes as
-        ``alt_text``. A failed upload, or a container that errors, posts nothing.
+        ``alt_text``. A failed upload, or a container that errors, posts nothing;
+        an error after the upload names the blob left public (audit C7).
         """
-        return await self._thread(client, text, key, image)
+        from autonomedia.apis import blossom
+
+        with blossom.noting_uploads():
+            return await self._thread(client, text, key, image)
 
     async def _thread(
         self, client: httpx.AsyncClient, text: str, key: str, image: Image | None

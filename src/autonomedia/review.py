@@ -11,6 +11,7 @@ Trusted scope. Nothing here publishes; approval only makes a draft eligible.
 
 from __future__ import annotations
 
+import sqlite3
 from typing import Any
 
 from autonomedia.core.content_state import DRAFT
@@ -107,23 +108,44 @@ def queue(idea_id: str | None = None) -> list[dict[str, Any]]:
     return confidence.annotate(items)
 
 
-def approve_passing(idea_id: str) -> dict[str, Any]:
-    """Approve every queued draft of one idea whose checks all pass."""
+#: Why a bulk approval leaves a passing draft with an image (audit v3.0 A6).
+IMAGE_NEEDS_A_LOOK = "has an image: approve it on its own"
+
+
+def approve_each(items: list[dict[str, Any]]) -> dict[str, list[Any]]:
+    """Approve each passing draft without an image; skip the rest, saying why.
+
+    One bulk click never approves an image (auto-approve refuses them too),
+    and one draft's failure does not stop the others (audit v3.0 A6). Each
+    skipped entry has ``id``, ``platform``, ``failed`` (check names) and,
+    when no check failed, ``reason``.
+    """
     approved: list[str] = []
     skipped: list[dict[str, Any]] = []
-    for item in queue(idea_id):
-        if item["ok"]:
-            approve_content(item["id"])
-            approved.append(item["id"])
-        else:
-            skipped.append(
-                {
-                    "id": item["id"],
-                    "platform": item["platform"],
-                    "failed": [c["name"] for c in item["checks"] if not c["ok"]],
-                }
-            )
-    return {"idea_id": idea_id, "approved": approved, "skipped": skipped}
+    for item in items:
+        entry = {"id": item["id"], "platform": item["platform"], "failed": []}
+        if not item["ok"]:
+            entry["failed"] = [c["name"] for c in item["checks"] if not c["ok"]]
+            skipped.append(entry)
+            continue
+        if item.get("media"):
+            skipped.append({**entry, "reason": IMAGE_NEEDS_A_LOOK})
+            continue
+        try:
+            row = approve_content(item["id"])
+        except (ValueError, sqlite3.Error) as exc:  # ImageNeedsAltText and kin
+            skipped.append({**entry, "reason": str(exc)})
+            continue
+        if row is None:
+            skipped.append({**entry, "reason": "the draft no longer exists"})
+            continue
+        approved.append(item["id"])
+    return {"approved": approved, "skipped": skipped}
 
 
-__all__ = ["approve_passing", "queue"]
+def approve_passing(idea_id: str) -> dict[str, Any]:
+    """Approve every queued draft of one idea whose checks all pass (no images)."""
+    return {"idea_id": idea_id, **approve_each(queue(idea_id))}
+
+
+__all__ = ["IMAGE_NEEDS_A_LOOK", "approve_each", "approve_passing", "queue"]

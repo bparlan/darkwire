@@ -66,6 +66,16 @@ def _halts(since: datetime, now: datetime) -> list[tuple[datetime, datetime]]:
     return spans
 
 
+def _first_kept_monday(today: date) -> date:
+    """The first Monday whose whole week still has its events (audit v3.0 D6).
+
+    Retention archives events older than ``events_days``; a week before that
+    could not show its halt, so a grace week would read as missed.
+    """
+    oldest = today - timedelta(days=settings.events_days)
+    return oldest + timedelta(days=(7 - oldest.weekday()) % 7)
+
+
 def streak(now: datetime | None = None) -> dict[str, Any]:
     """The streak now: ``current``, ``best``, the last weeks and ignored breaks.
 
@@ -79,7 +89,10 @@ def streak(now: datetime | None = None) -> dict[str, Any]:
     current_time = now or datetime.now(UTC)
     today = current_time.astimezone(zone).date()
     this_monday = today - timedelta(days=today.weekday())
-    first_monday = this_monday - timedelta(weeks=HISTORY_WEEKS - 1)
+    first_monday = max(
+        this_monday - timedelta(weeks=HISTORY_WEEKS - 1),
+        _first_kept_monday(today),
+    )
     window_start = datetime.combine(first_monday, datetime.min.time(), zone)
     published = [
         datetime.fromisoformat(str(row["last_posted_at"])).astimezone(zone).date()

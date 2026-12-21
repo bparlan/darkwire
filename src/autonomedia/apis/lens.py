@@ -54,7 +54,12 @@ from autonomedia.apis._http import (
     poll,
     renewal_lock,
 )
-from autonomedia.apis.token_store import chunked, read_private_json, write_private_json
+from autonomedia.apis.token_store import (
+    chunked,
+    read_private_json,
+    update_private_json,
+    write_private_json,
+)
 from autonomedia.core.config import settings
 
 #: Posts per stats request; Lens takes the page size as the word "FIFTY".
@@ -267,16 +272,19 @@ def token_expiry(token: str) -> datetime:
 
 
 def save_tokens(tokens: dict[str, Any], **identity: Any) -> dict[str, Any]:
-    """Store a fresh token pair (plus the account it belongs to)."""
-    store = {**read_store(), **identity}
-    store.update(
-        access_token=str(tokens["accessToken"]),
-        refresh_token=str(tokens["refreshToken"]),
-        access_until=token_expiry(str(tokens["accessToken"])).isoformat(),
-        renewed=datetime.now(UTC).isoformat(),
-    )
-    write_store(store)
-    return store
+    """Store a fresh token pair (plus the account it belongs to).
+
+    Merged into the record as stored now, under the file lock, so a
+    concurrent writer's change (the username) is never lost (audit v3.0 B6).
+    """
+    fresh = {
+        **identity,
+        "access_token": str(tokens["accessToken"]),
+        "refresh_token": str(tokens["refreshToken"]),
+        "access_until": token_expiry(str(tokens["accessToken"])).isoformat(),
+        "renewed": datetime.now(UTC).isoformat(),
+    }
+    return update_private_json(store_path(), lambda current: {**current, **fresh})
 
 
 # --- GraphQL ---------------------------------------------------------------------
@@ -534,7 +542,10 @@ class LensClient:
                 f"Lens {name}: posts are not sponsored for this app, so each one "
                 "would need gas from your wallet"
             )
-        write_store({**read_store(), "username": name})
+        update_private_json(
+            store_path(),
+            lambda current: {**current, "username": name} if current else None,
+        )
         return name
 
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted:

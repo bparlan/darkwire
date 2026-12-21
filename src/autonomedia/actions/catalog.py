@@ -189,56 +189,171 @@ def _media_public(row: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in row.items() if key != "path"}
 
 
+#: The one answer for every refused ``path`` (audit C1): it never says
+#: whether a file exists there.
+PATH_REFUSAL = (
+    "cannot use that path: it must be a readable JPEG, PNG or WebP image "
+    "within the size limit"
+)
+
+
+def _operator_only(what: str) -> None:
+    """Refuse ``what`` unless the operator asked (audit C1)."""
+    from autonomedia.core import origin as work_origin
+
+    if work_origin.current() != work_origin.OPERATOR:
+        raise ActionError(
+            "refused",
+            f"{what} is for the operator only",
+            "the operator does it from the dashboard",
+        )
+
+
+def _read_path(path: str) -> bytes:
+    """An image file's bytes for the operator; one error text for every refusal."""
+    from pathlib import Path
+
+    from autonomedia.media.files import MAX_SOURCE_BYTES, MediaRefused, open_image
+
+    try:
+        source = Path(path).expanduser().resolve()
+        if not source.is_file() or source.stat().st_size > MAX_SOURCE_BYTES:
+            raise ActionError("invalid", PATH_REFUSAL)
+        data = source.read_bytes()
+        open_image(data)
+    except (OSError, ValueError, MediaRefused):
+        raise ActionError("invalid", PATH_REFUSAL) from None
+    return data
+
+
+def _decode_upload(data_base64: str) -> bytes:
+    import base64
+    import binascii
+
+    from autonomedia.media.files import MAX_BASE64_CHARS, MAX_SOURCE_BYTES
+    from autonomedia.media.limits import MB
+
+    # Audit E1: refuse an oversized upload before decoding it.
+    if len(data_base64) > MAX_BASE64_CHARS:
+        raise ActionError(
+            "invalid", f"the image is larger than {MAX_SOURCE_BYTES // MB} MB"
+        )
+    try:
+        return base64.b64decode(data_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise ActionError("invalid", "data_base64 is not valid base64") from None
+
+
+def _still_approved(idea_id: str, media_id: str | None) -> list[dict[str, Any]]:
+    """The idea's approved drafts that still carry ``media_id`` (audit A5)."""
+    from autonomedia.core.database import approved_drafts_with_media
+
+    if not media_id:
+        return []
+    return [
+        {key: row[key] for key in ("id", "platform", "spec_id")}
+        for row in approved_drafts_with_media(idea_id, media_id)
+    ]
+
+
+def _image_change(
+    idea_id: str, previous: str | None, result: dict[str, Any]
+) -> dict[str, Any]:
+    """Add the approved drafts still posting the old image to ``result``."""
+    still = _still_approved(idea_id, previous)
+    result["approved_with_old_image"] = still
+    result["old_media_id"] = previous
+    if still:
+        result["note"] += (
+            f"; {len(still)} approved draft(s) still post the old image: "
+            "unapprove them with media.unapprove"
+        )
+    return result
+
+
 def _media_attach(
     idea_id: str,
     path: str | None = None,
     data_base64: str | None = None,
     filename: str | None = None,
 ) -> dict[str, Any]:
-    import base64
-    import binascii
-    from pathlib import Path
-
     from autonomedia.core.database import get_idea, set_idea_media
-    from autonomedia.media.files import MAX_SOURCE_BYTES, MediaRefused, ingest
+    from autonomedia.media.files import MediaRefused, ingest
 
-    if get_idea(idea_id) is None:
+    idea = get_idea(idea_id)
+    if idea is None:
         raise ActionError("not_found", f"no idea {idea_id}")
     if bool(path) == bool(data_base64):
         raise ActionError("invalid", "give exactly one of path or data_base64")
     if path:
-        source = Path(path).expanduser()
-        if not source.is_file():
-            raise ActionError("invalid", f"no file at {path}")
-        if source.stat().st_size > MAX_SOURCE_BYTES:
-            raise ActionError("invalid", f"{path} is larger than the image limit")
-        data = source.read_bytes()
+        # Audit C1: a local path is the operator's; agents and chat send bytes.
+        _operator_only("attaching an image by path (send data_base64 instead)")
+        data = _read_path(path)
     else:
-        try:
-            data = base64.b64decode(str(data_base64), validate=True)
-        except (binascii.Error, ValueError):
-            raise ActionError("invalid", "data_base64 is not valid base64") from None
+        data = _decode_upload(str(data_base64))
     try:
         row = ingest(data)
     except MediaRefused as exc:
-        name = filename or path or "the file"
-        raise ActionError("invalid", f"{name}: {exc}") from None
+        if path:
+            raise ActionError("invalid", PATH_REFUSAL) from None
+        raise ActionError("invalid", f"{filename or 'the file'}: {exc}") from None
+    previous = idea.get("media_id")
     set_idea_media(idea_id, row["id"])
-    return {
+    result: dict[str, Any] = {
         "idea_id": idea_id,
         "media": _media_public(row),
         "note": "drafts written from now on carry the image; redraft existing ones",
     }
+    if previous and previous != row["id"]:
+        return _image_change(idea_id, str(previous), result)
+    result["approved_with_old_image"] = []
+    return result
 
 
 def _media_detach(idea_id: str) -> dict[str, Any]:
-    from autonomedia.core.database import set_idea_media
+    from autonomedia.core.database import get_idea, set_idea_media
 
-    if not set_idea_media(idea_id, None):
+    idea = get_idea(idea_id)
+    if idea is None or not set_idea_media(idea_id, None):
         raise ActionError("not_found", f"no idea {idea_id}")
+    previous = idea.get("media_id")
+    return _image_change(
+        idea_id,
+        str(previous) if previous else None,
+        {
+            "idea_id": idea_id,
+            "note": "existing drafts keep their image; redraft to post text only",
+        },
+    )
+
+
+def _media_drafts(idea_id: str) -> dict[str, Any]:
+    from autonomedia.core.database import get_idea, idea_draft_images
+
+    idea = get_idea(idea_id)
+    if idea is None:
+        raise ActionError("not_found", f"no idea {idea_id}")
+    current = idea.get("media_id")
+    drafts = [
+        {**row, "is_idea_image": row["media_id"] == current}
+        for row in idea_draft_images(idea_id)
+    ]
+    return {"idea_id": idea_id, "idea_media_id": current, "drafts": drafts}
+
+
+def _media_unapprove(media_id: str, content_ids: list[str]) -> dict[str, Any]:
+    from autonomedia.core.database import unapprove_media_drafts
+
+    if not content_ids:
+        raise ActionError("invalid", "name at least one draft id")
+    changed = unapprove_media_drafts(content_ids, media_id)
     return {
-        "idea_id": idea_id,
-        "note": "existing drafts keep their image; redraft to post text only",
+        "media_id": media_id,
+        "unapproved": [row["id"] for row in changed],
+        "unchanged": [
+            cid for cid in content_ids if cid not in {r["id"] for r in changed}
+        ],
+        "note": "these drafts post nothing until approved again",
     }
 
 
@@ -255,14 +370,26 @@ def _media_set_alt(
     from autonomedia.core.database import set_media_alt
     from autonomedia.media.alt import ALT_MAX_CHARS
 
+    if drafted_by_ai:
+        # Audit C5: only the operator keeps an AI draft (media.draft_alt is
+        # theirs too); no one else may label text as AI-written.
+        _operator_only("saving alt text as an AI draft")
     text = " ".join(alt_text.split())
+    if not text:
+        raise ActionError(
+            "invalid",
+            "alt text is empty; describe the image for someone who cannot see it",
+        )
     if len(text) > ALT_MAX_CHARS:
         raise ActionError(
             "invalid",
             f"alt text is {len(text)} characters; the limit is {ALT_MAX_CHARS}",
         )
-    origin = "ai" if drafted_by_ai else work_origin.current()
-    row = set_media_alt(media_id, text, origin)
+    # The stored origin is who saved it; an AI draft the operator kept is the
+    # operator's, and the event says the model drafted it.
+    row = set_media_alt(
+        media_id, text, work_origin.current(), drafted_by_ai=drafted_by_ai
+    )
     if row is None:
         raise ActionError("not_found", f"no image {media_id}")
     return {
@@ -277,6 +404,9 @@ async def _media_draft_alt(media_id: str) -> dict[str, Any]:
     from autonomedia.media.alt import AltUnavailable, draft_alt
     from autonomedia.media.files import stored_file
 
+    # Audit C1 / AI POLICY: alt drafts only for the operator, whose answer
+    # never goes back to an agent or the chat panel.
+    _operator_only("drafting alt text with AI")
     row = await asyncio.to_thread(_media_row, media_id)
     path = await asyncio.to_thread(stored_file, row)
     if path is None:
@@ -476,6 +606,31 @@ def _settings_list() -> dict[str, Any]:
     return registry.describe()
 
 
+def refuse_operator_only(key: str) -> None:
+    """Refuse an operator-only setting unless the operator is the one asking.
+
+    The publish gates and the auto-approve fences (audit v3.0 C3): a confirmed
+    chat proposal or an agent may not change them.
+
+    Raises:
+        ActionError: ``refused`` for an operator-only key and another origin.
+    """
+    from autonomedia.core import origin as work_origin
+    from autonomedia.core.config import registry
+
+    spec = registry.SPECS.get(key)
+    if (
+        spec is not None
+        and spec.operator_only
+        and (work_origin.current() != work_origin.OPERATOR)
+    ):
+        raise ActionError(
+            "refused",
+            f"{key} is the operator's to change",
+            "change it on the Settings page",
+        )
+
+
 def _settings_set(key: str, value: str) -> dict[str, Any]:
     import json
 
@@ -483,6 +638,7 @@ def _settings_set(key: str, value: str) -> dict[str, Any]:
 
     if key not in registry.SPECS:
         raise ActionError("not_found", f"no setting {key}")
+    refuse_operator_only(key)
     try:
         parsed: Any = json.loads(value)
     except ValueError:
@@ -495,6 +651,33 @@ def _settings_set(key: str, value: str) -> dict[str, Any]:
         "saved": {
             name: registry.to_json(registry.SPECS[name], v) for name, v in saved.items()
         }
+    }
+
+
+def _settings_set_hint(platform: str, note: str) -> dict[str, Any]:
+    """Set one platform's rewrite note; every other platform's note stays.
+
+    Reads the current ``rewrite_hints`` when it runs, so a card made earlier
+    never writes back notes the operator changed since (audit v3.0 D1).
+    """
+    from autonomedia.core.config import registry
+
+    _platforms([platform])
+    current = dict(registry.get("rewrite_hints") or {})
+    note = " ".join(note.split())
+    if note:
+        current[platform] = note
+    else:
+        current.pop(platform, None)
+    try:
+        saved = registry.save({"rewrite_hints": current})
+    except registry.SettingsError as exc:
+        raise ActionError("invalid", str(exc)) from None
+    spec = registry.SPECS["rewrite_hints"]
+    return {
+        "saved": {name: registry.to_json(spec, v) for name, v in saved.items()},
+        "platform": platform,
+        "note": current.get(platform, ""),
     }
 
 
@@ -539,6 +722,12 @@ async def _connect_finish(
 
     given = {"signature": signature, "code": code}
     return await flows.finish(flow_id, {k: v for k, v in given.items() if v})
+
+
+def _connect_forget(platform: str) -> dict[str, Any]:
+    from autonomedia.connect import flows
+
+    return flows.forget(platform)
 
 
 _LIMIT_HELP = "rows per page (at most 500)"
@@ -676,7 +865,7 @@ for _action in (
     Action(
         "brands.add",
         "Add a brand (or a handle to an existing brand) to the Brand Ledger",
-        Permission.SETTINGS,
+        Permission.BRANDS,
         _brands_add,
         (
             Param("key", "str", "the brand's key", required=True),
@@ -692,17 +881,34 @@ for _action in (
         _media_attach,
         (
             Param("idea_id", "str", "the idea", required=True),
-            Param("path", "str", "a local image file"),
+            Param("path", "str", "a local image file (operator only)"),
             Param("data_base64", "str", "the image bytes, base64 (instead of path)"),
             Param("filename", "str", "the file's name, for messages"),
         ),
     ),
     Action(
         "media.detach",
-        "Remove an idea's image; existing drafts keep theirs",
+        "Remove an idea's image; lists approved drafts that still carry it",
         Permission.DRAFT,
         _media_detach,
         (Param("idea_id", "str", "the idea", required=True),),
+    ),
+    Action(
+        "media.drafts",
+        "Each draft of an idea that carries an image: its image and approved alt",
+        Permission.READ,
+        _media_drafts,
+        (Param("idea_id", "str", "the idea", required=True),),
+    ),
+    Action(
+        "media.unapprove",
+        "Take approval from drafts that still carry an image the idea dropped",
+        Permission.APPROVE,
+        _media_unapprove,
+        (
+            Param("media_id", "str", "the old image", required=True),
+            Param("content_ids", "list[str]", "the drafts to unapprove", required=True),
+        ),
     ),
     Action(
         "media.show",
@@ -719,12 +925,16 @@ for _action in (
         (
             Param("media_id", "str", "the image", required=True),
             Param("alt_text", "str", "the alt text", required=True),
-            Param("drafted_by_ai", "bool", "the text is an AI draft the operator kept"),
+            Param(
+                "drafted_by_ai",
+                "bool",
+                "the text is an AI draft the operator kept (operator only)",
+            ),
         ),
     ),
     Action(
         "media.draft_alt",
-        "Propose alt text for an image with the vision model; nothing is saved",
+        "Propose alt text with the vision model (operator only); nothing is saved",
         Permission.DRAFT,
         _media_draft_alt,
         (Param("media_id", "str", "the image", required=True),),
@@ -869,10 +1079,27 @@ for _action in (
         ),
     ),
     Action(
+        "connect.forget",
+        "Delete the API credentials the connect flow stored for a platform",
+        Permission.CONNECT,
+        _connect_forget,
+        (Param("platform", "str", "the platform to forget", required=True),),
+    ),
+    Action(
         "settings.list",
         "Every operator setting with its value and source",
         Permission.READ,
         _settings_list,
+    ),
+    Action(
+        "settings.set_hint",
+        "Set one platform's rewrite note; the other platforms' notes stay",
+        Permission.SETTINGS,
+        _settings_set_hint,
+        (
+            Param("platform", "str", "the platform", required=True),
+            Param("note", "str", "the note (empty removes it)", required=True),
+        ),
     ),
     Action(
         "settings.set",

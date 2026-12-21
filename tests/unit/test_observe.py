@@ -6,7 +6,6 @@ Every request goes to an ``httpx.MockTransport``: nothing reaches a platform.
 from __future__ import annotations
 
 import asyncio
-import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -355,6 +354,70 @@ def test_dismissed_card_stays_closed_until_its_input_changes():
     assert "13:00-15:00" in reopened["input"]["value"]
 
 
+def test_two_concurrent_accepts_run_the_action_once(monkeypatch):
+    """Audit v3.0 B3: the card is claimed before its action runs."""
+    import threading
+
+    from autonomedia.actions import registry as action_registry
+    from autonomedia.observe import cards
+
+    _seed_habit()
+    job.refresh_cards()
+    window = _open_cards()["window"]
+    entered, release = threading.Event(), threading.Event()
+    runs: list[str] = []
+    real_run = action_registry.run
+
+    def slow_run(name, params=None, *, origin):
+        runs.append(name)
+        entered.set()
+        release.wait(5)
+        return real_run(name, params, origin=origin)
+
+    monkeypatch.setattr(action_registry, "run", slow_run)
+    outcomes: list[str] = []
+
+    def accept() -> None:
+        try:
+            cards.accept(window["id"])
+            outcomes.append("ok")
+        except ActionError as exc:
+            outcomes.append(exc.code)
+
+    first = threading.Thread(target=accept)
+    first.start()
+    assert entered.wait(5)
+    second = threading.Thread(target=accept)
+    second.start()
+    second.join(5)
+    release.set()
+    first.join(5)
+
+    assert runs == ["settings.set"]
+    assert sorted(outcomes) == ["conflict", "ok"]
+    assert store.get_card(window["id"])["status"] == store.ACCEPTED
+
+
+def test_a_failed_accept_leaves_the_card_open(monkeypatch):
+    from autonomedia.actions import registry as action_registry
+
+    _seed_habit()
+    job.refresh_cards()
+    window = _open_cards()["window"]
+
+    def refuse(name, params=None, *, origin):
+        raise ActionError("invalid", "nope")
+
+    monkeypatch.setattr(action_registry, "run", refuse)
+    with pytest.raises(ActionError):
+        from autonomedia.observe import cards
+
+        cards.accept(window["id"])
+
+    card = store.get_card(window["id"])
+    assert (card["status"], card["decided_at"]) == (store.OPEN, None)
+
+
 def test_open_cards_no_longer_produced_are_removed():
     _seed_habit()
     job.refresh_cards()
@@ -466,6 +529,21 @@ def test_plan_queues_readable_platforms_never_or_long_ago_read(monkeypatch):
     assert job.plan() == {"queued": 1}
 
 
+def test_a_failed_read_is_due_again_after_the_retry_wait(monkeypatch):
+    """Audit v3.0 B5: a read with errors is retried in hours, not a week."""
+    monkeypatch.setenv("MASTODON_ACCESS_TOKEN", "token")
+    hours = job.OBSERVE_RETRY_HOURS
+
+    def failed(age_hours: float) -> None:
+        at = (NOW - timedelta(hours=age_hours)).isoformat()
+        store.record_read("mastodon", {"at": at, "stored": 0, "errors": ["401"]})
+
+    failed(hours - 1)
+    assert job.plan() == {"queued": 0}
+    failed(hours + 0.1)
+    assert job.plan() == {"queued": 1}
+
+
 def test_observe_run_refuses_a_platform_that_cannot_be_read():
     with pytest.raises(ActionError) as bad:
         actions.run("observe.run", {"platform": "x"}, origin="operator")
@@ -516,19 +594,63 @@ def test_hint_counts_hashtags_and_skips_links_without_numbers():
     assert rules.platform_hint(posts[:9]) is None
 
 
-def test_hint_card_merges_the_current_notes_and_skips_equal_ones():
+def test_hint_card_names_only_its_platform_and_skips_equal_ones():
     history = [("bluesky", _styled(n, text="x" * 100)) for n in range(10)]
     current = {"mastodon": "Keep it warm."}
 
     (card,) = rules.hint_cards(history, current)
 
-    assert card["action"] == "settings.set"
-    assert json.loads(card["input"]["value"]) == {
-        "bluesky": "Write about 100 characters. Use no hashtags.",
-        "mastodon": "Keep it warm.",
+    # Audit v3.0 D1: the card carries its own note, never the whole map.
+    assert card["action"] == "settings.set_hint"
+    assert card["input"] == {
+        "platform": "bluesky",
+        "note": "Write about 100 characters. Use no hashtags.",
     }
     same = {"bluesky": "Write about 100 characters. Use no hashtags."}
     assert rules.hint_cards(history, same) == []
+
+
+def test_a_stale_hint_card_keeps_notes_edited_since():
+    """Audit v3.0 D1: accepting merges into the map as it is now."""
+    store.save_posts("bluesky", [_styled(n, text="x" * 100) for n in range(10)])
+    job.refresh_cards()
+    (card,) = [c for c in store.list_cards() if c["rule"] == "hint"]
+
+    registry.save({"rewrite_hints": {"mastodon": "Keep it warm."}})
+    actions.run("suggestions.accept", {"id": card["id"]}, origin="operator")
+
+    assert settings.rewrite_hints == {
+        "bluesky": "Write about 100 characters. Use no hashtags.",
+        "mastodon": "Keep it warm.",
+    }
+
+
+def test_a_dismissed_hint_card_ignores_other_platforms_notes():
+    """Audit v3.0 D1: the hash covers only the card's own platform note."""
+    store.save_posts("bluesky", [_styled(n, text="x" * 100) for n in range(10)])
+    job.refresh_cards()
+    (card,) = [c for c in store.list_cards() if c["rule"] == "hint"]
+    actions.run("suggestions.dismiss", {"id": card["id"]}, origin="operator")
+
+    registry.save({"rewrite_hints": {"mastodon": "Keep it warm."}})
+    job.refresh_cards()
+
+    assert [c for c in store.list_cards() if c["rule"] == "hint"] == []
+
+
+def test_set_hint_removes_a_note_when_empty():
+    registry.save({"rewrite_hints": {"bluesky": "a", "lens": "b"}})
+
+    actions.run(
+        "settings.set_hint", {"platform": "lens", "note": " "}, origin="operator"
+    )
+
+    assert settings.rewrite_hints == {"bluesky": "a"}
+    with pytest.raises(ActionError) as bad:
+        actions.run(
+            "settings.set_hint", {"platform": "myspace", "note": "x"}, origin="operator"
+        )
+    assert bad.value.code == "invalid"
 
 
 def test_accepting_a_hint_saves_the_note_and_refreshes_the_others():

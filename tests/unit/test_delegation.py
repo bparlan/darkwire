@@ -4,6 +4,7 @@ demoted automatically. Every test starts from a Trusted agent scope."""
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -19,11 +20,13 @@ from autonomedia.core.database import (
     finish_publish_attempt,
     get_content,
     get_pool,
+    idea_origin,
     init_db,
     reject_content,
     save_content,
     set_runtime_flag,
     store_idea,
+    update_runtime_json,
 )
 from autonomedia.core.status import NEEDS_REVIEW
 from autonomedia.progress import confidence, delegation
@@ -298,3 +301,170 @@ def test_show_lists_the_scope_with_its_offer():
     assert scope["scope"] == SCOPE
     assert scope["offer"]["eligible"] is True
     assert scope["delegated"] is False
+
+
+# --- audit v3.0 -------------------------------------------------------------------
+def _published(text: str) -> None:
+    from autonomedia.core.status import PUBLISHED
+
+    idea = store_idea(f"posted {text}", "Body.", ["mastodon"])
+    content = save_content(idea, "mastodon", text)["id"]
+    approve_content(content)
+    attempt = claim_content_for_publish(content)
+    finish_publish_attempt(attempt, content, PUBLISHED, url="https://m/1")
+
+
+def test_an_agent_idea_drafted_by_the_operator_keeps_the_agents_scope():
+    """A1: the operator's screens draft an agent's idea; it stays in agent scope."""
+    with origin.acting_as(origin.AGENT):
+        idea = store_idea("Agent idea", "Body.", ["mastodon"])
+    draft = save_content(idea, "mastodon", "Agent words, drafted by a click.")
+    _delegated()
+
+    assert idea_origin(idea) == origin.AGENT
+    assert (
+        get_pool()
+        .execute("SELECT origin FROM contents WHERE id = ?", (draft["id"],))
+        .fetchone()[0]
+        == origin.AGENT
+    )
+    # A row stored under the operator's origin for an agent idea (written before
+    # v18, or by any other path) that the operator did not type is refused.
+    stored = dict(get_content(draft["id"]), origin=origin.AGENT)  # as review lists it
+    forged = dict(stored, origin=origin.OPERATOR)
+    assert delegation.excluded(forged) == (
+        "the idea was written by agent, not operator"
+    )
+    # Its own scope is the agent's: only a delegated agent scope approves it.
+    assert delegation.excluded(stored) is None
+    assert delegation.run()["approved"] == {SCOPE: [draft["id"]]}
+
+
+def test_operator_typed_text_and_older_ideas_stay_the_operators():
+    with origin.acting_as(origin.AGENT):
+        idea = store_idea("Agent idea", "Body.", ["mastodon"])
+    save_content(idea, "mastodon", "Agent words.")
+    typed = save_content(
+        idea, "mastodon", "My own words.", provider="operator", model="operator"
+    )
+    row = (
+        get_pool()
+        .execute("SELECT origin FROM contents WHERE id = ?", (typed["id"],))
+        .fetchone()
+    )
+    assert row[0] == origin.OPERATOR
+
+    get_pool().execute("UPDATE ideas SET origin = NULL WHERE id = ?", (idea,))
+    get_pool().commit()
+    assert idea_origin(idea) == origin.OPERATOR  # rows before v18
+
+
+def test_a_scope_switched_off_mid_run_approves_nothing_more(monkeypatch):
+    """A2: auto_approve re-checks the switch before each draft."""
+    first, second = _queued("First."), _queued("Second.")
+    _delegated()
+    real = delegation.excluded
+    calls: list[str] = []
+
+    def switch_off_after_first(item):
+        calls.append(item["id"])
+        if len(calls) == 2:
+            delegation.delegate(SCOPE, False)
+        return real(item)
+
+    monkeypatch.setattr(delegation, "excluded", switch_off_after_first)
+    result = delegation.run()
+
+    assert result["approved"][SCOPE] == [calls[0]]
+    (left,) = {first, second} - {calls[0]}
+    assert get_content(left)["approved_at"] is None
+
+
+def test_concurrent_switch_writes_do_not_lose_each_other():
+    """A2: each read-modify-write of the Delegated store is one transaction."""
+    keys = [f"agent|mastodon|k{n}" for n in range(16)]
+
+    def add(key):
+        def change(stored):
+            stored[key] = {"on_at": "x"}
+            return stored
+
+        update_runtime_json(delegation.DELEGATED_FLAG, change)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(add, keys))
+
+    assert set(delegation.delegated()) == set(keys)
+
+
+def test_demotion_restarts_trusted_time_in_one_write():
+    _delegated()
+    before = confidence.stored()[SCOPE]["since"]
+
+    delegation.demote(SCOPE, "test")
+
+    assert SCOPE not in delegation.delegated()
+    assert confidence.stored()[SCOPE]["since"] > before
+
+
+def test_auto_approved_drafts_do_not_feed_the_scorecard():
+    """A3: only operator decisions count; a veto still counts against it."""
+    from autonomedia.progress import scorecard
+
+    def card():
+        return next(
+            c
+            for c in scorecard.scorecard()
+            if (c["origin"], c["platform"], c["kind"])
+            == ("agent", "mastodon", "one_shot")
+        )
+
+    before = card()["reviewed"]
+    content = _queued("Auto.")
+    _delegated()
+    delegation.run()
+    assert get_content(content)["auto_approved_at"]
+    assert card()["reviewed"] == before
+
+    reject_content(content)
+    assert card()["reviewed"] == before + 1
+    assert card()["rejected"] == 1
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "See https://example.co now.",
+        "See https://example.com/ now.",
+        "go to evil.example/login",
+        "Follow nostr:npub1abcdefghij for more.",
+    ],
+)
+def test_links_must_match_a_published_link_exactly(body):
+    """A4: exact normalized links, bare domains included; nostr: always waits."""
+    _published("Out now: https://example.com/blog/post-1")
+    draft = _queued(body)
+
+    reason = delegation.excluded(get_content(draft))
+
+    assert reason is not None
+    assert reason.startswith(("link new to the ledger", "nostr:"))
+
+
+def test_a_published_link_in_another_spelling_passes():
+    _published("Out now: https://example.com/blog/post-1")
+    draft = _queued("Again: www.Example.com/blog/post-1/ and more.")
+
+    assert delegation.excluded(get_content(draft)) is None
+
+
+def test_clean_fails_when_events_are_kept_for_fewer_days_than_checked(monkeypatch):
+    """D6: retention could have archived a halt inside the window."""
+    monkeypatch.setenv("AUTONOMEDIA_EVENTS_DAYS", "30")
+    monkeypatch.setenv("CONFIDENCE_DELEGATED_DAYS", "60")
+    _held_since(90)
+
+    clean = _facts()["clean"]
+
+    assert clean["ok"] is False
+    assert "events are kept 30 days" in clean["detail"]

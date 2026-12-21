@@ -178,21 +178,46 @@ class FarcasterClient:
         """Host ``image`` on Blossom, then cast with it as an embed (M34).
 
         Farcaster embeds carry no alt text; the image is fitted to
-        ``PLATFORM_LIMITS["farcaster"]``. A failed upload sends nothing.
+        ``PLATFORM_LIMITS["farcaster"]``. The length and signer checks run
+        before the upload (audit C7), so a cast refused for those leaves no
+        public image behind. A failed upload sends nothing.
         """
         from autonomedia.apis import blossom
         from autonomedia.media.fit import fit
         from autonomedia.media.limits import PLATFORM_LIMITS
 
-        with before_send("Farcaster image upload (before sending)"):
-            fitted = await asyncio.to_thread(
-                fit, image.data, PLATFORM_LIMITS["farcaster"]
+        me = await self._precheck(client, text)
+        with blossom.noting_uploads():
+            with before_send("Farcaster image upload (before sending)"):
+                fitted = await asyncio.to_thread(
+                    fit, image.data, PLATFORM_LIMITS["farcaster"]
+                )
+                blob = await blossom.upload(client, fitted.data, fitted.mime)
+            return await self._cast(client, text, key, blob.url, me=me)
+
+    async def _precheck(self, client: httpx.AsyncClient, text: str) -> dict[str, Any]:
+        """The checks before any request that sends: length, then the signer.
+
+        Returns the signer's account. Raises ``ApiError`` (422) for a cast that
+        is too long, ``AuthError`` or ``NotSent`` for the signer lookup.
+        """
+        if len(text.encode("utf-8")) > CAST_BYTES:
+            raise ApiError(
+                f"Farcaster post: {len(text.encode('utf-8'))} bytes, "
+                f"a cast holds {CAST_BYTES}",
+                422,
             )
-            blob = await blossom.upload(client, fitted.data, fitted.mime)
-        return await self._cast(client, text, key, blob.url)
+        with before_send("Farcaster signer lookup"):
+            return await self.account(client)
 
     async def _cast(
-        self, client: httpx.AsyncClient, text: str, key: str, image_url: str | None
+        self,
+        client: httpx.AsyncClient,
+        text: str,
+        key: str,
+        image_url: str | None,
+        *,
+        me: dict[str, Any] | None = None,
     ) -> Posted:
         """Cast ``text`` with ``POST /cast/`` through the approved signer.
 
@@ -201,6 +226,8 @@ class FarcasterClient:
             text: the cast text, at most ``CAST_BYTES`` UTF-8 bytes.
             key: hashed into Neynar's ``idem`` key, so a repeated request with the
                 same key does not cast twice.
+            image_url: an embed URL, or ``None``.
+            me: the signer's account from :meth:`_precheck`, when it already ran.
 
         Returns:
             The cast, with its hash as both ``post_id`` and ``external_id``.
@@ -210,14 +237,8 @@ class FarcasterClient:
             ApiError: the text is too long (422, nothing sent), any other error
                 answer, or no cast hash in the answer.
         """
-        if len(text.encode("utf-8")) > CAST_BYTES:
-            raise ApiError(
-                f"Farcaster post: {len(text.encode('utf-8'))} bytes, "
-                f"a cast holds {CAST_BYTES}",
-                422,
-            )
-        with before_send("Farcaster signer lookup"):
-            me = await self.account(client)
+        if me is None:
+            me = await self._precheck(client, text)
         response = await client.post(
             f"{BASE}/cast/",
             headers=_headers(),

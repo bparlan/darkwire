@@ -25,6 +25,7 @@ import re
 import statistics
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 from autonomedia.actions.registry import ActionError
 from autonomedia.core.config import settings
@@ -39,7 +40,17 @@ BASELINE_DAYS = 90
 #: How far back halts are read (the longest a scope must stay clean).
 HALT_LOOKBACK_LIMIT = 1000
 
-_URL = re.compile(r"https?://[^\s<>\"')\]]+")
+#: A link with a scheme, or a bare domain that X, Threads, LinkedIn and
+#: Facebook autolink (``evil.example/login``). Not after ``@`` (handles and
+#: addresses) or inside a word.
+_LINK = re.compile(
+    r"https?://[^\s<>\"')\]]+"
+    r"|(?<![\w@./:-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}"
+    r"(?::\d+)?(?:/[^\s<>\"')\]]*)?",
+    re.IGNORECASE,
+)
+_NOSTR = re.compile(r"nostr:", re.IGNORECASE)
+_TRAILING = ".,;:!?'\""
 
 
 def _now() -> datetime:
@@ -61,6 +72,27 @@ def _split(key: str) -> tuple[str, str, str]:
     return origin, platform, kind
 
 
+def normalize_link(link: str) -> str:
+    """One spelling per link: no scheme, lower-case host, no ``www.``, no end ``/``.
+
+    The query is kept; the fragment is dropped (it never reaches the server).
+    """
+    text = link.strip().rstrip(_TRAILING)
+    parts = urlsplit(text if "://" in text else f"http://{text}")
+    host = (parts.hostname or "").lower().removeprefix("www.")
+    try:
+        port = f":{parts.port}" if parts.port else ""
+    except ValueError:  # an impossible port: keep it as written
+        port = f":{parts.netloc.rsplit(':', 1)[-1]}"
+    query = f"?{parts.query}" if parts.query else ""
+    return f"{host}{port}{parts.path.rstrip('/')}{query}"
+
+
+def links_in(text: str) -> set[str]:
+    """Every link in ``text``, bare domains included, normalized."""
+    return {normalize_link(match) for match in _LINK.findall(text)} - {""}
+
+
 # --- the switch store ---------------------------------------------------------
 def delegated() -> dict[str, dict[str, Any]]:
     """Delegated scopes: ``{scope: {"on_at": iso}}``."""
@@ -71,12 +103,6 @@ def delegated() -> dict[str, dict[str, Any]]:
     except ValueError:
         return {}
     return value if isinstance(value, dict) else {}
-
-
-def _save(value: dict[str, dict[str, Any]]) -> None:
-    from autonomedia.core.database import set_runtime_flag
-
-    set_runtime_flag(DELEGATED_FLAG, json.dumps(value))
 
 
 # --- facts ----------------------------------------------------------------------
@@ -161,6 +187,13 @@ def offer(key: str) -> dict[str, Any]:
         }
     )
     troubles = troubles_since(key, since) if since else []
+    if settings.events_days < days_needed:
+        # Halts older than events_days are archived and could not be seen
+        # (audit v3.0 D6): fail closed rather than call the scope clean.
+        troubles.append(
+            f"events are kept {settings.events_days} days, "
+            f"fewer than the {days_needed} days to check"
+        )
     facts.append(
         {
             "name": "clean",
@@ -181,12 +214,19 @@ def delegate(key: str, on: bool) -> dict[str, Any]:
         ActionError: ``conflict`` when turning on without an offer.
     """
     from autonomedia.core import events
+    from autonomedia.core.database import update_runtime_json
 
     current = delegated()
     _origin, platform, _kind = _split(key)
     if not on:
-        if current.pop(key, None) is not None:
-            _save(current)
+        removed: list[bool] = []
+
+        def drop(stored: dict[str, Any]) -> dict[str, Any]:
+            removed.append(stored.pop(key, None) is not None)
+            return stored
+
+        update_runtime_json(DELEGATED_FLAG, drop)
+        if removed and removed[0]:
             events.record(
                 "confidence.undelegated", platform=platform or None, scope=key
             )
@@ -201,25 +241,35 @@ def delegate(key: str, on: bool) -> dict[str, Any]:
             f"auto-approve is not offered for {key}",
             "; ".join(unmet),
         )
-    current[key] = {"on_at": _now().isoformat()}
-    _save(current)
-    events.record(
-        "confidence.delegated",
-        platform=platform or None,
-        scope=key,
-        daily_cap=settings.confidence_daily_cap,
-        veto_hours=settings.confidence_veto_hours,
-    )
-    return {"scope": key, "delegated": True, "on_at": current[key]["on_at"]}
+    added: list[bool] = []
+
+    def add(stored: dict[str, Any]) -> dict[str, Any]:
+        added.append(key not in stored)
+        stored.setdefault(key, {"on_at": _now().isoformat()})
+        return stored
+
+    on_at = update_runtime_json(DELEGATED_FLAG, add)[key]["on_at"]
+    if added and added[0]:
+        events.record(
+            "confidence.delegated",
+            platform=platform or None,
+            scope=key,
+            daily_cap=settings.confidence_daily_cap,
+            veto_hours=settings.confidence_veto_hours,
+        )
+    return {"scope": key, "delegated": True, "on_at": on_at}
 
 
 def demote(key: str, reason: str) -> None:
     """Switch a delegated scope off, restart its Trusted time, record why."""
     from autonomedia.core import events
+    from autonomedia.core.database import update_runtime_json
 
-    current = delegated()
-    current.pop(key, None)
-    _save(current)
+    def drop(stored: dict[str, Any]) -> dict[str, Any]:
+        stored.pop(key, None)
+        return stored
+
+    update_runtime_json(DELEGATED_FLAG, drop)
     confidence.reset_since(key)
     _origin, platform, _kind = _split(key)
     events.record(
@@ -260,29 +310,51 @@ def excluded(item: dict[str, Any]) -> str | None:
     """Why a passing draft must still wait for the operator, or ``None``."""
     from autonomedia.apis import text_facts
     from autonomedia.core import events, first_post
-    from autonomedia.core.database import get_idea, list_brands, published_text_contains
+    from autonomedia.core import origin as work_origin
+    from autonomedia.core.database import (
+        OPERATOR_PROVIDER,
+        get_idea,
+        idea_origin,
+        list_brands,
+        published_bodies,
+    )
 
     platform = item["platform"]
-    if item.get("media"):
+    if item.get("media") or item.get("media_id"):
         return "drafts with an image always wait for the operator"
     if first_post.confirmed(platform) is None:
         return "the platform's first post is not confirmed"
+    # Audit v3.0 A1: a draft of someone else's idea counts in that author's
+    # scope; only text the operator typed may sit in the operator's scope.
+    author = idea_origin(item["idea_id"])
+    drafted_as = item.get("origin") or work_origin.OPERATOR
+    typed = item.get("provider") == OPERATOR_PROVIDER
+    if drafted_as == work_origin.OPERATOR and author != drafted_as and not typed:
+        return f"the idea was written by {author}, not {drafted_as}"
     idea = get_idea(item["idea_id"]) or {}
     body = str(item.get("body") or "")
-    links = set(_URL.findall(body))
+    if _NOSTR.search(body):
+        return "nostr: references always wait for the operator"
+    links = links_in(body)
     if idea.get("link_url"):
-        links.add(str(idea["link_url"]))
-    for link in sorted(links):
-        if not published_text_contains(link):
-            return f"link new to the ledger: {link}"
-    known = {
+        links |= links_in(str(idea["link_url"])) or {
+            normalize_link(str(idea["link_url"]))
+        }
+    if links:
+        known: set[str] = set()
+        for published in published_bodies():
+            known |= links_in(published)
+        new = sorted(links - known)
+        if new:
+            return f"link new to the ledger: {new[0]}"
+    handles_known = {
         str(handles[platform]["username"]).lstrip("@").lower()
         for brand in list_brands(include_archived=False)
         if (handles := brand.get("handles") or {}).get(platform)
     }
     mentions, _tags, _link = text_facts(body)
     for mention in mentions:
-        if mention.lstrip("@").lower() not in known:
+        if mention.lstrip("@").lower() not in handles_known:
             return f"handle not in the Brand Ledger: {mention}"
     if events.recent(1, kinds=["idea.edited"], idea_id=item["idea_id"]):
         return "the operator edited this idea"
@@ -294,6 +366,9 @@ def auto_approve(key: str) -> list[str]:
     from autonomedia import review
     from autonomedia.core import events
     from autonomedia.core.database import auto_approved_since, mark_auto_approved
+
+    def still_on() -> bool:
+        return key in delegated()
 
     day_ago = (_now() - timedelta(hours=24)).isoformat()
     used = sum(
@@ -317,7 +392,9 @@ def auto_approve(key: str) -> list[str]:
         veto_until = (
             _now() + timedelta(hours=settings.confidence_veto_hours)
         ).isoformat()
-        if mark_auto_approved(item["id"], veto_until) is None:
+        if not still_on():
+            break  # switched off mid-run (audit v3.0 A2)
+        if mark_auto_approved(item["id"], veto_until, still=still_on) is None:
             continue
         approved.append(item["id"])
         events.record(
@@ -405,6 +482,8 @@ __all__ = [
     "demotion_reason",
     "engagement",
     "excluded",
+    "links_in",
+    "normalize_link",
     "offer",
     "run",
     "show",

@@ -260,3 +260,57 @@ def test_cli_dry_run(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "dry run" in out and "1 screenshot" in out
     assert shot.exists()
+
+
+def test_answered_and_stale_chat_proposals_go_rule_cards_stay():
+    """Audit v3.0 B8: chat cards are pruned; decided rule cards keep closing theirs."""
+    from autonomedia.observe import store
+
+    def chat_card(created_days: float, decided_days: float | None) -> int:
+        card = store.add_chat_proposal(
+            "ideas.create", {"topic": "t"}, title="t", why="w", question="q"
+        )
+        created = (NOW - timedelta(days=created_days)).isoformat()
+        decided = (
+            None
+            if decided_days is None
+            else (NOW - timedelta(days=decided_days)).isoformat()
+        )
+        status = "open" if decided is None else "dismissed"
+        get_pool().execute(
+            "UPDATE suggestions SET created_at = ?, decided_at = ?, status = ? "
+            "WHERE id = ?",
+            (created, decided, status, card["id"]),
+        )
+        get_pool().commit()
+        return int(card["id"])
+
+    old_answered = chat_card(60, retention.CHAT_DECIDED_DAYS + 1)
+    new_answered = chat_card(60, retention.CHAT_DECIDED_DAYS - 1)
+    stale_open = chat_card(retention.CHAT_OPEN_DAYS + 1, None)
+    fresh_open = chat_card(retention.CHAT_OPEN_DAYS - 1, None)
+    store.sync_cards(
+        [
+            {
+                "key": "window::posting_windows",
+                "rule": "window",
+                "title": "t",
+                "action": "settings.set",
+                "input": {"key": "posting_windows", "value": "any"},
+            }
+        ]
+    )
+    (rule,) = store.list_cards()
+    store.decide(rule["id"], store.DISMISSED)
+    get_pool().execute(
+        "UPDATE suggestions SET decided_at = ? WHERE id = ?",
+        ((NOW - timedelta(days=365)).isoformat(), rule["id"]),
+    )
+    get_pool().commit()
+
+    assert retention.run(now=NOW, dry_run=True)["chat_cards_deleted"] == 2
+    assert retention.run(now=NOW)["chat_cards_deleted"] == 2
+
+    left = {row[0] for row in get_pool().execute("SELECT id FROM suggestions")}
+    assert left == {new_answered, fresh_open, rule["id"]}
+    assert old_answered not in left and stale_open not in left

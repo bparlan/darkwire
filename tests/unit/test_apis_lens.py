@@ -767,3 +767,34 @@ def test_a_failed_grove_image_upload_posts_nothing():
     assert "Post" not in [
         operation(r) for r in seen if r.url.host != "api.grove.storage"
     ]
+
+
+def test_a_renewal_in_another_process_is_waited_for_and_reused():
+    """Audit v3.0 B2: the CLI or MCP renews while the app waits on the file lock."""
+    import fcntl
+
+    from autonomedia.apis import _http
+
+    signed_in(access_exp=time.time() - 10)
+    fresh = jwt(time.time() + 600)
+    lock = _http.renewal_lock_path("lens")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+    fcntl.flock(fd, fcntl.LOCK_EX)  # the other process is renewing
+
+    def other_process_finishes() -> None:
+        lens.save_tokens(
+            {"accessToken": fresh, "refreshToken": "refresh-2", "idToken": "id-2"}
+        )
+        os.close(fd)
+
+    transport, seen = fake({})  # any Refresh request would be refused
+
+    async def scenario() -> str:
+        asyncio.get_running_loop().call_later(0.1, other_process_finishes)
+        async with apis.http_client(transport) as client:
+            return await lens.access_token(client)
+
+    assert asyncio.run(scenario()) == fresh
+    assert seen == []  # no second renewal with the spent refresh token
+    assert lens.read_store()["refresh_token"] == "refresh-2"

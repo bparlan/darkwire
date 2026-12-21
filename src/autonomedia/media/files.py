@@ -13,7 +13,7 @@ import io
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -21,8 +21,15 @@ from autonomedia.core.config.settings import settings
 from autonomedia.media.limits import JPEG, MB, PNG, WEBP
 
 MAX_SOURCE_BYTES = 20 * MB
+#: The longest base64 text a file within ``MAX_SOURCE_BYTES`` can be (audit E1):
+#: longer is refused before it is decoded.
+MAX_BASE64_CHARS = 4 * -(-MAX_SOURCE_BYTES // 3)
 MAX_PIXELS = 40_000_000
 STORE_JPEG_QUALITY = 95
+#: Modes with more than 8 bits per sample; stored as 8-bit grey (audit D3).
+WIDE_MODES = frozenset({"I;16", "I;16L", "I;16B", "I;16N", "I", "F"})
+SIXTEEN_BIT_MAX = 65535
+EIGHT_BIT_MAX = 255
 
 _FORMATS: dict[str, tuple[str, str]] = {
     "JPEG": (JPEG, "jpg"),
@@ -69,6 +76,25 @@ def open_image(data: bytes) -> Image.Image:
     return image
 
 
+def to_eight_bit(image: Image.Image) -> Image.Image:
+    """A 16-bit or float grey image scaled to 8-bit ``L``; others unchanged.
+
+    ``convert("RGB")`` clips such samples instead of scaling them, so a
+    16-bit PNG would post almost white (audit D3).
+    """
+    if image.mode not in WIDE_MODES:
+        return image
+    wide = image.convert("F")
+    low, high = cast(tuple[float, float], wide.getextrema())  # one band
+    if image.mode == "F" and low >= 0.0 and high <= 1.0:
+        scale = float(EIGHT_BIT_MAX)  # a float image in 0..1
+    elif high <= EIGHT_BIT_MAX:
+        scale = 1.0
+    else:
+        scale = EIGHT_BIT_MAX / SIXTEEN_BIT_MAX
+    return wide.point(lambda value: value * scale).convert("L")
+
+
 def strip(data: bytes) -> Stripped:
     """Re-encode an accepted image upright and without metadata."""
     image = open_image(data)
@@ -78,7 +104,7 @@ def strip(data: bytes) -> Stripped:
             f"{fmt or 'this format'} is not accepted; use JPEG, PNG or WebP"
         )
     mime, ext = _FORMATS[fmt]
-    upright = ImageOps.exif_transpose(image) or image
+    upright = to_eight_bit(ImageOps.exif_transpose(image) or image)
     out = io.BytesIO()
     if fmt == "JPEG":
         if upright.mode not in ("RGB", "L"):

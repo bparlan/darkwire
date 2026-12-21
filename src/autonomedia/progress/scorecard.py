@@ -17,17 +17,16 @@ BANDS = ("learning", "familiar", "trusted")
 
 def thresholds() -> dict[str, int]:
     """The band thresholds from the settings (M31S1; plan §3 Phase 6 defaults)."""
-    from autonomedia.core.config import registry
+    from autonomedia.core.config import settings
 
-    keys = (
-        "familiar_reviewed",
-        "familiar_unchanged_pct",
-        "trusted_reviewed",
-        "trusted_days",
-        "trusted_unchanged_pct",
-        "trusted_recent",
-    )
-    return {key: int(registry.get(f"confidence_{key}")) for key in keys}
+    return {
+        "familiar_reviewed": settings.confidence_familiar_reviewed,
+        "familiar_unchanged_pct": settings.confidence_familiar_unchanged_pct,
+        "trusted_reviewed": settings.confidence_trusted_reviewed,
+        "trusted_days": settings.confidence_trusted_days,
+        "trusted_unchanged_pct": settings.confidence_trusted_unchanged_pct,
+        "trusted_recent": settings.confidence_trusted_recent,
+    }
 
 
 def _when(value: Any) -> datetime | None:

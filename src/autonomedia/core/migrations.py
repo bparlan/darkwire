@@ -258,11 +258,51 @@ def _v13_one_posted_format(conn: sqlite3.Connection) -> None:
     )
 
 
+# Frozen copy of ``observe.store.SCHEMA`` as v14 shipped it (audit v3.0 F2):
+# a later edit to the live constant must not change what v14 means.
+_V14_OBSERVE_SQL = """
+CREATE TABLE IF NOT EXISTS observed_posts (
+    platform TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    url TEXT NOT NULL DEFAULT '',
+    text TEXT NOT NULL DEFAULT '',
+    posted_at TEXT NOT NULL,
+    likes INTEGER,
+    reposts INTEGER,
+    replies INTEGER,
+    quotes INTEGER,
+    mentions TEXT NOT NULL DEFAULT '[]',
+    tags TEXT NOT NULL DEFAULT '[]',
+    has_link INTEGER NOT NULL DEFAULT 0,
+    observed_at TEXT NOT NULL,
+    PRIMARY KEY (platform, external_id)
+);
+CREATE INDEX IF NOT EXISTS ix_observed_posted ON observed_posts(posted_at);
+CREATE TABLE IF NOT EXISTS suggestions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key TEXT NOT NULL UNIQUE,
+    rule TEXT NOT NULL,
+    platform TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL,
+    input TEXT NOT NULL DEFAULT '{}',
+    evidence TEXT NOT NULL DEFAULT '{}',
+    score REAL NOT NULL DEFAULT 0,
+    input_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN ('open', 'accepted', 'dismissed')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    decided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_suggestions_status ON suggestions(status, score);
+"""
+
+
 def _v14_observe(conn: sqlite3.Connection) -> None:
     """Observe (M29): the operator's own posts as read, and suggestion cards."""
-    from autonomedia.observe import store  # local: keep this module import-light
-
-    _script(conn, store.SCHEMA)
+    _script(conn, _V14_OBSERVE_SQL)
 
 
 def _v15_draft_origin(conn: sqlite3.Connection) -> None:
@@ -280,11 +320,26 @@ def _v16_auto_approval(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE contents ADD COLUMN {column} TEXT")
 
 
+# Frozen copy of ``core.database.media.SCHEMA`` as v17 shipped it (audit v3.0 F2).
+_V17_MEDIA_SQL = """
+CREATE TABLE IF NOT EXISTS media (
+    id TEXT PRIMARY KEY,
+    sha256 TEXT NOT NULL UNIQUE,
+    path TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    bytes INTEGER NOT NULL,
+    alt_text TEXT NOT NULL DEFAULT '',
+    alt_origin TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+"""
+
+
 def _v17_media(conn: sqlite3.Connection) -> None:
     """Images (M32S1): stored files, the idea's image, the draft's image and alt."""
-    from autonomedia.core.database import media  # local: keep this module import-light
-
-    _script(conn, media.SCHEMA)
+    _script(conn, _V17_MEDIA_SQL)
     for table, columns in (
         ("ideas", ("media_id",)),
         ("contents", ("media_id", "media_alt")),
@@ -293,6 +348,22 @@ def _v17_media(conn: sqlite3.Connection) -> None:
         for column in columns:
             if column not in existing:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+
+
+def _v18_idea_origin(conn: sqlite3.Connection) -> None:
+    """Who wrote each idea (audit v3.0 A1); index auto-approvals (E2).
+
+    Older ideas stay ``NULL``, read as the operator's: before this version only
+    the operator's own screens and the CLI wrote ideas on most installs. The
+    partial index serves ``auto_approved_since``, which the rail polls.
+    """
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(ideas)")}
+    if "origin" not in existing:
+        conn.execute("ALTER TABLE ideas ADD COLUMN origin TEXT")
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS ix_contents_auto_approved "
+        "ON contents(auto_approved_at) WHERE auto_approved_at IS NOT NULL"
+    )
 
 
 MIGRATIONS: tuple[Migration, ...] = (
@@ -315,6 +386,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(15, "who asked for each draft: contents.origin", _v15_draft_origin),
     Migration(16, "auto-approval and veto window on contents", _v16_auto_approval),
     Migration(17, "images: media table, ideas and contents media_id", _v17_media),
+    Migration(18, "who wrote each idea; auto-approval index", _v18_idea_origin),
 )
 LATEST = MIGRATIONS[-1].version
 

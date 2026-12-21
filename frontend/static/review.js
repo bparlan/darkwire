@@ -59,7 +59,7 @@ async function approveIdea(ideaId, topic, button) {
         const skipped = result.skipped.length;
         document.getElementById('review-summary').textContent =
             `Approved ${result.approved.length} draft(s) of ${topic}`
-            + (skipped ? `; ${skipped} left for a look (a check failed).` : '.');
+            + (skipped ? `; ${skipped} left for a look (a check failed, or it has an image).` : '.');
     } catch (err) {
         button.disabled = false;
         await noticeAction({ title: 'Approve failed', message: err.message });

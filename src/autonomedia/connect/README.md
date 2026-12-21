@@ -5,7 +5,7 @@ Connect a platform without pasting a key (M28; plan
 
 | Module | Holds |
 |---|---|
-| `flows.py` | `status`, `start`, `finish`, the per-platform flows, pending-flow and credential files |
+| `flows.py` | `status`, `start`, `finish`, `forget`, the per-platform flows, pending-flow and credential files |
 
 - A flow's `start` returns one step: `sign_message` (Lens), `sign_typed_data`
   (Farcaster's signer request, EIP-712), `open_url` (Mastodon, Threads,
@@ -13,11 +13,17 @@ Connect a platform without pasting a key (M28; plan
   nostrconnect). `finish` takes the signature or code, checks it, stores the
   credential, and drops the flow.
 - Pending flows: `runtime/api_tokens/connect_flows.json` (0600), 10-minute
-  expiry, so a flow can start in the dashboard and finish in the CLI.
+  expiry, so a flow can start in the dashboard and finish in the CLI. Every
+  read-change-write holds the file's lock (`token_store.update_private_json`)
+  and expired flows are pruned on every read.
 - Credentials: `runtime/api_tokens/<platform>.json` (0600). `settings` reads
   them when the `.env` value is unset (`settings.stored_credential`).
-- Front ends: actions `connect.status` (read), `connect.start` and
-  `connect.finish` (operator only); routes `/api/connect/*`; the dashboard's
+- `forget` deletes a platform's credential file and pending flows (the
+  Platforms page's Remove calls it); `.env` is never touched.
+- A platform refusal or lost connection during `start`/`finish` becomes an
+  `ActionError` (`platform_errors`); a transport error names only its type.
+- Front ends: actions `connect.status` (read), `connect.start`,
+  `connect.finish` and `connect.forget` (operator only); routes `/api/connect/*`; the dashboard's
   Connect dialog (`frontend/static/connect_dialog.js`).
 - Adding a method: a `_<platform>_start` / `_<platform>_finish` pair, an entry
   in `METHODS`, tests with a mock transport.

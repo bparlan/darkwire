@@ -195,6 +195,25 @@ def draft_image(content: dict[str, Any]) -> apis.Image | None:
     )
 
 
+def _claimed_image(content_id: str) -> tuple[apis.Image | None, str | None]:
+    """The claimed draft's image, read after the claim (audit A7).
+
+    The row is read again here, so alt text re-approved between the preflight
+    and the claim is the alt text posted. Returns ``(image, None)``, or
+    ``(None, reason)`` when the image file is gone: only that is caught, so an
+    error raised while sending is never recorded as "nothing was sent".
+    """
+    from autonomedia.core.database import get_content
+
+    current = get_content(content_id)
+    if current is None:  # the claim holds the row; this is only defensive
+        return None, f"draft {content_id} is gone"
+    try:
+        return draft_image(current), None
+    except FileNotFoundError as exc:
+        return None, str(exc)
+
+
 async def _claim_and_publish(
     content: dict[str, Any],
     trigger: str,
@@ -236,13 +255,16 @@ async def _claim_and_publish(
         if apis.uses_api(platform):
             # Official API: the key makes a repeated request a no-op (Mastodon).
             # M33: a draft with an image posts it, or nothing at all.
-            image = await asyncio.to_thread(draft_image, content)
-            result = await apis.publish(
-                platform,
-                content["body"],
-                idempotency_key(content_id, attempt_id, repost=repost),
-                image=image,
-            )
+            image, missing = await asyncio.to_thread(_claimed_image, content_id)
+            if missing is not None:
+                result = {"status": FAILED, "error": f"{missing}; nothing was sent"}
+            else:
+                result = await apis.publish(
+                    platform,
+                    content["body"],
+                    idempotency_key(content_id, attempt_id, repost=repost),
+                    image=image,
+                )
         else:
             handler = get_handler(
                 platform, profile_dir, task_id=f"publish-{content_id[:8]}"
@@ -255,8 +277,6 @@ async def _claim_and_publish(
                 platform,
                 lock_held=lock_held,
             )
-    except FileNotFoundError as exc:  # M33: the draft's image file is gone
-        result = {"status": FAILED, "error": f"{exc}; nothing was sent"}
     except Exception as exc:  # noqa: BLE001 - recorded, not hidden
         logger.exception(f"Publish attempt {attempt_id} crashed")
         result = {

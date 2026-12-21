@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import Any
 
 import anyio
@@ -20,6 +21,8 @@ from mcp.server.stdio import stdio_server
 
 from autonomedia import __version__, actions
 from autonomedia.actions import ActionError, Permission
+
+logger = logging.getLogger("autonomedia.mcp")
 
 ORIGIN = "agent"
 SERVER_NAME = "darkwire"
@@ -97,6 +100,17 @@ def _run(action_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         result = actions.run(action_name, arguments, origin=ORIGIN)
     except ActionError as exc:
         return {"ok": False, "error": exc.as_dict()}
+    except Exception as exc:  # noqa: BLE001 - one envelope, whatever happened
+        # The same answer as ``do`` (cli/commands/actions.py); details on stderr.
+        logger.exception("action failed", extra={"action": action_name})
+        return {
+            "ok": False,
+            "error": {
+                "code": "error",
+                "message": f"{type(exc).__name__}: {exc}",
+                "hint": "see the server log on stderr",
+            },
+        }
     return {"ok": True, "action": action_name, "result": result}
 
 

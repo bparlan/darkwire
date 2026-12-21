@@ -279,9 +279,13 @@ class BufferClient:
         Buffer takes images only from its own storage: the Blossom URL is
         uploaded with ``POST /uploads/url`` (the key needs ``assets:write``)
         and the post names the asset. Buffer's image input has no alt text.
-        A failure before ``createPost`` sends nothing.
+        A failure before ``createPost`` sends nothing; an error after the
+        upload names the blob left public (audit C7).
         """
-        return await self._send(client, text, image)
+        from autonomedia.apis import blossom
+
+        with blossom.noting_uploads():
+            return await self._send(client, text, image)
 
     async def _asset(
         self, client: httpx.AsyncClient, channel: dict[str, Any], image: Image

@@ -2,14 +2,20 @@
 
 Threads and Lens renew their access tokens and keep the renewed ones next to
 the database (``runtime/api_tokens/<platform>.json``). The file is written
-atomically (temp file, then rename) and readable only by the owner.
+atomically (a unique temp file in the same folder, then rename) and readable
+only by the owner. :func:`update_private_json` reads, changes and writes a file
+under an exclusive ``flock`` (``<name>.json.lock``), so two writers in any
+processes never lose each other's change (audit v3.0 B6).
 """
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
-from collections.abc import Iterator, Sequence
+import tempfile
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -34,14 +40,70 @@ def write_private_json(path: Path, data: dict[str, Any]) -> None:
         OSError: when the directory or file cannot be written.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    # Created 0600 from the start, so the tokens are never readable by others,
-    # not even for a moment; fchmod covers a leftover temp file.
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, PRIVATE_FILE_MODE)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        os.fchmod(handle.fileno(), PRIVATE_FILE_MODE)
-        handle.write(json.dumps(data, indent=2))
-    tmp.replace(path)
+    # A unique name per writer, so two writers never share one temp file;
+    # mkstemp creates it 0600, so the tokens are never readable by others.
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            os.fchmod(handle.fileno(), PRIVATE_FILE_MODE)
+            handle.write(json.dumps(data, indent=2))
+        tmp.replace(path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def lock_path(path: Path) -> Path:
+    """The lock file that guards ``path``'s read-change-write: ``<name>.lock``."""
+    return path.with_name(f"{path.name}.lock")
+
+
+@contextmanager
+def file_lock(target: Path) -> Iterator[None]:
+    """Hold an exclusive ``flock`` on ``target`` (created 0600) for the block.
+
+    It blocks until the lock is free: use it for short, local work only, never
+    across a network request on the event loop. The kernel releases it when
+    the process dies.
+    """
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(target, os.O_RDWR | os.O_CREAT, PRIVATE_FILE_MODE)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)  # closing the descriptor releases the flock
+
+
+def update_private_json(
+    path: Path, change: Callable[[dict[str, Any]], dict[str, Any] | None]
+) -> dict[str, Any]:
+    """Read ``path``, apply ``change`` and write its result, under the file lock.
+
+    ``change`` gets the stored object (``{}`` when there is none) and returns
+    the new one, or ``None`` to leave the file as it is.
+
+    Returns:
+        What the file holds afterwards.
+    """
+    with file_lock(lock_path(path)):
+        current = read_private_json(path)
+        updated = change(dict(current))
+        if updated is None:
+            return current
+        write_private_json(path, updated)
+        return updated
+
+
+def delete_private_json(path: Path) -> bool:
+    """Remove ``path`` under its file lock; ``True`` when there was one."""
+    with file_lock(lock_path(path)):
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            return False
+        return True
 
 
 def chunked[T](items: Sequence[T], size: int) -> Iterator[Sequence[T]]:

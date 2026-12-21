@@ -242,3 +242,80 @@ def test_chat_may_not_approve_or_connect_even_when_run_directly():
         registry.run("drafts.approve", {"content_id": "c"}, origin="chat")
     assert refused.value.code == "refused"
     settings_registry.save({"show_progress": True})
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "publish_enabled",
+        "scheduler_mode",
+        "publishable_platforms",
+        "confidence_veto_hours",
+        "confidence_daily_cap",
+        "confidence_delegated_days",
+    ],
+)
+def test_chat_may_not_propose_or_run_operator_only_settings(monkeypatch, key):
+    """Audit v3.0 C3: the publish gates and auto-approve fences stay manual."""
+    spec = settings_registry.SPECS[key]
+    assert spec.operator_only
+    proposal = {"action": "settings.set", "input": {"key": key, "value": "true"}}
+    with pytest.raises(ActionError) as refused:
+        converse.check_proposal(proposal)
+    assert refused.value.code == "refused"
+
+    before = settings_registry.get(key)
+    with pytest.raises(ActionError) as refused:
+        registry.run("settings.set", proposal["input"], origin="chat")
+    assert refused.value.code == "refused"
+    assert settings_registry.get(key) == before
+    assert _events("action.refused")[-1] == {
+        "action": "settings.set",
+        "origin": "chat",
+        "params": ["key", "value"],
+        "by": "action",
+    }
+
+
+def test_a_stored_operator_only_chat_card_still_refuses(monkeypatch):
+    card = store.add_chat_proposal(
+        "settings.set",
+        {"key": "publish_enabled", "value": "true"},
+        title="t",
+        why="w",
+        question="q",
+    )
+    with pytest.raises(ActionError) as refused:
+        cards.accept(card["id"])
+    assert refused.value.code == "refused"
+    assert settings_registry.get("publish_enabled") is False
+    assert store.get_card(card["id"])["status"] == store.OPEN
+
+
+def test_the_operator_still_sets_operator_only_settings():
+    saved = registry.run(
+        "settings.set", {"key": "scheduler_mode", "value": "dry"}, origin="operator"
+    )
+    assert saved == {"saved": {"scheduler_mode": "dry"}}
+
+
+def test_chat_may_not_propose_brands_or_answer_cards():
+    """Audit v3.0 C3 (brands get their own class) and C4 (no card answers)."""
+    names = {entry["name"] for entry in converse.catalog()}
+    assert "brands.add" not in names
+    for action, payload in [
+        ("brands.add", {"key": "a", "platform": "mastodon", "username": "@a"}),
+        ("suggestions.accept", {"id": 7}),
+        ("suggestions.dismiss", {"id": 7}),
+    ]:
+        with pytest.raises(ActionError) as refused:
+            converse.check_proposal({"action": action, "input": payload})
+        assert refused.value.code == "refused", action
+    with pytest.raises(ActionError) as refused:
+        registry.run(
+            "brands.add",
+            {"key": "a", "platform": "mastodon", "username": "@a"},
+            origin="chat",
+        )
+    assert refused.value.code == "refused"
+    assert _events("action.refused")[-1]["by"] == "class"

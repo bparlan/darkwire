@@ -265,3 +265,67 @@ def test_a_silent_signer_times_out(db, monkeypatch):
     )
     with pytest.raises(nip46.Nip46Error, match="did not answer"):
         asyncio.run(nip46.rpc(signer, "ping", [], wait_seconds=0.2))
+
+
+def test_a_relay_refusing_the_request_falls_through_to_the_next(db, monkeypatch):
+    # Audit v3.0 B7: OK false for the sent request ends that relay at once,
+    # and the next relay carries the request.
+    app = SignerApp()
+    tried: list[str] = []
+
+    class Refusing:
+        async def send(self, raw):
+            message = json.loads(raw)
+            if message[0] == "EVENT":
+                self.queued = json.dumps(
+                    ["OK", message[1]["id"], False, "auth-required: sign in first"]
+                )
+
+        async def recv(self):
+            await asyncio.sleep(0)
+            return getattr(self, "queued", json.dumps(["NOTICE", "hi"]))
+
+    @asynccontextmanager
+    async def opener(url):
+        tried.append(url)
+        if url == "wss://refuses.test":
+            yield Refusing()
+        else:
+            yield _Socket(app)
+
+    monkeypatch.setattr(nostr, "open_relay", opener)
+    signer = nip46.RemoteSigner(
+        client_secret=nip46.new_client_secret(),
+        remote_pubkey=SIGNER_PUB,
+        relays=["wss://refuses.test", RELAY],
+    )
+
+    result = asyncio.run(nip46.rpc(signer, "get_public_key", [], wait_seconds=5))
+
+    assert result == USER_PUB
+    assert tried == ["wss://refuses.test", RELAY]
+
+
+def test_every_relay_refusing_names_the_reason(db, monkeypatch):
+    class Refusing:
+        async def send(self, raw):
+            message = json.loads(raw)
+            if message[0] == "EVENT":
+                self.queued = json.dumps(["OK", message[1]["id"], False, "blocked"])
+
+        async def recv(self):
+            await asyncio.sleep(0)
+            return getattr(self, "queued", json.dumps(["EOSE", "x"]))
+
+    @asynccontextmanager
+    async def opener(url):
+        yield Refusing()
+
+    monkeypatch.setattr(nostr, "open_relay", opener)
+    signer = nip46.RemoteSigner(
+        client_secret=nip46.new_client_secret(),
+        remote_pubkey=SIGNER_PUB,
+        relays=[RELAY],
+    )
+    with pytest.raises(nip46.Nip46Error, match="refused \\(blocked\\)"):
+        asyncio.run(nip46.rpc(signer, "ping", [], wait_seconds=5))

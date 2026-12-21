@@ -8,7 +8,9 @@ and an ``expiration``. The server answers with a blob descriptor whose
 ``url`` serves the exact bytes uploaded.
 
 Uploads are public by design: anyone with the URL can see the image, and it
-stays on the server after a post is deleted.
+stays on the server after a post is deleted. When a post fails after its
+image was uploaded, :func:`noting_uploads` adds the blob's URL and hash to
+the error, so the attempt records where the image stays public (audit C7).
 """
 
 from __future__ import annotations
@@ -17,6 +19,9 @@ import base64
 import hashlib
 import json
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 import httpx
@@ -36,6 +41,37 @@ class Blob:
     sha256: str
     size: int
     mime: str
+
+
+# The blobs uploaded inside the current ``noting_uploads`` block, if any.
+_uploaded: ContextVar[list[Blob] | None] = ContextVar("blossom_uploaded", default=None)
+
+
+def left_public(blobs: list[Blob]) -> str:
+    """The note an error carries for images left on Blossom."""
+    return "; ".join(
+        f"the image stays public on Blossom at {blob.url} (sha256 {blob.sha256})"
+        for blob in blobs
+    )
+
+
+@contextmanager
+def noting_uploads() -> Iterator[None]:
+    """Add the URL and hash of blobs uploaded in the block to an ``ApiError``.
+
+    The error keeps its type and status, so the outcome is unchanged; its
+    text, which the publish attempt records, names what stays public.
+    """
+    token = _uploaded.set([])
+    try:
+        yield
+    except ApiError as exc:
+        blobs = _uploaded.get() or []
+        if blobs:
+            exc.args = (f"{exc} ({left_public(blobs)})", *exc.args[1:])
+        raise
+    finally:
+        _uploaded.reset(token)
 
 
 def server() -> str:
@@ -97,4 +133,8 @@ async def upload(client: httpx.AsyncClient, data: bytes, mime: str) -> Blob:
         raise ApiError("Blossom upload: the answer has no https url", None)
     if str(body.get("sha256") or digest) != digest:
         raise ApiError("Blossom upload: the server changed the image", None)
-    return Blob(url, digest, int(body.get("size") or len(data)), mime)
+    blob = Blob(url, digest, int(body.get("size") or len(data)), mime)
+    noted = _uploaded.get()
+    if noted is not None:
+        noted.append(blob)
+    return blob

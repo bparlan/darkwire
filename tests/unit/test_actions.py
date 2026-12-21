@@ -211,3 +211,18 @@ def test_results_are_plain_json(db):
     ]:
         result = _run(name, **params)
         assert json.loads(json.dumps(result)) == result
+
+
+def test_a_refused_attempt_is_recorded(db):
+    """Audit v3.0 C8: refusals leave a trace, with names, never values."""
+    with pytest.raises(ActionError):
+        _run("drafts.approve", content_id="secret-id")
+
+    [event] = events.recent(10, kinds=["action.refused"])
+    assert event["data"] == {
+        "action": "drafts.approve",
+        "origin": "agent",
+        "params": ["content_id"],
+        "by": "class",
+    }
+    assert "secret-id" not in str(event)

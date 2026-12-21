@@ -22,8 +22,15 @@ def _drafts_approve(content_id: str) -> dict[str, Any]
 def _drafts_reject(content_id: str) -> dict[str, Any]
 def _media_row(media_id: str) -> dict[str, Any]
 def _media_public(row: dict[str, Any]) -> dict[str, Any]
+def _operator_only(what: str) -> None
+def _read_path(path: str) -> bytes
+def _decode_upload(data_base64: str) -> bytes
+def _still_approved(idea_id: str, media_id: str | None) -> list[dict[str, Any]]
+def _image_change(idea_id: str, previous: str | None, result: dict[str, Any]) -> dict[str, Any]
 def _media_attach(idea_id: str, path: str | None=None, data_base64: str | None=None, filename: str | None=None) -> dict[str, Any]
 def _media_detach(idea_id: str) -> dict[str, Any]
+def _media_drafts(idea_id: str) -> dict[str, Any]
+def _media_unapprove(media_id: str, content_ids: list[str]) -> dict[str, Any]
 def _media_show(media_id: str) -> dict[str, Any]
 def _media_set_alt(media_id: str, alt_text: str, drafted_by_ai: bool=False) -> dict[str, Any]
 async def _media_draft_alt(media_id: str) -> dict[str, Any]
@@ -48,10 +55,13 @@ def _confidence_delegate(scope: str, on: bool) -> dict[str, Any]
 def _streak_show() -> dict[str, Any]
 def _recap_show() -> dict[str, Any]
 def _settings_list() -> dict[str, Any]
+def refuse_operator_only(key: str) -> None
 def _settings_set(key: str, value: str) -> dict[str, Any]
+def _settings_set_hint(platform: str, note: str) -> dict[str, Any]
 def _connect_status(platform: str | None=None) -> dict[str, Any]
 async def _connect_start(platform: str, method: str, address: str | None=None, fid: str | None=None, instance: str | None=None, account: str | None=None, redirect_uri: str | None=None, bunker: str | None=None, handle: str | None=None) -> dict[str, Any]
 async def _connect_finish(flow_id: str, signature: str | None=None, code: str | None=None) -> dict[str, Any]
+def _connect_forget(platform: str) -> dict[str, Any]
 ```
 
 ### src/autonomedia/actions/registry.py
@@ -71,6 +81,7 @@ def describe() -> list[dict[str, Any]]
 def _coerce(param: Param, value: Any) -> Any
 def _validate(action: Action, params: dict[str, Any]) -> dict[str, Any]
 def validate(name: str, params: dict[str, Any]) -> dict[str, Any]
+def _record_refused(name: str, origin: str, params: dict[str, Any], by: str) -> None
 def run(name: str, params: dict[str, Any] | None=None, *, origin: str) -> Any
 ```
 
@@ -153,7 +164,9 @@ async def publish(platform: str, text: str, key: str, *, image: Image | None=Non
 ### src/autonomedia/apis/_http.py
 _Plumbing the API clients share: auth headers, ``.env`` checks, GraphQL_
 ```python
-def renewal_lock(name: str) -> asyncio.Lock
+def renewal_lock_path(name: str) -> Path
+async def _acquire_file_lock(path: Path, what: str) -> int
+async def renewal_lock(name: str) -> AsyncIterator[None]
 def bearer(token: str) -> dict[str, str]
 def missing_env(*settings: tuple[str, str]) -> str | None
 def graphql_data(response: httpx.Response, what: str, refusal: Callable[[str, str], ApiError], mutation: str | None=None) -> dict[str, Any]
@@ -171,6 +184,7 @@ def _int_bytes(value: int) -> bytes
 def store_path() -> Any
 def read_session() -> dict[str, Any]
 def _write_session(data: dict[str, Any]) -> None
+def _merge_session(fields: dict[str, Any], *, when: Callable[[dict[str, Any]], bool]) -> None
 def redirect_uri() -> str
 def client_id(redirect: str | None=None) -> str
 def pkce_pair() -> tuple[str, str]
@@ -179,12 +193,17 @@ def _private_key(jwk: dict[str, str]) -> ec.EllipticCurvePrivateKey
 def dpop_proof(jwk: dict[str, str], method: str, url: str, *, nonce: str | None=None, access_token: str | None=None) -> str
 def _wants_nonce(response: httpx.Response) -> bool
 async def _dpop_post(client: httpx.AsyncClient, url: str, form: dict[str, str], jwk: dict[str, str], nonce: str | None) -> tuple[httpx.Response, str | None]
+def _public_https(url: str, what: str) -> str
+def _origin(url: str) -> tuple[str, str]
+def _endpoint(meta: dict[str, Any], key: str, issuer: str) -> str
 async def resolve(client: httpx.AsyncClient, handle: str) -> dict[str, str]
 async def begin(client: httpx.AsyncClient, handle: str, state: str) -> tuple[str, dict[str, Any]]
 async def complete(client: httpx.AsyncClient, private: dict[str, Any], code: str, iss: str | None) -> dict[str, Any]
 def _token_fields(tokens: dict[str, Any]) -> dict[str, Any]
+def _same_account(did: Any) -> Callable[[dict[str, Any]], bool]
 async def _refresh(client: httpx.AsyncClient, session: dict[str, Any]) -> dict[str, Any]
-async def _current(client: httpx.AsyncClient, *, force: bool=False) -> dict[str, Any]
+def _usable(session: dict[str, Any], refused: str | None) -> bool
+async def _current(client: httpx.AsyncClient, *, refused: str | None=None) -> dict[str, Any]
 async def request(client: httpx.AsyncClient, method: str, url: str, **kwargs: Any) -> httpx.Response
 ```
 
@@ -192,6 +211,8 @@ async def request(client: httpx.AsyncClient, method: str, url: str, **kwargs: An
 _Blossom: public image hosting signed with the operator's Nostr key (M34)._
 ```python
 class Blob
+def left_public(blobs: list[Blob]) -> str
+def noting_uploads() -> Iterator[None]
 def server() -> str
 def missing() -> str | None
 def _token(event: dict[str, object]) -> str
@@ -263,7 +284,8 @@ class FarcasterClient
     async def verify(self, client: httpx.AsyncClient) -> str
     async def publish(self, client: httpx.AsyncClient, text: str, key: str) -> Posted
     async def publish_with_image(self, client: httpx.AsyncClient, text: str, key: str, image: Image) -> Posted
-    async def _cast(self, client: httpx.AsyncClient, text: str, key: str, image_url: str | None) -> Posted
+    async def _precheck(self, client: httpx.AsyncClient, text: str) -> dict[str, Any]
+    async def _cast(self, client: httpx.AsyncClient, text: str, key: str, image_url: str | None, *, me: dict[str, Any] | None=None) -> Posted
     async def fetch(self, client: httpx.AsyncClient, post_id: str) -> str
     async def metrics(self, client: httpx.AsyncClient, external_ids: list[str]) -> dict[str, Metrics]
     async def inbox(self, client: httpx.AsyncClient, own_ids: list[str]) -> list[InboxItem]
@@ -368,6 +390,8 @@ def parse_bunker(uri: str) -> tuple[str, list[str], str]
 def nostrconnect_uri(client_pubkey: str, relays: list[str], secret: str) -> str
 def _request_event(signer: RemoteSigner, request_id: str, method: str, params: list[str]) -> dict[str, Any]
 def _answer(event: dict[str, Any], client_secret: bytes, sender: str | None) -> dict[str, Any] | None
+class _RelayRefused(Exception)
+def _check_ok(message: list[Any], send: dict[str, Any] | None) -> None
 async def _listen(relays: list[str], client_secret: bytes, *, sender: str | None, accept: Any, wait_seconds: float, send: dict[str, Any] | None=None) -> dict[str, Any]
 async def rpc(signer: RemoteSigner, method: str, params: list[str], *, wait_seconds: float=SIGN_WAIT_SECONDS) -> str
 async def connect_bunker(signer: RemoteSigner) -> str
@@ -464,6 +488,10 @@ _Small private JSON files the API clients keep their renewed tokens in._
 ```python
 def read_private_json(path: Path) -> dict[str, Any]
 def write_private_json(path: Path, data: dict[str, Any]) -> None
+def lock_path(path: Path) -> Path
+def file_lock(target: Path) -> Iterator[None]
+def update_private_json(path: Path, change: Callable[[dict[str, Any]], dict[str, Any] | None]) -> dict[str, Any]
+def delete_private_json(path: Path) -> bool
 def chunked(items: Sequence[T], size: int) -> Iterator[Sequence[T]]
 ```
 
@@ -703,16 +731,19 @@ _Connect a platform without pasting a key: start a flow, finish it (M28S1)._
 ```python
 def _token_dir() -> Path
 def _flows_path() -> Path
+def credential_path(platform: str) -> Path
 def store_credential(platform: str, **values: Any) -> None
+def _live(flows: dict[str, Any], now: float) -> dict[str, dict[str, Any]]
 def _pending(now: float | None=None) -> dict[str, dict[str, Any]]
-def _save_pending(flows: dict[str, dict[str, Any]]) -> None
 def _new_flow(platform: str, method: str, private: dict[str, Any], flow_id: str | None=None) -> dict[str, Any]
 def _take(flow_id: str) -> dict[str, Any]
 def _done(flow_id: str) -> None
 def status(platform: str | None=None) -> list[dict[str, Any]]
 def _api_source(platform: str) -> str
+def forget(platform: str) -> dict[str, Any]
 async def start(platform: str, method: str, params: dict[str, Any], *, transport: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
 async def finish(flow_id: str, params: dict[str, Any], *, transport: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
+def platform_errors(platform: str) -> Iterator[None]
 def _need(params: dict[str, Any], name: str, hint: str) -> str
 def _address(params: dict[str, Any]) -> str
 async def _lens_start(client: httpx.AsyncClient, params: dict[str, Any]) -> dict[str, Any]
@@ -724,8 +755,10 @@ async def _farcaster_finish(client: httpx.AsyncClient, flow: dict[str, Any], par
 async def _mastodon_start(client: httpx.AsyncClient, params: dict[str, Any]) -> dict[str, Any]
 async def _mastodon_finish(client: httpx.AsyncClient, flow: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
 def _threads_start(params: dict[str, Any]) -> dict[str, Any]
+def _threads_answer(raw: str) -> dict[str, str]
 def threads_code(raw: str) -> str
-async def _threads_finish(client: httpx.AsyncClient, flow: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
+def threads_state(raw: str) -> str
+async def _threads_finish(client: httpx.AsyncClient, flow_id: str, flow: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
 def _nostr_start(method: str, params: dict[str, Any]) -> dict[str, Any]
 async def _nostr_finish(flow: dict[str, Any]) -> dict[str, Any]
 async def _bluesky_start(client: httpx.AsyncClient, params: dict[str, Any]) -> dict[str, Any]
@@ -894,6 +927,7 @@ def resolve(key: str) -> tuple[Any, Source]
 def _resolve(key: str) -> tuple[Any, Source]
 def get(key: str) -> Any
 def validate(values: Mapping[str, Any]) -> dict[str, Any]
+def _retention_covers_delegation(clean: Mapping[str, Any]) -> dict[str, str]
 def save(values: Mapping[str, Any]) -> dict[str, Any]
 def reset(key: str) -> None
 def describe() -> dict[str, Any]
@@ -1079,10 +1113,10 @@ def resume_content(content_id: str) -> dict[str, Any] | None
 def get_content_variants(idea_id: str, platform: str) -> list[dict[str, Any]]
 def live_draft_platforms() -> set[str]
 def draft_outcomes() -> list[dict[str, Any]]
-def mark_auto_approved(content_id: str, veto_until: str) -> dict[str, Any] | None
+def mark_auto_approved(content_id: str, veto_until: str, *, still: Callable[[], bool] | None=None) -> dict[str, Any] | None
 def auto_approved_since(since: str) -> list[dict[str, Any]]
 def needs_review_since(since: str) -> list[dict[str, Any]]
-def published_text_contains(fragment: str) -> bool
+def published_bodies() -> list[str]
 ```
 
 ### src/autonomedia/core/database/ideas.py
@@ -1093,6 +1127,7 @@ def store_idea(topic: str, base_content: str, platforms: list[str], cooldown_hou
 def set_idea_policy(idea_id: str, cooldown_hours: float, lifetime_days: float | None) -> dict[str, Any] | None
 def set_idea_kind(idea_id: str, kind: str, max_gap_days: float | None=_UNCHANGED) -> dict[str, Any] | None
 def upsert_imported_idea(idea_id: str, topic: str, base_content: str, platforms: list[str], *, idea_type: str, batch_id: str, link_url: str | None=None, hashtags: list[str] | None=None, mentions: list[str] | None=None, status: str=PENDING_REWRITE, cooldown_hours: float=168.0) -> bool
+def idea_origin(idea_id: str) -> str
 def get_idea(idea_id: str) -> dict[str, Any] | None
 def get_ideas_by_status(status: str | None=None, *, q: str | None=None, platform: str | None=None, batch_id: str | None=None, archived: bool=False, limit: int | None=100, offset: int=0) -> list[dict[str, Any]]
 def idea_summary() -> dict[str, int]
@@ -1115,7 +1150,32 @@ _Images (``media`` rows, M32S1): stored files, alt text, the idea's image._
 def store_media(media_id: str, sha256: str, path: str, mime: str, width: int, height: int, size: int) -> dict[str, Any]
 def get_media(media_id: str) -> dict[str, Any] | None
 def set_idea_media(idea_id: str, media_id: str | None) -> bool
-def set_media_alt(media_id: str, alt_text: str, origin: str) -> dict[str, Any] | None
+def set_media_alt(media_id: str, alt_text: str, origin: str, *, drafted_by_ai: bool=False) -> dict[str, Any] | None
+def approved_drafts_with_media(idea_id: str, media_id: str) -> list[dict[str, Any]]
+def unapprove_media_drafts(content_ids: list[str], media_id: str) -> list[dict[str, Any]]
+def idea_draft_images(idea_id: str) -> list[dict[str, Any]]
+def unreferenced_media(created_before: str) -> list[dict[str, Any]]
+def delete_unreferenced_media(media_ids: list[str], created_before: str) -> list[dict[str, Any]]
+def media_paths() -> set[str]
+```
+
+### src/autonomedia/core/database/observations.py
+_Observe storage (M29): ``observed_posts`` and ``suggestions`` (cards)._
+```python
+def _now() -> str
+def suggestion_input_hash(action: str, payload: dict[str, Any]) -> str
+def save_observed_posts(rows: list[dict[str, Any]]) -> int
+def prune_observed_posts(before: str) -> int
+def observed_posts(since: str, platform: str | None=None) -> list[dict[str, Any]]
+def _card(row: Any) -> dict[str, Any]
+def sync_suggestions(cards: list[dict[str, Any]]) -> dict[str, int]
+def list_suggestions(status: str=SUGGESTION_OPEN, *, limit: int | None=None, chat: bool=False) -> list[dict[str, Any]]
+def get_suggestion(card_id: int) -> dict[str, Any] | None
+def decide_suggestion(card_id: int, status: str) -> dict[str, Any] | None
+def reopen_suggestion(card_id: int) -> bool
+def open_suggestion_count() -> int
+def add_chat_suggestion(action: str, payload: dict[str, Any], *, title: str, why: str, question: str) -> dict[str, Any]
+def prune_chat_suggestions(*, decided_before: str, open_before: str, dry_run: bool=False) -> int
 ```
 
 ### src/autonomedia/core/database/post_history.py
@@ -1154,6 +1214,7 @@ def pause_platform(platform: str) -> dict[str, Any] | None
 def resume_platform(platform: str) -> dict[str, Any] | None
 def runtime_flag(name: str) -> str | None
 def set_runtime_flag(name: str, value: str) -> None
+def update_runtime_json(name: str, change: Callable[[dict[str, Any]], dict[str, Any]]) -> dict[str, Any]
 def delete_runtime_flag(name: str) -> bool
 def halt_flag(platform: str) -> str
 def halt_platform(platform: str, reason: str) -> None
@@ -1292,6 +1353,7 @@ def _v14_observe(conn: sqlite3.Connection) -> None
 def _v15_draft_origin(conn: sqlite3.Connection) -> None
 def _v16_auto_approval(conn: sqlite3.Connection) -> None
 def _v17_media(conn: sqlite3.Connection) -> None
+def _v18_idea_origin(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -1370,6 +1432,8 @@ def _write_month(path: Path, items: list[dict[str, Any]]) -> None
 def _archive_events(cutoff: datetime, *, dry_run: bool) -> tuple[int, list[str]]
 def _proof_paths() -> set[Path]
 def _prune_screenshots(cutoff: datetime, *, dry_run: bool) -> dict[str, int]
+def collect_media(cutoff: datetime, *, dry_run: bool) -> dict[str, int]
+def prune_chat_cards(now: datetime, *, dry_run: bool=False) -> int
 def run(*, now: datetime | None=None, dry_run: bool=False) -> dict[str, Any]
 ```
 
@@ -1528,6 +1592,7 @@ _Ingest the operator's image files (M32S1)._
 class MediaRefused(ValueError)
 class Stripped
 def open_image(data: bytes) -> Image.Image
+def to_eight_bit(image: Image.Image) -> Image.Image
 def strip(data: bytes) -> Stripped
 def ingest(data: bytes) -> dict[str, Any]
 def stored_file(row: dict[str, Any]) -> Path | None
@@ -1538,6 +1603,7 @@ _Fit one image within a platform's limits (M32S1); pure, bytes in and out._
 ```python
 class FitError(ValueError)
 class Fitted
+def _alpha_min(image: Image.Image) -> int
 def _has_alpha(image: Image.Image) -> bool
 def _scaled(image: Image.Image, edge: int) -> Image.Image
 def _encode(image: Image.Image, mime: str, quality: int) -> bytes
@@ -1572,6 +1638,7 @@ _Read the operator's own posts and refresh the cards; the weekly job (M29)._
 ```python
 def platforms() -> list[str]
 def refresh_cards() -> dict[str, int]
+def _history_reader(platform: str) -> tuple[Any, str]
 async def observe(platform: str, *, transport_override: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
 def _due(platform: str, now: datetime) -> bool
 def plan() -> dict[str, Any]
@@ -1598,19 +1665,17 @@ def cards(history: list[tuple[str, OwnPost]], *, current_windows: str, timezone:
 ### src/autonomedia/observe/store.py
 _Observe storage: the operator's own posts as read, and suggestion cards._
 ```python
-def _now() -> str
-def _db() -> tuple[Any, Any]
 def save_posts(platform: str, posts: list[OwnPost]) -> int
 def prune(days: int=OBSERVE_DAYS, *, now: datetime | None=None) -> int
 def platform_posts(*, platform: str | None=None, days: int=OBSERVE_DAYS, now: datetime | None=None) -> list[tuple[str, OwnPost]]
 def record_read(platform: str, result: dict[str, Any]) -> None
 def last_read(platform: str) -> dict[str, Any] | None
 def input_hash(action: str, payload: dict[str, Any]) -> str
-def _card(row: Any) -> dict[str, Any]
 def sync_cards(cards: list[dict[str, Any]]) -> dict[str, int]
 def list_cards(status: str=OPEN, *, limit: int | None=None, chat: bool=False) -> list[dict[str, Any]]
 def get_card(card_id: int) -> dict[str, Any] | None
 def decide(card_id: int, status: str) -> dict[str, Any] | None
+def reopen(card_id: int) -> bool
 def open_count() -> int
 def add_chat_proposal(action: str, payload: dict[str, Any], *, title: str, why: str, question: str) -> dict[str, Any]
 ```
@@ -1757,6 +1822,7 @@ def trusted_scopes(items: list[dict[str, Any]] | None=None) -> list[dict[str, An
 def approve_scope(origin: str, platform: str, kind: str) -> dict[str, Any]
 def sync() -> dict[str, Any]
 def stored() -> dict[str, dict[str, Any]]
+def _parse_store(raw: Any) -> dict[str, dict[str, Any]]
 def reset_since(key: str) -> None
 def plan() -> dict[str, Any]
 def ready() -> bool
@@ -1769,8 +1835,9 @@ _The Delegated band: auto-approve, offered, vetoable, demoted (M31S2)._
 def _now() -> datetime
 def _parse(value: Any) -> datetime | None
 def _split(key: str) -> tuple[str, str, str]
+def normalize_link(link: str) -> str
+def links_in(text: str) -> set[str]
 def delegated() -> dict[str, dict[str, Any]]
-def _save(value: dict[str, dict[str, Any]]) -> None
 def troubles_since(key: str, since: datetime) -> list[str]
 def engagement(key: str) -> tuple[bool | None, str]
 def offer(key: str) -> dict[str, Any]
@@ -1825,6 +1892,7 @@ _The cadence streak: weeks in which something was published (M29S3, plan §9)._
 def _zone() -> ZoneInfo
 def parse_breaks(entries: tuple[str, ...]) -> tuple[list[tuple[date, date]], list[str]]
 def _halts(since: datetime, now: datetime) -> list[tuple[datetime, datetime]]
+def _first_kept_monday(today: date) -> date
 def streak(now: datetime | None=None) -> dict[str, Any]
 ```
 
@@ -1886,6 +1954,7 @@ def _scheduler_stop_reason(platform: str) -> str | None
 async def run_publish(content_id: str, trigger: str='manual', *, repost: bool=False) -> dict[str, Any]
 def _rejected(content_id: str, platform: str | None, error: str) -> dict[str, Any]
 def draft_image(content: dict[str, Any]) -> apis.Image | None
+def _claimed_image(content_id: str) -> tuple[apis.Image | None, str | None]
 async def _claim_and_publish(content: dict[str, Any], trigger: str, profile_dir: str, *, repost: bool, retry_review: bool, lock_held: bool=False) -> dict[str, Any]
 ```
 
@@ -2029,6 +2098,7 @@ _The review queue (plan P4.3): drafts waiting for the operator, with checks._
 def _last_published(idea_ids: set[str]) -> dict[tuple[str, str], str]
 def _media_summary(media_id: str | None) -> dict[str, Any] | None
 def queue(idea_id: str | None=None) -> list[dict[str, Any]]
+def approve_each(items: list[dict[str, Any]]) -> dict[str, list[Any]]
 def approve_passing(idea_id: str) -> dict[str, Any]
 ```
 
@@ -2341,11 +2411,17 @@ async def approve_platform(idea_id: str, payload: PlatformApproval) -> dict[str,
 ### src/autonomedia/web/routers/media.py
 _Images (M32S1): attach to an idea, the stored file, alt text._
 ```python
+def _too_large(request: Request) -> bool
+class CappedRoute(APIRoute)
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]
 class Upload(BaseModel)
 class AltText(BaseModel)
+class Unapprove(BaseModel)
 def _run(name: str, params: dict[str, Any]) -> Any
 def attach_media(idea_id: str, upload: Upload) -> Any
 def detach_media(idea_id: str) -> Any
+def draft_images(idea_id: str) -> Any
+def unapprove_drafts(media_id: str, body: Unapprove) -> Any
 def show_media(media_id: str) -> Any
 def media_file(media_id: str) -> FileResponse
 def set_alt(media_id: str, body: AltText) -> Any

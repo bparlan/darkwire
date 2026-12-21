@@ -482,3 +482,45 @@ def test_without_a_nostr_key_a_farcaster_image_sends_nothing(monkeypatch):
     )
     assert result["status"] == FAILED and "connect Nostr" in result["error"]
     assert not any(r.url.path.endswith("/cast/") for r in seen)
+
+
+def test_a_cast_refused_for_length_or_signer_uploads_no_image(monkeypatch):
+    """Audit C7: the checks that cannot pass run before the public upload."""
+    monkeypatch.setenv("NOSTR_SECRET_KEY", (bytes(31) + b"\x01").hex())
+    transport, seen = _neynar(_base(**{"/upload": _blob}))
+    long = asyncio.run(
+        apis.publish(
+            "farcaster",
+            "ü" * 200,
+            "k-1",
+            image=_picture(),
+            transport_override=transport,
+        )
+    )
+    assert long["status"] == FAILED and "320" in long["error"]
+    pending = httpx.Response(200, json={"status": "pending_approval", "fid": None})
+    transport2, seen2 = _neynar(_base(**{"/signer/": pending, "/upload": _blob}))
+    unsigned = asyncio.run(
+        apis.publish(
+            "farcaster", "hi", "k-1", image=_picture(), transport_override=transport2
+        )
+    )
+    assert unsigned["status"] == NEEDS_AUTH
+    assert not any(r.url.path == "/upload" for r in seen + seen2)
+
+
+def test_a_refused_cast_after_the_upload_records_the_blob_url_and_hash(monkeypatch):
+    """Audit C7: the attempt's error names the image left public on Blossom."""
+    monkeypatch.setenv("NOSTR_SECRET_KEY", (bytes(31) + b"\x01").hex())
+    refused = httpx.Response(400, json={"message": "embed not allowed"})
+    transport, seen = _neynar(_base(**{"/upload": _blob, "/cast/": refused}))
+    result = asyncio.run(
+        apis.publish(
+            "farcaster", "hi", "k-1", image=_picture(), transport_override=transport
+        )
+    )
+    upload = next(r for r in seen if r.url.path == "/upload")
+    blob = json.loads(_blob(upload).content)
+    assert result["status"] == FAILED
+    assert blob["url"] in result["error"] and blob["sha256"] in result["error"]
+    assert "embed not allowed" in result["error"]

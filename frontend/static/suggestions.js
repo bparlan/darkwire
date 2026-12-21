@@ -54,6 +54,9 @@ function say(text, tone) {
 function proposal(card) {
     const input = card.input || {};
     if (card.action === 'settings.set') return `Set ${input.key} to “${input.value}”`;
+    if (card.action === 'settings.set_hint') {
+        return `Set the ${label(input.platform)} rewrite note to “${input.note}”`;
+    }
     if (card.action === 'brands.add') {
         return `Add ${input.username} on ${label(input.platform)} to brand “${input.display_name || input.key}”`;
     }

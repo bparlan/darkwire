@@ -1,9 +1,10 @@
 """Fit one image within a platform's limits (M32S1); pure, bytes in and out.
 
 Unchanged when it already fits. Otherwise scaled down to the longest edge
-allowed, re-encoded (JPEG flattened on white, or PNG when the image has
-transparency and the platform takes PNG), the JPEG quality stepped down, and
-then scaled down further until it fits or reaches ``MIN_EDGE``.
+allowed and re-encoded: an image with transparent pixels is tried once as PNG
+at that edge when the platform takes PNG; otherwise (or when that PNG is too
+big) it goes as JPEG flattened on white, the quality stepped down, and then
+scaled down further until it fits or reaches ``MIN_EDGE``.
 """
 
 from __future__ import annotations
@@ -11,10 +12,11 @@ from __future__ import annotations
 import io
 import math
 from dataclasses import dataclass
+from typing import cast
 
 from PIL import Image
 
-from autonomedia.media.files import open_image
+from autonomedia.media.files import open_image, to_eight_bit
 from autonomedia.media.limits import JPEG, PNG, WEBP, Limits
 
 MIN_EDGE = 320
@@ -38,10 +40,21 @@ class Fitted:
     height: int
 
 
+OPAQUE = 255
+
+
+def _alpha_min(image: Image.Image) -> int:
+    low, _high = cast(tuple[int, int], image.getchannel("A").getextrema())
+    return low
+
+
 def _has_alpha(image: Image.Image) -> bool:
-    return image.mode in ("RGBA", "LA") or (
-        image.mode == "P" and "transparency" in image.info
-    )
+    """True when some pixel is not fully opaque (audit D2), not just the mode."""
+    if image.mode in ("RGBA", "LA", "PA"):
+        return _alpha_min(image) < OPAQUE
+    if image.mode == "P" and "transparency" in image.info:
+        return _alpha_min(image.convert("RGBA")) < OPAQUE
+    return False
 
 
 def _scaled(image: Image.Image, edge: int) -> Image.Image:
@@ -73,6 +86,7 @@ def fit(data: bytes, limits: Limits) -> Fitted:
     """Return ``data`` within ``limits``, or raise :class:`FitError`."""
     image = open_image(data)
     mime = _MIME.get(image.format or "", "")
+    image = to_eight_bit(image)  # a 16-bit file stored before audit D3
     pixels_ok = (
         limits.max_pixels is None or image.width * image.height <= limits.max_pixels
     )
@@ -94,6 +108,9 @@ def fit(data: bytes, limits: Limits) -> Fitted:
     if not targets:
         raise FitError(f"the platform takes none of {sorted(limits.mimes)}")
     for target in targets:
+        # PNG is tried at the first edge only when JPEG can follow (audit D2):
+        # a full-size JPEG beats a PNG shrunk to a thumbnail.
+        png_once = target == PNG and target != targets[-1]
         edge = top  # a small image is tried at its own size before giving up
         while True:
             scaled = _scaled(image, edge)
@@ -102,7 +119,7 @@ def fit(data: bytes, limits: Limits) -> Fitted:
                 encoded = _encode(scaled, target, quality)
                 if len(encoded) <= limits.max_bytes:
                     return Fitted(encoded, target, scaled.width, scaled.height)
-            if edge <= MIN_EDGE:
+            if edge <= MIN_EDGE or png_once:
                 break
             edge = max(MIN_EDGE, int(edge * SHRINK_STEP))
     raise FitError(

@@ -28,16 +28,20 @@ class Permission(StrEnum):
     CONNECT = "connect"
     APPROVE = "approve"
     SETTINGS = "settings"
+    #: The Brand Ledger: a handle there widens the mention fence auto-approve
+    #: trusts, so it is the operator's alone (audit v3.0 C3).
+    BRANDS = "brands"
 
 
 #: Who may run what. ``agent`` covers any AI caller: it may read, draft and
-#: suggest; approving, connecting and settings stay with the operator.
+#: suggest; approving, connecting, settings and brands stay with the operator.
 #: ``chat`` runs only what the operator confirmed in the chat panel.
 ORIGINS: dict[str, frozenset[Permission]] = {
     "operator": frozenset(Permission),
     "agent": frozenset({Permission.READ, Permission.DRAFT, Permission.SUGGEST}),
-    # A chat proposal the operator confirmed (M30): it may change settings,
-    # never approve a draft or connect a platform.
+    # A chat proposal the operator confirmed (M30): it may change settings
+    # (not the operator-only ones), never approve a draft, connect a platform
+    # or edit the Brand Ledger.
     "chat": frozenset(
         {Permission.READ, Permission.DRAFT, Permission.SUGGEST, Permission.SETTINGS}
     ),
@@ -218,6 +222,15 @@ def validate(name: str, params: dict[str, Any]) -> dict[str, Any]:
     return _validate(action, params)
 
 
+def _record_refused(name: str, origin: str, params: dict[str, Any], by: str) -> None:
+    """Leave a trace of a refused attempt (audit v3.0 C8): names, never values."""
+    from autonomedia.core import events  # local: events imports database
+
+    events.record(
+        "action.refused", action=name, origin=origin, params=sorted(params), by=by
+    )
+
+
 def run(name: str, params: dict[str, Any] | None = None, *, origin: str) -> Any:
     """Run one action for ``origin`` and return its JSON-serializable result.
 
@@ -236,6 +249,7 @@ def run(name: str, params: dict[str, Any] | None = None, *, origin: str) -> Any:
     if granted is None:
         raise ValueError(f"unknown origin {origin!r}")
     if action.cls not in granted:
+        _record_refused(name, origin, params or {}, "class")
         raise ActionError(
             "refused",
             f"{name} needs the {action.cls.value} permission, which the {origin} "
@@ -246,11 +260,16 @@ def run(name: str, params: dict[str, Any] | None = None, *, origin: str) -> Any:
     from autonomedia.core import origin as work_origin  # local: keep imports light
 
     # Drafts written by this action record who asked for them (M29S2).
-    with work_origin.acting_as(origin):
-        if inspect.iscoroutinefunction(action.fn):
-            result = asyncio.run(action.fn(**coerced))
-        else:
-            result = action.fn(**coerced)
+    try:
+        with work_origin.acting_as(origin):
+            if inspect.iscoroutinefunction(action.fn):
+                result = asyncio.run(action.fn(**coerced))
+            else:
+                result = action.fn(**coerced)
+    except ActionError as exc:
+        if exc.code == "refused":  # the action itself refused this origin
+            _record_refused(name, origin, coerced, "action")
+        raise
     if action.cls is not Permission.READ:
         from autonomedia.core import events  # local: events imports database
 

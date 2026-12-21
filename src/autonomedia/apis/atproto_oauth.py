@@ -23,8 +23,9 @@ import hashlib
 import json
 import secrets
 import time
+from collections.abc import Callable
 from typing import Any
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 
 import httpx
 from cryptography.hazmat.primitives import hashes
@@ -33,8 +34,13 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from autonomedia.apis import ApiError, AuthError, check
 from autonomedia.apis._http import renewal_lock
-from autonomedia.apis.token_store import read_private_json, write_private_json
+from autonomedia.apis.token_store import (
+    read_private_json,
+    update_private_json,
+    write_private_json,
+)
 from autonomedia.core.config import settings
+from autonomedia.core.netutil import check_public_url, public_hostname
 
 #: App-password-level access (the spec's transitional scope).
 SCOPE = "atproto transition:generic"
@@ -66,6 +72,25 @@ def read_session() -> dict[str, Any]:
 
 def _write_session(data: dict[str, Any]) -> None:
     write_private_json(store_path(), data)
+
+
+def _merge_session(
+    fields: dict[str, Any], *, when: Callable[[dict[str, Any]], bool]
+) -> None:
+    """Merge ``fields`` into the session *as stored now*, if ``when`` accepts it.
+
+    Never writes back a copy read before an await: another request may have
+    renewed the session since, and its single-use refresh token must not be
+    replaced with the spent one (audit v3.0 B1). A forgotten session (no file)
+    stays forgotten.
+    """
+
+    def change(current: dict[str, Any]) -> dict[str, Any] | None:
+        if not current.get("access_token") or not when(current):
+            return None
+        return {**current, **fields}
+
+    update_private_json(store_path(), change)
 
 
 def redirect_uri() -> str:
@@ -175,6 +200,35 @@ async def _dpop_post(
 
 
 # --- discovery -------------------------------------------------------------------
+def _public_https(url: str, what: str) -> str:
+    """``url`` when it is ``https://`` on a public host; refused otherwise.
+
+    Discovery reads URLs from documents a handle's owner controls: a hostile
+    one must not aim Darkwire's requests at the operator's own machine or
+    network, nor turn the dialog's link into plain http (audit v3.0 C6).
+    """
+    if not url.lower().startswith("https://"):
+        raise ApiError(f"Bluesky: the {what} is not an https URL", 400)
+    try:
+        check_public_url(url)
+    except ValueError:
+        raise ApiError(f"Bluesky: the {what} is not on a public host", 400) from None
+    return url
+
+
+def _origin(url: str) -> tuple[str, str]:
+    parts = urlsplit(url)
+    return parts.scheme.lower(), parts.netloc.lower()
+
+
+def _endpoint(meta: dict[str, Any], key: str, issuer: str) -> str:
+    """An endpoint from the server metadata: https, public, on the issuer's origin."""
+    url = _public_https(str(meta.get(key) or ""), key.replace("_", " "))
+    if _origin(url) != _origin(issuer):
+        raise AuthError(f"Bluesky: the {key.replace('_', ' ')} is on another origin")
+    return url
+
+
 async def resolve(client: httpx.AsyncClient, handle: str) -> dict[str, str]:
     """``{handle, did, pds, issuer, ...endpoints}`` for a Bluesky handle."""
     handle = handle.strip().lstrip("@").lower()
@@ -189,7 +243,11 @@ async def resolve(client: httpx.AsyncClient, handle: str) -> dict[str, str]:
     if did.startswith("did:plc:"):
         doc_url = f"{PLC_DIRECTORY}/{did}"
     elif did.startswith("did:web:"):
-        doc_url = f"https://{did.removeprefix('did:web:')}/.well-known/did.json"
+        try:
+            host = public_hostname(did.removeprefix("did:web:"))
+        except ValueError:
+            raise ApiError(f"Bluesky handle: unsupported DID {did!r}", 400) from None
+        doc_url = f"https://{host}/.well-known/did.json"
     else:
         raise ApiError(f"Bluesky handle: unsupported DID {did!r}", 400)
     doc = check(await client.get(doc_url), "Bluesky DID document")
@@ -203,8 +261,9 @@ async def resolve(client: httpx.AsyncClient, handle: str) -> dict[str, str]:
         ),
         "",
     )
-    if not pds.startswith("https://"):
+    if not pds:
         raise ApiError("Bluesky: no PDS in the DID document", 400)
+    _public_https(pds, "PDS")
     resource = check(
         await client.get(f"{pds}/.well-known/oauth-protected-resource"),
         "Bluesky protected resource",
@@ -212,7 +271,7 @@ async def resolve(client: httpx.AsyncClient, handle: str) -> dict[str, str]:
     servers = resource.get("authorization_servers") or []
     if not servers:
         raise ApiError("Bluesky: the PDS names no authorization server", 400)
-    issuer = str(servers[0]).rstrip("/")
+    issuer = _public_https(str(servers[0]).rstrip("/"), "authorization server")
     meta = check(
         await client.get(f"{issuer}/.well-known/oauth-authorization-server"),
         "Bluesky authorization server",
@@ -224,9 +283,11 @@ async def resolve(client: httpx.AsyncClient, handle: str) -> dict[str, str]:
         "did": did,
         "pds": pds,
         "issuer": issuer,
-        "par_endpoint": str(meta["pushed_authorization_request_endpoint"]),
-        "authorization_endpoint": str(meta["authorization_endpoint"]),
-        "token_endpoint": str(meta["token_endpoint"]),
+        "par_endpoint": _endpoint(
+            meta, "pushed_authorization_request_endpoint", issuer
+        ),
+        "authorization_endpoint": _endpoint(meta, "authorization_endpoint", issuer),
+        "token_endpoint": _endpoint(meta, "token_endpoint", issuer),
     }
 
 
@@ -330,6 +391,11 @@ def _token_fields(tokens: dict[str, Any]) -> dict[str, Any]:
 
 
 # --- using the session -------------------------------------------------------------
+def _same_account(did: Any) -> Callable[[dict[str, Any]], bool]:
+    """Whether a stored session belongs to ``did`` (a reconnect may change it)."""
+    return lambda current: current.get("did") == did
+
+
 async def _refresh(
     client: httpx.AsyncClient, session: dict[str, Any]
 ) -> dict[str, Any]:
@@ -346,31 +412,42 @@ async def _refresh(
     )
     if response.status_code in (400, 401):
         raise AuthError("Bluesky: the session expired; connect Bluesky again")
-    fresh = {
-        **session,
+    renewed = {
         "as_nonce": nonce or "",
         **_token_fields(check(response, "Bluesky refresh")),
     }
-    _write_session(fresh)
-    return fresh
+    spent = session["refresh_token"]
+    # Merged into the stored session only while it is still the one renewed
+    # (a reconnect meanwhile wrote a newer one, which stays).
+    _merge_session(renewed, when=lambda current: current.get("refresh_token") == spent)
+    return {**session, **renewed}
 
 
-async def _current(client: httpx.AsyncClient, *, force: bool = False) -> dict[str, Any]:
+def _usable(session: dict[str, Any], refused: str | None) -> bool:
+    """Whether ``session``'s access token can be used as it is.
+
+    ``refused`` is an access token the PDS just refused: renew while the store
+    still holds it, but not when another caller already replaced it.
+    """
+    if refused is not None:
+        return session.get("access_token") != refused
+    expires = float(session.get("expires_at") or 0)
+    return expires - REFRESH_MARGIN_SECONDS > time.time()
+
+
+async def _current(
+    client: httpx.AsyncClient, *, refused: str | None = None
+) -> dict[str, Any]:
     session = read_session()
     if not session.get("access_token"):
         raise AuthError("Bluesky is not connected")
-    if (
-        not force
-        and float(session.get("expires_at") or 0) - REFRESH_MARGIN_SECONDS > time.time()
-    ):
+    if _usable(session, refused):
         return session
     async with renewal_lock("bluesky"):
         session = read_session()  # another caller may have renewed it
-        if (
-            not force
-            and float(session.get("expires_at") or 0) - REFRESH_MARGIN_SECONDS
-            > time.time()
-        ):
+        if not session.get("access_token"):
+            raise AuthError("Bluesky is not connected")
+        if _usable(session, refused):
             return session
         return await _refresh(client, session)
 
@@ -397,11 +474,15 @@ async def request(
         if fresh_nonce and fresh_nonce != nonce:
             nonce = fresh_nonce
             session = {**session, "pds_nonce": fresh_nonce}
-            _write_session(session)
+            # Only the nonce, into the session as stored now (audit v3.0 B1).
+            _merge_session(
+                {"pds_nonce": fresh_nonce},
+                when=_same_account(session.get("did")),
+            )
         if _wants_nonce(response):
             continue
         if response.status_code == 401 and not renewed:
-            session = await _current(client, force=True)
+            session = await _current(client, refused=token)
             renewed = True
             continue
         return response

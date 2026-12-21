@@ -53,7 +53,9 @@ def test_attach_alt_text_and_approve(page: Page, dashboard_base_url: str) -> Non
 
     page.request.post(f"{api}/api/ideas/{idea_id}/platforms/mastodon/draft")
     detail = _open_detail(page, api, topic, idea_id)
-    expect(detail.locator(".content-card")).to_contain_text("carries the idea's image")
+    draft_card = detail.locator(".content-card")
+    expect(draft_card.locator("img.media-thumb")).to_be_visible()
+    expect(draft_card).to_contain_text("no approved alt text yet")
 
     page.get_by_role("navigation", name="Main navigation").get_by_role(
         "button", name="Review", exact=True
@@ -92,3 +94,74 @@ def test_a_file_that_is_not_an_image_is_refused(
     dialog = page.get_by_role("dialog", name="Could not attach the image")
     expect(dialog).to_be_visible()
     expect(dialog).to_contain_text("not a readable image")
+
+
+def test_removing_an_image_offers_to_unapprove_drafts_that_carry_it(
+    page: Page, dashboard_base_url: str
+) -> None:
+    """Audit A5: an approved draft never keeps posting a removed image silently."""
+    api = dashboard_base_url
+    topic = "E2E image removed"
+    idea_id = _idea(page, api, topic)
+    detail = _open_detail(page, api, topic, idea_id)
+    with page.expect_response(f"**/api/ideas/{idea_id}/media"):
+        detail.get_by_label(f"Attach image to {topic}").set_input_files(
+            files=[{"name": "green.png", "mimeType": "image/png", "buffer": _png()}]
+        )
+    media_id = page.request.get(f"{api}/api/ideas/{idea_id}/draft-images").json()[
+        "idea_media_id"
+    ]
+    page.request.put(
+        f"{api}/api/media/{media_id}/alt", data={"alt_text": "A green rectangle."}
+    )
+    page.request.post(f"{api}/api/ideas/{idea_id}/platforms/mastodon/draft")
+    [draft] = page.request.get(f"{api}/api/ideas/{idea_id}/draft-images").json()[
+        "drafts"
+    ]
+    page.request.post(f"{api}/api/contents/{draft['content_id']}/approve")
+
+    detail = _open_detail(page, api, topic, idea_id)
+    card = detail.locator(".content-card")
+    expect(card).to_contain_text("Approved alt text: A green rectangle.")
+    detail.get_by_role("button", name=f"Remove the image from {topic}").click()
+    dialog = page.get_by_role("dialog", name="Approved drafts still post the old image")
+    expect(dialog).to_contain_text("Mastodon")
+    with page.expect_response(f"**/api/media/{media_id}/unapprove"):
+        dialog.get_by_role("button", name="Unapprove them").click()
+    after = page.request.get(f"{api}/api/ideas/{idea_id}/draft-images").json()
+    assert after["drafts"][0]["approved_at"] is None
+    detail = _open_detail(page, api, topic, idea_id)
+    expect(detail.locator(".content-card")).to_contain_text(
+        "the idea no longer has this image"
+    )
+
+
+def test_a_file_over_the_limit_is_refused_in_the_browser(
+    page: Page, dashboard_base_url: str
+) -> None:
+    """Audit E1: the browser checks the size before reading the file."""
+    api = dashboard_base_url
+    topic = "E2E image too large"
+    idea_id = _idea(page, api, topic)
+    detail = _open_detail(page, api, topic, idea_id)
+    uploads: list[str] = []
+    page.on(
+        "request",
+        lambda request: (
+            uploads.append(request.url)
+            if request.url.endswith(f"/api/ideas/{idea_id}/media")
+            else None
+        ),
+    )
+    detail.get_by_label(f"Attach image to {topic}").set_input_files(
+        files=[
+            {
+                "name": "huge.png",
+                "mimeType": "image/png",
+                "buffer": b"\0" * (20 * 1024 * 1024 + 1),
+            }
+        ]
+    )
+    dialog = page.get_by_role("dialog", name="Could not attach the image")
+    expect(dialog).to_contain_text("the limit is 20 MB")
+    assert uploads == []

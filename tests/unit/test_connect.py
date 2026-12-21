@@ -486,3 +486,189 @@ def test_threads_refuses_a_bad_code_and_stores_nothing(db, monkeypatch):
 )
 def test_threads_code_takes_the_code_or_the_redirected_address(pasted, code):
     assert flows.threads_code(pasted) == code
+
+
+def test_a_threads_address_from_another_flow_is_refused(db, monkeypatch):
+    # Audit v3.0 C8: the state sent to Meta is the flow id and is checked back.
+    from autonomedia.apis import threads
+
+    _threads_env(monkeypatch)
+    seen: list[httpx.Request] = []
+    transport = _threads_transport(seen)
+    step = _run(
+        flows.start(
+            "threads",
+            "oauth",
+            {"redirect_uri": "https://example.org/cb"},
+            transport=transport,
+        )
+    )
+    planted = "https://example.org/cb?code=abc123&state=someone-else#_"
+    with pytest.raises(ActionError, match="another connect flow"):
+        _run(flows.finish(step["flow_id"], {"code": planted}, transport=transport))
+    assert seen == [] and threads.stored_token() == ""
+
+    matching = f"https://example.org/cb?code=abc123&state={step['flow_id']}#_"
+    done = _run(flows.finish(step["flow_id"], {"code": matching}, transport=transport))
+    assert done["connected"] is True
+
+
+# --- audit v3.0 D5: platform errors during connect --------------------------------
+def test_a_platform_refusal_during_connect_is_an_action_error(db):
+    def route(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(422, json={"error": "Validation failed"})
+
+    with pytest.raises(ActionError) as caught:
+        _run(
+            flows.start(
+                "mastodon",
+                "oauth",
+                {"instance": "example.social"},
+                transport=httpx.MockTransport(route),
+            )
+        )
+    assert caught.value.code == "conflict"
+    assert "Mastodon app registration" in caught.value.message
+
+
+def test_a_lost_connection_during_connect_names_only_the_error_type(db):
+    secret_url = "https://example.social/oauth/token?access_token=SECRET"
+
+    def route(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/apps":
+            return httpx.Response(200, json={"client_id": "cid", "client_secret": "cs"})
+        raise httpx.ConnectTimeout(f"timed out reaching {secret_url}", request=request)
+
+    transport = httpx.MockTransport(route)
+    step = _run(
+        flows.start(
+            "mastodon", "oauth", {"instance": "example.social"}, transport=transport
+        )
+    )
+    with pytest.raises(ActionError) as caught:
+        _run(flows.finish(step["flow_id"], {"code": "abc"}, transport=transport))
+    assert caught.value.code == "conflict"
+    assert "ConnectTimeout" in caught.value.message
+    assert "SECRET" not in caught.value.message + caught.value.hint
+    # The flow stays, so the operator can try the same code again.
+    assert step["flow_id"] in flows._pending()
+
+
+def test_a_refused_lens_challenge_is_an_action_error(db):
+    def route(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, text="down")
+
+    with pytest.raises(ActionError) as caught:
+        _run(
+            flows.start(
+                "lens",
+                "wallet",
+                {"address": WALLET.address},
+                transport=httpx.MockTransport(route),
+            )
+        )
+    assert caught.value.code == "conflict"
+
+
+def test_the_connect_route_answers_409_not_500_for_a_platform_error(db, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from autonomedia import apis
+    from autonomedia.web.app import app
+
+    def route(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(422, json={"error": "Validation failed"})
+
+    monkeypatch.setattr(
+        apis,
+        "http_client",
+        lambda transport=None: httpx.AsyncClient(transport=httpx.MockTransport(route)),
+    )
+    with TestClient(app) as client:
+        answer = client.post(
+            "/api/connect/start",
+            json={"platform": "mastodon", "method": "oauth", "instance": "x.social"},
+        )
+    assert answer.status_code == 409
+    assert "Mastodon app registration" in answer.json()["detail"]["message"]
+
+
+# --- audit v3.0 B6: pending flows and credential files -----------------------------
+def test_expired_flows_are_pruned_when_read(db, monkeypatch):
+    transport = _mastodon_transport([])
+    _run(
+        flows.start(
+            "mastodon", "oauth", {"instance": "example.social"}, transport=transport
+        )
+    )
+    later = time.time() + flows.FLOW_TTL_SECONDS + 1
+    monkeypatch.setattr(flows.time, "time", lambda: later)
+
+    assert flows._pending() == {}
+    # The client secret is gone from the file, not only hidden.
+    assert "cs" not in flows._flows_path().read_text()
+
+
+def test_concurrent_flows_and_credentials_are_all_kept(db):
+    from concurrent.futures import ThreadPoolExecutor
+
+    def start(n: int) -> str:
+        return flows._new_flow("mastodon", "oauth", {"n": n})["flow_id"]
+
+    def store(n: int) -> None:
+        flows.store_credential("farcaster", **{f"k{n}": n})
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        ids = list(pool.map(start, range(20)))
+        list(pool.map(store, range(20)))
+
+    assert set(flows._pending()) == set(ids)
+    stored = json.loads(flows.credential_path("farcaster").read_text())
+    assert stored == {f"k{n}": n for n in range(20)}
+
+
+# --- audit v3.0 C2: connect.forget --------------------------------------------------
+def test_forget_deletes_the_stored_credential_and_pending_flows(db, monkeypatch):
+    monkeypatch.delenv("MASTODON_ACCESS_TOKEN", raising=False)
+    monkeypatch.delenv("MASTODON_URL", raising=False)
+    _api_platforms(["mastodon"])
+    flows.store_credential("mastodon", instance="example.social", access_token="tok")
+    flow_id = flows._new_flow("mastodon", "oauth", {"client_secret": "cs"})["flow_id"]
+    other = flows._new_flow("lens", "wallet", {})["flow_id"]
+    assert settings.mastodon_access_token == "tok"
+
+    result = actions.run("connect.forget", {"platform": "mastodon"}, origin="operator")
+
+    assert result["removed"] is True and result["still_connected"] is False
+    assert not flows.credential_path("mastodon").exists()
+    assert settings.mastodon_access_token == ""
+    assert set(flows._pending()) == {other} and flow_id not in flows._pending()
+    again = actions.run("connect.forget", {"platform": "mastodon"}, origin="operator")
+    assert again["removed"] is False
+
+
+def test_forget_says_when_env_still_connects_the_platform(db, monkeypatch):
+    monkeypatch.setenv("MASTODON_ACCESS_TOKEN", "from-env")
+    monkeypatch.setenv("MASTODON_URL", "https://example.social")
+    _api_platforms(["mastodon"])
+    flows.store_credential("mastodon", instance="example.social", access_token="tok")
+
+    result = flows.forget("mastodon")
+
+    assert result["removed"] is True
+    assert result["still_connected"] is True and ".env" in result["detail"]
+
+
+def test_forget_is_refused_to_agents_and_checks_the_platform(db):
+    with pytest.raises(ActionError) as caught:
+        actions.run("connect.forget", {"platform": "mastodon"}, origin="agent")
+    assert caught.value.code == "refused"
+    with pytest.raises(ActionError) as caught:
+        actions.run("connect.forget", {"platform": "myspace"}, origin="operator")
+    assert caught.value.code == "invalid"
+
+
+def _api_platforms(names: list[str]) -> None:
+    from autonomedia.core.config import registry
+
+    registry.save({"api_platforms": names})

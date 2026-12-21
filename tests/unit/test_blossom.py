@@ -109,3 +109,30 @@ def test_missing_names_what_is_needed(monkeypatch):
     monkeypatch.delenv("NOSTR_SECRET_KEY")
     monkeypatch.setattr(nostr, "remote_signer", lambda: None)
     assert "connect Nostr" in blossom.missing()
+
+
+def test_noting_uploads_names_the_blob_on_a_later_error_and_keeps_its_type():
+    """Audit C7: an error after an upload says where the image stays public."""
+    digest = hashlib.sha256(DATA).hexdigest()
+    url = f"https://blossom.example/{digest}.png"
+    transport, _seen = _server(
+        lambda request: httpx.Response(201, json={"url": url, "sha256": digest})
+    )
+
+    async def go(fail_after_upload: bool):
+        async with apis.http_client(transport) as client:
+            with blossom.noting_uploads():
+                if fail_after_upload:
+                    await blossom.upload(client, DATA, "image/png")
+                raise apis.AuthError("post refused", 401)
+
+    with pytest.raises(apis.AuthError) as noted:
+        asyncio.run(go(True))
+    assert noted.value.status == 401
+    assert str(noted.value).startswith("post refused (")
+    assert url in str(noted.value) and digest in str(noted.value)
+    with pytest.raises(apis.AuthError) as plain:
+        asyncio.run(go(False))
+    assert str(plain.value) == "post refused"
+    # Outside a block, uploads are not collected.
+    assert _upload(transport).url == url

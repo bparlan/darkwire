@@ -57,6 +57,14 @@ function note(text, className = 'muted') {
     return el('p', { className, text });
 }
 
+// A link only for an http(s) address, as safeLink elsewhere: a platform's
+// answer (Neynar's approval_url, an authorize page) never becomes a
+// javascript: or data: href. Anything else shows as plain text.
+function safeLink(url, text, props = {}) {
+    if (!/^https?:\/\//i.test(url || '')) return el('span', { text: url || text });
+    return el('a', { ...props, href: url, text });
+}
+
 function wallet() {
     return typeof window !== 'undefined' ? window.ethereum : undefined;
 }
@@ -80,7 +88,7 @@ async function finish(platform, flowId, payload) {
             body.push(img);
         }
         body.push(note('Scan with your phone, or open the link on it, and approve in the Farcaster app.'));
-        const link = el('a', { href: result.approval_url, text: result.approval_url });
+        const link = safeLink(result.approval_url, result.approval_url);
         body.push(el('p', {}, [link]));
     }
     render(TITLES[platform], body, []);
@@ -173,7 +181,7 @@ function scanStep(platform, step) {
 }
 
 function urlStep(platform, step) {
-    const link = el('a', { href: step.url, target: '_blank', rel: 'noopener noreferrer', text: 'Open the authorize page' });
+    const link = safeLink(step.url, 'Open the authorize page', { target: '_blank', rel: 'noopener noreferrer' });
     const code = field('connect-code', step.redirects ? 'Only if the page that opens does not load: paste its whole address' : 'Code shown after you authorize (or the whole address)', '');
     const status = note('');
     const submit = el('button', { type: 'button', className: 'primary', text: 'Connect' });

@@ -512,6 +512,16 @@ then `do connect.finish -p flow_id=<id> -p code=<code>`. Stored credentials go
 to `runtime/api_tokens/<platform>.json` (readable by you only); a value in
 `.env` still wins. `do connect.status` shows what each platform is missing.
 
+**Removing a platform** (Platforms page, Remove) wipes its browser profile and
+recorded account *and* deletes the API credentials Connect stored for it
+(`do connect.forget -p platform=<name>` does only the latter). It does not
+touch `.env`: if a token there still connects the platform, the answer says
+so, and the scheduler keeps posting through the API until you remove it
+from `.env` (or take the platform out of `publishable_platforms`). Platform
+side, revoke the app there too if you want the token dead everywhere
+(Mastodon: Preferences, Account, Authorized apps; Threads: Meta's app
+settings; Farcaster: the signer in the Farcaster app).
+
 6. **Lens (always the Lens API; there is no browser path):** first turn on
    *signless* for your account in your Lens app (on Hey: settings, signless
    transactions). Signless lets the Lens API sign and send your posts with

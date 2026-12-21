@@ -11,7 +11,12 @@ import httpx
 import pytest
 
 from autonomedia.apis import ApiError, AuthError, NotSent, _http, check_json
-from autonomedia.apis.token_store import PRIVATE_FILE_MODE, write_private_json
+from autonomedia.apis.token_store import (
+    PRIVATE_FILE_MODE,
+    read_private_json,
+    update_private_json,
+    write_private_json,
+)
 from autonomedia.core.logging import configure_logging
 
 
@@ -94,12 +99,13 @@ def test_private_json_is_created_owner_only(tmp_path):
     finally:
         os.umask(old)
     assert stat.S_IMODE(os.stat(path).st_mode) == PRIVATE_FILE_MODE
-    # A leftover temp file with a wider mode is narrowed before it is written.
+    # A leftover file at the old fixed temp name is never reused or widened.
     tmp = path.with_suffix(".tmp")
     tmp.write_text("{}")
     os.chmod(tmp, 0o644)
     write_private_json(path, {"a": 2})
     assert stat.S_IMODE(os.stat(path).st_mode) == PRIVATE_FILE_MODE
+    assert sorted(p.name for p in path.parent.iterdir()) == ["t.json", "t.tmp"]
 
 
 def test_logging_keeps_httpx_request_lines_out():
@@ -201,3 +207,111 @@ def test_gather_limited_keeps_order_and_cancels_siblings_on_the_first_error():
         30,
         40,
     ]
+
+
+# --- audit v3.0 B2 / B6: cross-process renewal lock, locked read-merge-write --------
+def _hold(path):
+    """Lock ``path`` through a separate descriptor, as another process would."""
+    import fcntl
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    return fd
+
+
+def test_renewal_waits_for_another_process_without_blocking_the_loop():
+    fd = _hold(_http.renewal_lock_path("lens"))
+    order: list[str] = []
+
+    async def scenario() -> int:
+        ticks = 0
+
+        async def ticker() -> None:
+            nonlocal ticks
+            while True:
+                ticks += 1
+                await asyncio.sleep(0.01)
+
+        async def renew() -> None:
+            async with _http.renewal_lock("lens"):
+                order.append("renewed")
+
+        def release() -> None:
+            order.append("released")
+            os.close(fd)
+
+        tick = asyncio.create_task(ticker())
+        asyncio.get_running_loop().call_later(0.15, release)
+        await renew()
+        tick.cancel()
+        return ticks
+
+    ticks = asyncio.run(scenario())
+    assert order == ["released", "renewed"]
+    assert ticks >= 5  # the loop kept running while the renewal waited
+
+
+def test_renewal_gives_up_when_another_process_holds_the_lock(monkeypatch):
+    monkeypatch.setattr(_http, "RENEWAL_LOCK_TIMEOUT_SECONDS", 0.1)
+    fd = _hold(_http.renewal_lock_path("bluesky"))
+    try:
+
+        async def renew() -> None:
+            async with _http.renewal_lock("bluesky"):
+                raise AssertionError("must not get the lock")
+
+        with pytest.raises(ApiError, match="another process"):
+            asyncio.run(renew())
+    finally:
+        os.close(fd)
+
+
+def test_renewal_lock_is_exclusive_across_processes(tmp_path):
+    import subprocess
+    import sys
+
+    path = _http.renewal_lock_path("lens")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    holder = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            "import fcntl, os, sys, time\n"
+            "fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT, 0o600)\n"
+            "fcntl.flock(fd, fcntl.LOCK_EX)\n"
+            "print('locked', flush=True)\n"
+            "time.sleep(0.3)\n",
+            str(path),
+        ],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert holder.stdout is not None
+        assert holder.stdout.readline().strip() == "locked"
+
+        async def renew() -> float:
+            started = asyncio.get_running_loop().time()
+            async with _http.renewal_lock("lens"):
+                return asyncio.get_running_loop().time() - started
+
+        assert asyncio.run(renew()) >= 0.1  # waited for the other process
+    finally:
+        holder.communicate(timeout=10)  # waits and closes the pipe
+
+
+def test_concurrent_updates_never_lose_a_change(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = tmp_path / "tokens" / "flows.json"
+
+    def add(n: int) -> None:
+        update_private_json(path, lambda current: {**current, str(n): n})
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(add, range(40)))
+
+    assert read_private_json(path) == {str(n): n for n in range(40)}
+    leftovers = [p.name for p in path.parent.iterdir() if p.suffix == ".tmp"]
+    assert leftovers == []

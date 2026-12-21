@@ -8,13 +8,20 @@ dashboard and finish in the CLI, or the other way round.
 
 Methods in this slice: Lens ``wallet``, Farcaster ``wallet``, Mastodon
 ``oauth``. Every function raises ``ActionError`` on refusal and stores nothing
-then.
+then: a platform's refusal or a lost connection is mapped onto one too
+(audit v3.0 D5), so the dashboard, CLI and MCP never see a bare error.
+
+Every read-change-write of a stored file holds that file's lock
+(``token_store.update_private_json``); expired flows, which hold client
+secrets and PKCE verifiers, are pruned on every read (audit v3.0 B6).
 """
 
 from __future__ import annotations
 
 import secrets
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -22,7 +29,10 @@ from urllib.parse import urlencode
 import httpx
 
 from autonomedia.actions.registry import ActionError
-from autonomedia.apis.token_store import read_private_json, write_private_json
+from autonomedia.apis.token_store import (
+    delete_private_json,
+    update_private_json,
+)
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, settings
 from autonomedia.core.config.platforms import PLATFORM_META
 
@@ -69,24 +79,36 @@ def _flows_path() -> Path:
     return _token_dir() / "connect_flows.json"
 
 
+def credential_path(platform: str) -> Path:
+    """``runtime/api_tokens/<platform>.json``: what the connect flow stored."""
+    return _token_dir() / f"{platform}.json"
+
+
 def store_credential(platform: str, **values: Any) -> None:
     """Merge ``values`` into ``runtime/api_tokens/<platform>.json`` (0600)."""
-    path = _token_dir() / f"{platform}.json"
-    write_private_json(path, {**read_private_json(path), **values})
+    update_private_json(
+        credential_path(platform), lambda current: {**current, **values}
+    )
 
 
-def _pending(now: float | None = None) -> dict[str, dict[str, Any]]:
-    current = time.time() if now is None else now
-    flows = read_private_json(_flows_path())
+def _live(flows: dict[str, Any], now: float) -> dict[str, dict[str, Any]]:
+    """The flows in ``flows`` that have not expired at ``now``."""
     return {
         flow_id: flow
         for flow_id, flow in flows.items()
-        if isinstance(flow, dict) and float(flow.get("expires_at", 0)) > current
+        if isinstance(flow, dict) and float(flow.get("expires_at", 0)) > now
     }
 
 
-def _save_pending(flows: dict[str, dict[str, Any]]) -> None:
-    write_private_json(_flows_path(), flows)
+def _pending(now: float | None = None) -> dict[str, dict[str, Any]]:
+    """The live flows; expired ones are removed from the file as they are read."""
+    current = time.time() if now is None else now
+
+    def prune(flows: dict[str, Any]) -> dict[str, Any] | None:
+        live = _live(flows, current)
+        return None if len(live) == len(flows) else live
+
+    return _live(update_private_json(_flows_path(), prune), current)
 
 
 def _new_flow(
@@ -96,15 +118,17 @@ def _new_flow(
     flow_id: str | None = None,
 ) -> dict[str, Any]:
     flow_id = flow_id or secrets.token_urlsafe(12)
-    expires_at = time.time() + FLOW_TTL_SECONDS
-    flows = _pending()
-    flows[flow_id] = {
+    now = time.time()
+    expires_at = now + FLOW_TTL_SECONDS
+    entry = {
         "platform": platform,
         "method": method,
         "expires_at": expires_at,
         **private,
     }
-    _save_pending(flows)
+    update_private_json(
+        _flows_path(), lambda flows: {**_live(flows, now), flow_id: entry}
+    )
     return {
         "flow_id": flow_id,
         "platform": platform,
@@ -125,9 +149,14 @@ def _take(flow_id: str) -> dict[str, Any]:
 
 
 def _done(flow_id: str) -> None:
-    flows = _pending()
-    flows.pop(flow_id, None)
-    _save_pending(flows)
+    now = time.time()
+
+    def drop(flows: dict[str, Any]) -> dict[str, Any]:
+        live = _live(flows, now)
+        live.pop(flow_id, None)
+        return live
+
+    update_private_json(_flows_path(), drop)
 
 
 # --- status ----------------------------------------------------------------------
@@ -190,6 +219,41 @@ def _api_source(platform: str) -> str:
     return "store" if settings.stored_credential(platform, key) else "env"
 
 
+# --- forget ----------------------------------------------------------------------
+def forget(platform: str) -> dict[str, Any]:
+    """Delete what the connect flow stored for ``platform`` (audit v3.0 C2).
+
+    Removes ``runtime/api_tokens/<platform>.json`` (a Mastodon or Threads
+    token, the Lens session, the Farcaster signer, the Nostr signer's client
+    key, the Bluesky session) and the platform's pending flows. ``.env`` is
+    never touched: when a credential there still connects the platform, the
+    answer says so and names the gap to close.
+    """
+    if platform not in CONNECTABLE_PLATFORMS:
+        raise ActionError("invalid", f"unknown platform {platform}")
+    removed = delete_private_json(credential_path(platform))
+    now = time.time()
+
+    def drop(flows: dict[str, Any]) -> dict[str, Any]:
+        live = _live(flows, now)
+        return {k: v for k, v in live.items() if v.get("platform") != platform}
+
+    update_private_json(_flows_path(), drop)
+    row = status(platform)[0]
+    still = bool(row["connected"]) and row["transport"] == "api"
+    return {
+        "platform": platform,
+        "removed": removed,
+        "still_connected": still,
+        "detail": (
+            f"{row['label']} is still connected through .env; remove its "
+            "credentials there to stop posting through the API"
+            if still
+            else f"{row['label']}: no stored API credentials remain"
+        ),
+    }
+
+
 # --- start / finish --------------------------------------------------------------
 async def start(
     platform: str,
@@ -213,14 +277,15 @@ async def start(
         return _threads_start(params)
     if platform == "nostr":
         return _nostr_start(method, params)
-    async with apis.http_client(transport) as client:
-        if platform == "lens":
-            return await _lens_start(client, params)
-        if platform == "farcaster":
-            return await _farcaster_start(client, params)
-        if platform == "bluesky":
-            return await _bluesky_start(client, params)
-        return await _mastodon_start(client, params)
+    with platform_errors(platform):
+        async with apis.http_client(transport) as client:
+            if platform == "lens":
+                return await _lens_start(client, params)
+            if platform == "farcaster":
+                return await _farcaster_start(client, params)
+            if platform == "bluesky":
+                return await _bluesky_start(client, params)
+            return await _mastodon_start(client, params)
 
 
 async def finish(
@@ -237,19 +302,49 @@ async def finish(
         result = await _nostr_finish(flow)
         _done(flow_id)
         return result
-    async with apis.http_client(transport) as client:
-        if flow["platform"] == "lens":
-            result = await _lens_finish(client, flow, params)
-        elif flow["platform"] == "farcaster":
-            result = await _farcaster_finish(client, flow, params)
-        elif flow["platform"] == "threads":
-            result = await _threads_finish(client, flow, params)
-        elif flow["platform"] == "bluesky":
-            result = await _bluesky_finish(client, flow_id, flow, params)
-        else:
-            result = await _mastodon_finish(client, flow, params)
+    with platform_errors(flow["platform"]):
+        async with apis.http_client(transport) as client:
+            if flow["platform"] == "lens":
+                result = await _lens_finish(client, flow, params)
+            elif flow["platform"] == "farcaster":
+                result = await _farcaster_finish(client, flow, params)
+            elif flow["platform"] == "threads":
+                result = await _threads_finish(client, flow_id, flow, params)
+            elif flow["platform"] == "bluesky":
+                result = await _bluesky_finish(client, flow_id, flow, params)
+            else:
+                result = await _mastodon_finish(client, flow, params)
     _done(flow_id)
     return result
+
+
+@contextmanager
+def platform_errors(platform: str) -> Iterator[None]:
+    """Turn a platform's refusal or a lost connection into an ``ActionError``.
+
+    A refusal keeps its message (the client wrote it, without secrets). A
+    transport error names only its type: its text can carry a request URL,
+    and with it a token sent as a query parameter (audit v3.0 D5).
+    """
+    from autonomedia.apis import ApiError, AuthError
+
+    label = PLATFORM_META[platform].label if platform in PLATFORM_META else platform
+    try:
+        yield
+    except ActionError:
+        raise
+    except AuthError as exc:
+        raise ActionError(
+            "invalid", str(exc), "check the account and try again"
+        ) from None
+    except ApiError as exc:
+        raise ActionError("conflict", str(exc), "try again in a moment") from None
+    except httpx.HTTPError as exc:
+        raise ActionError(
+            "conflict",
+            f"{label} could not be reached ({type(exc).__name__})",
+            "check the connection and try again",
+        ) from None
 
 
 def _need(params: dict[str, Any], name: str, hint: str) -> str:
@@ -582,24 +677,43 @@ def _threads_start(params: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def threads_code(raw: str) -> str:
-    """The code from a pasted value: the code itself, or the redirected URL."""
+def _threads_answer(raw: str) -> dict[str, str]:
+    """The query of a pasted redirected address; ``{"code": raw}`` for a bare code."""
     from urllib.parse import parse_qs, urlparse
 
     value = raw.strip()
-    if "code=" in value:
-        query = urlparse(value).query or value.split("?", 1)[-1]
-        value = (parse_qs(query).get("code") or [""])[0]
-    return value.removesuffix("#_").strip()
+    if "code=" not in value:
+        return {"code": value}
+    query = urlparse(value).query or value.split("?", 1)[-1]
+    return {key: values[0] for key, values in parse_qs(query).items() if values}
+
+
+def threads_code(raw: str) -> str:
+    """The code from a pasted value: the code itself, or the redirected URL."""
+    return _threads_answer(raw).get("code", "").removesuffix("#_").strip()
+
+
+def threads_state(raw: str) -> str:
+    """The ``state`` of a pasted redirected address; empty for a bare code."""
+    return _threads_answer(raw).get("state", "").removesuffix("#_").strip()
 
 
 async def _threads_finish(
-    client: httpx.AsyncClient, flow: dict[str, Any], params: dict[str, Any]
+    client: httpx.AsyncClient,
+    flow_id: str,
+    flow: dict[str, Any],
+    params: dict[str, Any],
 ) -> dict[str, Any]:
     from autonomedia.apis import check, threads
     from autonomedia.apis._http import bearer
 
-    code = threads_code(_need(params, "code", "the code from the redirected address"))
+    pasted = _need(params, "code", "the code from the redirected address")
+    state = threads_state(pasted)
+    # The state is the flow id (as Bluesky's): an address from another flow,
+    # or one planted by someone else, is refused (audit v3.0 C8).
+    if state and state != flow_id:
+        raise ActionError("invalid", "that answer belongs to another connect flow")
+    code = threads_code(pasted)
     if not code:
         raise ActionError("invalid", "no code found in what was pasted")
     response = await client.post(

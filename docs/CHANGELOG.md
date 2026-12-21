@@ -1,5 +1,45 @@
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-20
+
+Closes every item of `AUDIT_2026-12-20_v3.0.md` (35 items). Schema v18
+(`ideas.origin`, an index on `contents.auto_approved_at`); the database
+migrates on the next start, after the automatic backup.
+
+### Fixed
+- Bluesky no longer loses its login when a nonce refresh and a token renewal
+  overlap; token renewal is locked across processes (app, CLI, MCP).
+- Auto-approve: drafts of an agent's idea stay in the agent's scope;
+  turning a scope off can no longer be undone by a concurrent save;
+  auto-approved drafts no longer count toward their own scope's trust; the
+  link check compares exact links, bare domains included, and `nostr:`
+  references always wait for you.
+- Bulk approval (scope and "approve passing") leaves drafts with an image
+  for a look and no longer stops halfway on an error.
+- A card confirmed twice runs its action once. A stale rewrite-hint card no
+  longer overwrites hints you edited, and a dismissed one stays closed.
+- Removing or swapping an idea's image lists the approved drafts that still
+  carry the old one and offers to unapprove them; each draft shows its own
+  image and alt text. A missing image file holds the draft instead of
+  halting the platform. Opaque PNG screenshots post full size as JPEG;
+  16-bit PNGs no longer post white.
+- A platform error while connecting shows its reason instead of a 500.
+  NIP-46 moves to the next relay when one refuses. Threads checks the OAuth
+  `state`.
+
+### Changed
+- Removing a platform also deletes its stored API credentials (new action
+  `connect.forget`); `.env` credentials stay and the dialog says so.
+- Agents and chat can no longer attach an image by file path (send
+  `data_base64`), draft AI alt text, or mark alt text as AI-written.
+- Chat can no longer propose the publishing switches or `confidence_*`
+  settings, `brands.add` (now its own `brands` class) or other cards'
+  `suggestions.*`. Refused agent and chat attempts are recorded as
+  `action.refused`.
+- `events_days` must be at least `confidence_delegated_days`.
+- Retention also deletes unused images (after 7 days) and old chat cards.
+- Image uploads over the size cap are refused before the body is read.
+
 ## [0.32.0] - 2026-12-20
 
 ### Added

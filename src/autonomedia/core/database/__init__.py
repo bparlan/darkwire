@@ -9,7 +9,8 @@ cooldown is measured from the latest success, not from row creation.
 Submodules: ``connection`` (connection and lock), ``schema``, ``ideas``,
 ``contents`` (drafts), ``post_history``, ``publish_attempts``,
 ``runtime_flags`` (pauses and halts), ``settings_store``, ``connections``,
-``scheduling``, ``brands`` and ``async_api``. This package re-exports
+``scheduling``, ``brands``, ``media``, ``observations`` (observed posts and
+suggestion cards) and ``async_api``. This package re-exports
 every name, so ``from autonomedia.core.database import X`` keeps working.
 """
 
@@ -108,6 +109,7 @@ from autonomedia.core.database.connections import (
     upsert_connection,
 )
 from autonomedia.core.database.contents import (
+    OPERATOR_PROVIDER,
     ContentNotRejectable,
     ImageNeedsAltText,
     _newest_live,
@@ -125,7 +127,7 @@ from autonomedia.core.database.contents import (
     mark_auto_approved,
     needs_review_since,
     pause_content,
-    published_text_contains,
+    published_bodies,
     reject_content,
     resume_content,
     save_content,
@@ -141,6 +143,7 @@ from autonomedia.core.database.ideas import (
     get_idea,
     get_ideas_by_status,
     get_ready_ideas,
+    idea_origin,
     idea_summary,
     remove_idea_platform,
     set_idea_kind,
@@ -153,10 +156,30 @@ from autonomedia.core.database.ideas import (
     upsert_imported_idea,
 )
 from autonomedia.core.database.media import (
+    approved_drafts_with_media,
+    delete_unreferenced_media,
     get_media,
+    idea_draft_images,
+    media_paths,
     set_idea_media,
     set_media_alt,
     store_media,
+    unapprove_media_drafts,
+    unreferenced_media,
+)
+from autonomedia.core.database.observations import (
+    add_chat_suggestion,
+    decide_suggestion,
+    get_suggestion,
+    list_suggestions,
+    observed_posts,
+    open_suggestion_count,
+    prune_chat_suggestions,
+    prune_observed_posts,
+    reopen_suggestion,
+    save_observed_posts,
+    suggestion_input_hash,
+    sync_suggestions,
 )
 from autonomedia.core.database.post_history import (
     BACKOFF_BASE_SECONDS,
@@ -196,6 +219,7 @@ from autonomedia.core.database.runtime_flags import (
     resume_platform,
     runtime_flag,
     set_runtime_flag,
+    update_runtime_json,
 )
 from autonomedia.core.database.scheduling import (
     schedule_snapshot,
@@ -232,10 +256,17 @@ from autonomedia.core.status import (
 )
 
 __all__ = [
+    "OPERATOR_PROVIDER",
+    "approved_drafts_with_media",
+    "delete_unreferenced_media",
     "get_media",
+    "idea_draft_images",
+    "media_paths",
     "set_idea_media",
     "set_media_alt",
     "store_media",
+    "unapprove_media_drafts",
+    "unreferenced_media",
     "ATTEMPTING",
     "AttemptNotLinkable",
     "BACKOFF_BASE_SECONDS",
@@ -365,6 +396,7 @@ __all__ = [
     "halt_flag",
     "halt_platform",
     "has_compose_attempt",
+    "idea_origin",
     "idea_summary",
     "init_db",
     "latest_compose_attempt",
@@ -375,7 +407,7 @@ __all__ = [
     "live_draft_platforms",
     "mark_auto_approved",
     "needs_review_since",
-    "published_text_contains",
+    "published_bodies",
     "latest_posts_for_ideas",
     "latest_publish_attempt",
     "list_brands",
@@ -415,7 +447,21 @@ __all__ = [
     "unarchive_idea",
     "update_brand",
     "update_idea_status",
+    "update_runtime_json",
     "upsert_connection",
     "upsert_imported_idea",
     "write_settings",
+    # observations (M29): observed posts and suggestion cards
+    "add_chat_suggestion",
+    "decide_suggestion",
+    "get_suggestion",
+    "list_suggestions",
+    "observed_posts",
+    "open_suggestion_count",
+    "prune_chat_suggestions",
+    "prune_observed_posts",
+    "reopen_suggestion",
+    "save_observed_posts",
+    "suggestion_input_hash",
+    "sync_suggestions",
 ]

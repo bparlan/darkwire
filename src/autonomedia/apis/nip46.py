@@ -164,6 +164,32 @@ def _answer(
     return {**answer, "_from": author}
 
 
+#: Longest part of a relay's refusal reason kept in an error message.
+REFUSAL_MAX_CHARS = 120
+
+
+class _RelayRefused(Exception):
+    """A relay answered ``OK false`` for the request it was sent."""
+
+
+def _check_ok(message: list[Any], send: dict[str, Any] | None) -> None:
+    """Raise ``_RelayRefused`` when ``message`` refuses the event sent.
+
+    NIP-01: ``["OK", <event id>, false, "<prefix>: <reason>"]``, for example
+    ``auth-required`` or ``rate-limited``. Waiting for an answer the signer will
+    never see would end in a full timeout (audit v3.0 B7).
+    """
+    if (
+        send is not None
+        and len(message) >= 3
+        and message[0] == "OK"
+        and message[1] == send.get("id")
+        and message[2] is False
+    ):
+        reason = str(message[3] if len(message) > 3 else "") or "no reason given"
+        raise _RelayRefused(reason[:REFUSAL_MAX_CHARS])
+
+
 async def _listen(
     relays: list[str],
     client_secret: bytes,
@@ -195,6 +221,9 @@ async def _listen(
                 async with asyncio.timeout(wait_seconds):
                     while True:
                         message = json.loads(await socket.recv())
+                        if not isinstance(message, list):
+                            continue
+                        _check_ok(message, send)
                         if message[:2] != ["EVENT", sub] or not isinstance(
                             message[2], dict
                         ):
@@ -206,12 +235,15 @@ async def _listen(
             raise Nip46Error(
                 f"the signer did not answer within {wait_seconds:.0f} s"
             ) from None
+        except _RelayRefused as exc:  # this relay will not carry it: next one
+            errors.append(f"{url}: refused ({exc})")
+            continue
         except Nip46Error:
             raise
         except Exception as exc:  # noqa: BLE001 - try the next relay
             errors.append(f"{url}: {type(exc).__name__}")
             continue
-    raise Nip46Error("no relay reachable: " + "; ".join(errors))
+    raise Nip46Error("no relay carried the request: " + "; ".join(errors))
 
 
 async def rpc(

@@ -1,8 +1,8 @@
 """Holds for drafts that carry an image (M32S1).
 
-A draft with an image never posts without it. Until a platform's upload
-route ships (M33 native, M34 through Blossom), a draft with an image is held
-there; the schedule view lists the reason and the publish preflight refuses.
+A draft with an image never posts without it. A draft whose image has no
+approved alt text, whose file is gone, or whose platform cannot take it now
+is held; the schedule view lists the reason and the publish preflight refuses.
 """
 
 from __future__ import annotations
@@ -21,6 +21,10 @@ IMAGE_PLATFORMS: frozenset[str] = (
 )
 
 NO_ALT_REASON = "image has no approved alt text; approve the draft again"
+MISSING_FILE_REASON = (
+    "the image file is missing from the media folder; restore it, or detach "
+    "the image and redraft"
+)
 
 
 def media_blocker(content: dict[str, Any]) -> str | None:
@@ -29,6 +33,14 @@ def media_blocker(content: dict[str, Any]) -> str | None:
         return None
     if not str(content.get("media_alt") or "").strip():
         return NO_ALT_REASON
+    # Audit B4: a missing file holds this draft instead of failing its attempt,
+    # which after three failures would halt the whole platform.
+    from autonomedia.core.database import get_media
+    from autonomedia.media.files import stored_file
+
+    row = get_media(str(content["media_id"]))
+    if row is None or stored_file(row) is None:
+        return MISSING_FILE_REASON
     platform = content["platform"]
     from autonomedia.apis import uses_api  # local: keep the gate import-light
 

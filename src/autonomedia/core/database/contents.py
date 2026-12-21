@@ -3,6 +3,7 @@
 import json
 import sqlite3
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -17,6 +18,9 @@ from autonomedia.core.database.schema import (
     _spec_number,
 )
 from autonomedia.core.events import insert as _event
+
+#: The ``provider`` of a draft the operator typed (the Contents editor).
+OPERATOR_PROVIDER = "operator"
 
 
 def _newest_live(conn: sqlite3.Connection, idea_id: str, platform: str) -> str | None:
@@ -52,6 +56,13 @@ def save_content(
     revokes that row's approval and pause, because the operator approved
     different text. Other live variants keep theirs. ``new_line`` starts a
     variant that replaces nothing and revokes nothing: a reserve rewrite.
+
+    The row's ``origin`` is who asked for it (``origin.current()``), except
+    that the operator's screens drafting for an idea someone else wrote store
+    that author: the text is theirs (audit v3.0 A1). Text the operator typed
+    (``provider`` :data:`OPERATOR_PROVIDER`) stays the operator's. Such an
+    edit keeps the image of the row it replaces (D4); any other draft takes
+    the idea's current image.
     """
     with _db_lock:
         conn = get_pool()
@@ -78,14 +89,27 @@ def save_content(
             ]
             spec_id = f"v{max(numbers, default=0) + 1}"
         content_id = str(uuid.uuid4())
+        typed = provider == OPERATOR_PROVIDER
+        idea = conn.execute(
+            "SELECT origin, media_id FROM ideas WHERE id = ?", (idea_id,)
+        ).fetchone()
+        author = (idea["origin"] if idea else None) or work_origin.OPERATOR
+        origin = work_origin.current()
+        if origin == work_origin.OPERATOR and not typed:
+            origin = author
+        media_id = idea["media_id"] if idea else None
+        if typed and replaces is not None:
+            kept = conn.execute(
+                "SELECT media_id FROM contents WHERE id = ?", (replaces,)
+            ).fetchone()
+            media_id = kept["media_id"] if kept else None
         conn.execute(
             """
             INSERT INTO contents (
                 id, idea_id, platform, spec_id, provider, model, body, replaces,
                 origin, media_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,
-                    (SELECT media_id FROM ideas WHERE id = ?))
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 content_id,
@@ -96,8 +120,8 @@ def save_content(
                 model,
                 body,
                 replaces,
-                work_origin.current(),
-                idea_id,
+                origin,
+                media_id,
             ),
         )
         if replaced:
@@ -126,9 +150,6 @@ def save_content(
                     "UPDATE ideas SET verification_status = ? WHERE id = ?",
                     (json.dumps(verified), idea_id),
                 )
-        media_row = conn.execute(
-            "SELECT media_id FROM contents WHERE id = ?", (content_id,)
-        ).fetchone()
         _sync_idea_status(conn, idea_id)
         conn.commit()
         return {
@@ -141,7 +162,7 @@ def save_content(
             "body": body,
             "approved_at": None,
             "paused_at": None,
-            "media_id": media_row["media_id"] if media_row else None,
+            "media_id": media_id,
         }
 
 
@@ -543,6 +564,9 @@ def draft_outcomes() -> list[dict[str, Any]]:
     Each row: ``id``, ``platform``, ``origin``, ``kind`` (the idea's),
     ``approved_at``, ``rejected_at``, ``created_at`` and ``edited_at``: when
     an operator row first replaced it (``NULL`` if none did).
+
+    Auto-approved drafts are left out unless the operator vetoed or edited
+    them (audit v3.0 A3): a scope must not stay Trusted on its own output.
     """
     with _db_lock:
         rows = (
@@ -555,6 +579,9 @@ def draft_outcomes() -> list[dict[str, Any]]:
                     WHERE e.replaces = c.id AND e.origin = 'operator') AS edited_at
             FROM contents c JOIN ideas i ON i.id = c.idea_id
             WHERE c.origin IS NOT NULL
+              AND (c.auto_approved_at IS NULL OR c.rejected_at IS NOT NULL
+                   OR EXISTS (SELECT 1 FROM contents e WHERE e.replaces = c.id
+                              AND e.origin = 'operator'))
             ORDER BY c.created_at, c.id
             """
             )
@@ -563,15 +590,29 @@ def draft_outcomes() -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
-def mark_auto_approved(content_id: str, veto_until: str) -> dict[str, Any] | None:
+def mark_auto_approved(
+    content_id: str,
+    veto_until: str,
+    *,
+    still: Callable[[], bool] | None = None,
+) -> dict[str, Any] | None:
     """Approve a draft for a delegated scope, held until ``veto_until`` (M31S2).
 
     Only a draft still in review (not approved, rejected or paused) is taken;
     returns ``None`` otherwise, so a concurrent operator decision wins. A
     draft with an image is never taken (M32S1): it waits for the operator.
+    ``still`` is asked inside the write transaction, under SQLite's write
+    lock: ``False`` (the scope was switched off meanwhile) takes nothing
+    (audit v3.0 A2).
     """
     with _db_lock:
         conn = get_pool()
+        if still is not None:
+            if not conn.in_transaction:
+                conn.execute("BEGIN IMMEDIATE")
+            if not still():
+                conn.commit()
+                return None
         cursor = conn.execute(
             "UPDATE contents SET approved_at = CURRENT_TIMESTAMP, "
             "auto_approved_at = ?, veto_until = ? WHERE id = ? "
@@ -638,16 +679,16 @@ def needs_review_since(since: str) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
-def published_text_contains(fragment: str) -> bool:
-    """Whether any published post's draft text contains ``fragment`` (M31S2)."""
+def published_bodies() -> list[str]:
+    """The text of every published post's draft, once each (M31S2, audit A4)."""
     with _db_lock:
-        row = (
+        rows = (
             get_pool()
             .execute(
-                "SELECT 1 FROM post_history p JOIN contents c ON c.id = p.content_id "
-                "WHERE p.status = 'published' AND instr(c.body, ?) > 0 LIMIT 1",
-                (fragment,),
+                "SELECT DISTINCT c.body FROM post_history p "
+                "JOIN contents c ON c.id = p.content_id "
+                "WHERE p.status = 'published'"
             )
-            .fetchone()
+            .fetchall()
         )
-    return row is not None
+    return [str(row["body"]) for row in rows]

@@ -104,9 +104,16 @@ stdout is exactly one JSON document; logs go to stderr.
 | `connect` | no | no | yes |
 | `approve` | no | no | yes |
 | `settings` | no | yes | yes |
+| `brands` | no | no | yes |
 
 The `chat` origin (M30) runs only proposals the operator confirmed in the
-dashboard's Chat view; its reads run when the model asks for them.
+dashboard's Chat view; its reads run when the model asks for them. Chat may
+not propose `suggestions.*` (confirming one would run another card unseen), and
+`settings.set` refuses the operator-only settings for any origin but the
+operator: the publish gates (`publish_enabled`, `scheduler_mode`,
+`publishable_platforms`) and every `confidence_*` setting. A refused attempt
+is recorded as an `action.refused` event, with the action, origin and
+parameter names.
 
 ## Actions
 
@@ -125,15 +132,18 @@ dashboard's Chat view; its reads run when the model asks for them.
 | `review.list` | read | Drafts awaiting review, each with its checks |
 | `reserve.status` | read | The rewrite reserve: short pairs and queued jobs |
 | `brands.list` | read | The Brand Ledger |
-| `brands.add` | settings | Add a brand, or a handle to an existing brand (operator) |
-| `media.attach` | draft | Attach an image (JPEG, PNG, WebP) to an idea by `path`; drafts written afterwards carry it |
-| `media.detach` | draft | Remove an idea's image; existing drafts keep theirs |
+| `brands.add` | brands | Add a brand, or a handle to an existing brand (operator) |
+| `media.attach` | draft | Attach an image (JPEG, PNG, WebP) to an idea as `data_base64` (a local `path` is operator only); drafts written afterwards carry it. A swap lists approved drafts that still carry the old image |
+| `media.detach` | draft | Remove an idea's image; existing drafts keep theirs, and the answer lists the approved ones (`approved_with_old_image`) |
+| `media.drafts` | read | Each draft of an idea that carries an image: its own image and approved alt text |
+| `media.unapprove` | approve | Take approval from drafts that still carry an image the idea dropped (operator) |
 | `media.show` | read | One stored image: size, type, alt text, and whether AI alt text is on |
-| `media.set_alt` | draft | Save an image's alt text; a draft with an image needs it before approval |
-| `media.draft_alt` | draft | Propose alt text with the vision model; nothing is saved |
+| `media.set_alt` | draft | Save an image's alt text (never empty); a draft with an image needs it before approval. `drafted_by_ai` is operator only |
+| `media.draft_alt` | draft | Propose alt text with the vision model (operator only: agents and chat are refused); nothing is saved |
 | `connect.status` | read | Per platform: connected or not, how, what is missing |
 | `connect.start` | connect | Begin connecting a platform (operator) |
 | `connect.finish` | connect | Finish a connect flow with its signature or code (operator) |
+| `connect.forget` | connect | Delete the API credentials the connect flow stored for a platform; `.env` is untouched (operator) |
 | `progress.show` | read | Per platform: the setup quest line, what each step unlocks, trust level |
 | `quests.list` | read | Gaps to pick up: missing drafts (work with `drafts.generate`), short reserves, waiting replies |
 | `scorecard.show` | read | Review record per origin × platform × idea kind; band and what the next needs |
@@ -143,7 +153,8 @@ dashboard's Chat view; its reads run when the model asks for them.
 | `streak.show` | read | Weeks with a publish in a row; declared breaks and halts never break it |
 | `recap.show` | read | Last week against the operator's own 90-day weekly average, one suggestion |
 | `settings.list` | read | Every operator setting with its value and source |
-| `settings.set` | settings | Save one operator setting |
+| `settings.set` | settings | Save one operator setting (operator-only ones refuse chat) |
+| `settings.set_hint` | settings | Set one platform's rewrite note; the other platforms' notes stay |
 | `suggestions.list` | read | Suggestion cards from the operator's own history, with evidence |
 | `suggestions.accept` | settings | Run a card's one action and close it (operator) |
 | `suggestions.dismiss` | settings | Close a card until its proposal changes (operator) |

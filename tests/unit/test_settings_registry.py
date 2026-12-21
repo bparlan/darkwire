@@ -173,3 +173,18 @@ def test_cli_lists_sets_and_resets(capsys, monkeypatch):
         main(["settings", "set", "timezone", "UTC+2"])
     assert stop.value.code == 2
     assert "IANA" in capsys.readouterr().err
+
+
+def test_events_are_kept_at_least_as_long_as_delegation_checks():
+    """Audit v3.0 D6: retention must not archive halts the offer reads."""
+    with pytest.raises(registry.SettingsError) as short:
+        registry.save({"events_days": 30, "confidence_delegated_days": 60})
+    assert set(short.value.errors) == {"events_days", "confidence_delegated_days"}
+
+    registry.save({"confidence_delegated_days": 60})
+    with pytest.raises(registry.SettingsError) as alone:
+        registry.save({"events_days": 45})
+    assert set(alone.value.errors) == {"events_days"}
+
+    registry.save({"events_days": 60})
+    assert registry.get("events_days") == 60

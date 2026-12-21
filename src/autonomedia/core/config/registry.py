@@ -124,6 +124,10 @@ class SettingSpec:
     # ``text`` kind: an extra check that returns the cleaned value or raises
     # ``ValueError`` (for example ``netutil.public_hostname``).
     check: Callable[[str], str] | None = None
+    # Only the operator may change it: the publish gates and the auto-approve
+    # fences. ``settings.set`` refuses it for the chat and agent origins
+    # (audit v3.0 C3); the Settings page and the CLI are the operator's.
+    operator_only: bool = False
 
 
 REGISTRY: tuple[SettingSpec, ...] = (
@@ -166,6 +170,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "off",
         env="SCHEDULER_MODE",
         choices=("off", "dry", "live"),
+        operator_only=True,
     ),
     SettingSpec(
         "publish_enabled",
@@ -176,6 +181,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "bool",
         False,
         env="PUBLISH_ENABLED",
+        operator_only=True,
     ),
     SettingSpec(
         "publishable_platforms",
@@ -185,6 +191,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "platforms",
         frozenset({"mastodon"}),
         env="PUBLISH_PLATFORMS",
+        operator_only=True,
     ),
     SettingSpec(
         "api_platforms",
@@ -425,6 +432,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=1,
         maximum=1000,
         unit="drafts",
+        operator_only=True,
     ),
     SettingSpec(
         "confidence_familiar_unchanged_pct",
@@ -437,6 +445,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=1,
         maximum=100,
         unit="%",
+        operator_only=True,
     ),
     SettingSpec(
         "confidence_trusted_reviewed",
@@ -449,6 +458,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=1,
         maximum=1000,
         unit="drafts",
+        operator_only=True,
     ),
     SettingSpec(
         "confidence_trusted_days",
@@ -461,6 +471,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=1,
         maximum=365,
         unit="days",
+        operator_only=True,
     ),
     SettingSpec(
         "confidence_trusted_unchanged_pct",
@@ -473,6 +484,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=1,
         maximum=100,
         unit="%",
+        operator_only=True,
     ),
     SettingSpec(
         "confidence_trusted_recent",
@@ -485,6 +497,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=1,
         maximum=100,
         unit="reviews",
+        operator_only=True,
     ),
     SettingSpec(
         "confidence_delegated_days",
@@ -498,6 +511,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=1,
         maximum=365,
         unit="days",
+        operator_only=True,
     ),
     SettingSpec(
         "confidence_daily_cap",
@@ -510,6 +524,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=1,
         maximum=50,
         unit="drafts",
+        operator_only=True,
     ),
     SettingSpec(
         "confidence_veto_hours",
@@ -523,6 +538,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=1,
         maximum=168,
         unit="hours",
+        operator_only=True,
     ),
     SettingSpec(
         "brand_stale_days",
@@ -1008,9 +1024,32 @@ def validate(values: Mapping[str, Any]) -> dict[str, Any]:
                 clean[key] = coerce(spec, raw)
             except (ValueError, TypeError, json.JSONDecodeError) as exc:
                 errors[key] = str(exc)
+    if not errors:
+        errors.update(_retention_covers_delegation(clean))
     if errors:
         raise SettingsError(errors)
     return clean
+
+
+def _retention_covers_delegation(clean: Mapping[str, Any]) -> dict[str, str]:
+    """``events_days`` must cover ``confidence_delegated_days`` (audit v3.0 D6).
+
+    The Delegated offer reads halt events over that many days; retention
+    archives older ones, so a shorter window would hide an old halt.
+    """
+    keys = ("events_days", "confidence_delegated_days")
+    if not any(key in clean for key in keys):
+        return {}
+    events_days, delegated_days = (
+        int(clean[key]) if key in clean else int(get(key)) for key in keys
+    )
+    if events_days >= delegated_days:
+        return {}
+    message = (
+        f"events_days ({events_days}) must be at least "
+        f"confidence_delegated_days ({delegated_days})"
+    )
+    return {key: message for key in keys if key in clean}
 
 
 def save(values: Mapping[str, Any]) -> dict[str, Any]:

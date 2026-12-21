@@ -6,6 +6,14 @@
   gzip file adds a member; ``gzip.open`` reads every member back in order.
 * **Screenshots** older than ``screenshots_days`` are deleted, except the
   evidence of a published post: that is the post's proof and is kept.
+* **Images** (``media`` rows and their files) that no idea and no draft
+  has referenced for ``MEDIA_GRACE_DAYS`` are deleted, and so are files in the
+  media folder that no row names (audit B8). A draft keeps its image for as
+  long as the draft exists, published or not.
+* **Chat proposals** (suggestion cards from the chat panel) are deleted
+  :data:`CHAT_DECIDED_DAYS` after they were answered, and
+  :data:`CHAT_OPEN_DAYS` after they were made if never answered. Rule cards
+  stay: a dismissed one is what keeps its proposal closed.
 * Logs rotate on their own (P1.2); backups are pruned to ``backups_keep`` when
   one is written (P0.4); ``post_history`` is history and is never pruned.
 
@@ -34,6 +42,12 @@ SCREENSHOT_DIR = PROJECT_ROOT / "storage" / "screenshots"
 ARCHIVE_DIR = PROJECT_ROOT / "storage" / "archive" / "events"
 SCREENSHOT_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".html"})
 LAST_RUN_FLAG = "retention_at"
+#: Days an answered chat proposal is kept, and an unanswered one stays open.
+CHAT_DECIDED_DAYS = 30
+CHAT_OPEN_DAYS = 14
+#: How long an image no idea or draft uses is kept before it is collected.
+MEDIA_GRACE_DAYS = 7
+_SQL_STAMP = "%Y-%m-%d %H:%M:%S"
 
 
 def due(last: datetime | None, now: datetime) -> bool:
@@ -165,13 +179,63 @@ def _prune_screenshots(cutoff: datetime, *, dry_run: bool) -> dict[str, int]:
     return result
 
 
+def collect_media(cutoff: datetime, *, dry_run: bool) -> dict[str, int]:
+    """Delete images nothing references since before ``cutoff`` (audit B8).
+
+    A row goes only when no idea and no draft names it; its file in the media
+    folder goes with it. Files in the media folder that no row names (a crash
+    between writing and recording) go once they are older than ``cutoff``.
+    Files are matched by name (the SHA-256 of their bytes), so a database
+    moved with its folder never makes every file look unknown.
+    """
+    result = {"rows": 0, "files": 0, "bytes": 0}
+    stamp = cutoff.astimezone(UTC).strftime(_SQL_STAMP)
+    candidates = database.unreferenced_media(stamp)
+    rows = (
+        candidates
+        if dry_run
+        else database.delete_unreferenced_media(
+            [row["id"] for row in candidates], stamp
+        )
+    )
+    result["rows"] = len(rows)
+    folder = settings.media_dir
+    if not folder.is_dir():
+        return result
+    known = {Path(stored).name for stored in database.media_paths()}
+    dropped = {Path(str(row["path"])).name for row in rows}
+    limit = cutoff.timestamp()
+    for path in folder.iterdir():
+        if not path.is_file() or (path.name in known and path.name not in dropped):
+            continue
+        stat = path.stat()
+        if path.name not in dropped and stat.st_mtime >= limit:
+            continue  # an unrecorded file still being written, or very new
+        result["files"] += 1
+        result["bytes"] += stat.st_size
+        if not dry_run:
+            path.unlink(missing_ok=True)
+    return result
+
+
+def prune_chat_cards(now: datetime, *, dry_run: bool = False) -> int:
+    """Delete answered and stale chat proposals (audit v3.0 B8); returns how many."""
+    return database.prune_chat_suggestions(
+        decided_before=_cutoff(now, CHAT_DECIDED_DAYS).isoformat(),
+        open_before=_cutoff(now, CHAT_OPEN_DAYS).isoformat(),
+        dry_run=dry_run,
+    )
+
+
 def run(*, now: datetime | None = None, dry_run: bool = False) -> dict[str, Any]:
-    """Apply both retention rules once; ``dry_run`` only counts."""
+    """Apply every retention rule once; ``dry_run`` only counts."""
     current = now or datetime.now(UTC)
     events_days = settings.events_days
     screenshots_days = settings.screenshots_days
     archived, files = _archive_events(_cutoff(current, events_days), dry_run=dry_run)
     shots = _prune_screenshots(_cutoff(current, screenshots_days), dry_run=dry_run)
+    media = collect_media(_cutoff(current, MEDIA_GRACE_DAYS), dry_run=dry_run)
+    chat_cards = prune_chat_cards(current, dry_run=dry_run)
     result: dict[str, Any] = {
         "dry_run": dry_run,
         "events_days": events_days,
@@ -180,12 +244,15 @@ def run(*, now: datetime | None = None, dry_run: bool = False) -> dict[str, Any]
         "archive_files": files,
         "screenshots_deleted": shots["deleted"],
         "screenshots_kept_as_proof": shots["kept_as_proof"],
-        "bytes_freed": shots["bytes"],
+        "bytes_freed": shots["bytes"] + media["bytes"],
+        "media_rows_deleted": media["rows"],
+        "media_files_deleted": media["files"],
+        "chat_cards_deleted": chat_cards,
     }
     if dry_run:
         return result
     database.set_runtime_flag(LAST_RUN_FLAG, current.isoformat())
-    if archived or shots["deleted"]:
+    if archived or shots["deleted"] or media["rows"] or media["files"] or chat_cards:
         logger.info("retention pruned", extra=result)
         events.record(
             "retention.pruned",

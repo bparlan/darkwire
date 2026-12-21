@@ -36,6 +36,8 @@ REPLY_TEMPERATURE = 0.2
 REPLY_TIMEOUT_SECONDS = 60.0
 REPLY_MAX_RETRIES = 1
 ORIGIN = "chat"
+#: Actions that answer other cards; chat never proposes them (audit v3.0 C4).
+CARD_ACTIONS = ("suggestions.",)
 ROLES = ("user", "assistant")
 
 _JSON_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
@@ -83,7 +85,9 @@ def system_prompt() -> str:
         "conversation. If you need data, ask for reads first.\n"
         "- You cannot change anything. To change something, propose actions; "
         "the operator confirms each one. Never say a change was made.\n"
-        "- Approving drafts and connecting platforms are not yours to propose.\n"
+        "- Approving drafts, connecting platforms, answering suggestion cards, "
+        "editing brands, the publishing switches and the auto-approve settings "
+        "are not yours to propose.\n"
         "- Be brief and concrete; name numbers and dates from the results.\n\n"
         "Reply with one JSON object and nothing else:\n"
         '{"reads": [{"action": "<read action>", "input": {}}], '
@@ -175,8 +179,9 @@ def check_proposal(entry: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     """A proposal's action and input, validated without running it.
 
     Raises:
-        ActionError: unknown action, a read, a class ``chat`` may not run, or
-            input that fails the registry's validation.
+        ActionError: unknown action, a read, a class ``chat`` may not run, a
+            ``suggestions.*`` action, an operator-only setting, or input that
+            fails the registry's validation.
     """
     name = str(entry.get("action") or "")
     payload = _input(entry)
@@ -189,7 +194,17 @@ def check_proposal(entry: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         raise ActionError(
             "refused", f"{name} needs {action.cls.value}, which chat may not propose"
         )
-    registry.validate(name, payload)
+    if name.startswith(CARD_ACTIONS):
+        # Confirming "accept card 7" would run card 7's action unseen (audit
+        # v3.0 C4): the operator answers cards on their own.
+        raise ActionError("refused", f"{name} answers another card; chat may not")
+    coerced = registry.validate(name, payload)
+    if name == "settings.set":
+        from autonomedia.actions.catalog import refuse_operator_only
+        from autonomedia.core import origin as work_origin
+
+        with work_origin.acting_as(ORIGIN):
+            refuse_operator_only(str(coerced.get("key") or ""))
     return name, payload
 
 

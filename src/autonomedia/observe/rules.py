@@ -7,7 +7,6 @@ and carries the numbers and example posts it came from.
 
 from __future__ import annotations
 
-import json
 import re
 import statistics
 from collections import Counter, defaultdict
@@ -307,10 +306,11 @@ def platform_hint(posts: list[OwnPost]) -> tuple[str, dict[str, Any]] | None:
 def hint_cards(
     history: list[tuple[str, OwnPost]], current: dict[str, str]
 ) -> list[dict[str, Any]]:
-    """One ``rewrite_hints`` card per platform whose note would change.
+    """One ``settings.set_hint`` card per platform whose note would change.
 
-    The proposed value is the current map with this platform's note replaced,
-    so accepting one card keeps every other platform's note.
+    The card names only its platform and note: accepting it merges the note
+    into the map as it is then, and its input hash changes only when this
+    platform's proposed note does (audit v3.0 D1).
     """
     by_platform: dict[str, list[OwnPost]] = defaultdict(list)
     for platform, post in history:
@@ -333,11 +333,8 @@ def hint_cards(
                     f"“{note}” The model reads it when it rewrites; template "
                     "drafts ignore it."
                 ),
-                "action": "settings.set",
-                "input": {
-                    "key": "rewrite_hints",
-                    "value": json.dumps({**current, platform: note}, sort_keys=True),
-                },
+                "action": "settings.set_hint",
+                "input": {"platform": platform, "note": note},
                 "evidence": {
                     **evidence,
                     "current": current.get(platform, ""),

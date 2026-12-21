@@ -1,6 +1,8 @@
 """Pauses, halts and other runtime flags."""
 
+import json
 import sqlite3
+from collections.abc import Callable
 from typing import Any
 
 from autonomedia.core.database.connection import _db_lock, get_pool
@@ -72,6 +74,34 @@ def set_runtime_flag(name: str, value: str) -> None:
         conn = get_pool()
         _set_runtime_flag(conn, name, value)
         conn.commit()
+
+
+def update_runtime_json(
+    name: str, change: Callable[[dict[str, Any]], dict[str, Any]]
+) -> dict[str, Any]:
+    """Read, change and write one JSON-object flag in one transaction.
+
+    ``change`` gets the stored object (``{}`` when missing or unreadable) and
+    returns the one to store, which is returned too. ``BEGIN IMMEDIATE`` holds
+    SQLite's write lock from the read on, so neither another thread nor the
+    CLI or MCP process can save in between (audit v3.0 A2). ``change`` must
+    not commit: it may read through other database functions.
+    """
+    with _db_lock:
+        conn = get_pool()
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT value FROM runtime_flags WHERE name = ?", (name,)
+        ).fetchone()
+        try:
+            stored = json.loads(row["value"]) if row else {}
+        except ValueError:
+            stored = {}
+        value = change(stored if isinstance(stored, dict) else {})
+        _set_runtime_flag(conn, name, json.dumps(value))
+        conn.commit()
+        return value
 
 
 def delete_runtime_flag(name: str) -> bool:

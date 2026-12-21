@@ -332,3 +332,78 @@ def test_a_failing_migration_leaves_the_previous_version_whole(monkeypatch):
     assert migrations.current_version(conn) == 12
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master")}
     assert "half_done" not in tables
+
+
+# --- upgrades from shipped schemas (audit v3.0 F1, F2, E2) -------------------------
+def _snapshot_versions() -> list[int]:
+    return sorted(int(path.stem[1:]) for path in SNAPSHOT_DIR.glob("v*.sql"))
+
+
+@pytest.mark.parametrize(
+    "version", [v for v in _snapshot_versions() if v < migrations.LATEST]
+)
+def test_a_populated_database_from_each_shipped_schema_migrates_to_the_latest(
+    version,
+):
+    """Build a database from ``v<N>.sql`` with rows in it, then migrate it."""
+    close_connection()
+    lines = (SNAPSHOT_DIR / f"v{version}.sql").read_text(encoding="utf-8")
+    # The snapshot is sorted by type (indexes first): create the tables first.
+    statements = sorted(
+        (line for line in lines.splitlines() if line.strip()),
+        key=lambda line: not line.startswith("CREATE TABLE"),
+    )
+    with sqlite3.connect(settings.db_path) as conn:
+        for statement in statements:
+            conn.execute(statement)
+        conn.execute(
+            "INSERT INTO ideas (id, topic, base_content, platforms) "
+            "VALUES ('idea-1', 'Kept', 'body', '[\"mastodon\"]')"
+        )
+        conn.execute(
+            "INSERT INTO contents (id, idea_id, platform, spec_id, provider, model, "
+            "body) VALUES ('c-1', 'idea-1', 'mastodon', 'v1', 'template', 'v1', 'b')"
+        )
+        conn.execute(
+            "INSERT INTO post_history (idea_id, platform, status, content_id) "
+            "VALUES ('idea-1', 'mastodon', 'published', 'c-1')"
+        )
+        conn.execute(f"PRAGMA user_version = {version}")
+    conn.close()
+
+    init_db()
+
+    assert _version(settings.db_path) == migrations.LATEST
+    latest = SNAPSHOT_DIR / f"v{migrations.LATEST}.sql"
+    assert _schema(get_pool()) == latest.read_text(encoding="utf-8")
+    assert get_idea("idea-1")["topic"] == "Kept"
+    counts = [
+        get_pool().execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        for table in ("contents", "post_history")
+    ]
+    assert counts == [1, 1]
+    [taken] = backup.list_backups()
+    assert f"pre-migrate-v{version}-v{migrations.LATEST}" in taken.name
+
+
+def test_released_migrations_do_not_read_live_schema_constants():
+    """F2: v14 and v17 run frozen SQL, so editing a live SCHEMA cannot change them."""
+    import inspect
+
+    for apply in (migrations._v14_observe, migrations._v17_media):
+        source = inspect.getsource(apply)
+        assert ".SCHEMA" not in source and "import" not in source
+
+
+def test_auto_approval_reads_use_an_index():
+    """E2: the rail polls ``auto_approved_since``; it must not scan contents."""
+    init_db()
+    plan = " ".join(
+        str(row[-1])
+        for row in get_pool().execute(
+            "EXPLAIN QUERY PLAN SELECT id FROM contents "
+            "WHERE auto_approved_at IS NOT NULL AND auto_approved_at >= ?",
+            ("2026-12-20",),
+        )
+    )
+    assert "ix_contents_auto_approved" in plan

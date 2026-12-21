@@ -12,12 +12,15 @@ amendment "Proposals").
   settings) and the results of read actions it asks for; code runs those reads
   (at most `MAX_READ_ROUNDS`). It answers one JSON object; plain text is taken
   as an answer.
-- Proposals are checked (known action, allowed class, valid input through
-  `registry.validate`) and stored as `suggestions` rows with `rule = 'chat'`;
+- Proposals are checked (known action, allowed class, not `suggestions.*`,
+  not an operator-only setting, valid input through `registry.validate`) and stored as `suggestions` rows with `rule = 'chat'`;
   the rules never delete them and the Suggestions list leaves them out.
 - Confirming runs the action through `observe.cards.accept` with origin
-  `chat` (`action.run` and drafts record it). Approving drafts and connecting
-  platforms are never proposed.
+  `chat` (`action.run` and drafts record it). Approving drafts, connecting
+  platforms, editing brands (`brands` class), answering other cards
+  (`suggestions.*`) and operator-only settings (`SettingSpec.operator_only`:
+  the publish gates and `confidence_*`) are never proposed; `settings.set`
+  refuses those keys again when a chat card runs.
 - Off whenever `freellmapi.enabled()` is false: `/api/chat` answers 503 and
   the Chat nav item stays hidden. The thread lives in the browser.
 - Routes: `web/routers/chat.py`; view: `frontend/static/chat.js`.

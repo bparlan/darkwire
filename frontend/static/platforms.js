@@ -248,15 +248,18 @@ export async function refreshPlatform(platform, button) {
 export async function removePlatform(platform, button) {
     const ok = await confirmAction({
         title: `Remove ${platform}?`,
-        message: `This wipes its local browser profile and recorded account. The platform can be connected again later.`,
+        message: `This wipes its local browser profile and recorded account, and deletes the API credentials Darkwire stored for it (a token or signer from Connect). Credentials set in .env stay until you remove them there. The platform can be connected again later.`,
         confirmLabel: 'Remove platform',
         danger: true,
     });
     if (!ok) return;
     button.disabled = true;
     try {
-        await sendJSON('DELETE', `/api/connections/${platform}?confirm=true`);
+        const result = await sendJSON('DELETE', `/api/connections/${platform}?confirm=true`);
         await loadConnections();
+        if (result && result.forgotten && result.forgotten.still_connected) {
+            await noticeAction({ title: 'Still connected through .env', message: result.forgotten.detail });
+        }
     } catch (err) {
         await noticeAction({ title: 'Remove failed', message: err.message });
         button.disabled = false;

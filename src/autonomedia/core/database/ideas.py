@@ -5,6 +5,7 @@ import sqlite3
 import uuid
 from typing import Any
 
+from autonomedia.core import origin as work_origin
 from autonomedia.core.database.connection import _db_lock, get_pool
 from autonomedia.core.database.schema import (
     COLUMNS_STR,
@@ -54,6 +55,7 @@ def store_idea(
     ``lifetime_days`` is the repeat window measured from the idea's first
     published appearance; ``None`` means evergreen. ``kind`` and
     ``max_gap_days`` are described in :mod:`autonomedia.core.idea_kind`.
+    The idea records who wrote it (``origin.current()``, audit v3.0 A1).
     """
     idea_id = str(uuid.uuid4())
     with _db_lock:
@@ -62,9 +64,10 @@ def store_idea(
             f"""
             INSERT INTO ideas (
                 id, topic, base_content, platforms, cooldown_hours,
-                lifetime_days, kind, max_gap_days, source_topic_id, type, status
+                lifetime_days, kind, max_gap_days, source_topic_id, type, status,
+                origin
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'idea', {PENDING_REWRITE!r})
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'idea', {PENDING_REWRITE!r}, ?)
             """,
             (
                 idea_id,
@@ -76,6 +79,7 @@ def store_idea(
                 kind,
                 max_gap_days,
                 source_topic_id,
+                work_origin.current(),
             ),
         )
         conn.commit()
@@ -162,9 +166,9 @@ def upsert_imported_idea(
             """
             INSERT INTO ideas (
                 id, topic, base_content, platforms, cooldown_hours, type, kind,
-                status, source_idea, link_url, batch_id, hashtags, mentions
+                status, source_idea, link_url, batch_id, hashtags, mentions, origin
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO NOTHING
             """,
             (
@@ -181,10 +185,22 @@ def upsert_imported_idea(
                 batch_id,
                 json.dumps(hashtags or []),
                 json.dumps(mentions or []),
+                work_origin.current(),
             ),
         )
         conn.commit()
         return cursor.rowcount > 0
+
+
+def idea_origin(idea_id: str) -> str:
+    """Who wrote the idea; an unknown idea or an older row reads ``operator``."""
+    with _db_lock:
+        row = (
+            get_pool()
+            .execute("SELECT origin FROM ideas WHERE id = ?", (idea_id,))
+            .fetchone()
+        )
+    return str((row["origin"] if row else None) or work_origin.OPERATOR)
 
 
 def get_idea(idea_id: str) -> dict[str, Any] | None:
