@@ -1,11 +1,14 @@
 // frontend/static/idea_form.js
-// The new-idea dialog and its platform picker, plus the policy form.
+// The new-idea dialog and the platform pickers.
 
-import { getJSON, sendJSON } from './api.js';
+import { sendJSON } from './api.js';
+import { frequencyField, parseHashtags } from './frequency_field.js';
 import { platformIcon } from './icons.js';
 import { updateHealth } from './status.js';
 import { PLATFORM_LABELS, PLATFORM_ORDER } from './shared.js';
 import { loadContents } from './contents.js';
+import { attachImage } from './media.js';
+import { noticeAction } from './ui.js';
 import { reloadIdeas, revealCreatedIdea } from './ideas_state.js';
 
 export async function createIdea() {
@@ -33,22 +36,29 @@ export async function createIdea() {
     const payload = { topic, content, platforms };
     const sourceTopic = document.getElementById('source-topic-input').value;
     if (sourceTopic) payload.source_topic_id = Number(sourceTopic);
-    const cooldownRaw = document.getElementById('cooldown-input').value.trim();
-    const lifetimeRaw = document.getElementById('lifetime-input').value.trim();
-    if (cooldownRaw !== '') payload.cooldown_hours = Number(cooldownRaw);
-    if (lifetimeRaw !== '') payload.lifetime_days = Number(lifetimeRaw);
-    payload.kind = document.getElementById('kind-input').value;
-    const maxGapRaw = document.getElementById('max-gap-input').value.trim();
-    if (payload.kind === 'recurring' && maxGapRaw !== '') {
-        payload.max_gap_days = Number(maxGapRaw);
+    const rhythm = createFrequency().read();
+    if (rhythm.error) {
+        status.textContent = rhythm.error;
+        return;
     }
+    Object.assign(payload, rhythm);
+    const link = document.getElementById('link-input').value.trim();
+    if (link) payload.link_url = link;
+    payload.hashtags = parseHashtags(document.getElementById('hashtags-input').value);
+    const image = document.getElementById('image-input').files?.[0];
 
     createBtn.disabled = true;
     status.textContent = `Creating "${topic}"…`;
 
     try {
         const result = await sendJSON('POST', '/api/ideas', payload);
-        document.getElementById('policy-idea-id').value = result.idea_id;
+        if (image) {
+            try {
+                await attachImage(result.idea_id, image);
+            } catch (err) {
+                await noticeAction({ title: 'The idea was saved without its image', message: `${err.message} You can attach it in Edit idea.` });
+            }
+        }
         revealCreatedIdea(result.idea_id);
         document.getElementById('ideas-search').value = '';
         document.getElementById('ideas-status').value = '';
@@ -57,63 +67,11 @@ export async function createIdea() {
         updateHealth();
         await Promise.all([reloadIdeas(), loadContents()]);
         closeIdeaDialog();
+        clearIdeaForm();
     } catch (err) {
         status.textContent = err.message;
     } finally {
         createBtn.disabled = false;
-    }
-}
-
-// The interval policy card (Settings) offers every idea by topic.
-export async function loadPolicyIdeas() {
-    const list = document.getElementById('policy-ideas');
-    try {
-        const data = await getJSON('/api/ideas?limit=500');
-        const ideas = Array.isArray(data) ? data : data.ideas || data.items || [];
-        list.replaceChildren(...ideas.map((idea) => new Option(idea.topic || idea.id, idea.id)));
-    } catch {
-        list.replaceChildren(); // the id can still be typed
-    }
-}
-
-export async function applyPolicy() {
-    const ideaIdInput = document.getElementById('policy-idea-id');
-    const cooldownInput = document.getElementById('policy-cooldown');
-    const ideaId = ideaIdInput.value.trim();
-    const outputPre = document.getElementById('policy-output-pre');
-    const button = document.getElementById('policy-btn');
-    const status = document.getElementById('policy-status');
-    status.textContent = '';
-    if (!ideaId) {
-        status.textContent = 'Choose the idea whose policy you want to change.';
-        ideaIdInput.focus();
-        return;
-    }
-    const cooldownRaw = cooldownInput.value.trim();
-    if (cooldownRaw === '') {
-        status.textContent = 'Enter the minimum hours between repeats.';
-        cooldownInput.focus();
-        return;
-    }
-    const payload = { cooldown_hours: Number(cooldownRaw) };
-    const lifetimeRaw = document.getElementById('policy-lifetime').value.trim();
-    if (lifetimeRaw !== '') payload.lifetime_days = Number(lifetimeRaw);
-
-    button.disabled = true;
-    outputPre.textContent = `Applying policy to ${ideaId}...`;
-
-    try {
-        const result = await sendJSON(
-            'POST',
-            `/api/ideas/${encodeURIComponent(ideaId)}/policy`,
-            payload,
-        );
-        outputPre.textContent = JSON.stringify(result, null, 2);
-        reloadIdeas();
-    } catch (err) {
-        outputPre.textContent = `Error: ${err.message}`;
-    } finally {
-        button.disabled = false;
     }
 }
 
@@ -153,16 +111,59 @@ export function setPlatformPicker(containerId, checked) {
     }
     updatePlatformCount(containerId);
 }
-// The longest gap only means something for a recurring idea.
-export function syncKindInputs() {
-    const gap = document.getElementById('max-gap-input');
-    if (!gap) return;
-    gap.disabled = document.getElementById('kind-input').value !== 'recurring';
+export function setPlatforms(containerId, platforms) {
+    for (const input of document.querySelectorAll(`#${containerId} input[type="checkbox"]`)) {
+        input.checked = platforms.includes(input.value);
+    }
+    updatePlatformCount(containerId);
+}
+
+// Built once; loaded with fresh categories each time the dialog opens empty.
+let frequency = null;
+let tagsFromCategory = '';
+
+function createFrequency() {
+    if (frequency) return frequency;
+    const container = document.getElementById('create-frequency');
+    frequency = frequencyField(container, 'create', {
+        platforms: () => selectedPlatforms('create-platforms'),
+        onCategory: (category) => {
+            if (category.platforms.length) setPlatforms('create-platforms', category.platforms);
+            // The category's hashtags, unless the operator typed their own.
+            const tags = document.getElementById('hashtags-input');
+            if (tags.value.trim() === tagsFromCategory) {
+                tagsFromCategory = category.hashtags.join(' ');
+                tags.value = tagsFromCategory;
+            }
+        },
+    });
+    document.getElementById('create-platforms').addEventListener('change', () => frequency.refresh());
+    return frequency;
+}
+
+let formReady = false;
+
+function clearIdeaForm() {
+    for (const id of ['topic-input', 'content-input', 'link-input', 'hashtags-input', 'image-input']) {
+        const input = document.getElementById(id);
+        input.value = '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    tagsFromCategory = '';
+    setPlatforms('create-platforms', []);
+    formReady = false;
 }
 
 export function openIdeaDialog() {
     const dialog = document.getElementById('idea-dialog');
     if (!dialog) return;
+    if (!formReady) {
+        formReady = true;
+        createFrequency().load(null).catch((err) => {
+            formReady = false;
+            document.getElementById('create-status').textContent = `Could not load categories: ${err.message}`;
+        });
+    }
     if (!dialog.open) dialog.showModal();
     const topic = document.getElementById('topic-input');
     if (!topic.value) topic.focus();

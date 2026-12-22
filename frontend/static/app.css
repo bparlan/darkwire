@@ -609,6 +609,16 @@
         }
         .platform-card h3 { margin-top: 0; font-size: 1rem; display: flex; align-items: center; gap: 0.45rem; }
         .platform-card h3 .platform-icon { width: 1.05rem; height: 1.05rem; fill: currentColor; flex: none; }
+        .frequency-fit { margin: 0 0 0.75rem; color: var(--warning); font-size: 0.85rem; }
+        .frequency-fit:empty { display: none; }
+        .category { border-top: 1px solid var(--border); padding: 0.5rem 0; }
+        .category summary { cursor: pointer; color: var(--fg); }
+        .category form { padding: 0.75rem 0 0.25rem; }
+        .category-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.75rem 0; }
+        .category-add input { width: auto; flex: 0 1 16rem; }
+        .fit-table { width: auto; }
+        .fit-table th, .fit-table td { padding: 0.25rem 1rem 0.25rem 0; font-size: 0.85rem; text-align: left; color: var(--fg); }
+        .fit-table .fit-over td { color: var(--warning); }
         .platform-switch { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; font-weight: normal; cursor: pointer; }
         .platform-card.platform-card--off { border-color: var(--muted); }
         .platform-card--off > :not(h3) { opacity: 0.6; }

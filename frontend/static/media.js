@@ -142,6 +142,18 @@ export async function offerUnapprove(result, subject) {
     }
 }
 
+// Attach one file to an idea. Throws with a plain reason when it cannot.
+export async function attachImage(ideaId, file) {
+    if (file.size > MAX_IMAGE_BYTES) {
+        throw new Error(`${file.name} is ${(file.size / 1048576).toFixed(1)} MB; `
+            + `the limit is ${MAX_IMAGE_BYTES / 1048576} MB.`);
+    }
+    return sendJSON('POST', `/api/ideas/${encodeURIComponent(ideaId)}/media`, {
+        filename: file.name,
+        data_base64: await readBase64(file),
+    });
+}
+
 // The Image section of an idea's detail row. `onChange()` re-renders it.
 export function imageSection(idea, onChange) {
     const subject = idea.topic || idea.id;
@@ -158,21 +170,9 @@ export function imageSection(idea, onChange) {
         input.addEventListener('change', async () => {
             const file = input.files && input.files[0];
             if (!file) return;
-            if (file.size > MAX_IMAGE_BYTES) {
-                input.value = '';
-                await noticeAction({
-                    title: 'Could not attach the image',
-                    message: `${file.name} is ${(file.size / 1048576).toFixed(1)} MB; `
-                        + `the limit is ${MAX_IMAGE_BYTES / 1048576} MB.`,
-                });
-                return;
-            }
             input.disabled = true;
             try {
-                const result = await sendJSON('POST', `/api/ideas/${encodeURIComponent(idea.id)}/media`, {
-                    filename: file.name,
-                    data_base64: await readBase64(file),
-                });
+                const result = await attachImage(idea.id, file);
                 await offerUnapprove(result, subject);
                 await onChange();
             } catch (err) {

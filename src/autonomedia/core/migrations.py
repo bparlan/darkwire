@@ -366,6 +366,96 @@ def _v18_idea_origin(conn: sqlite3.Connection) -> None:
     )
 
 
+#: v19 categories: key, label, kind, cooldown hours, longest gap, platforms, #ad.
+#: The rhythm is used only when no active idea of the type has one to copy.
+_V19_SEEDS: tuple[tuple[str, str, str, float, float | None, str, int], ...] = (
+    (
+        "SelfPromotion",
+        "Own work",
+        "recurring",
+        672.0,
+        42.0,
+        '["mastodon", "linkedin", "x", "threads", "bluesky", "facebook_pages"]',
+        0,
+    ),
+    (
+        "RefLink",
+        "Referral links",
+        "recurring",
+        672.0,
+        42.0,
+        '["mastodon", "x", "bluesky", "threads"]',
+        1,
+    ),
+    ("idea", "One-shots", "one_shot", 168.0, None, "[]", 0),
+)
+
+
+def _v19_categories(conn: sqlite3.Connection) -> None:
+    """Categories (M35): the rhythm ideas of one ``type`` share.
+
+    No idea's rhythm changes. Each type in use becomes a category with the
+    rhythm and platforms most of its active ideas have, and only ideas with
+    exactly that rhythm are marked as followers (``own_frequency = 0``).
+    """
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(ideas)")}
+    if "own_frequency" not in existing:
+        conn.execute(
+            "ALTER TABLE ideas ADD COLUMN own_frequency INTEGER NOT NULL DEFAULT 1"
+        )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS categories ("
+        "key TEXT PRIMARY KEY, label TEXT NOT NULL, "
+        "kind TEXT NOT NULL DEFAULT 'recurring' "
+        "CHECK (kind IN ('one_shot', 'recurring')), "
+        "cooldown_hours REAL NOT NULL DEFAULT 168, lifetime_days REAL, "
+        "max_gap_days REAL, platforms TEXT NOT NULL DEFAULT '[]', "
+        "hashtags TEXT NOT NULL DEFAULT '[]', "
+        "disclose INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0, "
+        "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+    )
+    if conn.execute("SELECT 1 FROM categories").fetchone():
+        return  # re-run over an applied v19: keep the operator's categories
+    known = {seed[0] for seed in _V19_SEEDS}
+    others = [
+        (row[0], row[0], "one_shot", 168.0, None, "[]", 0)
+        for row in conn.execute("SELECT DISTINCT type FROM ideas ORDER BY type")
+        if row[0] and row[0] not in known
+    ]
+    active = "type = ? AND paused_at IS NULL AND archived_at IS NULL"
+    for position, seed in enumerate((*_V19_SEEDS, *others), start=1):
+        key, label, kind, hours, gap, platforms, disclose = seed
+        lifetime = None
+        common = conn.execute(
+            "SELECT kind, cooldown_hours, lifetime_days, max_gap_days FROM ideas "
+            f"WHERE {active} AND cooldown_hours IS NOT NULL "
+            "GROUP BY 1, 2, 3, 4 ORDER BY COUNT(*) DESC, 2 DESC LIMIT 1",
+            (key,),
+        ).fetchone()
+        if common:
+            kind, hours, lifetime, gap = tuple(common)
+        targets = conn.execute(
+            f"SELECT platforms FROM ideas WHERE {active} "
+            "GROUP BY 1 ORDER BY COUNT(*) DESC, 1 LIMIT 1",
+            (key,),
+        ).fetchone()
+        if targets and key != "idea":
+            platforms = targets[0] or "[]"
+        conn.execute(
+            "INSERT INTO categories (key, label, kind, cooldown_hours, "
+            "lifetime_days, max_gap_days, platforms, disclose, position) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (key, label, kind, hours, lifetime, gap, platforms, disclose, position),
+        )
+    conn.execute(
+        "UPDATE ideas SET own_frequency = 0 WHERE EXISTS ("
+        "SELECT 1 FROM categories c WHERE c.key = ideas.type "
+        "AND c.kind = ideas.kind AND c.cooldown_hours = ideas.cooldown_hours "
+        "AND c.lifetime_days IS ideas.lifetime_days "
+        "AND c.max_gap_days IS ideas.max_gap_days)"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -387,6 +477,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(16, "auto-approval and veto window on contents", _v16_auto_approval),
     Migration(17, "images: media table, ideas and contents media_id", _v17_media),
     Migration(18, "who wrote each idea; auto-approval index", _v18_idea_origin),
+    Migration(19, "categories with a shared rhythm", _v19_categories),
 )
 LATEST = MIGRATIONS[-1].version
 

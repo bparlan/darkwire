@@ -14,6 +14,7 @@ kind is the truth afterwards: the operator may change it either way.
 
 from __future__ import annotations
 
+import re
 from typing import Any, Final
 
 ONE_SHOT: Final = "one_shot"
@@ -32,6 +33,28 @@ LIFETIME_DAYS_LIMIT = 3650.0
 # platform's post limit (Facebook's 63,206 is the largest).
 IDEA_TOPIC_MAX_CHARS = 200
 IDEA_CONTENT_MAX_CHARS = 100_000
+
+
+MAX_HASHTAGS = 10
+HASHTAG_MAX_CHARS = 50
+
+
+def clean_hashtags(values: list[str]) -> list[str]:
+    """``#Tag`` for each word given, once each; ``ValueError`` when one is not a tag."""
+    tags: list[str] = []
+    seen: set[str] = set()
+    for raw in values:
+        name = raw.strip().lstrip("#")
+        if not name:
+            continue
+        if not re.fullmatch(r"\w+", name) or len(name) > HASHTAG_MAX_CHARS:
+            raise ValueError(f"{raw.strip()} is not a hashtag")
+        if name.casefold() not in seen:
+            seen.add(name.casefold())
+            tags.append(f"#{name}")
+    if len(tags) > MAX_HASHTAGS:
+        raise ValueError(f"at most {MAX_HASHTAGS} hashtags")
+    return tags
 
 
 def kind_for_type(idea_type: str | None) -> str:
@@ -57,6 +80,7 @@ __all__ = [
     "ONE_SHOT",
     "RECURRING",
     "RECURRING_TYPES",
+    "clean_hashtags",
     "effective_max_gap_days",
     "kind_for_type",
 ]

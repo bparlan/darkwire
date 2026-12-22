@@ -13,7 +13,7 @@ import { loadConnections } from './platforms.js';
 import { loadScheduler } from './scheduler.js';
 import { loadContents } from './contents.js';
 import { loadBrands } from './brands.js';
-import { loadPolicyIdeas } from './idea_form.js';
+import { loadCategories } from './categories.js';
 
 // Sidebar navigation: swap views without a page reload.
 export const VIEW_NAMES = ['ideas', 'topics', 'contents', 'review', 'inbox', 'suggestions', 'chat', 'brands', 'platforms', 'scheduler', 'timeline', 'stats', 'settings'];
@@ -56,6 +56,6 @@ export function switchView(viewName) {
         loadStats();
     } else if (viewName === 'settings') {
         loadSettings();
-        loadPolicyIdeas();
+        loadCategories();
     }
 }

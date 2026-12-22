@@ -1,5 +1,32 @@
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-22
+
+Frequency is set where an idea is written (M35). Schema v19 (`categories`,
+`ideas.own_frequency`); the database migrates on the next start, after the
+automatic backup, and no idea's frequency changes.
+
+### Added
+- Categories (*Own work*, *Referral links*, *One-shots*, and your own) hold a
+  frequency, platforms, hashtags and the `#ad` rule. An idea follows its
+  category or has its own frequency.
+- New idea and Edit idea share one *Category* and *Repeats* row, in days and
+  weeks instead of hours. New idea also takes the link, hashtags and an image.
+- Edit idea changes the link, hashtags, category, frequency, platforms and
+  image as well as the text.
+- A warning when a platform is asked for more regular posts a week than its
+  daily limit allows; Settings → Categories shows the table and a proposal.
+- Actions `categories.list` (read) and `categories.set` (settings);
+  `ideas.create` takes `category`. Routes under `/api/categories`.
+
+### Changed
+- A frequency slower than about two weeks sets the longest gap to two weeks
+  more than itself, so a post every 4 or 8 weeks is not called overdue at once.
+- Imported ideas follow their category.
+
+### Removed
+- The Interval policy card and the *Make recurring* button. Their routes stay.
+
 ## [0.34.1] - 2026-12-22
 
 ### Fixed

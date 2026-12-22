@@ -1,13 +1,14 @@
 // frontend/static/idea_detail.js
 // An idea's detail row: base content, facts, controls and its draft cards.
 
+import { rhythmText } from './frequency_field.js';
 import { openIdeaEditor, useBrandTokens } from './idea_edit.js';
 import { getJSON } from './api.js';
 import { noticeAction } from './ui.js';
 import { PLATFORM_LABELS, draftStateAction, formatWhen, statusChip } from './shared.js';
 import { schedulerRows } from './scheduler.js';
 import { openDraftDialog, setContentState } from './contents.js';
-import { approveLatestDrafts, archiveIdea, generateDrafts, setIdeaKind, toggleIdeaPause } from './idea_actions.js';
+import { approveLatestDrafts, archiveIdea, generateDrafts, toggleIdeaPause } from './idea_actions.js';
 import { approvalNotes, closeIdeaDetails, expandedIdeas, refreshIdeaSurface } from './ideas_state.js';
 import { imagePreview, imageSection } from './media.js';
 
@@ -210,15 +211,6 @@ export function buildIdeaContentCards(idea) {
     return section;
 }
 
-// Plan D2: a recurring idea must reach every platform it targets at least
-// once per its longest gap; a one-shot idea promises nothing.
-export function ideaKindText(idea) {
-    if (idea.kind !== 'recurring') return 'one-shot';
-    const gap = idea.max_gap_days_effective;
-    const own = idea.max_gap_days == null ? '' : ' (its own gap)';
-    return `recurring: at least every ${gap} d on each platform${own}`;
-}
-
 export function buildIdeaDetailRow(idea, expanded) {
     const detail = document.createElement('tr');
     detail.className = 'detail-row';
@@ -238,14 +230,11 @@ export function buildIdeaDetailRow(idea, expanded) {
     const meta = document.createElement('dl');
     meta.className = 'meta-list';
     metaEntry(meta, 'ID', idea.id);
-    metaEntry(meta, 'Type', idea.type || 'idea');
+    metaEntry(meta, 'Category', idea.category_label || idea.type || 'idea');
     metaEntry(meta, 'Topic', idea.topic || '(untitled)');
     if (idea.batch_id) metaEntry(meta, 'Batch', idea.batch_id);
-    const cadenceHours = idea.cooldown_hours == null ? 168 : Number(idea.cooldown_hours);
-    const cadenceWindow =
-        idea.lifetime_days == null ? 'evergreen' : `${idea.lifetime_days} d`;
-    metaEntry(meta, 'Cadence', `every ${cadenceHours} h, ${cadenceWindow}`);
-    metaEntry(meta, 'Kind', ideaKindText(idea));
+    const own = idea.follows_category ? 'from its category' : 'its own';
+    metaEntry(meta, 'Repeats', `${rhythmText(idea)} (${own})`);
     if (idea.link_url) {
         if (/^https?:\/\//i.test(idea.link_url)) {
             const link = document.createElement('a');
@@ -343,18 +332,6 @@ export function buildIdeaDetailRow(idea, expanded) {
     );
     archiveButton.addEventListener('click', () => archiveIdea(idea, archiveButton));
 
-    const kindButton = document.createElement('button');
-    kindButton.type = 'button';
-    const toRecurring = idea.kind !== 'recurring';
-    kindButton.textContent = toRecurring ? 'Make recurring' : 'Make one-shot';
-    kindButton.setAttribute(
-        'aria-label',
-        `${kindButton.textContent} idea ${idea.topic || idea.id}`,
-    );
-    kindButton.addEventListener('click', () => setIdeaKind(
-        idea, toRecurring ? 'recurring' : 'one_shot', kindButton,
-    ));
-
     const editButton = document.createElement('button');
     editButton.type = 'button';
     editButton.textContent = 'Edit idea';
@@ -367,7 +344,7 @@ export function buildIdeaDetailRow(idea, expanded) {
 
     const detailActions = document.createElement('div');
     detailActions.className = 'row-actions';
-    detailActions.append(editButton, pauseButton, kindButton, generateButton, archiveButton);
+    detailActions.append(editButton, pauseButton, generateButton, archiveButton);
     right.append(controlsTitle, controlsNote, detailActions);
 
     grid.append(left, right);

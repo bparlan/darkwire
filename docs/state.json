@@ -1,9 +1,9 @@
 {
   "active_milestone": null,
   "pipeline_stage": "Closed",
-  "status": "M34 closed 2026-12-20 (v0.32.0); images plan complete: every platform posts a draft's image",
-  "last_milestone": "M34",
-  "closure_record": "docs/archive/M34-closure.md",
-  "maintenance_tip": "v0.32.0 closes M34; evidence in docs/verifications/V-M34S2-01.md, behaviour in docs/CHANGELOG.md [0.32.0]",
-  "next_action": "Live checks: one real image post per platform; Buffer key scopes assets:write and assets:read; set an alt-text model if wanted"
+  "status": "M35 closed 2026-12-22 (v0.35.0); first phase of the UX plan: frequency by category",
+  "last_milestone": "M35",
+  "closure_record": "docs/archive/M35-closure.md",
+  "maintenance_tip": "v0.35.0 closes M35; evidence in docs/verifications/V-M35S1-01.md, behaviour in docs/CHANGELOG.md [0.35.0]",
+  "next_action": "M36: review one idea at a time (plans/2026-12-22_UX_PLAN.md)"
 }

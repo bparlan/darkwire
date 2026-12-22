@@ -9,8 +9,8 @@ cooldown is measured from the latest success, not from row creation.
 Submodules: ``connection`` (connection and lock), ``schema``, ``ideas``,
 ``contents`` (drafts), ``post_history``, ``publish_attempts``,
 ``runtime_flags`` (pauses and halts), ``settings_store``, ``connections``,
-``scheduling``, ``brands``, ``media``, ``observations`` (observed posts and
-suggestion cards) and ``async_api``. This package re-exports
+``scheduling``, ``brands``, ``categories``, ``media``, ``observations``
+(observed posts and suggestion cards) and ``async_api``. This package re-exports
 every name, so ``from autonomedia.core.database import X`` keeps working.
 """
 
@@ -95,6 +95,22 @@ from autonomedia.core.database.brands import (
     touch_brand,
     update_brand,
 )
+from autonomedia.core.database.categories import (
+    BUILT_IN as BUILT_IN_CATEGORIES,
+)
+from autonomedia.core.database.categories import (
+    LABEL_MAX_CHARS as CATEGORY_LABEL_MAX_CHARS,
+)
+from autonomedia.core.database.categories import (
+    CategoryExists,
+    CategoryInUse,
+    category_discloses,
+    create_category,
+    delete_category,
+    get_category,
+    list_categories,
+    update_category,
+)
 from autonomedia.core.database.connection import (
     _db_lock,
     _db_path,
@@ -140,6 +156,7 @@ from autonomedia.core.database.ideas import (
     approve_idea,
     archive_idea,
     edit_idea,
+    follow_category_rhythm,
     get_idea,
     get_ideas_by_status,
     get_ready_ideas,
@@ -256,6 +273,17 @@ from autonomedia.core.status import (
 )
 
 __all__ = [
+    "BUILT_IN_CATEGORIES",
+    "CATEGORY_LABEL_MAX_CHARS",
+    "CategoryExists",
+    "CategoryInUse",
+    "category_discloses",
+    "create_category",
+    "delete_category",
+    "follow_category_rhythm",
+    "get_category",
+    "list_categories",
+    "update_category",
     "OPERATOR_PROVIDER",
     "approved_drafts_with_media",
     "delete_unreferenced_media",

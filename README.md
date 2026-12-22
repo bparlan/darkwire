@@ -23,7 +23,8 @@ Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
 
 - **Ideas to drafts.** Write an idea once; Darkwire drafts it for each target
   platform within that platform's limits (a language model rewrites when one is
-  configured, a deterministic template otherwise). Ideas are one-shot or
+  configured, a deterministic template otherwise). A category sets how often
+  its ideas post; an idea can have its own frequency. Ideas are one-shot or
   recurring, and recurring ideas keep a reserve of fresh rewrites.
 - **Review before anything posts.** Every draft runs five mechanical checks
   (the link is present, no unresolved brand, only ledger-approved mentions,
@@ -125,7 +126,7 @@ In short:
    official API* and *Platforms allowed to publish*, then press **Check**: it
    should turn green with your handle.
 3. **Brands:** add the accounts you mention, with a handle per platform.
-4. **Ideas → New idea:** topic, content with the link, kind, target
+4. **Ideas → New idea:** topic, content, link, category, target
    platforms; then **Generate drafts**. Attach an image and save its alt text
    now if you want one.
 5. **Review:** read the five checks and approve.

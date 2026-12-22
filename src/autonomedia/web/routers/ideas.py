@@ -3,23 +3,31 @@
 import asyncio
 import json
 import logging
-from typing import Any, Literal
+import re
+from typing import Annotated, Any, Literal, Self
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    Field,
+    field_validator,
+    model_validator,
+)
 
+from autonomedia import frequency
 from autonomedia.content import brand_usage
 from autonomedia.content.brands import unknown_brand_keys
 from autonomedia.content.drafts import ensure_draft
-from autonomedia.content.render import decorate_draft
+from autonomedia.content.render import decorate_draft, discloses
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, PLATFORMS
 from autonomedia.core.content_state import APPROVED_STATES
 from autonomedia.core.database import (
+    add_idea_platform,
     async_add_idea_platform,
     async_approve_idea,
     async_approve_latest_contents_for_idea,
     async_archive_idea,
-    async_edit_idea,
     async_get_idea,
     async_get_ideas_by_status,
     async_get_post_history,
@@ -34,7 +42,16 @@ from autonomedia.core.database import (
     async_set_platform_publish_state,
     async_store_idea,
     async_unarchive_idea,
+    edit_idea,
+    follow_category_rhythm,
+    get_category,
+    get_idea,
+    list_categories,
+    remove_idea_platform,
+    set_idea_kind,
+    set_idea_policy,
 )
+from autonomedia.core.database.ideas import DEFAULT_CATEGORY
 from autonomedia.core.database.schema import MAX_PAGE_SIZE
 from autonomedia.core.idea_kind import (
     IDEA_CONTENT_MAX_CHARS,
@@ -42,6 +59,8 @@ from autonomedia.core.idea_kind import (
     LIFETIME_DAYS_LIMIT,
     MAX_GAP_DAYS_LIMIT,
     ONE_SHOT,
+    RECURRING,
+    clean_hashtags,
     effective_max_gap_days,
 )
 from autonomedia.core.status import PENDING_REWRITE
@@ -59,8 +78,59 @@ router = APIRouter(prefix="/ideas", tags=["ideas"])
 IDEAS_LIST_MAX_LIMIT = MAX_PAGE_SIZE
 
 
+LINK_MAX_CHARS = 2000
+
+
+def _connectable_only(value: list[str] | None) -> list[str] | None:
+    unknown = sorted(set(value or ()) - set(CONNECTABLE_PLATFORMS))
+    if unknown:
+        raise ValueError(
+            f"unknown platform(s): {', '.join(unknown)}; "
+            f"expected any of {', '.join(CONNECTABLE_PLATFORMS)}"
+        )
+    return value
+
+
+def _http_link(value: str | None) -> str | None:
+    """A web address, or empty; anything else is refused."""
+    if value is None:
+        return None
+    link = value.strip()
+    if link and not re.match(r"https?://[^\s]+$", link, re.IGNORECASE):
+        raise ValueError("the link must start with https:// or http://")
+    return link
+
+
+Link = Annotated[
+    str | None, Field(max_length=LINK_MAX_CHARS), AfterValidator(_http_link)
+]
+Hashtags = Annotated[
+    list[str] | None,
+    AfterValidator(lambda value: None if value is None else clean_hashtags(value)),
+]
+
+
+class Rhythm(BaseModel):
+    """How often an idea posts: its category's rhythm, or its own."""
+
+    follow: bool = False
+    kind: Literal["one_shot", "recurring"] = RECURRING
+    every_days: float | None = Field(default=None, gt=0, le=365)
+    lifetime_days: float | None = Field(default=None, gt=0, le=LIFETIME_DAYS_LIMIT)
+
+    @model_validator(mode="after")
+    def _complete(self) -> Self:
+        if not self.follow and self.kind == RECURRING and self.every_days is None:
+            raise ValueError("a repeating idea needs every_days")
+        return self
+
+
 class IdeaCreate(BaseModel):
-    """Request body for a new idea: topic, base text, targets and repeat policy."""
+    """Request body for a new idea: topic, base text, targets and rhythm.
+
+    With ``category`` the idea follows that category unless ``frequency`` says
+    otherwise. Without it, the older rhythm fields apply as given.
+    """
 
     topic: str = Field(min_length=1, max_length=IDEA_TOPIC_MAX_CHARS)
     content: str = Field(min_length=1, max_length=IDEA_CONTENT_MAX_CHARS)
@@ -71,19 +141,17 @@ class IdeaCreate(BaseModel):
     lifetime_days: float | None = Field(default=None, gt=0, le=LIFETIME_DAYS_LIMIT)
     kind: Literal["one_shot", "recurring"] = ONE_SHOT
     max_gap_days: float | None = Field(default=None, gt=0, le=MAX_GAP_DAYS_LIMIT)
+    category: str | None = Field(default=None, max_length=60)
+    frequency: Rhythm | None = None
+    link_url: Link = None
+    hashtags: Hashtags = None
     # The hot topic this idea was started from (plan Phase 7 lineage).
     source_topic_id: int | None = Field(default=None, gt=0)
 
     @field_validator("platforms")
     @classmethod
     def _connectable(cls, value: list[str] | None) -> list[str] | None:
-        unknown = sorted(set(value or ()) - set(CONNECTABLE_PLATFORMS))
-        if unknown:
-            raise ValueError(
-                f"unknown platform(s): {', '.join(unknown)}; "
-                f"expected any of {', '.join(CONNECTABLE_PLATFORMS)}"
-            )
-        return value
+        return _connectable_only(value)
 
 
 class IdeaEdit(BaseModel):
@@ -93,6 +161,18 @@ class IdeaEdit(BaseModel):
         default=None, min_length=1, max_length=IDEA_TOPIC_MAX_CHARS
     )
     base_content: str | None = Field(default=None, max_length=IDEA_CONTENT_MAX_CHARS)
+    category: str | None = Field(default=None, max_length=60)
+    frequency: Rhythm | None = None
+    link_url: Link = None
+    hashtags: Hashtags = None
+    platforms: list[str] | None = Field(
+        default=None, min_length=1, max_length=len(CONNECTABLE_PLATFORMS)
+    )
+
+    @field_validator("platforms")
+    @classmethod
+    def _connectable(cls, value: list[str] | None) -> list[str] | None:
+        return _connectable_only(value)
 
 
 class IdeaKind(BaseModel):
@@ -137,6 +217,8 @@ def _serialize_idea(idea: dict[str, Any]) -> dict[str, Any]:
         "hashtags": json.loads(idea.get("hashtags") or "[]"),
         "mentions": json.loads(idea.get("mentions") or "{}"),
         "max_gap_days_effective": effective_max_gap_days(idea),
+        "category": idea.get("type"),
+        "follows_category": not idea.get("own_frequency", 1),
     }
 
 
@@ -172,6 +254,33 @@ def _coverage(states: list[dict[str, Any]]) -> dict[str, int]:
     }
 
 
+RHYTHM_FIELDS = {"kind", "cooldown_hours", "lifetime_days", "max_gap_days"}
+
+
+async def _category(key: str | None) -> dict[str, Any] | None:
+    """The category named in a request; 422 when there is none of that key."""
+    if key is None:
+        return None
+    found = await asyncio.to_thread(get_category, key)
+    if found is None:
+        raise HTTPException(status_code=422, detail=f"unknown category: {key}")
+    return found
+
+
+def _own_rhythm(rhythm: Rhythm) -> dict[str, Any]:
+    """An idea's own rhythm as the table's columns."""
+    days = rhythm.every_days
+    repeats = rhythm.kind == RECURRING and days is not None
+    return {
+        "kind": rhythm.kind,
+        "cooldown_hours": (
+            days * frequency.HOURS_PER_DAY if days else frequency.HOURS_PER_WEEK
+        ),
+        "lifetime_days": rhythm.lifetime_days if repeats else None,
+        "max_gap_days": frequency.longest_gap(days) if repeats and days else None,
+    }
+
+
 @router.post("", status_code=201)
 async def create_idea(payload: IdeaCreate) -> dict[str, Any]:
     """Create a new content idea with status pending_rewrite."""
@@ -181,16 +290,37 @@ async def create_idea(payload: IdeaCreate) -> dict[str, Any]:
     ):
         raise HTTPException(422, f"No topic {payload.source_topic_id}.")
 
+    category = await _category(payload.category)
+    rhythm: dict[str, Any] = {
+        "kind": payload.kind,
+        "cooldown_hours": payload.cooldown_hours,
+        "lifetime_days": payload.lifetime_days,
+        "max_gap_days": payload.max_gap_days,
+    }
+    follow = False
+    if payload.frequency is not None and not payload.frequency.follow:
+        rhythm = _own_rhythm(payload.frequency)
+    elif category is not None or payload.frequency is not None:
+        follow = payload.frequency is not None or not (
+            RHYTHM_FIELDS & payload.model_fields_set
+        )
+    hashtags = payload.hashtags
+    if hashtags is None and category is not None:
+        hashtags = category["hashtags"]
+
     idea_id = await async_store_idea(
         topic=payload.topic,
         base_content=payload.content,
         platforms=target_platforms,
-        cooldown_hours=payload.cooldown_hours,
-        lifetime_days=payload.lifetime_days,
-        kind=payload.kind,
-        max_gap_days=payload.max_gap_days,
+        **rhythm,
         source_topic_id=payload.source_topic_id,
+        category=category["key"] if category else DEFAULT_CATEGORY,
+        follow=follow,
+        link_url=payload.link_url or None,
+        hashtags=hashtags,
     )
+    stored = await async_get_idea(idea_id)
+    assert stored is not None
 
     logger.info(f"Created idea {idea_id} with status {PENDING_REWRITE}")
 
@@ -199,10 +329,12 @@ async def create_idea(payload: IdeaCreate) -> dict[str, Any]:
         "topic": payload.topic,
         "status": PENDING_REWRITE,
         "platforms": target_platforms,
-        "cooldown_hours": payload.cooldown_hours,
-        "lifetime_days": payload.lifetime_days,
-        "kind": payload.kind,
-        "max_gap_days": payload.max_gap_days,
+        "category": stored["type"],
+        "follows_category": not stored["own_frequency"],
+        "cooldown_hours": stored["cooldown_hours"],
+        "lifetime_days": stored["lifetime_days"],
+        "kind": stored["kind"],
+        "max_gap_days": stored["max_gap_days"],
         "source_topic_id": payload.source_topic_id,
     }
 
@@ -243,6 +375,7 @@ async def list_ideas(
     flat = [row for rows in contents.values() for row in rows]
     eligible = await asyncio.to_thread(eligible_ids) if flat else set()
     aliases = await asyncio.to_thread(brand_usage.current_aliases)
+    labels = {c["key"]: c["label"] for c in await asyncio.to_thread(list_categories)}
     results: list[dict[str, Any]] = []
     for idea in ideas:
         serialized = _serialize_idea(idea)
@@ -254,6 +387,7 @@ async def list_ideas(
         results.append(
             {
                 **serialized,
+                "category_label": labels.get(idea["type"], idea["type"]),
                 "latest_posts": latest.get(idea["id"], {}),
                 "contents": drafts,
                 "platform_states": states,
@@ -404,12 +538,55 @@ async def archive_idea(idea_id: str) -> dict[str, Any]:
     return _serialize_idea(idea)
 
 
+def _apply_edit(
+    before: dict[str, Any],
+    payload: IdeaEdit,
+    topic: str | None,
+    body: str | None,
+    category: dict[str, Any] | None,
+) -> tuple[dict[str, Any], list[str], bool]:
+    """Store every change of one edit (sync); whether drafts are now outdated."""
+    idea_id = before["id"]
+    result = edit_idea(
+        idea_id,
+        topic=topic,
+        base_content=body,
+        category=category["key"] if category else None,
+        link_url=payload.link_url,
+        hashtags=payload.hashtags,
+    )
+    assert result is not None
+    _idea, changed = result
+    if payload.frequency is not None:
+        if payload.frequency.follow:
+            follow_category_rhythm(idea_id)
+        else:
+            own = _own_rhythm(payload.frequency)
+            set_idea_policy(idea_id, own["cooldown_hours"], own["lifetime_days"])
+            set_idea_kind(idea_id, own["kind"], own["max_gap_days"])
+        changed = [*changed, "frequency"]
+    if payload.platforms is not None:
+        targets = set(idea_targets(before["platforms"]))
+        for platform in sorted(set(payload.platforms) - targets):
+            add_idea_platform(idea_id, platform)
+        for platform in sorted(targets - set(payload.platforms)):
+            remove_idea_platform(idea_id, platform)
+        if set(payload.platforms) != targets:
+            changed = [*changed, "platforms"]
+    after = get_idea(idea_id)
+    assert after is not None
+    outdated = bool({"base_content", "link_url", "hashtags"} & set(changed)) or (
+        discloses(str(before["type"])) != discloses(str(after["type"]))
+    )
+    return after, changed, outdated
+
+
 @router.patch("/{idea_id}")
-async def edit_idea(idea_id: str, payload: IdeaEdit) -> dict[str, Any]:
-    """Change an idea's topic or base content; drafts keep their text.
+async def patch_idea(idea_id: str, payload: IdeaEdit) -> dict[str, Any]:
+    """Change an idea; drafts keep their text.
 
     ``drafted`` lists the platforms whose live draft was written from the old
-    text, so the operator can redraft them (``POST
+    text, link, hashtags or ``#ad`` rule, so the operator can redraft them (``POST
     /api/contents/{idea}/{platform}/rerender``). ``unknown_brands`` lists
     ``{{brand:key}}`` tokens no brand has: saved, but a draft would block.
     """
@@ -419,12 +596,16 @@ async def edit_idea(idea_id: str, payload: IdeaEdit) -> dict[str, Any]:
     body = payload.base_content
     if body is not None and not body.strip():
         raise HTTPException(status_code=422, detail="base content must not be empty")
-    result = await async_edit_idea(idea_id, topic=topic, base_content=body)
-    if result is None:
+    category = await _category(payload.category)
+    before = await async_get_idea(idea_id)
+    if before is None:
         raise HTTPException(status_code=404, detail="Idea not found")
-    idea, changed = result
+    outcome = await asyncio.to_thread(
+        _apply_edit, before, payload, topic, body, category
+    )
+    idea, changed, redraft = outcome
     drafted: list[str] = []
-    if "base_content" in changed:
+    if redraft:
         latest = await async_latest_contents_for_ideas([idea_id])
         drafted = sorted({row["platform"] for row in latest.get(idea_id, [])})
     logger.info(f"Edited idea {idea_id}: {', '.join(changed) or 'no change'}")

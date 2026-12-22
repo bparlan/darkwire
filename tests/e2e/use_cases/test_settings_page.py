@@ -45,7 +45,7 @@ def test_browser_timezone_is_saved_and_survives_a_reload(
     view.get_by_role("button", name="Use browser timezone").click()
     expect(view.get_by_label("Timezone", exact=True)).to_have_value(browser_zone)
     view.get_by_role("button", name="Save General").click()
-    expect(view.get_by_role("status")).to_contain_text("Saved")
+    expect(view.locator("#settings-status")).to_contain_text("Saved")
 
     view = _open_settings(page, dashboard_base_url)
     field = view.locator('[data-setting="timezone"]')

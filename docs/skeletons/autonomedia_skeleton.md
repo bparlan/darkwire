@@ -15,7 +15,9 @@ _Actions: ideas, drafts, queue, stats, alerts, review, brands, settings,_
 def _platforms(names: list[str]) -> list[str]
 def _ideas_list(status: str | None=None, q: str | None=None, platform: str | None=None, archived: bool=False, limit: int=LIST_DEFAULT_LIMIT, offset: int=0) -> dict[str, Any]
 def _ideas_get(idea_id: str) -> dict[str, Any]
-def _ideas_create(topic: str, content: str, platforms: list[str], kind: str=ONE_SHOT, cooldown_hours: float=DEFAULT_COOLDOWN_HOURS, lifetime_days: float | None=None) -> dict[str, Any]
+def _ideas_create(topic: str, content: str, platforms: list[str], kind: str=ONE_SHOT, cooldown_hours: float=DEFAULT_COOLDOWN_HOURS, lifetime_days: float | None=None, category: str | None=None) -> dict[str, Any]
+def _categories_list() -> dict[str, Any]
+def _categories_set(key: str, every_days: float | None=None, kind: str | None=None, platforms: list[str] | None=None, disclose: bool | None=None) -> dict[str, Any]
 def _drafts_list(idea_id: str | None=None, platform: str | None=None, state: str | None=None, latest_only: bool=True, limit: int=LIST_DEFAULT_LIMIT, offset: int=0) -> dict[str, Any]
 async def _drafts_generate(idea_ids: list[str]) -> dict[str, Any]
 def _drafts_approve(content_id: str) -> dict[str, Any]
@@ -873,6 +875,7 @@ def draft_length(platform: str, text: str) -> int
 def body_room(platform: str, content: str='', *, hashtags: Sequence[str] | None=None, mentions: Sequence[str] | None=None, link: str | None=None, disclose: bool=False) -> int
 def decorate_draft(row: dict[str, Any]) -> dict[str, Any]
 def _transport(platform: str) -> str
+def discloses(category: str) -> bool
 def idea_envelope(idea: dict[str, Any]) -> dict[str, Any]
 def render_idea_draft(platform: str, content: str, idea: dict[str, Any], *, profile_dir: str='') -> str
 ```
@@ -1083,6 +1086,24 @@ def brand_index() -> dict[str, dict[str, Any]]
 def brand_coverage() -> list[dict[str, Any]]
 ```
 
+### src/autonomedia/core/database/categories.py
+_Categories: the rhythm, platforms and ``#ad`` rule ideas share (M35)._
+```python
+class CategoryInUse(ValueError)
+class CategoryExists(ValueError)
+def _public(row: sqlite3.Row) -> dict[str, Any]
+def list_categories() -> list[dict[str, Any]]
+def get_category(key: str) -> dict[str, Any] | None
+def _follow(conn: sqlite3.Connection, where: str, params: tuple[Any, ...]) -> int
+def follow_category(conn: sqlite3.Connection, idea_id: str) -> None
+def _refuse_taken(conn: sqlite3.Connection, label: str, key: str) -> None
+def _stored(name: str, value: Any) -> Any
+def create_category(label: str, **fields: Any) -> dict[str, Any]
+def update_category(key: str, **fields: Any) -> dict[str, Any] | None
+def delete_category(key: str) -> bool
+def category_discloses(key: str) -> bool | None
+```
+
 ### src/autonomedia/core/database/connection.py
 _The one shared SQLite connection, its lock, and schema bring-up._
 ```python
@@ -1137,10 +1158,11 @@ def published_bodies() -> list[str]
 _Ideas: create, edit, target platforms, approve, archive, status._
 ```python
 def _verified_platforms(raw: str | None) -> set[str]
-def store_idea(topic: str, base_content: str, platforms: list[str], cooldown_hours: float=168.0, lifetime_days: float | None=None, kind: str=ONE_SHOT, max_gap_days: float | None=None, source_topic_id: int | None=None) -> str
+def store_idea(topic: str, base_content: str, platforms: list[str], cooldown_hours: float=168.0, lifetime_days: float | None=None, kind: str=ONE_SHOT, max_gap_days: float | None=None, source_topic_id: int | None=None, *, category: str=DEFAULT_CATEGORY, follow: bool=False, link_url: str | None=None, hashtags: list[str] | None=None) -> str
 def set_idea_policy(idea_id: str, cooldown_hours: float, lifetime_days: float | None) -> dict[str, Any] | None
+def follow_category_rhythm(idea_id: str) -> dict[str, Any] | None
 def set_idea_kind(idea_id: str, kind: str, max_gap_days: float | None=_UNCHANGED) -> dict[str, Any] | None
-def upsert_imported_idea(idea_id: str, topic: str, base_content: str, platforms: list[str], *, idea_type: str, batch_id: str, link_url: str | None=None, hashtags: list[str] | None=None, mentions: list[str] | None=None, status: str=PENDING_REWRITE, cooldown_hours: float=168.0) -> bool
+def upsert_imported_idea(idea_id: str, topic: str, base_content: str, platforms: list[str], *, idea_type: str, batch_id: str, link_url: str | None=None, hashtags: list[str] | None=None, mentions: list[str] | None=None, status: str=PENDING_REWRITE, cooldown_hours: float=168.0, follow: bool=False) -> bool
 def idea_origin(idea_id: str) -> str
 def get_idea(idea_id: str) -> dict[str, Any] | None
 def get_ideas_by_status(status: str | None=None, *, q: str | None=None, platform: str | None=None, batch_id: str | None=None, archived: bool=False, limit: int | None=100, offset: int=0) -> list[dict[str, Any]]
@@ -1151,7 +1173,7 @@ def approve_idea(idea_id: str, platform: str, verified: bool=True) -> dict[str, 
 def add_idea_platform(idea_id: str, platform: str) -> dict[str, Any] | None
 def remove_idea_platform(idea_id: str, platform: str) -> dict[str, Any] | None
 def archive_idea(idea_id: str) -> dict[str, Any] | None
-def edit_idea(idea_id: str, *, topic: str | None=None, base_content: str | None=None) -> tuple[dict[str, Any], list[str]] | None
+def edit_idea(idea_id: str, *, topic: str | None=None, base_content: str | None=None, category: str | None=None, link_url: str | None=None, hashtags: list[str] | None=None) -> tuple[dict[str, Any], list[str]] | None
 def unarchive_idea(idea_id: str) -> dict[str, Any] | None
 def _sync_idea_status(conn: sqlite3.Connection, idea_id: str) -> None
 def set_platform_publish_state(idea_id: str, platform: str, enabled: bool) -> dict[str, Any] | None
@@ -1307,6 +1329,7 @@ def unconfirm(platform: str, *, reason: str='') -> None
 ### src/autonomedia/core/idea_kind.py
 _Idea kinds (plan D2): what an idea owes the queue over time._
 ```python
+def clean_hashtags(values: list[str]) -> list[str]
 def kind_for_type(idea_type: str | None) -> str
 def effective_max_gap_days(idea: dict[str, Any]) -> float | None
 ```
@@ -1368,6 +1391,7 @@ def _v15_draft_origin(conn: sqlite3.Connection) -> None
 def _v16_auto_approval(conn: sqlite3.Connection) -> None
 def _v17_media(conn: sqlite3.Connection) -> None
 def _v18_idea_origin(conn: sqlite3.Connection) -> None
+def _v19_categories(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -1553,6 +1577,17 @@ def simulate(start: datetime, days: int) -> list[dict[str, Any]]
 def _switches() -> dict[str, Any]
 async def forecast(days: int=DEFAULT_DAYS, start: datetime | None=None) -> dict[str, Any]
 def main(argv: list[str] | None=None) -> None
+```
+
+### src/autonomedia/frequency.py
+_How often ideas ask to post, and whether the platforms can take it (M35)._
+```python
+def longest_gap(days: float) -> float | None
+def _recurring_ideas() -> list[dict[str, Any]]
+def _per_week(cooldown_hours: float | None) -> float
+def _rows(ideas: list[dict[str, Any]], every: dict[str, float] | None=None) -> list[dict[str, Any]]
+def fit(platforms: list[str] | None=None, days: float | None=None, exclude: str | None=None) -> list[dict[str, Any]]
+def propose() -> list[dict[str, Any]]
 ```
 
 ### src/autonomedia/ingestion/csv_import.py
@@ -2297,6 +2332,22 @@ async def archive_brand(key: str) -> dict[str, Any]
 async def unarchive_brand(key: str) -> dict[str, Any]
 ```
 
+### src/autonomedia/web/routers/categories.py
+_``/api/categories``: rhythms ideas share, and what the platforms can take (M35)._
+```python
+class CategoryFields(BaseModel)
+    def _named(cls, value: str | None) -> str | None
+    def _known(cls, value: list[str] | None) -> list[str] | None
+    def _tags(cls, value: list[str] | None) -> list[str] | None
+    def columns(self) -> dict[str, Any]
+def overview() -> dict[str, Any]
+def read_categories() -> dict[str, Any]
+def read_fit(platforms: Annotated[list[str] | None, Query()]=None, days: Annotated[float | None, Query(gt=0, le=EVERY_DAYS_LIMIT)]=None, exclude: str | None=None) -> dict[str, Any]
+def add_category(payload: CategoryFields) -> dict[str, Any]
+def save_category(key: str, payload: CategoryFields) -> dict[str, Any]
+def remove_category(key: str) -> dict[str, bool]
+```
+
 ### src/autonomedia/web/routers/chat.py
 _``/api/chat``: the chat panel (M30S1)._
 ```python
@@ -2396,9 +2447,14 @@ async def health_check() -> dict[str, str]
 ### src/autonomedia/web/routers/ideas.py
 _Ideas router for creating content ideas via API._
 ```python
+def _connectable_only(value: list[str] | None) -> list[str] | None
+def _http_link(value: str | None) -> str | None
+class Rhythm(BaseModel)
+    def _complete(self) -> Self
 class IdeaCreate(BaseModel)
     def _connectable(cls, value: list[str] | None) -> list[str] | None
 class IdeaEdit(BaseModel)
+    def _connectable(cls, value: list[str] | None) -> list[str] | None
 class IdeaKind(BaseModel)
 class IdeaPolicy(BaseModel)
 class PlatformApproval(BaseModel)
@@ -2407,6 +2463,8 @@ class PlatformTarget(BaseModel)
 def _serialize_idea(idea: dict[str, Any]) -> dict[str, Any]
 def _platform_states(idea: dict[str, Any], contents: list[dict[str, Any]]) -> list[dict[str, Any]]
 def _coverage(states: list[dict[str, Any]]) -> dict[str, int]
+async def _category(key: str | None) -> dict[str, Any] | None
+def _own_rhythm(rhythm: Rhythm) -> dict[str, Any]
 async def create_idea(payload: IdeaCreate) -> dict[str, Any]
 async def list_ideas(status: str | None=None, q: str | None=None, platform: str | None=None, batch_id: str | None=None, limit: int=100, offset: int=0, archived: bool=False) -> list[dict[str, Any]]
 async def summary() -> dict[str, int]
@@ -2418,7 +2476,8 @@ async def pause_idea(idea_id: str) -> dict[str, Any]
 async def resume_idea(idea_id: str) -> dict[str, Any]
 async def set_platform_target(idea_id: str, platform: str, payload: PlatformTarget) -> dict[str, Any]
 async def archive_idea(idea_id: str) -> dict[str, Any]
-async def edit_idea(idea_id: str, payload: IdeaEdit) -> dict[str, Any]
+def _apply_edit(before: dict[str, Any], payload: IdeaEdit, topic: str | None, body: str | None, category: dict[str, Any] | None) -> tuple[dict[str, Any], list[str], bool]
+async def patch_idea(idea_id: str, payload: IdeaEdit) -> dict[str, Any]
 async def use_brand_tokens(idea_id: str) -> dict[str, Any]
 async def unarchive_idea(idea_id: str) -> dict[str, Any]
 async def set_policy(idea_id: str, payload: IdeaPolicy) -> dict[str, Any]

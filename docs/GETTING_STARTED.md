@@ -116,9 +116,9 @@ publishing until you add it, so Darkwire never guesses a handle.
 - **Topic:** a short name (only you see it).
 - **Content:** what you want to say, with the link, using **Insert brand**
   for mentions.
-- **Kind:** *One-shot* posts once per platform. *Recurring* repeats on a
-  cadence and keeps a reserve of fresh rewrites. Start with a one-shot for
-  the first round.
+- **Category and Repeats:** *One-shots* post once per platform. *Own work* and
+  *Referral links* repeat (every 4 weeks unless you change it) and fill in
+  their platforms. Start with a one-shot for your first round.
 - **Target platforms:** **Select all** for the first round, since each
   platform needs its own confirmed first post.
 

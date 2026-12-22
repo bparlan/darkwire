@@ -2,6 +2,7 @@
 // Dashboard entry: wires the page's buttons and dialogs, then starts polling.
 
 import { installActivityTracking } from './activity.js';
+import { bindCategories } from './categories.js';
 import { bindBrandInserter, bindIdeaEditor } from './idea_edit.js';
 import { startRail } from './rail.js';
 import { loadReview, reviewKey } from './review.js';
@@ -15,7 +16,7 @@ import { updateHealth } from './status.js';
 import { connectPlatform, loadConnections, refreshPlatform, removePlatform } from './platforms.js';
 import { openConnectDialog } from './connect_dialog.js';
 import { loadIdeas, renderIdeasLegend, toggleIdeaDetail } from './ideas.js';
-import { applyPolicy, buildPlatformPicker, closeIdeaDialog, createIdea, openIdeaDialog, setPlatformPicker, setSourceTopic, syncKindInputs, topicDraft } from './idea_form.js';
+import { buildPlatformPicker, closeIdeaDialog, createIdea, openIdeaDialog, setPlatformPicker, setSourceTopic, topicDraft } from './idea_form.js';
 import { closeIdeaDetails, refreshIdeaSurface, takeCreatedIdeaToReveal } from './ideas_state.js';
 import { switchView } from './views.js';
 import { isEditing } from './shared.js';
@@ -25,6 +26,8 @@ import { addBrand, loadBrands, openBrandDialog } from './brands.js';
 
 // Initial update
 buildPlatformPicker('create-platforms');
+buildPlatformPicker('idea-edit-platforms');
+bindCategories();
 renderIdeasLegend();
 for (const button of document.querySelectorAll('[data-picker-target]')) {
     button.addEventListener('click', () => {
@@ -61,11 +64,9 @@ document.addEventListener('visibilitychange', () => {
 });
 
 document.getElementById('create-btn').addEventListener('click', createIdea);
-document.getElementById('policy-btn').addEventListener('click', applyPolicy);
 document.getElementById('draft-dialog-save')?.addEventListener('click', saveDraftDialog);
 document.getElementById('draft-dialog-cancel')?.addEventListener('click', closeDraftDialog);
 document.getElementById('draft-dialog')?.addEventListener('close', onDraftDialogClosed);
-document.getElementById('kind-input')?.addEventListener('change', syncKindInputs);
 
 // "Use topic" on the Topics page: a one-shot idea, prefilled, for the operator
 // to comment on and send through the usual draft → check → approve path.
@@ -75,8 +76,6 @@ document.addEventListener('autonomedia:use-topic', (event) => {
     document.getElementById('topic-input').value = topic.title;
     const content = document.getElementById('content-input');
     content.value = topicDraft(topic);
-    document.getElementById('kind-input').value = 'one_shot';
-    syncKindInputs();
     document.getElementById('create-status').textContent = '';
     setSourceTopic(topic);
     openIdeaDialog();

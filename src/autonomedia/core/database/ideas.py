@@ -6,6 +6,7 @@ import uuid
 from typing import Any
 
 from autonomedia.core import origin as work_origin
+from autonomedia.core.database.categories import follow_category
 from autonomedia.core.database.connection import _db_lock, get_pool
 from autonomedia.core.database.schema import (
     COLUMNS_STR,
@@ -22,6 +23,9 @@ from autonomedia.core.status import (
     PENDING_REWRITE,
     READY_TO_POST,
 )
+
+#: The type of an idea nobody put in a category.
+DEFAULT_CATEGORY = "idea"
 
 
 def _verified_platforms(raw: str | None) -> set[str]:
@@ -49,8 +53,16 @@ def store_idea(
     kind: str = ONE_SHOT,
     max_gap_days: float | None = None,
     source_topic_id: int | None = None,
+    *,
+    category: str = DEFAULT_CATEGORY,
+    follow: bool = False,
+    link_url: str | None = None,
+    hashtags: list[str] | None = None,
 ) -> str:
     """Store a new idea and return its ID.
+
+    ``category`` is its type (M35). With ``follow`` the idea takes the
+    category's rhythm and keeps following it; the rhythm arguments are ignored.
 
     ``lifetime_days`` is the repeat window measured from the idea's first
     published appearance; ``None`` means evergreen. ``kind`` and
@@ -65,9 +77,9 @@ def store_idea(
             INSERT INTO ideas (
                 id, topic, base_content, platforms, cooldown_hours,
                 lifetime_days, kind, max_gap_days, source_topic_id, type, status,
-                origin
+                origin, link_url, hashtags
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'idea', {PENDING_REWRITE!r}, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, {PENDING_REWRITE!r}, ?, ?, ?)
             """,
             (
                 idea_id,
@@ -79,9 +91,14 @@ def store_idea(
                 kind,
                 max_gap_days,
                 source_topic_id,
+                category,
                 work_origin.current(),
+                link_url,
+                json.dumps(hashtags or []),
             ),
         )
+        if follow:
+            follow_category(conn, idea_id)
         conn.commit()
     return idea_id
 
@@ -100,12 +117,22 @@ def set_idea_policy(
     with _db_lock:
         conn = get_pool()
         cursor = conn.execute(
-            "UPDATE ideas SET cooldown_hours = ?, lifetime_days = ? WHERE id = ?",
+            "UPDATE ideas SET cooldown_hours = ?, lifetime_days = ?, "
+            "own_frequency = 1 WHERE id = ?",
             (cooldown_hours, lifetime_days, idea_id),
         )
         conn.commit()
         if cursor.rowcount == 0:
             return None
+    return get_idea(idea_id)
+
+
+def follow_category_rhythm(idea_id: str) -> dict[str, Any] | None:
+    """Give an idea its category's rhythm again; it follows from now on."""
+    with _db_lock:
+        conn = get_pool()
+        follow_category(conn, idea_id)
+        conn.commit()
     return get_idea(idea_id)
 
 
@@ -128,11 +155,13 @@ def set_idea_kind(
         conn = get_pool()
         if max_gap_days is _UNCHANGED:
             cursor = conn.execute(
-                "UPDATE ideas SET kind = ? WHERE id = ?", (kind, idea_id)
+                "UPDATE ideas SET kind = ?, own_frequency = 1 WHERE id = ?",
+                (kind, idea_id),
             )
         else:
             cursor = conn.execute(
-                "UPDATE ideas SET kind = ?, max_gap_days = ? WHERE id = ?",
+                "UPDATE ideas SET kind = ?, max_gap_days = ?, own_frequency = 1 "
+                "WHERE id = ?",
                 (kind, max_gap_days, idea_id),
             )
         conn.commit()
@@ -154,8 +183,11 @@ def upsert_imported_idea(
     mentions: list[str] | None = None,
     status: str = PENDING_REWRITE,
     cooldown_hours: float = 168.0,
+    follow: bool = False,
 ) -> bool:
     """Insert one CSV row under its original id; return True when it is new.
+
+    With ``follow`` a new row takes its category's rhythm (M35).
 
     A repeated import is a no-op: the row keeps its status, approvals and
     drafts, so re-running the exporter never resets editorial state.
@@ -188,6 +220,8 @@ def upsert_imported_idea(
                 work_origin.current(),
             ),
         )
+        if cursor.rowcount > 0 and follow:
+            follow_category(conn, idea_id)
         conn.commit()
         return cursor.rowcount > 0
 
@@ -511,8 +545,13 @@ def edit_idea(
     *,
     topic: str | None = None,
     base_content: str | None = None,
+    category: str | None = None,
+    link_url: str | None = None,
+    hashtags: list[str] | None = None,
 ) -> tuple[dict[str, Any], list[str]] | None:
-    """Change an idea's topic and/or base content; ``None`` leaves a field.
+    """Change an idea's own fields; ``None`` leaves one, an empty link clears it.
+
+    An idea that follows its category follows the new one from here on.
 
     Forward-looking like the policy: stored drafts keep their text and
     approvals until the operator redrafts them, and history is untouched.
@@ -521,11 +560,19 @@ def edit_idea(
     with _db_lock:
         conn = get_pool()
         row = conn.execute(
-            "SELECT topic, base_content FROM ideas WHERE id = ?", (idea_id,)
+            "SELECT topic, base_content, type, link_url, hashtags, own_frequency "
+            "FROM ideas WHERE id = ?",
+            (idea_id,),
         ).fetchone()
         if row is None:
             return None
-        wanted = {"topic": topic, "base_content": base_content}
+        wanted = {
+            "topic": topic,
+            "base_content": base_content,
+            "type": category,
+            "link_url": link_url,
+            "hashtags": None if hashtags is None else json.dumps(hashtags),
+        }
         changed = [
             name
             for name, value in wanted.items()
@@ -535,8 +582,10 @@ def edit_idea(
             assignments = ", ".join(f"{name} = ?" for name in changed)
             conn.execute(
                 f"UPDATE ideas SET {assignments} WHERE id = ?",
-                (*(wanted[name] for name in changed), idea_id),
+                (*(wanted[name] or None for name in changed), idea_id),
             )
+            if "type" in changed and not row["own_frequency"]:
+                follow_category(conn, idea_id)
             _event(conn, "idea.edited", idea_id=idea_id, fields=changed)
             conn.commit()
     idea = get_idea(idea_id)

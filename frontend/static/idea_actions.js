@@ -74,17 +74,6 @@ export async function toggleIdeaPause(idea, button) {
     }
 }
 
-export async function setIdeaKind(idea, kind, button) {
-    button.disabled = true;
-    try {
-        await sendJSON('POST', `/api/ideas/${encodeURIComponent(idea.id)}/kind`, { kind });
-        await refreshIdeaSurface();
-    } catch (err) {
-        await noticeAction({ title: 'Kind change failed', message: err.message });
-        button.disabled = false;
-    }
-}
-
 export async function generateDrafts(idea, button) {
     button.disabled = true;
     try {

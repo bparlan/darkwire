@@ -103,6 +103,7 @@ vanilla-JS ES-module frontend.
 │   ├── media/           # images: ingest (EXIF stripped), fit per platform, alt text, holds (M32)
 │   ├── web/             # FastAPI app, guard, routers (/api/...)
 │   ├── cli/             # autonomedia-ideas: commands/<area>.py + main.py
+│   ├── frequency.py     # posts a week asked against the caps, slower proposals (M35)
 │   └── rail.py, stats.py, alerts.py, timeline.py, forecast.py, review.py,
 │       reserve.py, worker.py   # read models, queues, the job worker
 ├── tests/               # unit, ai, simulation, integration, e2e (see tests/README.md)

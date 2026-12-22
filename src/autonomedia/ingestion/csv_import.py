@@ -122,6 +122,7 @@ def import_csv(
                 base_content,
                 list(matrix.get(idea_type, ())),
                 idea_type=idea_type,
+                follow=True,
                 batch_id=batch,
                 link_url=link_url,
                 hashtags=hashtags,

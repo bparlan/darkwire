@@ -28,6 +28,7 @@ const ROUTES = [
     [/\/api\/ideas\/[^/]+\/platforms\/([^/]+)$/, (m) => `Changing the ${m[1]} target`],
     [/\/api\/ideas\/[^/]+\/(pause|resume|archive|unarchive|kind|policy)$/, (m) => `Idea: ${m[1]}`],
     [/\/api\/ideas\/[^/]+$/, () => 'Saving the idea'],
+    [/\/api\/categories/, () => 'Saving a category'],
     [/\/api\/ideas$/, () => 'Creating the idea'],
     [/\/api\/brands/, () => 'Saving the Brand Ledger'],
     [/\/api\/connect\/start$/, () => 'Starting a platform connection'],

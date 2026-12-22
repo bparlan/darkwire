@@ -80,8 +80,9 @@ def _ideas_create(
     kind: str = ONE_SHOT,
     cooldown_hours: float = DEFAULT_COOLDOWN_HOURS,
     lifetime_days: float | None = None,
+    category: str | None = None,
 ) -> dict[str, Any]:
-    from autonomedia.core.database import get_idea, store_idea
+    from autonomedia.core.database import get_category, get_idea, store_idea
 
     if not topic.strip() or len(topic) > IDEA_TOPIC_MAX_CHARS:
         raise ActionError(
@@ -102,6 +103,19 @@ def _ideas_create(
             "invalid",
             f"lifetime_days must be above 0 and at most {LIFETIME_DAYS_LIMIT:.0f}",
         )
+    placed: dict[str, Any] = {}
+    if category is not None:
+        if get_category(category) is None:
+            raise ActionError(
+                "not_found", f"no category {category}", "see categories.list"
+            )
+        # Untouched rhythm inputs mean: do as the category does.
+        own = (kind, cooldown_hours, lifetime_days) != (
+            ONE_SHOT,
+            DEFAULT_COOLDOWN_HOURS,
+            None,
+        )
+        placed = {"category": category, "follow": not own}
     idea_id = store_idea(
         topic,
         content,
@@ -109,8 +123,53 @@ def _ideas_create(
         cooldown_hours=cooldown_hours,
         lifetime_days=lifetime_days,
         kind=kind,
+        **placed,
     )
     return {"idea": get_idea(idea_id)}
+
+
+# --- categories (M35) ------------------------------------------------------------
+def _categories_list() -> dict[str, Any]:
+    from autonomedia import frequency
+    from autonomedia.core.database import list_categories
+
+    return {
+        "categories": list_categories(),
+        "fit": frequency.fit(),
+        "proposal": frequency.propose(),
+    }
+
+
+def _categories_set(
+    key: str,
+    every_days: float | None = None,
+    kind: str | None = None,
+    platforms: list[str] | None = None,
+    disclose: bool | None = None,
+) -> dict[str, Any]:
+    from autonomedia import frequency
+    from autonomedia.core.database import update_category
+
+    values: dict[str, Any] = {}
+    if kind is not None:
+        if kind not in KINDS:
+            raise ActionError("invalid", f"kind must be one of {', '.join(KINDS)}")
+        values["kind"] = kind
+    if every_days is not None:
+        if not 0 < every_days <= COOLDOWN_HOURS_LIMIT / frequency.HOURS_PER_DAY:
+            raise ActionError("invalid", "every_days must be above 0 and at most 365")
+        values["cooldown_hours"] = every_days * frequency.HOURS_PER_DAY
+        values["max_gap_days"] = frequency.longest_gap(every_days)
+    if platforms is not None:
+        values["platforms"] = _platforms(platforms)
+    if disclose is not None:
+        # The paid-link label is a legal promise: never changed from a chat.
+        _operator_only("changing whether posts carry #ad")
+        values["disclose"] = disclose
+    saved = update_category(key, **values)
+    if saved is None:
+        raise ActionError("not_found", f"no category {key}")
+    return {"category": saved, "fit": frequency.fit()}
 
 
 # --- drafts ----------------------------------------------------------------------
@@ -786,6 +845,30 @@ for _action in (
                 "float",
                 "repeat window from the first post; empty = evergreen",
             ),
+            Param(
+                "category",
+                "str",
+                "a categories.list key; the idea follows it unless a rhythm is given",
+            ),
+        ),
+    ),
+    Action(
+        "categories.list",
+        "Categories with their rhythm; posts a week asked and allowed per platform",
+        Permission.READ,
+        _categories_list,
+    ),
+    Action(
+        "categories.set",
+        "Change a category's rhythm, platforms or #ad rule; followers change too",
+        Permission.SETTINGS,
+        _categories_set,
+        (
+            Param("key", "str", "the category's key", required=True),
+            Param("every_days", "float", "days between repeats"),
+            Param("kind", "str", "one_shot (once) or recurring"),
+            Param("platforms", "list[str]", "platforms a new idea starts with"),
+            Param("disclose", "bool", "posts carry #ad (operator only)"),
         ),
     ),
     Action(

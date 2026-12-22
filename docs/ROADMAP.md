@@ -48,6 +48,7 @@ Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
 - **M32** images: attach one image per idea, stripped storage, fit per platform, alt text required (closed 2026-12-20; v0.28.0 M32S1 back end; v0.29.0 M32S2 dashboard; plan `plans/2026-12-20_IMAGES_PLAN.md`; next M33 native upload, M34 Blossom).
 - **M33** images on Mastodon, Bluesky and Lens: native upload with alt text before the post; a failed upload posts nothing (closed 2026-12-20; v0.30.0 M33S1; next M34 Blossom).
 - **M34** images through Blossom: Nostr, Farcaster, Threads, and X, LinkedIn and Facebook through Buffer (closed 2026-12-20; v0.31.0 M34S1; v0.32.0 M34S2; closes the images plan).
+- **M35** frequency by category, set in New idea and Edit idea (closed 2026-12-22; v0.35.0; first phase of `plans/2026-12-22_UX_PLAN.md`, next M36 review one idea at a time).
 - **Roadmap:** HTTP API with scoped tokens, then an optional UTCP manual.
 
 ## Long-Term Backlog

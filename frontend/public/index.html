@@ -183,31 +183,15 @@
                             </div>
                             <div class="form-row">
                                 <div class="form-group">
-                                    <label for="cooldown-input">Repeat every (hours)</label>
-                                    <input type="number" id="cooldown-input" min="0" max="8760" step="1" value="168" placeholder="168">
-                                    <p class="muted">Weekly by default.</p>
+                                    <label for="link-input">Link</label>
+                                    <input type="url" id="link-input" maxlength="2000" placeholder="https://… (optional)">
                                 </div>
                                 <div class="form-group">
-                                    <label for="lifetime-input">Stop after (days)</label>
-                                    <input type="number" id="lifetime-input" min="0.5" max="3650" step="0.5" placeholder="evergreen">
-                                    <p class="muted">Empty repeats forever.</p>
+                                    <label for="hashtags-input">Hashtags</label>
+                                    <input type="text" id="hashtags-input" placeholder="#one #two (optional)">
                                 </div>
                             </div>
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label for="kind-input">Kind</label>
-                                    <select id="kind-input">
-                                        <option value="one_shot" selected>One-shot</option>
-                                        <option value="recurring">Recurring</option>
-                                    </select>
-                                    <p class="muted">Recurring must appear on each platform within its longest gap.</p>
-                                </div>
-                                <div class="form-group">
-                                    <label for="max-gap-input">Longest gap (days)</label>
-                                    <input type="number" id="max-gap-input" min="1" max="365" step="1" placeholder="setting (30)" disabled>
-                                    <p class="muted">Recurring only. Empty follows the setting.</p>
-                                </div>
-                            </div>
+                            <div id="create-frequency"></div>
                             <fieldset class="form-group">
                                 <legend>Target platforms</legend>
                                 <div class="picker-toolbar">
@@ -219,6 +203,11 @@
                                     <span class="muted">If the platform choices do not load, reload the page.</span>
                                 </div>
                             </fieldset>
+                            <div class="form-group">
+                                <label for="image-input">Image</label>
+                                <input type="file" id="image-input" accept="image/jpeg,image/png,image/webp">
+                                <p class="muted">Optional. Location and camera data are removed.</p>
+                            </div>
                             <p id="create-status" class="form-error" role="status" aria-live="polite"></p>
                             <button id="create-btn" class="primary" type="button" aria-label="Create Idea button">Create Idea</button>
                         </div>
@@ -242,6 +231,23 @@
                             </div>
                             <p class="muted">A brand token becomes the brand's handle on each platform, or its hashtag where it has none. Saving keeps existing drafts; you are offered a redraft next.</p>
                         </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="idea-edit-link">Link</label>
+                                <input type="url" id="idea-edit-link" maxlength="2000" placeholder="https://… (optional)">
+                            </div>
+                            <div class="form-group">
+                                <label for="idea-edit-hashtags">Hashtags</label>
+                                <input type="text" id="idea-edit-hashtags" placeholder="#one #two (optional)">
+                            </div>
+                        </div>
+                        <div id="idea-edit-frequency"></div>
+                        <fieldset class="form-group">
+                            <legend>Target platforms</legend>
+                            <div id="idea-edit-platforms" class="platform-picker"></div>
+                            <p class="muted">Removing a platform withdraws its approved drafts.</p>
+                        </fieldset>
+                        <div id="idea-edit-image"></div>
                         <p id="idea-edit-status" class="form-error" role="status" aria-live="polite"></p>
                         <div class="dialog-actions">
                             <button id="idea-edit-cancel" type="button">Cancel</button>
@@ -719,32 +725,27 @@
                     <p id="settings-safe-mode" class="halt-banner" role="alert" hidden><strong>Safe mode:</strong> <code>AUTONOMEDIA_SAFE_MODE</code> is set in <code>.env</code>, so publishing stays off whatever is saved here.</p>
                     <p id="settings-status" class="view-summary" role="status" aria-live="polite"></p>
                 </div>
+                <div class="card" role="region" aria-label="Categories">
+                    <h2 id="categories-title">Categories</h2>
+                    <p class="muted">How often ideas of one kind post. An idea follows its category unless you give it its own frequency in New idea or Edit idea.</p>
+                    <p id="categories-status" class="view-summary" role="status" aria-live="polite"></p>
+                    <div id="categories-list"></div>
+                    <form id="category-add-form" class="category-add" novalidate>
+                        <label for="category-add">New category</label>
+                        <input type="text" id="category-add" maxlength="40" placeholder="e.g. Events">
+                        <button type="submit">Add</button>
+                    </form>
+                    <h3>Regular posts a week</h3>
+                    <div class="table-wrap">
+                        <table class="fit-table">
+                            <thead><tr><th scope="col">Platform</th><th scope="col">Asked</th><th scope="col">Possible</th><th scope="col">Room</th></tr></thead>
+                            <tbody id="categories-fit"></tbody>
+                        </table>
+                    </div>
+                    <div id="categories-proposal"></div>
+                </div>
                 <div id="settings-groups"></div>
 
-                <div class="card" role="region" aria-label="Idea interval policy form">
-                    <h2 id="policy-card-title">Interval policy</h2>
-                    <p class="muted">Set how often one idea may repeat.</p>
-                    <div class="form-group">
-                        <label for="policy-idea-id">Idea</label>
-                        <input type="text" id="policy-idea-id" list="policy-ideas" autocomplete="off" placeholder="type a topic or idea id">
-                        <datalist id="policy-ideas"></datalist>
-                    </div>
-                    <div class="form-group">
-                        <label for="policy-cooldown">Min hours between repeats</label>
-                        <input type="number" id="policy-cooldown" min="0" max="8760" step="1" value="168">
-                    </div>
-                    <div class="form-group">
-                        <label for="policy-lifetime">Repeat for days</label>
-                        <input type="number" id="policy-lifetime" min="0.5" max="3650" step="0.5" placeholder="evergreen">
-                    </div>
-                    <p class="muted">Changing policy never touches approvals or stored drafts. A retired idea keeps its row and reason; widening the window revives it on the next tick.</p>
-                    <p id="policy-status" class="form-error" role="status" aria-live="polite"></p>
-                    <button id="policy-btn" class="primary" type="button" aria-label="Apply interval policy button">Apply policy</button>
-                    <div class="output-block">
-                        <label id="policy-output-label">Policy Output</label>
-                        <pre id="policy-output-pre" role="log" aria-label="Policy Output" aria-live="polite">Ready.</pre>
-                    </div>
-                </div>
             </section>
 
             <section id="view-scheduler" class="view" role="region" aria-label="Scheduler view" hidden>

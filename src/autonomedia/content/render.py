@@ -240,13 +240,21 @@ def _transport(platform: str) -> str:
     return apis.transport(platform)
 
 
+def discloses(category: str) -> bool:
+    """Whether posts of ``category`` carry ``#ad``: the category's own rule."""
+    from autonomedia.core.database import category_discloses  # local: storage
+
+    own = category_discloses(category)
+    return category in DISCLOSURE_TYPES if own is None else own
+
+
 def idea_envelope(idea: dict[str, Any]) -> dict[str, Any]:
     """The renderer/prompt envelope stored on one idea row."""
     return {
         "hashtags": _as_list(idea.get("hashtags")),
         "mentions": _as_list(idea.get("mentions")),
         "link": idea.get("link_url") or None,
-        "disclose": (idea.get("type") or "") in DISCLOSURE_TYPES,
+        "disclose": discloses(str(idea.get("type") or "")),
     }
 
 

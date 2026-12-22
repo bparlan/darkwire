@@ -140,6 +140,8 @@ parameter names.
 | `media.show` | read | One stored image: size, type, alt text, and whether AI alt text is on |
 | `media.set_alt` | draft | Save an image's alt text (never empty); a draft with an image needs it before approval. `drafted_by_ai` is operator only |
 | `media.draft_alt` | draft | Propose alt text with the vision model (operator only: agents and chat are refused); nothing is saved |
+| `categories.list` | read | Categories with their rhythm; regular posts a week asked and allowed per platform |
+| `categories.set` | settings | A category's rhythm, platforms or (operator only) `#ad` rule; the ideas that follow it change too |
 | `connect.status` | read | Per platform: connected or not, how, what is missing, `.env` settings Connect still needs (`unset`) |
 | `connect.flow` | read | Where a started connect flow stands: pending, finished or expired |
 | `connect.start` | connect | Begin connecting a platform; a wallet with several Lens accounts answers `choose_account` (operator) |

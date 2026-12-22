@@ -1,12 +1,16 @@
 // frontend/static/idea_edit.js
 //
-// Edit an idea's topic and base content, and insert {{brand:key}} tokens into
-// any idea text box. Saving never touches drafts: when the base content
-// changed, the operator is offered a redraft of each platform written from
+// Edit everything an idea has (M35): text, link, hashtags, category,
+// frequency, platforms and image; and insert {{brand:key}} tokens into
+// any idea text box. Saving never touches drafts: when the text, link or
+// hashtags changed, the operator is offered a redraft of each platform written from
 // the old text (POST /api/contents/{idea}/{platform}/rerender).
 
 import { getJSON, sendJSON } from './api.js';
 import { confirmAction, noticeAction } from './ui.js';
+import { frequencyField, parseHashtags } from './frequency_field.js';
+import { selectedPlatforms, setPlatforms } from './idea_form.js';
+import { imageSection } from './media.js';
 
 const TOKEN = /\{\{brand:([^{}]+)\}\}/gi;
 
@@ -96,6 +100,29 @@ export function bindBrandInserter(textareaId, selectId, summaryId) {
     });
 }
 
+let frequency = null;
+
+function editFrequency() {
+    if (frequency) return frequency;
+    frequency = frequencyField(byId('idea-edit-frequency'), 'idea-edit', {
+        platforms: () => selectedPlatforms('idea-edit-platforms'),
+    });
+    byId('idea-edit-platforms').addEventListener('change', () => frequency.refresh());
+    return frequency;
+}
+
+// The image is saved at once, on its own: it does not wait for Save idea.
+function renderImage(idea) {
+    byId('idea-edit-image').replaceChildren(imageSection(idea, async () => {
+        const fresh = await getJSON(`/api/ideas?q=${encodeURIComponent(idea.id)}`);
+        const found = (Array.isArray(fresh) ? fresh : fresh.ideas).find((row) => row.id === idea.id);
+        if (editing?.id === idea.id && found) renderImage(found);
+        imageChanged = true;
+    }));
+}
+
+let imageChanged = false;
+
 export async function openIdeaEditor(idea, saved) {
     editing = idea;
     onSaved = saved;
@@ -105,7 +132,16 @@ export async function openIdeaEditor(idea, saved) {
     byId('idea-edit-content').value = idea.base_content || '';
     byId('idea-edit-status').textContent = '';
     byId('idea-edit-save').disabled = false;
-    await loadBrandList();
+    byId('idea-edit-link').value = idea.link_url || '';
+    byId('idea-edit-hashtags').value = (idea.hashtags || []).join(' ');
+    setPlatforms('idea-edit-platforms', idea.platforms || []);
+    renderImage(idea);
+    try {
+        await Promise.all([loadBrandList(), editFrequency().load(idea)]);
+    } catch (err) {
+        byId('idea-edit-status').textContent = `Could not load categories: ${err.message}`;
+        byId('idea-edit-save').disabled = true;
+    }
     fillBrandSelect(byId('idea-edit-brand'));
     renderSummary(byId('idea-edit-content'), byId('idea-edit-brands'));
     if (!dialog.open) dialog.showModal();
@@ -161,8 +197,19 @@ async function save(event) {
     const status = byId('idea-edit-status');
     const topic = byId('idea-edit-topic').value.trim();
     const content = byId('idea-edit-content').value;
-    if (!topic || !content.trim()) {
+    // An imported idea may have no text yet; that must not block the rest.
+    if (!topic || (!content.trim() && (editing.base_content || '').trim())) {
         status.textContent = 'Topic and base content are both required.';
+        return;
+    }
+    const platforms = selectedPlatforms('idea-edit-platforms');
+    if (!platforms.length) {
+        status.textContent = 'Choose at least one target platform.';
+        return;
+    }
+    const rhythm = editFrequency().read();
+    if (rhythm.error) {
+        status.textContent = rhythm.error;
         return;
     }
     button.disabled = true;
@@ -171,7 +218,14 @@ async function save(event) {
         const result = await sendJSON(
             'PATCH',
             `/api/ideas/${encodeURIComponent(editing.id)}`,
-            { topic, base_content: content },
+            {
+                topic,
+                ...(content.trim() ? { base_content: content } : {}),
+                link_url: byId('idea-edit-link').value.trim(),
+                hashtags: parseHashtags(byId('idea-edit-hashtags').value),
+                platforms,
+                ...rhythm,
+            },
         );
         byId('idea-edit-dialog').close();
         const ideaId = editing.id;
@@ -187,7 +241,10 @@ export function bindIdeaEditor() {
     byId('idea-edit-form')?.addEventListener('submit', save);
     byId('idea-edit-cancel')?.addEventListener('click', () => byId('idea-edit-dialog').close());
     byId('idea-edit-dialog')?.addEventListener('close', () => {
+        const ideaId = editing?.id;
         editing = null;
+        if (imageChanged && ideaId) onSaved?.(ideaId);
+        imageChanged = false;
     });
     const textarea = byId('idea-edit-content');
     const select = byId('idea-edit-brand');

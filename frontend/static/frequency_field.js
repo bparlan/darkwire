@@ -1,0 +1,174 @@
+// frontend/static/frequency_field.js
+// Category and frequency of one idea (M35), shared by New idea and Edit idea.
+// The idea follows its category's rhythm or has its own; a line below says
+// when a platform is asked for more posts a week than its daily limit allows.
+
+import { getJSON } from './api.js';
+import { PLATFORM_LABELS } from './shared.js';
+
+export const DEFAULT_CATEGORY = 'idea';
+const HOURS_PER_DAY = 24;
+const FIT_DELAY_MS = 250;
+const PRESETS = [7, 14, 28, 56];
+
+export function everyText(days) {
+    if (days === 1) return 'every day';
+    if (days === 7) return 'every week';
+    if (days % 7 === 0) return `every ${days / 7} weeks`;
+    return `every ${Number(days.toFixed(1))} days`;
+}
+
+export function rhythmText(row) {
+    if (row.kind !== 'recurring') return 'once';
+    const days = (row.cooldown_hours ?? 168) / HOURS_PER_DAY;
+    const stop = row.lifetime_days ? `, for ${row.lifetime_days} days` : '';
+    return `${everyText(days)}${stop}`;
+}
+
+export async function fetchCategories() {
+    return (await getJSON('/api/categories')).categories;
+}
+
+function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+        if (key === 'text') node.textContent = value;
+        else if (key === 'className') node.className = value;
+        else node.setAttribute(key, value);
+    }
+    node.append(...children);
+    return node;
+}
+
+function group(id, text, control) {
+    return el('div', { className: 'form-group' }, el('label', { for: id, text }), control);
+}
+
+// `platforms()` returns the ticked platforms; `onCategory(category)` runs when
+// the operator picks another category (not when the form is filled).
+export function frequencyField(container, prefix, { platforms, onCategory }) {
+    const category = el('select', { id: `${prefix}-category` });
+    const repeats = el('select', { id: `${prefix}-repeats` });
+    const days = el('input', { type: 'number', id: `${prefix}-days`, min: '1', max: '365', step: '1' });
+    const stop = el('input', { type: 'number', id: `${prefix}-stop`, min: '1', max: '3650', step: '1', placeholder: 'never' });
+    const fit = el('p', { className: 'frequency-fit', role: 'status' });
+    const daysGroup = group(days.id, 'Every how many days', days);
+    const stopGroup = group(stop.id, 'Stop after (days)', stop);
+    container.replaceChildren(
+        el('div', { className: 'form-row' }, group(category.id, 'Category', category), group(repeats.id, 'Repeats', repeats)),
+        el('div', { className: 'form-row' }, daysGroup, stopGroup),
+        fit,
+    );
+    let categories = [];
+    let ideaId = null;
+    let timer = null;
+    let asked = 0;
+
+    let loaded = '';
+
+    const state = () => [repeats.value, days.value, stop.value].join('|');
+    const chosen = () => categories.find((row) => row.key === category.value);
+
+    function fillRepeats(value) {
+        const row = chosen();
+        const follow = row ? `As ${row.label}: ${rhythmText(row)}` : 'As the category';
+        repeats.replaceChildren(
+            new Option(follow, 'follow'),
+            new Option('Once', 'once'),
+            ...PRESETS.map((n) => new Option(everyText(n).replace(/^e/, 'E'), String(n))),
+            new Option('Other…', 'custom'),
+        );
+        repeats.value = value;
+    }
+
+    function everyDays() {
+        if (repeats.value === 'once') return null;
+        if (repeats.value === 'custom') return Number(days.value) || null;
+        if (repeats.value !== 'follow') return Number(repeats.value);
+        const row = chosen();
+        return row && row.kind === 'recurring' ? row.cooldown_hours / HOURS_PER_DAY : null;
+    }
+
+    async function checkFit() {
+        const request = ++asked;
+        const every = everyDays();
+        const targets = platforms();
+        if (!every || !targets.length) {
+            fit.textContent = '';
+            return;
+        }
+        const query = new URLSearchParams({ days: String(every) });
+        for (const name of targets) query.append('platforms', name);
+        if (ideaId) query.set('exclude', ideaId);
+        try {
+            const { fit: rows } = await getJSON(`/api/categories/fit?${query}`);
+            if (request !== asked) return; // a newer choice is on its way
+            const over = rows.filter((row) => row.over && targets.includes(row.platform));
+            fit.textContent = over
+                .map((row) => `${PLATFORM_LABELS[row.platform] || row.platform}: ${row.asked} regular posts a week asked, ${row.allowed} possible.`)
+                .join(' ');
+        } catch {
+            fit.textContent = ''; // advice only: saving does not depend on it
+        }
+    }
+
+    function sync() {
+        daysGroup.hidden = repeats.value !== 'custom';
+        stopGroup.hidden = ['follow', 'once'].includes(repeats.value);
+        clearTimeout(timer);
+        timer = setTimeout(checkFit, FIT_DELAY_MS);
+    }
+
+    category.addEventListener('change', () => {
+        fillRepeats(repeats.value);
+        if (chosen()) onCategory?.(chosen());
+        sync();
+    });
+    repeats.addEventListener('change', () => {
+        sync();
+        if (repeats.value === 'custom') days.focus();
+    });
+    days.addEventListener('input', sync);
+
+    return {
+        // Fill from an idea, or with a new idea's defaults.
+        async load(idea) {
+            categories = await fetchCategories();
+            ideaId = idea?.id || null;
+            category.replaceChildren(...categories.map((row) => new Option(row.label, row.key)));
+            const key = idea?.category || DEFAULT_CATEGORY;
+            if (!categories.some((row) => row.key === key)) category.append(new Option(key, key));
+            category.value = key;
+            const every = (idea?.cooldown_hours ?? 168) / HOURS_PER_DAY;
+            let value = 'follow';
+            if (idea && !idea.follows_category) {
+                if (idea.kind !== 'recurring') value = 'once';
+                else value = PRESETS.includes(every) ? String(every) : 'custom';
+            }
+            fillRepeats(value);
+            days.value = value === 'custom' ? String(every) : '';
+            stop.value = value !== 'follow' && idea?.lifetime_days ? String(idea.lifetime_days) : '';
+            loaded = state();
+            sync();
+        },
+        refresh: sync,
+        // What the API takes, or an error text. An idea's untouched frequency
+        // is left out, so saving another field never rewrites it.
+        read() {
+            if (ideaId && state() === loaded) return { category: category.value };
+            if (repeats.value === 'custom' && !(Number(days.value) > 0)) {
+                days.focus();
+                return { error: 'Enter how many days between posts.' };
+            }
+            if (repeats.value === 'follow') return { category: category.value, frequency: { follow: true } };
+            if (repeats.value === 'once') return { category: category.value, frequency: { kind: 'one_shot' } };
+            const frequency = { kind: 'recurring', every_days: everyDays() };
+            if (stop.value.trim()) frequency.lifetime_days = Number(stop.value);
+            return { category: category.value, frequency };
+        },
+    };
+}
+
+export function parseHashtags(text) {
+    return text.split(/[\s,]+/).filter(Boolean);
+}

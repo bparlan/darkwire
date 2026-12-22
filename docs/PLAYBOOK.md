@@ -764,10 +764,24 @@ brand from the picker and coverage warnings without deleting its rows; unarchive
 restores it. Archived brands still resolve in existing stored drafts, which is
 why old content keeps rendering.
 
-## Repeat policy and lifetime window (M25)
+## How often an idea posts: categories and frequency (M35)
 
-Each idea has a cadence floor and an optional lifetime window, set on create or
-edited later in the **Interval policy** card on the Settings page:
+Every idea belongs to a **category** (*Own work*, *Referral links*,
+*One-shots*, or one you add under **Settings → Categories**). The category says
+how often its ideas post, which platforms and hashtags a new idea starts with,
+and whether its posts carry `#ad`.
+
+- **New idea** and **Edit idea** have one row for it: *Category* and *Repeats*.
+  *As the category* follows it: change the category later and the idea changes
+  too. Any other choice (once, weekly, every 2, 4 or 8 weeks, other) is the
+  idea's own and stays.
+- A line below warns when a platform is asked for more regular posts a week
+  than its daily limit allows. **Settings → Categories** shows the whole table
+  and, when it does not fit, proposes slower frequencies; *Use this* saves them.
+- Changing a frequency never touches drafts, approvals or history. Changing
+  the link, hashtags, text or `#ad` rule in Edit offers a redraft.
+
+The older route still works and makes the frequency the idea's own:
 
 ```bash
 curl -s -X POST http://localhost:8000/api/ideas/{id}/policy \
@@ -799,7 +813,7 @@ uv run autonomedia-ideas kind <idea_id> recurring --default-gap
 uv run autonomedia-ideas kind <idea_id> one_shot
 ```
 
-The idea detail shows the kind and has **Make recurring** / **Make one-shot**.
+The dashboard sets this with *Repeats* in Edit idea (*Once* is one-shot).
 Stats and the rail's *Overdue* count measure recurring ideas against their own
 gap. The scheduler does not prioritise overdue recurring ideas yet (plan P5.2).
 
