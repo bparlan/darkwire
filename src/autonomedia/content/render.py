@@ -26,7 +26,9 @@ PROVIDER = "template"
 MODEL = "v1"
 
 DISCLOSURE = "#ad"
-DISCLOSURE_TYPES = frozenset({"SelfPromotion"})
+#: Idea types that earn a commission: every post of one says so (MVP plan v4,
+#: "Disclosure"). The operator's own projects are not paid placements.
+DISCLOSURE_TYPES = frozenset({"RefLink"})
 
 _HANDLERS: dict[str, type[PlatformHandler]] = handler_classes()
 

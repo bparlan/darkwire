@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+## [0.34.1] - 2026-12-22
+
+### Fixed
+- `#ad` goes on referral posts (`RefLink`), as the MVP plan asked, and no
+  longer on the operator's own projects (`SelfPromotion`). It was the other way
+  round since v0.15.0.
+- Mastodon drafts keep their words whole: the text was split at 200 characters
+  and joined with a space, which broke the word there.
+
 ## [0.34.0] - 2026-12-22
 
 A switch per platform, and fixes from the first setup round.

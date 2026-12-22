@@ -20,7 +20,7 @@ import pytest
 
 from autonomedia.browser.provider import BrowserProvider
 from autonomedia.browser.session import SESSION_FILENAME, fingerprint
-from autonomedia.content.render import draft_limit, render_draft
+from autonomedia.content.render import draft_limit, render_draft, render_idea_draft
 from autonomedia.core import database
 from autonomedia.core.config import PLATFORMS as CAPABILITY_PLATFORMS
 from autonomedia.core.platform import HANDLERS, _ensure_handlers_registered
@@ -91,6 +91,11 @@ def test_render_keeps_the_article_link(platform):
     assert LINK in body
 
 
+def test_a_long_mastodon_text_keeps_its_words_whole():
+    words = "newsletter " * 30  # a word crosses every fixed cut
+    assert render_draft("mastodon", words) == words.strip()
+
+
 def test_x_truncates_and_mastodon_rejects_an_oversize_body():
     tweet = render_draft("x", OVERSIZE_CONTENT)
 
@@ -127,6 +132,19 @@ def test_every_available_and_publishable_handler_has_the_composer_contract():
         assert hasattr(handler, "COMPOSER_PLACEHOLDERS")
         assert hasattr(handler, "CLASSIC_COMPOSER_SELECTOR")
         assert platform in PERMALINKS
+
+
+@pytest.mark.parametrize(
+    ("idea_type", "disclosed"),
+    [("RefLink", True), ("SelfPromotion", False), ("idea", False)],
+)
+@pytest.mark.parametrize("platform", PLATFORMS)
+def test_referral_posts_carry_the_ad_label_and_own_work_does_not(
+    platform, idea_type, disclosed
+):
+    body = render_idea_draft(platform, "Text.", {"type": idea_type, "link_url": LINK})
+
+    assert ("#ad" in body.split()) is disclosed
 
 
 def test_disclosure_is_first_tag_and_duplicates_are_not_appended():

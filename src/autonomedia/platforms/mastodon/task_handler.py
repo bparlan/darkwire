@@ -76,17 +76,14 @@ class MastodonHandler(PlatformHandler):
     def format_post(
         self, content: str, tags: list[str], link: str | None = None
     ) -> str:
-        """Format Mastodon toot with title, summary, hashtags, and article link.
+        """Format a Mastodon post: the text, then hashtags, then the link.
 
-        Rules:
-        - Title: First 200 chars (max 300), no trailing period
-        - Summary: Remaining content (max 3000), no trailing period
-        - Hashtags: Max 5, camelCase, no duplicates
-        - Article link: Included at the end
+        The text stays in one piece: Mastodon has no title, and cutting one off
+        at a fixed length used to break the word there. Whitespace is collapsed
+        and a trailing period dropped; hashtags are capped and not repeated.
         """
-        # Extract title and summary
-        title = self.extract_title(content)
-        summary = self.extract_summary(content, title)
+        body = re.sub(r"\s+", " ", self.normalize_content(content)).strip()
+        body = body.removesuffix(".")
 
         # Only caller-supplied tags are appended: tags written in the content
         # stay where the author put them, and extracting them here duplicated
@@ -102,13 +99,8 @@ class MastodonHandler(PlatformHandler):
         # Build post parts (no delays here - they're in post method)
         post_parts = []
 
-        # Add title (without trailing period)
-        if title:
-            post_parts.append(title)
-
-        # Add summary (without trailing period)
-        if summary:
-            post_parts.append(summary)
+        if body:
+            post_parts.append(body)
 
         # Add hashtags
         if formatted_hashtags:
