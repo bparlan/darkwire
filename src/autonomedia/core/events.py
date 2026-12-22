@@ -161,6 +161,9 @@ _KINDS: tuple[EventKind, ...] = (
         "content.rejected", INFO, "the operator rejected a draft in review; it is kept"
     ),
     EventKind(
+        "content.returned", INFO, "a review decision was undone; the draft waits again"
+    ),
+    EventKind(
         "rewrite.generated", INFO, "the reserve job stored a fresh rewrite for review"
     ),
     EventKind("rewrite.failed", WARNING, "a reserve rewrite could not be written"),

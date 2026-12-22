@@ -38,7 +38,7 @@ Nothing types or clicks a submit control outside `src/autonomedia/publish/`.
 | Check a composer without posting | `POST /api/ideas/{id}/compose/{platform}` types the stored draft, reads the box back and screenshots it; `GET /api/ideas/{id}/compose/{platform}/evidence.png` serves that screenshot |
 | Watch the runtime from the left panel | `GET /api/rail` — version, mode, safe mode, scheduler heartbeat (`running`/`stale`/`stopped`/`never`), next up, one signal per platform with today/cap, counts, alerts (warning/error events, 24 h) and the last 5 events; local reads only, never probes |
 | See how posting went | `GET /api/stats?days=` (1–365), the Stats page, `autonomedia-ideas stats [--days N] [--json]` — posts per platform per local day, publish outcomes (published, failed, signed out, ambiguous), median click-to-proof seconds, probe refusals, queue, fresh runway (approved never-published ÷ daily cap), recurring compliance (ideas of kind `recurring` inside their longest gap, default 30 days, per targeted platform) |
-| Review drafts | the Review page (`j`/`k` move, `a` approve, `r` reject; *Approve all passing* per idea), `GET /api/review[?idea_id=]`, `POST /api/contents/{id}/reject`, `POST /api/ideas/{id}/approve-passing`, CLI `review [--idea ID] [--json]`, `reject <content_id>`, `approve-passing <idea_id>` |
+| Review drafts | the Review page, one idea at a time (`Enter` takes the step, `1`–`9` drop, `e` edit, `r` new version, `z` undo), `GET /api/review/ideas[?idea_id=]`, `POST /api/review/decide`, `POST /api/review/undo`, `POST /api/contents/{id}/restore`; the flat list `GET /api/review[?idea_id=]`, `POST /api/contents/{id}/reject`, `POST /api/ideas/{id}/approve-passing`, CLI `review [--idea ID] [--json]`, `reject <content_id>`, `approve-passing <idea_id>` |
 | See the rewrite reserve | `GET /api/reserve` (reserve size, hourly use, why it is paused, short pairs, queued jobs), CLI `reserve [--run] [--json]` (`--run` writes due variants now), the rail's *Reserve* count; settings *Rewrite reserve* and *Rewrites per hour* |
 | Archive or bring back an idea | `POST /api/ideas/{id}/archive` and `/unarchive`, `GET /api/ideas?archived=true`, CLI `archive <idea_id> [--undo]`, **Archive idea** / **Unarchive idea** on the idea detail and *Archived* in the Ideas filter; drafts and posting history are always kept |
 | Make an idea one-shot or recurring | `POST /api/ideas/{id}/kind` with `{"kind": "one_shot"|"recurring", "max_gap_days": N|null}` (omitted keeps the gap; `null` follows `recurring_max_gap_days`), `kind` and `max_gap_days` on `POST /api/ideas`, CLI `kind <idea_id> [one_shot|recurring] [--max-gap DAYS | --default-gap]`, **Make recurring** / **Make one-shot** on the idea detail |
@@ -216,7 +216,10 @@ These are requirements, not descriptions; each has a test in
   reserve writes a replacement) and records `content.rejected`; a published draft refuses with
   409, and approving a rejected draft undoes the rejection. `POST /api/ideas/{id}/approve-passing`
   approves an idea's queued drafts whose checks all pass and names the ones it skipped
-  (`tests/unit/test_review.py`).
+  (`tests/unit/test_review.py`). The Review page works in steps of one idea (M36S1,
+  `review_steps.py`): `decide` never approves a failing draft unless it is named in `anyway`, and
+  `undo` returns a draft to review only while it has no posting attempt
+  (`tests/unit/test_review_steps.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

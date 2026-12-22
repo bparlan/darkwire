@@ -51,6 +51,9 @@ async def _observe_run(platform: str | None=None) -> dict[str, Any]
 def _progress_show(platform: str | None=None) -> dict[str, Any]
 def _quests_list(kind: str | None=None, platform: str | None=None) -> dict[str, Any]
 def _scorecard_show(origin: str | None=None) -> dict[str, Any]
+def _review_steps(idea_id: str | None=None) -> dict[str, Any]
+def _review_decide(idea_id: str, approve: list[str] | None=None, reject: list[str] | None=None, anyway: list[str] | None=None) -> dict[str, Any]
+def _review_undo(content_ids: list[str]) -> dict[str, Any]
 def _review_approve_scope(origin: str, platform: str, kind: str) -> dict[str, Any]
 def _confidence_show() -> dict[str, Any]
 def _confidence_delegate(scope: str, on: bool) -> dict[str, Any]
@@ -830,7 +833,7 @@ async def _generate_draft(idea: dict[str, Any], platform: str, *, avoid: list[st
 def _prepare(idea: dict[str, Any], platform: str) -> _Prepared
 def _finish(idea: dict[str, Any], platform: str, rewrite: Any, prepared: _Prepared, *, replaces: str | None, new_line: bool, earlier: list[str]) -> dict[str, Any]
 async def ensure_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]
-async def rerender_draft(idea: dict[str, Any], platform: str, *, replaces: str | None=None) -> dict[str, Any]
+async def rerender_draft(idea: dict[str, Any], platform: str, *, replaces: str | None=None, avoid: list[str] | None=None) -> dict[str, Any]
 async def generate_variant(idea: dict[str, Any], platform: str, avoid: list[str], earlier: list[str] | None=None) -> dict[str, Any]
 ```
 
@@ -1142,6 +1145,7 @@ def _approved_alt(conn: sqlite3.Connection, content_id: str) -> str | None
 def approve_content(content_id: str) -> dict[str, Any] | None
 class ContentNotRejectable(ValueError)
 def reject_content(content_id: str) -> dict[str, Any] | None
+def return_to_review(content_ids: list[str]) -> list[str]
 def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]
 def pause_content(content_id: str) -> dict[str, Any] | None
 def resume_content(content_id: str) -> dict[str, Any] | None
@@ -2152,6 +2156,19 @@ def approve_each(items: list[dict[str, Any]]) -> dict[str, list[Any]]
 def approve_passing(idea_id: str) -> dict[str, Any]
 ```
 
+### src/autonomedia/review_steps.py
+_Review one idea at a time (UX plan §4.2, M36S1)._
+```python
+def pairs(rows: Iterable[dict[str, Any]], switched_on: Collection[str]) -> dict[tuple[str, str], list[dict[str, Any]]]
+def ideas_waiting(rows: Iterable[dict[str, Any]]) -> int
+def _last_posts(idea_ids: Collection[str]) -> dict[tuple[str, str], str]
+def _due(idea: dict[str, Any], platforms: Iterable[str], last: dict[tuple[str, str], str]) -> datetime
+def steps(idea_id: str | None=None, *, items: list[dict[str, Any]] | None=None) -> list[dict[str, Any]]
+def decide(idea_id: str, approve: Iterable[str], reject: Iterable[str]=(), anyway: Iterable[str]=()) -> dict[str, Any]
+def undo(content_ids: Iterable[str]) -> dict[str, Any]
+def restore_text(content_id: str, replaces: str) -> dict[str, Any] | None
+```
+
 ### src/autonomedia/run_manual.py
 _Manual one-shot compose for a single idea._
 ```python
@@ -2408,11 +2425,14 @@ def removable_profile(platform: str, path: Path) -> bool
 _Contents router: reviewable per-platform drafts._
 ```python
 class ContentEdit(BaseModel)
+class Rerender(BaseModel)
+class Restore(BaseModel)
 async def list_contents(idea_id: str | None=None, latest_only: bool=False, q: str | None=None, platform: str | None=None, status: str | None=None, limit: int=100, offset: int=0) -> list[dict[str, Any]]
 async def edit_content(idea_id: str, platform: str, payload: ContentEdit) -> dict[str, Any]
 async def list_variants(idea_id: str, platform: str) -> list[dict[str, Any]]
-async def rerender_content(idea_id: str, platform: str) -> dict[str, Any]
+async def rerender_content(idea_id: str, platform: str, payload: Rerender | None=None) -> dict[str, Any]
 async def _stated(content_id: str) -> dict[str, Any]
+def restore_content(content_id: str, payload: Restore) -> dict[str, Any]
 async def approve_content(content_id: str) -> dict[str, Any]
 async def pause_content(content_id: str) -> dict[str, Any]
 async def resume_content(content_id: str) -> dict[str, Any]
@@ -2548,7 +2568,13 @@ def get_checks(content_id: str) -> dict[str, Any]
 ### src/autonomedia/web/routers/review.py
 _The review queue (P4.3): list drafts with checks, reject, approve passing._
 ```python
+def _run(name: str, params: dict[str, Any]) -> Any
 def get_review(idea_id: str | None=None) -> dict[str, Any]
+def get_steps(idea_id: str | None=None) -> dict[str, Any]
+class Decision(BaseModel)
+def decide_step(body: Decision) -> Any
+class Undo(BaseModel)
+def undo_step(body: Undo) -> Any
 def reject(content_id: str) -> dict[str, Any]
 def approve_all_passing(idea_id: str) -> dict[str, Any]
 class Scope(BaseModel)

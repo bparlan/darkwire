@@ -57,25 +57,24 @@ def test_attach_alt_text_and_approve(page: Page, dashboard_base_url: str) -> Non
     expect(draft_card.locator("img.media-thumb")).to_be_visible()
     expect(draft_card).to_contain_text("no approved alt text yet")
 
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Review", exact=True
-    ).click()
+    page.get_by_role("button", name=f"Review the drafts for idea {topic}").click()
     view = page.get_by_role("region", name="Review view")
     group = view.get_by_role("region", name=f"Drafts for {topic}")
     card = group.locator(".review-card")
     expect(card.locator("img.media-thumb")).to_be_visible()
-    expect(card).to_contain_text("the image has no alt text")
+    expect(card).to_contain_text("The image has no alt text")
+    expect(card).to_contain_text("Needs a look")
 
     card.get_by_label(f"Alt text for the image of {topic}", exact=True).fill(
         "A plain green rectangle."
     )
     card.get_by_role("button", name=f"Save alt text for the image of {topic}").click()
-    expect(card).to_contain_text("alt text, 24 characters")
+    expect(card).to_contain_text("Will be approved")
     expect(card.locator("img.media-thumb")).to_have_attribute(
         "alt", "A plain green rectangle."
     )
 
-    card.get_by_role("button", name=f"Approve the Mastodon draft for {topic}").click()
+    group.get_by_role("button", name="Approve 1 (Enter)").click()
     expect(group).to_have_count(0)
     rows = page.request.get(f"{api}/api/contents?q={topic}").json()
     assert {row["state"] for row in rows} <= {"approved", "eligible"}

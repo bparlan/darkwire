@@ -139,15 +139,15 @@ automatically.
 
 ## 4. Review and approve
 
-**Review** lists the drafts waiting for you. Each draft runs five checks: the
-link is present, every brand is resolved, only recorded mentions are used,
-it fits the character limit, and it is not a near-copy of an earlier
-version. A failed check is shown on the draft.
+**Review** shows one idea at a time, with every platform's draft side by side.
+Each draft runs five checks: the link is present, every brand is resolved,
+only recorded mentions are used, it fits the character limit, and it is not a
+near-copy of an earlier version. Only a failed check is shown.
 
-- **Approve** (or press `a`) the drafts you want posted.
-- **Edit** to change the text. An edit is a new version and drops the old
-  approval, so what you approved is exactly what posts.
-- Reject or pause anything you don't want.
+- Read the drafts. Press a draft's number (or **Drop**) for one you don't want.
+- Press `e` to edit a text, `r` for a new version. What you approved is
+  exactly what posts.
+- Press `Enter` to approve the rest and open the next idea. `z` undoes it.
 
 ## 5. The supervised first post, once per platform
 

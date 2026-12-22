@@ -29,37 +29,9 @@ export async function setPlatformTarget(idea, platform, button, targeted) {
     }
 }
 
-export async function approveLatestDrafts(idea, button) {
-    const skippedNames = (Array.isArray(idea.contents) ? idea.contents : [])
-        .filter((draft) => draft.provider === 'operator')
-        .map((draft) => draft.platform);
-    const skippedNote = skippedNames.length
-        ? ` Operator-edited drafts will be skipped: ${skippedNames.join(', ')}.`
-        : '';
-    const confirmed = await confirmAction({
-        title: 'Approve latest drafts',
-        message: `This approves the latest draft on every platform for idea ${idea.id}.${skippedNote}`,
-        confirmLabel: 'Approve drafts',
-    });
-    if (!confirmed) return;
-    button.disabled = true;
-    try {
-        const result = await sendJSON(
-            'POST',
-            `/api/ideas/${encodeURIComponent(idea.id)}/approve-drafts`,
-        );
-        const skipped = Array.isArray(result.skipped) ? result.skipped : [];
-        const approved = Array.isArray(result.approved) ? result.approved : [];
-        const skippedNames = skipped.map((row) => row.platform).join(', ');
-        approvalNotes.set(
-            idea.id,
-            `${approved.length} draft(s) approved${skipped.length ? `; skipped operator-edited ${skippedNames}` : ''}.`,
-        );
-        await refreshIdeaSurface();
-    } catch (err) {
-        await noticeAction({ title: 'Bulk approval failed', message: err.message });
-        button.disabled = false;
-    }
+// Open the Review page on this idea (app.js switches the view).
+export function reviewIdea(idea) {
+    document.dispatchEvent(new CustomEvent('autonomedia:review-idea', { detail: idea.id }));
 }
 
 export async function toggleIdeaPause(idea, button) {

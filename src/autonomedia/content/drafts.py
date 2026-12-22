@@ -181,13 +181,18 @@ async def ensure_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]:
 
 
 async def rerender_draft(
-    idea: dict[str, Any], platform: str, *, replaces: str | None = None
+    idea: dict[str, Any],
+    platform: str,
+    *,
+    replaces: str | None = None,
+    avoid: list[str] | None = None,
 ) -> dict[str, Any]:
     """Generated from the current handles and append the result as a new spec.
 
     ``replaces`` redrafts that exact variant; by default the newest one.
+    ``avoid`` holds texts the new one must not be worded like.
     """
-    return await _generate_draft(idea, platform, replaces=replaces)
+    return await _generate_draft(idea, platform, replaces=replaces, avoid=avoid)
 
 
 async def generate_variant(

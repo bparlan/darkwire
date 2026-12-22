@@ -1,11 +1,14 @@
 """Contents router: reviewable per-platform drafts."""
 
 import asyncio
+import logging
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+from openai import OpenAIError
 from pydantic import BaseModel, Field
 
+from autonomedia.ai.freellmapi import RewriteError
 from autonomedia.content.drafts import rerender_draft
 from autonomedia.content.render import decorate_draft
 from autonomedia.core.config import PLATFORMS
@@ -23,7 +26,10 @@ from autonomedia.core.database import (
     async_save_content,
 )
 from autonomedia.lifecycle import filter_state, with_states
+from autonomedia.review_steps import restore_text
 from autonomedia.web.validation import DRAFT_BODY_MAX_CHARS, require_platform
+
+logger = logging.getLogger("autonomedia.contents")
 
 router = APIRouter(prefix="/contents", tags=["contents"])
 
@@ -33,6 +39,19 @@ class ContentEdit(BaseModel):
 
     body: str = Field(max_length=DRAFT_BODY_MAX_CHARS)
     replaces: str | None = None
+
+
+class Rerender(BaseModel):
+    """``replaces`` names the variant to redraft; ``fresh`` asks for new wording."""
+
+    replaces: str | None = None
+    fresh: bool = False
+
+
+class Restore(BaseModel):
+    """``replaces``: the draft that the earlier text takes the place of."""
+
+    replaces: str
 
 
 @router.get("")
@@ -111,13 +130,41 @@ async def list_variants(idea_id: str, platform: str) -> list[dict[str, Any]]:
 
 
 @router.post("/{idea_id}/{platform}/rerender", status_code=201)
-async def rerender_content(idea_id: str, platform: str) -> dict[str, Any]:
-    """Re-resolve handles, rewrite and render, then append a new spec row."""
+async def rerender_content(
+    idea_id: str, platform: str, payload: Rerender | None = None
+) -> dict[str, Any]:
+    """Re-resolve handles, rewrite and render, then append a new spec row.
+
+    When no usable text comes back the stored draft stays, and the answer is
+    502 (the model) or 422 (the text cannot be posted as it is).
+    """
     require_platform(platform, allowed=PLATFORMS)
     idea = await async_get_idea(idea_id)
     if idea is None:
         raise HTTPException(status_code=404, detail=f"unknown idea: {idea_id}")
-    return await rerender_draft(idea, platform)
+    options = payload or Rerender()
+    avoid: list[str] | None = None
+    if options.replaces is not None:
+        old = await async_get_content(options.replaces)
+        if old is None or (old["idea_id"], old["platform"]) != (idea_id, platform):
+            raise HTTPException(
+                status_code=422,
+                detail=f"{options.replaces} is not a draft of {idea_id} on {platform}",
+            )
+        avoid = [old["body"]] if options.fresh else None
+    try:
+        return await rerender_draft(
+            idea, platform, replaces=options.replaces, avoid=avoid
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (RewriteError, OpenAIError) as exc:
+        # The exception may quote the gateway's reply: it goes to the log only.
+        logger.warning("no new %s draft for %s: %s", platform, idea_id, exc)
+        raise HTTPException(
+            status_code=502,
+            detail="the model gave no usable text; the draft is unchanged",
+        ) from exc
 
 
 async def _stated(content_id: str) -> dict[str, Any]:
@@ -126,6 +173,18 @@ async def _stated(content_id: str) -> dict[str, Any]:
     if row is None:
         raise HTTPException(status_code=404, detail=f"unknown content: {content_id}")
     return (await asyncio.to_thread(with_states, [row]))[0]
+
+
+@router.post("/{content_id}/restore", status_code=201)
+def restore_content(content_id: str, payload: Restore) -> dict[str, Any]:
+    """Undo an edit or a new version: the earlier text becomes the newest again."""
+    try:
+        row = restore_text(content_id, payload.replaces)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"unknown content: {content_id}")
+    return decorate_draft(row)
 
 
 @router.post("/{content_id}/approve")

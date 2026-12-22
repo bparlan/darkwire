@@ -11,12 +11,25 @@ from pydantic import BaseModel, Field
 
 from autonomedia import actions
 from autonomedia.actions import ActionError
+from autonomedia.core.config import settings
 from autonomedia.core.database import ContentNotRejectable, get_idea, reject_content
 from autonomedia.lifecycle import with_states
 from autonomedia.progress import confidence, delegation
 from autonomedia.review import approve_passing, queue
+from autonomedia.review_steps import steps
 
 router = APIRouter()
+
+#: HTTP status per action error code.
+HTTP_STATUS = {"invalid": 422, "not_found": 404, "refused": 403, "conflict": 409}
+
+
+def _run(name: str, params: dict[str, Any]) -> Any:
+    """Run one action as the operator; its error becomes the HTTP status."""
+    try:
+        return actions.run(name, params, origin="operator")
+    except ActionError as exc:
+        raise HTTPException(HTTP_STATUS[exc.code], detail=exc.as_dict()) from None
 
 
 @router.get("/review")
@@ -29,6 +42,50 @@ def get_review(idea_id: str | None = None) -> dict[str, Any]:
         "trusted_scopes": confidence.trusted_scopes(items),
         "auto_approved": delegation.waiting(),
     }
+
+
+@router.get("/review/ideas")
+def get_steps(idea_id: str | None = None) -> dict[str, Any]:
+    """The review as steps: one idea at a time, one draft per platform (M36S1)."""
+    items = queue(idea_id)
+    found = steps(idea_id, items=items)
+    switched_on = settings.publishable_platforms
+    return {
+        "count": len(found),
+        "platforms_off": sorted(
+            {item["platform"] for item in items if item["platform"] not in switched_on}
+        ),
+        "texts": sum(len(step["drafts"]) for step in found),
+        "ideas": found,
+        "trusted_scopes": confidence.trusted_scopes(items),
+    }
+
+
+class Decision(BaseModel):
+    """One step's outcome; ``anyway`` names failing drafts approved knowingly."""
+
+    idea_id: str = Field(max_length=100)
+    approve: list[str] = Field(default_factory=list, max_length=100)
+    reject: list[str] = Field(default_factory=list, max_length=100)
+    anyway: list[str] = Field(default_factory=list, max_length=100)
+
+
+@router.post("/review/decide")
+def decide_step(body: Decision) -> Any:
+    """Approve and reject drafts of one idea; operator only."""
+    return _run("review.decide", body.model_dump())
+
+
+class Undo(BaseModel):
+    """The drafts whose decision is taken back."""
+
+    content_ids: list[str] = Field(min_length=1, max_length=200)
+
+
+@router.post("/review/undo")
+def undo_step(body: Undo) -> Any:
+    """Put decided drafts back in review; one that is posting or posted stays."""
+    return _run("review.undo", body.model_dump())
 
 
 @router.post("/contents/{content_id}/reject")
@@ -59,19 +116,10 @@ class Scope(BaseModel):
     kind: str = Field(max_length=20)
 
 
-#: HTTP status per action error code.
-HTTP_STATUS = {"invalid": 422, "not_found": 404, "refused": 403, "conflict": 409}
-
-
 @router.post("/review/scopes/approve-passing")
 def approve_scope_passing(scope: Scope) -> Any:
     """Approve every passing draft of one Trusted scope (M31S1); operator only."""
-    try:
-        return actions.run(
-            "review.approve_scope", scope.model_dump(), origin="operator"
-        )
-    except ActionError as exc:
-        raise HTTPException(HTTP_STATUS[exc.code], detail=exc.as_dict()) from None
+    return _run("review.approve_scope", scope.model_dump())
 
 
 class Delegate(BaseModel):
@@ -90,7 +138,4 @@ def get_confidence() -> Any:
 @router.post("/confidence/delegate")
 def delegate(body: Delegate) -> Any:
     """Turn auto-approve on (only when offered) or off; operator only."""
-    try:
-        return actions.run("confidence.delegate", body.model_dump(), origin="operator")
-    except ActionError as exc:
-        raise HTTPException(HTTP_STATUS[exc.code], detail=exc.as_dict()) from None
+    return _run("confidence.delegate", body.model_dump())

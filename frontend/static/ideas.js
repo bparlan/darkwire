@@ -9,7 +9,7 @@ import { APPROVED_STATES, PLATFORM_LABELS, PLATFORM_ORDER, STATUS_LABELS, format
 import { loadScheduler } from './scheduler.js';
 import { openIdeaDialog } from './idea_form.js';
 import { buildIdeaDetailRow } from './idea_detail.js';
-import { approveLatestDrafts, generateDrafts, setPlatformTarget } from './idea_actions.js';
+import { generateDrafts, reviewIdea, setPlatformTarget } from './idea_actions.js';
 import { closeIdeaDetails, expandedIdeas, registerIdeaLoaders } from './ideas_state.js';
 
 // Coverage marks are pure target toggles: no draft generation, no approval.
@@ -197,14 +197,13 @@ export function ideaActionsCell(idea) {
     const topic = idea.topic || idea.id;
 
     if (drafted > approved) {
-        const approve = document.createElement('button');
-        approve.type = 'button';
-        approve.className = 'primary';
-        approve.dataset.ideaRole = 'approve-drafts';
-        approve.textContent = 'Approve latest drafts';
-        approve.setAttribute('aria-label', `Approve latest drafts for idea ${topic}`);
-        approve.addEventListener('click', () => approveLatestDrafts(idea, approve));
-        actions.appendChild(approve);
+        const review = document.createElement('button');
+        review.type = 'button';
+        review.dataset.ideaRole = 'review';
+        review.textContent = 'Review';
+        review.setAttribute('aria-label', `Review the drafts for idea ${topic}`);
+        review.addEventListener('click', () => reviewIdea(idea));
+        actions.appendChild(review);
     } else if (drafted) {
         const done = document.createElement('span');
         done.className = 'muted';

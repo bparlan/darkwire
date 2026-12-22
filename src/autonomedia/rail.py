@@ -19,7 +19,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from autonomedia import __version__, alerts, reserve, stats
+from autonomedia import __version__, alerts, reserve, review_steps, stats
 from autonomedia.core import events, first_post, jobs, sessions
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, PLATFORM_META, registry
 from autonomedia.core.config import settings as runtime_settings
@@ -234,6 +234,10 @@ def rail_payload(now: datetime | None = None) -> dict[str, Any]:
         else None
     )
 
+    drafts = [
+        {**row, "state": content_state(row)}
+        for row in list_contents(latest_only=True, limit=None)
+    ]
     payload = stats.collect(days=1, now=current, view=view)
     active = alerts.evaluate(
         alerts.gather(current, view=view, stats_payload=payload, states=states)
@@ -261,11 +265,8 @@ def rail_payload(now: datetime | None = None) -> dict[str, Any]:
         "next_up": next_up,
         "platforms": platforms,
         "counts": {
-            "needs_approval": sum(
-                1
-                for row in list_contents(latest_only=True, limit=None)
-                if content_state(row) == DRAFT
-            ),
+            "needs_approval": sum(1 for row in drafts if row["state"] == DRAFT),
+            "review_ideas": review_steps.ideas_waiting(drafts),
             "approved_queue": sum(
                 1 for row in view["rows"] if row["content_state"] != PAUSED
             ),

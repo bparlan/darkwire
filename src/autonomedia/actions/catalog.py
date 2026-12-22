@@ -625,6 +625,36 @@ def _scorecard_show(origin: str | None = None) -> dict[str, Any]:
     return {"scopes": scopes, "count": len(scopes), "bands": list(scorecard.BANDS)}
 
 
+def _review_steps(idea_id: str | None = None) -> dict[str, Any]:
+    from autonomedia.review_steps import steps
+
+    found = steps(idea_id)
+    return {"ideas": found, "count": len(found)}
+
+
+def _review_decide(
+    idea_id: str,
+    approve: list[str] | None = None,
+    reject: list[str] | None = None,
+    anyway: list[str] | None = None,
+) -> dict[str, Any]:
+    from autonomedia.core.database import get_idea
+    from autonomedia.review_steps import decide
+
+    if get_idea(idea_id) is None:
+        raise ActionError("not_found", f"no idea {idea_id}")
+    try:
+        return decide(idea_id, approve or [], reject or [], anyway or [])
+    except ValueError as exc:
+        raise ActionError("invalid", str(exc)) from None
+
+
+def _review_undo(content_ids: list[str]) -> dict[str, Any]:
+    from autonomedia.review_steps import undo
+
+    return undo(content_ids)
+
+
 def _review_approve_scope(origin: str, platform: str, kind: str) -> dict[str, Any]:
     from autonomedia.progress import confidence
 
@@ -1079,6 +1109,32 @@ for _action in (
         Permission.READ,
         _scorecard_show,
         (Param("origin", "str", "operator, agent or reserve"),),
+    ),
+    Action(
+        "review.steps",
+        "What to review, one idea at a time: one draft per platform, with checks",
+        Permission.READ,
+        _review_steps,
+        (Param("idea_id", "str", "only this idea"),),
+    ),
+    Action(
+        "review.decide",
+        "Approve and reject drafts of one idea in one step",
+        Permission.APPROVE,
+        _review_decide,
+        (
+            Param("idea_id", "str", "the idea", required=True),
+            Param("approve", "list[str]", "drafts to approve"),
+            Param("reject", "list[str]", "drafts to reject (kept)"),
+            Param("anyway", "list[str]", "approve these although a check failed"),
+        ),
+    ),
+    Action(
+        "review.undo",
+        "Put decided drafts back in review, unless they are posting or posted",
+        Permission.APPROVE,
+        _review_undo,
+        (Param("content_ids", "list[str]", "the drafts", required=True),),
     ),
     Action(
         "review.approve_scope",

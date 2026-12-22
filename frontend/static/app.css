@@ -1287,13 +1287,41 @@
 
         /* Review queue (P4.3) */
         .review-list { display: grid; gap: 1rem; }
-        .review-group { display: grid; gap: 0.75rem; }
-        .review-group-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-        .review-group-head h3 { margin: 0; font-size: 1rem; }
-        .review-card { border: 1px solid var(--border, #444); border-radius: 6px; padding: 0.75rem; display: grid; gap: 0.5rem; }
-        .review-card:focus { outline: 2px solid var(--accent, #4af); outline-offset: 2px; }
-        .review-card.failing { border-color: var(--warning); }
-        .review-card-head { display: flex; gap: 0.75rem; align-items: baseline; }
+        .review-idea { display: grid; gap: 0.75rem; }
+        .review-idea-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
+        .review-idea-head h3 { margin: 0; font-size: 1.15rem; }
+        .review-idea-head .review-more { flex-basis: 100%; }
+        .review-link { overflow-wrap: anywhere; }
+        .review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 0.75rem; align-items: start; }
+        .review-card { border: 1px solid var(--border); border-left-width: 4px; background-color: var(--surface); padding: 0.75rem; display: grid; gap: 0.6rem; min-width: 0; }
+        .review-card:focus { outline: 2px solid var(--fg); outline-offset: 1px; }
+        .review-card--approve { border-left-color: var(--success); }
+        .review-card--later { border-left-color: var(--warning); }
+        .review-card--drop { border-left-color: var(--faint); }
+        .review-card--drop > .draft-body { opacity: 0.45; text-decoration: line-through; }
+        .review-card-head { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; align-items: center; }
+        .review-card-head kbd { border: 1px solid var(--border); padding: 0 0.35rem; font-size: 0.75rem; }
+        .review-platform { display: inline-flex; align-items: center; gap: 0.35rem; }
+        .review-platform .platform-icon { width: 1rem; height: 1rem; fill: currentColor; flex: none; }
+        .review-length { font-size: 0.75rem; }
+        .review-choice { margin-left: auto; font-size: 0.75rem; color: var(--success); }
+        .review-card--later .review-choice { color: var(--warning); }
+        .review-card--drop .review-choice { color: var(--faint); }
+        .review-problems, .review-problems li, .review-finished p { color: inherit; }
+        .review-problems { list-style: none; margin: 0; padding: 0; color: var(--warning); font-size: 0.85rem; }
+        .review-problems li { color: var(--warning); }
+        .review-problems li::before { content: "! "; }
+        .review-more { font-size: 0.85rem; color: var(--muted); min-width: 0; }
+        .review-more summary { cursor: pointer; }
+        .review-more h5 { margin: 0.75rem 0 0.25rem; }
+        .review-more p { margin: 0.5rem 0; }
+        .review-edit { display: grid; gap: 0.5rem; }
+        .review-edit textarea { width: 100%; resize: vertical; }
+        /* -2rem: over the page's bottom padding, so no text shows below the bar. */
+        .review-bar { position: sticky; bottom: -2rem; display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem 0; background-color: var(--bg); border-top: 1px solid var(--border); }
+        @media (max-width: 900px) { .review-bar { bottom: var(--activity-bar); } }
+        #view-review { scroll-margin-top: 3rem; }
+        .review-note { margin: 0.5rem 0 0; color: var(--fg); min-height: 1.45em; }
         .review-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.15rem; font-size: 0.85rem; }
         .review-checks .check-ok .check-mark { color: var(--success); }
         .review-checks .check-fail { color: var(--warning); }
@@ -1306,7 +1334,6 @@
         .alt-editor label { display: grid; gap: 0.25rem; }
         .alt-editor textarea { width: 100%; resize: vertical; }
         .alt-count { font-size: 0.8rem; }
-        .review-last summary { cursor: pointer; font-size: 0.85rem; }
 
         /* Timeline (P5.4) */
         .timeline-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
@@ -1325,7 +1352,6 @@
         .inbox-actions { display: flex; gap: 0.75rem; align-items: center; font-size: 0.8rem; }
         .review-confidence { margin-top: 0.75rem; }
         .review-facts { margin: 0.3rem 0; padding-left: 1.2rem; font-size: 0.85rem; }
-        .review-likely { font-size: 0.7rem; padding: 0.05rem 0.4rem; border: 1px solid var(--success, #3a7); border-radius: 999px; }
         .chat-thread { list-style: none; margin: 0 0 0.75rem; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
         .chat-thread li::before { content: none; }
         .chat-turn { padding: 0.5rem 0.75rem; border: 1px solid var(--border, #333); border-radius: 6px; white-space: pre-wrap; }

@@ -101,6 +101,7 @@
     "needs_approval": 2,
     "recurring_overdue": 1,
     "reserve_missing": 1,
+    "review_ideas": 1,
     "runway_days": 0.0,
     "suggestions_open": 0,
     "veto_waiting": 0
@@ -215,7 +216,7 @@
     "tick_seconds": 60.0
   },
   "timezone": "UTC",
-  "version": "0.35.0",
+  "version": "0.36.0",
   "window": {
     "always": true,
     "closes_at": null,

@@ -146,6 +146,7 @@ from autonomedia.core.database.contents import (
     published_bodies,
     reject_content,
     resume_content,
+    return_to_review,
     save_content,
 )
 from autonomedia.core.database.ideas import (
@@ -455,6 +456,7 @@ __all__ = [
     "record_post",
     "record_publish_link",
     "reject_content",
+    "return_to_review",
     "release_claim",
     "remove_idea_platform",
     "resume_content",

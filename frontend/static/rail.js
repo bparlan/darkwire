@@ -167,7 +167,7 @@ function renderCounts(data) {
     const node = byId('live-counts');
     node.replaceChildren();
     const cells = [
-        ['Approval', counts.needs_approval, (n) => (n > 0 ? 'warn' : 'ok')],
+        ['To review', counts.review_ideas, (n) => (n > 0 ? 'warn' : 'ok')],
         ['Queue', counts.approved_queue, (n) => (n > 0 ? 'neutral' : 'warn')],
         ['Overdue', counts.recurring_overdue, (n) => (n > 0 ? 'error' : 'ok')],
         // Variants the rewrite reserve still has to write (P4.1).
@@ -238,7 +238,7 @@ function renderEvents(data, now) {
 // Review page is opened (the page refreshes it again when it loads).
 function renderNavCounts(data) {
     const metric = byId('status-reviewq');
-    const count = data.counts?.needs_approval;
+    const count = data.counts?.review_ideas; // ideas, one step each
     if (!metric || count == null) return;
     metric.textContent = String(count);
     metric.dataset.tone = count ? 'warn' : 'ok';

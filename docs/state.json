@@ -1,9 +1,9 @@
 {
-  "active_milestone": null,
-  "pipeline_stage": "Closed",
-  "status": "M35 closed 2026-12-22 (v0.35.0); first phase of the UX plan: frequency by category",
+  "active_milestone": "M36",
+  "pipeline_stage": "Implemented",
+  "status": "M36S1 implemented 2026-12-22 (v0.36.0): review one idea at a time, with undo",
   "last_milestone": "M35",
   "closure_record": "docs/archive/M35-closure.md",
-  "maintenance_tip": "v0.35.0 closes M35; evidence in docs/verifications/V-M35S1-01.md, behaviour in docs/CHANGELOG.md [0.35.0]",
-  "next_action": "M36: review one idea at a time (plans/2026-12-22_UX_PLAN.md)"
+  "maintenance_tip": "v0.36.0 ships M36S1; evidence in docs/verifications/V-M36S1-01.md, behaviour in docs/CHANGELOG.md [0.36.0]",
+  "next_action": "M36S2: two texts per idea instead of one per platform (docs/milestones/M36.md)"
 }

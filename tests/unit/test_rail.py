@@ -120,6 +120,7 @@ def test_rail_payload_shape():
     )
     assert set(payload["counts"]) == {
         "needs_approval",
+        "review_ideas",
         "approved_queue",
         "recurring_overdue",
         "runway_days",

@@ -434,6 +434,44 @@ def reject_content(content_id: str) -> dict[str, Any] | None:
     return get_content(content_id)
 
 
+def return_to_review(content_ids: list[str]) -> list[str]:
+    """Take back the operator's decision on drafts (M36S1); returns those changed.
+
+    Approval and rejection are cleared, so the drafts wait for review again.
+    A draft that was never decided, or that has any posting attempt (one may
+    be running right now), is left alone.
+    """
+    changed: list[str] = []
+    ideas: set[str] = set()
+    with _db_lock:
+        conn = get_pool()
+        for content_id in dict.fromkeys(content_ids):
+            row = conn.execute(
+                "UPDATE contents SET approved_at = NULL, rejected_at = NULL, "
+                "paused_at = NULL, auto_approved_at = NULL, veto_until = NULL, "
+                "media_alt = NULL WHERE id = ? "
+                "AND (approved_at IS NOT NULL OR rejected_at IS NOT NULL) "
+                "AND NOT EXISTS (SELECT 1 FROM post_history p "
+                "WHERE p.content_id = contents.id) RETURNING idea_id, platform",
+                (content_id,),
+            ).fetchone()
+            if row is None:
+                continue
+            _event(
+                conn,
+                "content.returned",
+                platform=row["platform"],
+                idea_id=row["idea_id"],
+                content_id=content_id,
+            )
+            changed.append(content_id)
+            ideas.add(row["idea_id"])
+        for idea_id in ideas:
+            _sync_idea_status(conn, idea_id)
+        conn.commit()
+    return changed
+
+
 def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]:
     """Approve the newest draft per platform for one idea.
 

@@ -130,6 +130,9 @@ parameter names.
 | `stats.show` | read | Posts per day, outcomes, queue, runway, recurring compliance |
 | `alerts.list` | read | Alert rules that hold now |
 | `review.list` | read | Drafts awaiting review, each with its checks |
+| `review.steps` | read | What to review, one idea at a time: one draft per platform, with checks |
+| `review.decide` | approve | Approve and reject drafts of one idea in one step (operator) |
+| `review.undo` | approve | Put decided drafts back in review, unless they are posting or posted (operator) |
 | `reserve.status` | read | The rewrite reserve: short pairs and queued jobs |
 | `brands.list` | read | The Brand Ledger |
 | `brands.add` | brands | Add a brand, or a handle to an existing brand (operator) |

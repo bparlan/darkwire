@@ -8,7 +8,7 @@ import { noticeAction } from './ui.js';
 import { PLATFORM_LABELS, draftStateAction, formatWhen, statusChip } from './shared.js';
 import { schedulerRows } from './scheduler.js';
 import { openDraftDialog, setContentState } from './contents.js';
-import { approveLatestDrafts, archiveIdea, generateDrafts, toggleIdeaPause } from './idea_actions.js';
+import { archiveIdea, generateDrafts, reviewIdea, toggleIdeaPause } from './idea_actions.js';
 import { approvalNotes, closeIdeaDetails, expandedIdeas, refreshIdeaSurface } from './ideas_state.js';
 import { imagePreview, imageSection } from './media.js';
 
@@ -176,12 +176,9 @@ export function buildIdeaContentCards(idea) {
     if (contents.length && pendingApproval) {
         const approve = document.createElement('button');
         approve.type = 'button';
-        approve.textContent = 'Approve latest drafts';
-        approve.setAttribute(
-            'aria-label',
-            `Approve the latest draft on every platform for idea ${idea.id}`,
-        );
-        approve.addEventListener('click', () => approveLatestDrafts(idea, approve));
+        approve.textContent = 'Review';
+        approve.setAttribute('aria-label', `Review the drafts of idea ${idea.id}`);
+        approve.addEventListener('click', () => reviewIdea(idea));
         heading.appendChild(approve);
     }
     section.appendChild(heading);

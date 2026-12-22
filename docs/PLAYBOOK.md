@@ -380,7 +380,8 @@ The left panel is the system monitor: it refreshes every 20 s (paused while
 the tab is hidden) and is laid out to fit a laptop screen without scrolling.
 Its sections are tinted boxes: status and next post, platforms and counts,
 **Alerts** (yellow), **Problems in 24 h** (red), **Last activity** (blue). The
-nav counts (Review, Ideas, Contents) follow the same refresh.
+nav counts (Review, Ideas, Contents) follow the same refresh; Review counts
+ideas, one step each.
 
 The **activity bar** along the bottom of the main panel says what the app is
 doing now. Left: the action you started (*Redrafting bluesky (the model is
@@ -696,22 +697,35 @@ uv run autonomedia-ideas alerts --json
 uv run autonomedia-ideas alerts --rules    # the registry
 ```
 
-## Reviewing drafts (P4.3)
+## Reviewing drafts (P4.3, M36)
 
-The **Review** page lists every draft waiting for you, grouped by idea
-(recurring ideas first), each with its four checks and, when there is one,
-the last post that went out on that platform.
+The **Review** page shows one idea at a time, with the newest draft of every
+platform side by side. Ideas with a failed check come first, then the ones due
+soonest. Passing drafts start as *Will be approved*: drop what is wrong and
+press `Enter`.
 
 | Key | Does |
 |---|---|
+| `Enter` | take the step: approve, drop, and open the next idea |
+| `1`–`9` | drop that draft, or keep it after all |
 | `j` / `k` | next / previous draft |
-| `a` | approve the focused draft |
-| `r` | reject it: it is kept, never posted, and the reserve writes a replacement |
+| `e` | edit the focused draft in place (`Ctrl`/`Cmd`+`Enter` saves) |
+| `r` | have the model write a new version of it |
+| `←` / `→` | previous / next idea, deciding nothing |
+| `z` | undo the last step, edit or new version |
 
-**Approve all passing** approves every draft of that idea whose checks all
-pass and leaves the others for a look. Approving a rejected draft (from
-Contents) undoes the rejection. Nothing on this page publishes; an approved
-draft only becomes eligible for the scheduler.
+- A draft with a failed check, or an image without alt text, says *Needs a
+  look*. `Enter` leaves it, unless you press **Approve anyway** on it.
+- A dropped draft is kept and never posted; while the reserve is on, it writes
+  a replacement.
+- Undo works until a draft starts posting. It covers the steps since you
+  opened the dashboard; after a reload, approve or edit a draft in Contents.
+- A platform that already has an approved text waiting is not asked again, and
+  drafts for a platform that is off are not shown (the page names it).
+- Older versions, the last post and the passed checks are under *Details*.
+
+Nothing on this page publishes; an approved draft only becomes eligible for
+the scheduler. The commands below work on the full list of drafts.
 
 ```bash
 uv run autonomedia-ideas review               # what is waiting, with check results

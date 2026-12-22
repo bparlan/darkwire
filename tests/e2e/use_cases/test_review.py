@@ -1,11 +1,13 @@
-"""Use-case: the Review view (P4.3) with its keys.
+"""Use-case: the Review page, one idea at a time (M36S1), with its keys.
 
-Two drafts of one idea wait, each with its checks. j focuses the first,
-r rejects it, the focus stays in place on the next one, a approves it, and
-the queue is empty. Approve all passing is tried on a second idea.
+Every draft of the idea stands side by side and starts as "will be approved".
+A number drops one, Enter takes the step, z takes it back. A failed check is
+left out of Enter; an edit is saved in place and can be undone.
 """
 
 from __future__ import annotations
+
+from collections.abc import Iterator
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -23,50 +25,104 @@ def _idea(page: Page, base: str, topic: str, platforms: list[str]) -> str:
     return idea_id
 
 
-def _open_review(page: Page, base: str):
+@pytest.fixture(autouse=True)
+def bluesky_on(page: Page, dashboard_base_url: str) -> Iterator[None]:
+    """Review asks only about platforms that are on; the default is Mastodon."""
+    url = f"{dashboard_base_url}/api/connections/bluesky/switch"
+    assert page.request.post(url, data={"on": True}).ok
+    yield
+    assert page.request.post(url, data={"on": False}).ok
+
+
+def _open_review(page: Page, base: str, topic: str):
+    """Open the Review page on one idea, from its row in the Ideas list."""
     page.goto(f"{base}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Review", exact=True
-    ).click()
+    page.get_by_role("button", name=f"Review the drafts for idea {topic}").click()
     return page.get_by_role("region", name="Review view")
 
 
-def test_keys_reject_and_approve_drafts_in_turn(page: Page, dashboard_base_url: str):
+def _states(page: Page, base: str, topic: str) -> dict[str, str]:
+    rows = page.request.get(f"{base}/api/contents?q={topic}&latest_only=true").json()
+    return {row["platform"]: row["state"] for row in rows}
+
+
+def test_drop_one_approve_the_rest_and_undo(page: Page, dashboard_base_url: str):
     topic = "E2E review keys"
     _idea(page, dashboard_base_url, topic, ["bluesky", "mastodon"])
-    view = _open_review(page, dashboard_base_url)
-    drafts = view.get_by_role("region", name=f"Drafts for {topic}").locator(
-        ".review-card"
-    )
-    expect(drafts).to_have_count(2)
-    expect(drafts.first).to_contain_text("brands")  # checks are shown
+    view = _open_review(page, dashboard_base_url, topic)
+    group = view.get_by_role("region", name=f"Drafts for {topic}")
+    cards = group.locator(".review-card")
+    expect(cards).to_have_count(2)
+    expect(cards.first).to_be_focused()
+    expect(group.get_by_role("button", name="Approve 2 (Enter)")).to_be_visible()
 
-    # Other tests leave drafts in the queue: start from this idea's first card.
-    drafts.first.focus()
     page.keyboard.press("j")
-    expect(drafts.nth(1)).to_be_focused()
-    page.keyboard.press("k")
-    expect(drafts.first).to_be_focused()
-    page.keyboard.press("r")
-    expect(drafts).to_have_count(1)
-    expect(drafts.first).to_be_focused()
-    page.keyboard.press("a")
-    expect(view.get_by_role("region", name=f"Drafts for {topic}")).to_have_count(0)
+    expect(cards.nth(1)).to_be_focused()
+    page.keyboard.press("1")
+    expect(cards.first).to_contain_text("Will be dropped")
+    dropped = "mastodon" if "Mastodon" in cards.first.inner_text() else "bluesky"
+    kept = "bluesky" if dropped == "mastodon" else "mastodon"
+    expect(
+        group.get_by_role("button", name="Approve 1, drop 1 (Enter)")
+    ).to_be_visible()
+    page.keyboard.press("Enter")
 
-    listed = page.request.get(f"{dashboard_base_url}/api/contents?q={topic}").json()
-    states = {row["state"] for row in listed}
-    # The rejected draft is kept as archived; the other is approved (or eligible).
-    assert states in ({"archived", "approved"}, {"archived", "eligible"})
+    note = view.get_by_role("status")
+    expect(note).to_contain_text(f"{topic}: 1 approved, 1 dropped")
+    expect(group).to_have_count(0)  # the next idea, or the end of the list
+    states = _states(page, dashboard_base_url, topic)
+    assert states[dropped] == "archived"
+    assert states[kept] in ("approved", "eligible")
+
+    page.keyboard.press("z")
+    expect(note).to_contain_text(f"{topic}: 2 texts back in review")
+    expect(cards).to_have_count(2)
+    expect(cards.first).to_contain_text("Will be dropped")  # the choice is kept
+    assert set(_states(page, dashboard_base_url, topic).values()) == {"draft"}
 
 
-def test_approve_all_passing_for_one_idea(page: Page, dashboard_base_url: str):
-    topic = "E2E review bulk"
-    _idea(page, dashboard_base_url, topic, ["bluesky", "mastodon"])
-    view = _open_review(page, dashboard_base_url)
-
-    view.get_by_role("button", name=f"Approve all passing drafts for {topic}").click()
-
-    expect(view.get_by_role("status")).to_contain_text(
-        f"Approved 2 draft(s) of {topic}"
+def test_a_failed_check_waits_for_a_choice(page: Page, dashboard_base_url: str):
+    topic = "E2E review failing"
+    idea_id = _idea(page, dashboard_base_url, topic, ["bluesky", "mastodon"])
+    page.request.put(
+        f"{dashboard_base_url}/api/contents/{idea_id}/mastodon",
+        data={"body": "Ask @nobody.we.know about it."},
     )
-    expect(view.get_by_role("region", name=f"Drafts for {topic}")).to_have_count(0)
+    view = _open_review(page, dashboard_base_url, topic)
+    group = view.get_by_role("region", name=f"Drafts for {topic}")
+    failing = group.locator('.review-card[data-choice="later"]')
+    expect(failing).to_have_count(1)
+    expect(failing).to_contain_text("A mention is not official")
+    group.get_by_role("button", name="Approve 1, leave 1 (Enter)").click()
+    expect(view.get_by_role("status")).to_contain_text("1 approved, 1 left for later")
+    states = _states(page, dashboard_base_url, topic)
+    assert states["mastodon"] == "draft"
+
+    view = _open_review(page, dashboard_base_url, topic)
+    group.get_by_role(
+        "button", name=f"Approve the Mastodon draft for {topic} anyway"
+    ).click()
+    # Focus went back to the card, so Enter takes the step.
+    expect(group.locator(".review-card")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(view.get_by_role("status")).to_contain_text("1 approved")
+    assert _states(page, dashboard_base_url, topic)["mastodon"] != "draft"
+
+
+def test_edit_in_place_and_take_it_back(page: Page, dashboard_base_url: str):
+    topic = "E2E review edit"
+    _idea(page, dashboard_base_url, topic, ["mastodon"])
+    view = _open_review(page, dashboard_base_url, topic)
+    card = view.locator(".review-card")
+    expect(card).to_be_focused()
+
+    page.keyboard.press("e")
+    area = view.get_by_role("textbox", name=f"Text of the Mastodon draft for {topic}")
+    expect(area).to_be_focused()
+    area.fill("Better words.")
+    page.keyboard.press("Control+Enter")
+    expect(card.locator(".draft-body").first).to_have_text("Better words.")
+    expect(card).to_contain_text("Will be approved")
+
+    page.keyboard.press("z")
+    expect(card.locator(".draft-body").first).to_have_text("A body")

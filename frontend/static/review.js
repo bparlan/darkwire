@@ -1,13 +1,12 @@
 // frontend/static/review.js
 //
-// The Review view (plan P4.3): drafts waiting for the operator, each with its
-// mechanical checks (P4.2) and the pair's last published post. Keys: j/k move
-// between drafts, a approves, r rejects. "Approve all passing" approves every
-// draft of one idea whose checks all pass. Nothing here publishes.
+// The Review page: loads what waits and hands it to the one-idea-at-a-time
+// screen (review_steps.js), with the trusted scopes and auto-approve below it
+// (M31). Nothing here publishes.
 
 import { getJSON, sendJSON } from './api.js';
+import { startRound } from './review_steps.js';
 import { confirmAction, noticeAction } from './ui.js';
-import { altEditor, imagePreview } from './media.js';
 
 const PLATFORM_NAMES = {
     x: 'X',
@@ -28,159 +27,53 @@ function el(tag, text, className) {
     return node;
 }
 
-function cards() {
-    return Array.from(document.querySelectorAll('#review-list .review-card'));
+function say(text) {
+    document.getElementById('review-note').textContent = text;
 }
 
-function post(url) {
-    return sendJSON('POST', url);
-}
-
-// Act on one draft, then reload and keep the focus at the same position.
+// Decide one auto-approved draft: keep it (approve) or veto it (reject).
 async function act(item, action) {
-    const position = cards().findIndex((card) => card.dataset.id === item.id);
     try {
-        if (action === 'approve') await post(`/api/contents/${encodeURIComponent(item.id)}/approve`);
-        else await post(`/api/contents/${encodeURIComponent(item.id)}/reject`);
+        await sendJSON('POST', `/api/contents/${encodeURIComponent(item.id)}/${action}`);
     } catch (err) {
         await noticeAction({ title: `${action} failed`, message: err.message });
         return;
     }
     await loadReview();
-    const left = cards();
-    if (left.length) left[Math.min(Math.max(position, 0), left.length - 1)].focus();
 }
 
-async function approveIdea(ideaId, topic, button) {
-    button.disabled = true;
-    try {
-        const result = await post(`/api/ideas/${encodeURIComponent(ideaId)}/approve-passing`);
-        await loadReview();
-        const skipped = result.skipped.length;
-        document.getElementById('review-summary').textContent =
-            `Approved ${result.approved.length} draft(s) of ${topic}`
-            + (skipped ? `; ${skipped} left for a look (a check failed, or it has an image).` : '.');
-    } catch (err) {
-        button.disabled = false;
-        await noticeAction({ title: 'Approve failed', message: err.message });
-    }
+let openOn = null; // the idea the next load opens on
+
+// "Review" on an idea: the page opens on that idea.
+export function reviewIdeaNext(ideaId) {
+    openOn = ideaId;
 }
 
-function checkList(item) {
-    const list = el('ul', null, 'review-checks');
-    for (const check of item.checks) {
-        const entry = el('li', null, check.ok ? 'check-ok' : 'check-fail');
-        entry.append(
-            el('span', check.ok ? '✓' : '✗', 'check-mark'),
-            el('span', ` ${check.name}: `, 'check-name'),
-            el('span', check.detail),
-        );
-        entry.setAttribute(
-            'aria-label',
-            `${check.name} ${check.ok ? 'passed' : 'failed'}: ${check.detail}`,
-        );
-        list.append(entry);
-    }
-    return list;
-}
-
-function card(item) {
-    const platform = PLATFORM_NAMES[item.platform] || item.platform;
-    const node = el('article', null, `review-card${item.ok ? '' : ' failing'}`);
-    node.tabIndex = 0;
-    node.dataset.id = item.id;
-    node.setAttribute(
-        'aria-label',
-        `${platform} draft ${item.spec_id} for ${item.idea_topic}, `
-        + `${item.ok ? 'all checks pass' : 'a check failed'}`,
-    );
-    const head = el('header', null, 'review-card-head');
-    head.append(
-        el('strong', `${platform} · ${item.spec_id}`),
-        el('span', item.provider, 'muted'),
-    );
-    if (item.likely_fine) {
-        const tag = el('span', 'likely fine', 'review-likely');
-        tag.title = `Its scope (${item.scope}) has a good review record and every check passes.`;
-        head.append(tag);
-    }
-    const body = el('div', item.body, 'draft-body');
-    node.append(head, body);
-    if (item.media) {
-        // M32S2: the draft's image and its alt text, which approval needs.
-        const image = el('div', null, 'review-image');
-        image.append(
-            imagePreview(item.media.id, item.media.alt_text, 'media-thumb'),
-            altEditor(item.media, item.idea_topic, () => loadReview()),
-        );
-        node.append(image);
-    }
-    node.append(checkList(item));
-    if (item.last_published) {
-        const before = el('details', null, 'review-last');
-        before.append(el('summary', 'Last published on this platform'), el('div', item.last_published, 'draft-body'));
-        node.append(before);
-    }
-    const actions = el('div', null, 'row-actions');
-    const approve = el('button', 'Approve (a)', 'primary');
-    approve.type = 'button';
-    approve.setAttribute('aria-label', `Approve the ${platform} draft for ${item.idea_topic}`);
-    approve.addEventListener('click', () => act(item, 'approve'));
-    const reject = el('button', 'Reject (r)');
-    reject.type = 'button';
-    reject.setAttribute('aria-label', `Reject the ${platform} draft for ${item.idea_topic}`);
-    reject.addEventListener('click', () => act(item, 'reject'));
-    actions.append(approve, reject);
-    node.append(actions);
-    node.reviewItem = item;
-    return node;
-}
-
-function group(ideaId, items) {
-    const first = items[0];
-    const section = el('section', null, 'review-group');
-    section.setAttribute('aria-label', `Drafts for ${first.idea_topic}`);
-    const head = el('div', null, 'review-group-head');
-    const title = el('h3', `${first.idea_topic} (${ideaId})`);
-    if (first.idea_kind === 'recurring') title.append(' ', el('span', 'recurring', 'chip eligible'));
-    const passing = items.filter((item) => item.ok).length;
-    const bulk = el('button', `Approve all passing (${passing})`);
-    bulk.type = 'button';
-    bulk.disabled = passing === 0;
-    bulk.setAttribute('aria-label', `Approve all passing drafts for ${first.idea_topic}`);
-    bulk.addEventListener('click', () => approveIdea(ideaId, first.idea_topic, bulk));
-    head.append(title, bulk);
-    section.append(head, ...items.map(card));
-    return section;
+// Drafts for a platform that is off are not asked about; say so.
+function renderPlatformsOff(platforms) {
+    const line = document.getElementById('review-off');
+    const names = platforms.map((name) => PLATFORM_NAMES[name] || name).join(', ');
+    line.textContent = `Not shown: drafts for ${names} (turned off on the Platforms page).`;
+    line.hidden = !platforms.length;
 }
 
 export async function loadReview() {
-    const list = document.getElementById('review-list');
-    const summary = document.getElementById('review-summary');
+    const startAt = openOn;
+    openOn = null;
     let data;
     try {
-        data = await getJSON('/api/review');
+        data = await getJSON('/api/review/ideas');
     } catch (err) {
-        summary.textContent = `Could not load the review queue: ${err.message}`;
+        document.getElementById('review-summary').textContent =
+            `Could not load the review: ${err.message}`;
         return;
     }
-    const groups = new Map();
-    for (const item of data.items) {
-        if (!groups.has(item.idea_id)) groups.set(item.idea_id, []);
-        groups.get(item.idea_id).push(item);
-    }
-    const failing = data.items.filter((item) => !item.ok).length;
-    summary.textContent = data.count
-        ? `${data.count} draft(s) to review over ${groups.size} idea(s); ${failing} with a failed check.`
-        : 'Nothing to review.';
-    const metric = document.getElementById('status-reviewq');
-    if (metric) {
-        metric.textContent = String(data.count);
-        metric.dataset.tone = data.count ? 'warn' : 'ok';
-    }
-    list.replaceChildren(...Array.from(groups, ([ideaId, items]) => group(ideaId, items)));
+    startRound(data.ideas, startAt);
+    renderPlatformsOff(data.platforms_off || []);
     renderScopes(data.trusted_scopes || []);
     await renderConfidence();
+    document.getElementById('review-trust').hidden = !(data.trusted_scopes || []).length
+        && document.getElementById('review-confidence').hidden;
 }
 
 // Auto-approve (M31S2): the offer per scope, the switch, and the veto list.
@@ -286,9 +179,8 @@ function renderScopes(scopes) {
                 const result = await sendJSON('POST', '/api/review/scopes/approve-passing', {
                     origin: scope.origin, platform: scope.platform, kind: scope.kind,
                 });
-                document.getElementById('review-summary').textContent =
-                    `Approved ${result.approved.length} draft(s) of ${name}.`;
                 await loadReview();
+                say(`Approved ${result.approved.length} draft(s) of ${name}.`);
             } catch (err) {
                 button.disabled = false;
                 await noticeAction({ title: 'Approve failed', message: err.message });
@@ -297,24 +189,4 @@ function renderScopes(scopes) {
         item.append(button);
         return item;
     }));
-}
-
-// Called by the global key handler while the Review view is visible.
-export function reviewKey(event) {
-    const all = cards();
-    if (!all.length) return false;
-    const current = all.indexOf(document.activeElement);
-    if (event.key === 'j' || event.key === 'k') {
-        let next;
-        if (current === -1) next = event.key === 'j' ? 0 : all.length - 1;
-        else next = event.key === 'j' ? Math.min(current + 1, all.length - 1) : Math.max(current - 1, 0);
-        all[next].focus();
-        all[next].scrollIntoView({ block: 'nearest' });
-        return true;
-    }
-    if ((event.key === 'a' || event.key === 'r') && current !== -1) {
-        act(all[current].reviewItem, event.key === 'a' ? 'approve' : 'reject');
-        return true;
-    }
-    return false;
 }

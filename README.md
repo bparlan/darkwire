@@ -129,7 +129,7 @@ In short:
 4. **Ideas → New idea:** topic, content, link, category, target
    platforms; then **Generate drafts**. Attach an image and save its alt text
    now if you want one.
-5. **Review:** read the five checks and approve.
+5. **Review:** read one idea's drafts side by side and press `Enter` to approve.
 6. **First post, per platform:** **Publish now** in Contents, open the link,
    then **Confirm first post** on the Platforms card. Until then the
    scheduler never posts there.
@@ -144,7 +144,7 @@ Publishing needs *Publishing enabled* (`PUBLISH_ENABLED`) and the platform in
 | View | For |
 |---|---|
 | Ideas | the backlog: create, target platforms, generate drafts, archive |
-| Review | drafts waiting for a decision, with their checks |
+| Review | one idea at a time: approve, drop, edit, undo |
 | Inbox | replies, mentions and quotes from every API platform |
 | Contents | every draft and version: edit, approve, pause, publish now |
 | Brands | the brand ledger and per-platform handles |

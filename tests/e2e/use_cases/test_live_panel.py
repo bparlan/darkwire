@@ -47,7 +47,7 @@ def test_live_panel_shows_the_runtime(page: Page, dashboard_base_url: str) -> No
         expect(item).to_contain_text(re.compile(r"\d+/\d+|\d+/—"))
 
     counts = panel.get_by_role("group", name="Counts")
-    expect(counts).to_contain_text(re.compile(r"Approval\s*\d+"))
+    expect(counts).to_contain_text(re.compile(r"To review\s*\d+"))
     expect(counts).to_contain_text(re.compile(r"Queue\s*\d+"))
 
     activity = panel.get_by_role("list", name="Last activity")

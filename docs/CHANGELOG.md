@@ -1,5 +1,38 @@
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-22
+
+Review one idea at a time, with undo (M36S1). No schema change.
+
+### Added
+- The Review page shows one idea with the newest draft of every platform side
+  by side. Passing drafts start as *Will be approved*; `1`–`9` drops one,
+  `Enter` takes the step and opens the next idea, `e` edits in place, `r`
+  writes a new version, `←`/`→` go to another idea.
+- `z` (or *Undo*) takes back the last step, edit or new version, as often as
+  needed. A draft that is posting or posted stays as it is.
+- Actions `review.steps` (read), `review.decide` and `review.undo` (approve);
+  routes `GET /api/review/ideas`, `POST /api/review/decide`,
+  `POST /api/review/undo`, `POST /api/contents/{id}/restore`.
+
+### Changed
+- Review asks only what is needed: no second text for a platform that already
+  has an approved one waiting, and none for a platform that is off (the page
+  names those). Older versions and passed checks are under *Details*.
+- A draft with a failed check, or an image without alt text, is never approved
+  by `Enter` unless you pick *Approve anyway* on it.
+- Ideas with a failed check come first, then the ones due soonest.
+- The Review number in the left panel counts ideas, not drafts.
+- Auto-approve and trusted scopes moved below the review.
+
+### Fixed
+- A redraft for which the model gives no usable text answers 502 with a plain
+  reason instead of an internal error; the draft is unchanged.
+
+### Removed
+- *Approve latest drafts* on the Ideas page: it approved text nobody had
+  opened. *Review* takes its place; the route stays.
+
 ## [0.35.0] - 2026-12-22
 
 Frequency is set where an idea is written (M35). Schema v19 (`categories`,

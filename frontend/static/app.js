@@ -5,7 +5,8 @@ import { installActivityTracking } from './activity.js';
 import { bindCategories } from './categories.js';
 import { bindBrandInserter, bindIdeaEditor } from './idea_edit.js';
 import { startRail } from './rail.js';
-import { loadReview, reviewKey } from './review.js';
+import { loadReview, reviewIdeaNext } from './review.js';
+import { reviewKey } from './review_steps.js';
 import { bindTimeline } from './timeline.js';
 import { bindTopics } from './topics.js';
 import { bindStats } from './stats.js';
@@ -82,6 +83,11 @@ document.addEventListener('autonomedia:use-topic', (event) => {
     content.focus();
     content.setSelectionRange('Your take: '.length, 'Your take: '.length);
     content.scrollTop = 0;
+});
+// "Review" on an idea: the Review page opens on that idea.
+document.addEventListener('autonomedia:review-idea', (event) => {
+    reviewIdeaNext(event.detail);
+    switchView('review');
 });
 document.getElementById('idea-from-topic-clear')?.addEventListener('click', () => setSourceTopic(null));
 

@@ -48,7 +48,7 @@
                 </button>
                 <button type="button" class="nav-item" data-view="review" aria-label="Review" aria-describedby="nav-review-status">
                     <span class="nav-label">Review</span>
-                    <span class="nav-metric" id="nav-review-status"><span class="sr-only">Waiting </span><span class="status-value" id="status-reviewq" data-tone="muted">—</span></span>
+                    <span class="nav-metric" id="nav-review-status"><span class="sr-only">Ideas waiting </span><span class="status-value" id="status-reviewq" data-tone="muted">—</span></span>
                 </button>
                 <button type="button" class="nav-item" data-view="inbox" aria-label="Inbox" aria-describedby="nav-inbox-status">
                     <span class="nav-label">Inbox</span>
@@ -391,7 +391,13 @@
                         <h2 class="page-title">Review</h2>
                         <button id="review-refresh-btn" type="button">Refresh</button>
                     </div>
-                    <p id="review-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
+                    <p id="review-summary" class="view-summary">Loading…</p>
+                    <p id="review-off" class="muted" hidden></p>
+                    <p id="review-keys" class="muted keys-hint"><kbd>Enter</kbd> take the step and go on · <kbd>1</kbd>–<kbd>9</kbd> drop or keep · <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>e</kbd> edit · <kbd>r</kbd> new version · <kbd>←</kbd>/<kbd>→</kbd> other idea · <kbd>z</kbd> undo</p>
+                    <p id="review-note" class="review-note" role="status" aria-live="polite"></p>
+                </div>
+                <div id="review-list" class="review-list"></div>
+                <div id="review-trust" class="card" hidden>
                     <ul id="review-scopes" class="engagement-sources" aria-label="Trusted scopes"></ul>
                     <section id="review-confidence" class="review-confidence" aria-label="Auto-approve" hidden>
                         <h3>Auto-approve</h3>
@@ -400,9 +406,7 @@
                         <h4>Waiting out the veto window</h4>
                         <ul id="confidence-waiting" class="inbox-list" aria-label="Auto-approved drafts in their veto window"></ul>
                     </section>
-                    <p class="muted keys-hint">Keys: <kbd>j</kbd>/<kbd>k</kbd> next/previous draft · <kbd>a</kbd> approve · <kbd>r</kbd> reject (kept; approving undoes it)</p>
                 </div>
-                <div id="review-list" class="review-list"></div>
             </section>
 
             <section id="view-topics" class="view" role="region" aria-label="Topics view" hidden>
