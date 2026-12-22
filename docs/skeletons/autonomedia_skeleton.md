@@ -59,6 +59,7 @@ def refuse_operator_only(key: str) -> None
 def _settings_set(key: str, value: str) -> dict[str, Any]
 def _settings_set_hint(platform: str, note: str) -> dict[str, Any]
 def _connect_status(platform: str | None=None) -> dict[str, Any]
+def _connect_flow(flow_id: str) -> dict[str, Any]
 async def _connect_start(platform: str, method: str, address: str | None=None, fid: str | None=None, instance: str | None=None, account: str | None=None, redirect_uri: str | None=None, bunker: str | None=None, handle: str | None=None) -> dict[str, Any]
 async def _connect_finish(flow_id: str, signature: str | None=None, code: str | None=None) -> dict[str, Any]
 def _connect_forget(platform: str) -> dict[str, Any]
@@ -735,14 +736,18 @@ def credential_path(platform: str) -> Path
 def store_credential(platform: str, **values: Any) -> None
 def _live(flows: dict[str, Any], now: float) -> dict[str, dict[str, Any]]
 def _pending(now: float | None=None) -> dict[str, dict[str, Any]]
+def _stored_flows(now: float | None=None) -> dict[str, dict[str, Any]]
 def _new_flow(platform: str, method: str, private: dict[str, Any], flow_id: str | None=None) -> dict[str, Any]
 def _take(flow_id: str) -> dict[str, Any]
-def _done(flow_id: str) -> None
+def _done(flow_id: str, detail: str) -> None
+def _note_error(flow_id: str, message: str) -> None
+def flow_state(flow_id: str) -> dict[str, Any]
 def status(platform: str | None=None) -> list[dict[str, Any]]
 def _api_source(platform: str) -> str
 def forget(platform: str) -> dict[str, Any]
 async def start(platform: str, method: str, params: dict[str, Any], *, transport: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
 async def finish(flow_id: str, params: dict[str, Any], *, transport: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
+async def _finish(flow_id: str, flow: dict[str, Any], params: dict[str, Any], transport: httpx.AsyncBaseTransport | None) -> dict[str, Any]
 def platform_errors(platform: str) -> Iterator[None]
 def _need(params: dict[str, Any], name: str, hint: str) -> str
 def _address(params: dict[str, Any]) -> str
@@ -752,6 +757,7 @@ def farcaster_typed_data(fid: int, public_key: str, deadline: int) -> dict[str, 
 def typed_data_signer(typed_data: dict[str, Any], signature: str) -> str
 async def _farcaster_start(client: httpx.AsyncClient, params: dict[str, Any]) -> dict[str, Any]
 async def _farcaster_finish(client: httpx.AsyncClient, flow: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
+def mastodon_server(raw: str) -> str
 async def _mastodon_start(client: httpx.AsyncClient, params: dict[str, Any]) -> dict[str, Any]
 async def _mastodon_finish(client: httpx.AsyncClient, flow: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
 def _threads_start(params: dict[str, Any]) -> dict[str, Any]
@@ -2314,6 +2320,7 @@ class StartRequest(BaseModel)
 class FinishRequest(BaseModel)
 def _run(name: str, params: dict[str, Any]) -> Any
 def connect_status() -> Any
+def connect_flow(flow_id: str) -> Any
 def connect_start(payload: StartRequest) -> Any
 def connect_finish(payload: FinishRequest) -> Any
 def bluesky_callback(request: Request) -> HTMLResponse

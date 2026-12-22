@@ -1354,6 +1354,35 @@
     font-size: 0.8rem;
 }
 
+.field-example {
+    margin: 0.35rem 0 0;
+    font-size: 0.8rem;
+}
+
+.connect-accounts {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.connect-account {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.35rem 0;
+    cursor: pointer;
+    text-transform: none; /* handles keep their case */
+}
+
+/* The theme draws a radio as "( )" / "(*)" in a box of this size. */
+.connect-account input {
+    flex: none;
+    width: 3ch;
+    height: 1lh;
+    margin: 0;
+}
+
 .connect-qr {
     display: block;
     width: 220px;

@@ -672,3 +672,103 @@ def _api_platforms(names: list[str]) -> None:
     from autonomedia.core.config import registry
 
     registry.save({"api_platforms": names})
+
+
+# --- first-run fixes (2026-12-22) ---------------------------------------------------
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "@siyah@mastodon.social",
+        "siyah@mastodon.social",
+        "http://mastodon.social/@siyah/",
+        "https://Mastodon.social/@siyah?x=1",
+        "mastodon.social/@siyah",
+        " mastodon.social ",
+    ],
+)
+def test_mastodon_takes_a_handle_a_profile_address_or_a_server(raw):
+    assert flows.mastodon_server(raw) == "mastodon.social"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "siyah",
+        "@siyah",
+        "@me@localhost",
+        "@me@127.0.0.1",
+        "https://mastodon.social:8443/@me",
+        "https://mastodon.social@10.0.0.1/",
+        "@me@bad host.social",
+    ],
+)
+def test_mastodon_refuses_what_names_no_public_server(raw):
+    with pytest.raises(ActionError) as caught:
+        flows.mastodon_server(raw)
+    assert caught.value.code == "invalid"
+    assert "@you@mastodon.social" in caught.value.hint
+
+
+OTHER_ACCOUNT = "0x3333333333333333333333333333333333333333"
+
+
+def _two_accounts(monkeypatch):
+    async def accounts(_client, _owner):
+        return [
+            {"address": OTHER_ACCOUNT, "owner": "", "handle": "@peace", "owned": True},
+            {"address": LENS_ACCOUNT, "owner": "", "handle": "@me", "owned": False},
+        ]
+
+    monkeypatch.setattr(lens, "accounts", accounts)
+
+
+def test_a_wallet_with_several_lens_accounts_offers_a_choice(db, monkeypatch):
+    _two_accounts(monkeypatch)
+    transport = _lens_transport([])
+    given = {"address": WALLET.address}
+
+    choice = _run(flows.start("lens", "wallet", given, transport=transport))
+
+    assert choice["step"] == flows.CHOOSE_ACCOUNT
+    assert [a["handle"] for a in choice["accounts"]] == ["@peace", "@me"]
+    assert flows._pending() == {}
+
+    for account in (LENS_ACCOUNT, "@me"):
+        step = _run(
+            flows.start(
+                "lens", "wallet", {**given, "account": account}, transport=transport
+            )
+        )
+        assert step["step"] == flows.SIGN_MESSAGE and step["account"] == "@me"
+
+    with pytest.raises(ActionError, match="no Lens account @nobody"):
+        _run(
+            flows.start(
+                "lens", "wallet", {**given, "account": "@nobody"}, transport=transport
+            )
+        )
+
+
+def test_flow_state_follows_a_flow_and_keeps_no_secret(db):
+    refused = _mastodon_transport([], code_ok=False)
+    step = _run(
+        flows.start(
+            "mastodon", "oauth", {"instance": "example.social"}, transport=refused
+        )
+    )
+    flow_id = step["flow_id"]
+
+    def state() -> dict:
+        return actions.run("connect.flow", {"flow_id": flow_id}, origin="operator")
+
+    assert (state()["state"], state()["detail"]) == ("pending", "")
+    with pytest.raises(ActionError):
+        _run(flows.finish(flow_id, {"code": "bad"}, transport=refused))
+    assert (state()["state"], state()["detail"]) == ("pending", "the code was refused")
+
+    _run(flows.finish(flow_id, {"code": "ok"}, transport=_mastodon_transport([])))
+    assert state()["state"] == "finished" and "@me" in state()["detail"]
+    assert "client_secret" not in flows._flows_path().read_text()
+    with pytest.raises(ActionError, match="already finished"):
+        _run(flows.finish(flow_id, {"code": "ok"}, transport=refused))
+    assert flows.flow_state("unknown")["state"] == "expired"

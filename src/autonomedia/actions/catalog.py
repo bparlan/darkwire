@@ -688,6 +688,12 @@ def _connect_status(platform: str | None = None) -> dict[str, Any]:
     return {"platforms": flows.status(platform)}
 
 
+def _connect_flow(flow_id: str) -> dict[str, Any]:
+    from autonomedia.connect import flows
+
+    return flows.flow_state(flow_id)
+
+
 async def _connect_start(
     platform: str,
     method: str,
@@ -1038,8 +1044,15 @@ for _action in (
         (Param("platform", "str", "only this platform"),),
     ),
     Action(
+        "connect.flow",
+        "Where a started connect flow stands: pending, finished or expired",
+        Permission.READ,
+        _connect_flow,
+        (Param("flow_id", "str", "the flow_id connect.start returned", required=True),),
+    ),
+    Action(
         "connect.start",
-        "Begin connecting a platform; returns what to sign or open",
+        "Begin connecting a platform; returns what to sign, open or choose",
         Permission.CONNECT,
         _connect_start,
         (
@@ -1053,7 +1066,9 @@ for _action in (
             Param("address", "str", "lens: the wallet address that signs"),
             Param("fid", "str", "farcaster: the fid of the account that signs"),
             Param(
-                "instance", "str", "mastodon: your server, for example mastodon.social"
+                "instance",
+                "str",
+                "mastodon: your handle or server, for example @you@mastodon.social",
             ),
             Param("account", "str", "lens: @name when the wallet has several accounts"),
             Param(

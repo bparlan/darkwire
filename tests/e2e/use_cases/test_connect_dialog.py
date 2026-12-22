@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, Route, expect
 
 pytestmark = pytest.mark.e2e
 
@@ -82,3 +82,102 @@ def test_a_non_http_approval_url_is_shown_as_text_not_a_link(
 
     expect(dialog).to_contain_text("javascript:alert(1)")
     expect(dialog.locator("a[href^='javascript']")).to_have_count(0)
+
+
+def _open_connect(page: Page, base_url: str, platform: str) -> Locator:
+    page.goto(f"{base_url}/")
+    page.get_by_role("navigation", name="Main navigation").get_by_role(
+        "button", name="Platforms", exact=True
+    ).click()
+    # A platform posting through the browser has no Connect dialog button, so
+    # open the dialog itself: these tests are about its steps.
+    page.evaluate(
+        "p => import('/static/connect_dialog.js').then(m => m.openConnectDialog(p))",
+        platform.lower(),
+    )
+    return page.get_by_role("dialog", name=f"Connect {platform}")
+
+
+def test_mastodon_shows_an_example_of_what_to_type(
+    page: Page, dashboard_base_url: str
+) -> None:
+    dialog = _open_connect(page, dashboard_base_url, "Mastodon")
+    server = dialog.get_by_label("Your Mastodon handle or server")
+    server.fill("siyah")
+    expect(dialog).to_contain_text("Example: @you@mastodon.social")
+    dialog.get_by_role("button", name="Continue").click()
+    expect(dialog).to_contain_text("which Mastodon server is that on?")
+
+
+def test_a_wallet_with_several_lens_accounts_gets_a_list(
+    page: Page, dashboard_base_url: str
+) -> None:
+    sent: list[dict[str, str]] = []
+    wallet, second = "0x" + "1" * 40, "0x" + "3" * 40
+
+    def start(route: Route) -> None:
+        sent.append(route.request.post_data_json)
+        if len(sent) == 1:
+            route.fulfill(
+                json={
+                    "step": "choose_account",
+                    "address": wallet,
+                    "accounts": [
+                        {"address": "0x" + "2" * 40, "handle": "@peace", "owned": True},
+                        {"address": second, "handle": "@me", "owned": False},
+                    ],
+                }
+            )
+        else:
+            route.fulfill(
+                json={
+                    "step": "sign_message",
+                    "flow_id": "f1",
+                    "address": wallet,
+                    "account": "@me",
+                    "message": "Sign in to Lens",
+                }
+            )
+
+    page.route("**/api/connect/start", start)
+    dialog = _open_connect(page, dashboard_base_url, "Lens")
+    dialog.get_by_label("Wallet address that owns or manages your Lens account").fill(
+        wallet
+    )
+    dialog.get_by_role("button", name="Continue").click()
+    dialog.get_by_role("radio", name="@me").check()
+    dialog.get_by_role("button", name="Continue").click()
+
+    expect(dialog).to_contain_text(f"Sign as {wallet} for @me.")
+    assert sent[1]["account"] == second
+
+
+def test_bluesky_finishes_by_itself_without_a_code(
+    page: Page, dashboard_base_url: str
+) -> None:
+    flow = {"flow_id": "f1", "state": "pending", "detail": ""}
+    page.route(
+        "**/api/connect/start",
+        lambda route: route.fulfill(
+            json={
+                "step": "open_url",
+                "flow_id": "f1",
+                "url": "https://auth.test/authorize",
+                "redirects": True,
+                "note": "",
+            }
+        ),
+    )
+    page.route("**/api/connect/flow/f1", lambda route: route.fulfill(json=flow))
+    dialog = _open_connect(page, dashboard_base_url, "Bluesky")
+    dialog.get_by_label("Your Bluesky handle").fill("me.bsky.social")
+    dialog.get_by_role("button", name="Continue").click()
+
+    expect(dialog).to_contain_text("Waiting for you to approve")
+    expect(dialog.get_by_role("textbox")).to_have_count(0)  # behind the fallback
+    flow["detail"] = "Bluesky refused: access_denied"
+    expect(dialog).to_contain_text("Not connected: Bluesky refused: access_denied")
+
+    flow.update(state="finished", detail="connected as @me.bsky.social (OAuth)")
+    expect(dialog).to_contain_text("connected as @me.bsky.social (OAuth)")
+    expect(dialog.get_by_role("link", name="Open the authorize page")).to_have_count(0)

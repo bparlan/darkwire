@@ -18,6 +18,7 @@ secrets and PKCE verifiers, are pruned on every read (audit v3.0 B6).
 
 from __future__ import annotations
 
+import re
 import secrets
 import time
 from collections.abc import Iterator
@@ -68,6 +69,12 @@ SCAN_QR = "scan_qr"
 SIGN_MESSAGE = "sign_message"
 SIGN_TYPED_DATA = "sign_typed_data"
 OPEN_URL = "open_url"
+CHOOSE_ACCOUNT = "choose_account"
+
+#: What ``flow_state`` answers.
+FLOW_PENDING = "pending"
+FLOW_FINISHED = "finished"
+FLOW_EXPIRED = "expired"
 
 
 # --- stored files ----------------------------------------------------------------
@@ -101,7 +108,13 @@ def _live(flows: dict[str, Any], now: float) -> dict[str, dict[str, Any]]:
 
 
 def _pending(now: float | None = None) -> dict[str, dict[str, Any]]:
-    """The live flows; expired ones are removed from the file as they are read."""
+    """The live, unfinished flows; expired ones are removed from the file."""
+    flows = _stored_flows(now)
+    return {k: v for k, v in flows.items() if "finished" not in v}
+
+
+def _stored_flows(now: float | None = None) -> dict[str, dict[str, Any]]:
+    """Every live entry, with the finished flows' outcomes (no secrets)."""
     current = time.time() if now is None else now
 
     def prune(flows: dict[str, Any]) -> dict[str, Any] | None:
@@ -138,7 +151,13 @@ def _new_flow(
 
 
 def _take(flow_id: str) -> dict[str, Any]:
-    flow = _pending().get(flow_id)
+    flow = _stored_flows().get(flow_id)
+    if flow is not None and "finished" in flow:
+        raise ActionError(
+            "conflict",
+            f"this connect flow already finished: {flow['finished']}",
+            "nothing more to do; start again only to connect another account",
+        )
     if flow is None:
         raise ActionError(
             "not_found",
@@ -148,15 +167,63 @@ def _take(flow_id: str) -> dict[str, Any]:
     return flow
 
 
-def _done(flow_id: str) -> None:
+def _done(flow_id: str, detail: str) -> None:
+    """Drop the flow's secrets; keep its outcome until it would have expired.
+
+    The dashboard's dialog reads the outcome (``flow_state``) when the flow
+    finished elsewhere, as Bluesky's does on its callback page.
+    """
     now = time.time()
 
-    def drop(flows: dict[str, Any]) -> dict[str, Any]:
+    def finish_entry(flows: dict[str, Any]) -> dict[str, Any]:
         live = _live(flows, now)
-        live.pop(flow_id, None)
+        flow = live.pop(flow_id, None)
+        if flow is not None:
+            live[flow_id] = {
+                "platform": flow["platform"],
+                "method": flow["method"],
+                "expires_at": flow["expires_at"],
+                "finished": detail,
+            }
         return live
 
-    update_private_json(_flows_path(), drop)
+    update_private_json(_flows_path(), finish_entry)
+
+
+def _note_error(flow_id: str, message: str) -> None:
+    """Remember why the last ``finish`` was refused, for ``flow_state``."""
+    now = time.time()
+
+    def note(flows: dict[str, Any]) -> dict[str, Any] | None:
+        live = _live(flows, now)
+        if flow_id not in live or "finished" in live[flow_id]:
+            return None
+        live[flow_id] = {**live[flow_id], "error": message}
+        return live
+
+    update_private_json(_flows_path(), note)
+
+
+def flow_state(flow_id: str) -> dict[str, Any]:
+    """Where a started flow stands: pending, finished or expired.
+
+    ``detail`` is the outcome of a finished flow, or why the last attempt to
+    finish a pending one was refused (empty when nobody tried yet).
+    """
+    flow = _stored_flows().get(flow_id)
+    if flow is None:
+        return {"flow_id": flow_id, "state": FLOW_EXPIRED, "detail": ""}
+    if "finished" in flow:
+        return {
+            "flow_id": flow_id,
+            "state": FLOW_FINISHED,
+            "detail": str(flow["finished"]),
+        }
+    return {
+        "flow_id": flow_id,
+        "state": FLOW_PENDING,
+        "detail": str(flow.get("error") or ""),
+    }
 
 
 # --- status ----------------------------------------------------------------------
@@ -295,27 +362,37 @@ async def finish(
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> dict[str, Any]:
     """Complete a started flow with its signature or code; store the credential."""
+    flow = _take(flow_id)
+    try:
+        result = await _finish(flow_id, flow, params, transport)
+    except ActionError as exc:
+        _note_error(flow_id, exc.message)
+        raise
+    _done(flow_id, str(result.get("detail") or "connected"))
+    return result
+
+
+async def _finish(
+    flow_id: str,
+    flow: dict[str, Any],
+    params: dict[str, Any],
+    transport: httpx.AsyncBaseTransport | None,
+) -> dict[str, Any]:
     from autonomedia import apis
 
-    flow = _take(flow_id)
     if flow["platform"] == "nostr":  # relays only, no HTTP
-        result = await _nostr_finish(flow)
-        _done(flow_id)
-        return result
+        return await _nostr_finish(flow)
     with platform_errors(flow["platform"]):
         async with apis.http_client(transport) as client:
             if flow["platform"] == "lens":
-                result = await _lens_finish(client, flow, params)
-            elif flow["platform"] == "farcaster":
-                result = await _farcaster_finish(client, flow, params)
-            elif flow["platform"] == "threads":
-                result = await _threads_finish(client, flow_id, flow, params)
-            elif flow["platform"] == "bluesky":
-                result = await _bluesky_finish(client, flow_id, flow, params)
-            else:
-                result = await _mastodon_finish(client, flow, params)
-    _done(flow_id)
-    return result
+                return await _lens_finish(client, flow, params)
+            if flow["platform"] == "farcaster":
+                return await _farcaster_finish(client, flow, params)
+            if flow["platform"] == "threads":
+                return await _threads_finish(client, flow_id, flow, params)
+            if flow["platform"] == "bluesky":
+                return await _bluesky_finish(client, flow_id, flow, params)
+            return await _mastodon_finish(client, flow, params)
 
 
 @contextmanager
@@ -369,26 +446,46 @@ async def _lens_start(
 
     address = _address(params)
     found = await lens.accounts(client, address)
-    wanted = str(params.get("account") or "").lower().lstrip("@")
-    if wanted:
-        found = [
-            a
-            for a in found
-            if wanted in (a["address"].lower(), a["handle"].lower().lstrip("@"))
-        ]
     if not found:
         raise ActionError(
             "not_found",
             "this wallet owns or manages no Lens account",
             "add it as an account manager in your Lens app, or check the address",
         )
-    if len(found) > 1:
+    wanted = str(params.get("account") or "").strip().lower().lstrip("@")
+    if wanted:
         handles = ", ".join(a["handle"] or a["address"] for a in found)
-        raise ActionError(
-            "invalid",
-            f"this wallet has several Lens accounts: {handles}",
-            "pass account=@name to pick one",
-        )
+        found = [
+            a
+            for a in found
+            if wanted in (a["address"].lower(), a["handle"].lower().lstrip("@"))
+        ]
+        if not found:
+            raise ActionError(
+                "not_found",
+                f"this wallet has no Lens account {params['account']}",
+                f"it has {handles}",
+            )
+    if len(found) > 1:
+        # Nothing is pending yet: the next start names the account.
+        return {
+            "platform": "lens",
+            "method": "wallet",
+            "step": CHOOSE_ACCOUNT,
+            "address": address,
+            "accounts": [
+                {
+                    "address": a["address"],
+                    "handle": a["handle"],
+                    "owned": bool(a["owned"]),
+                }
+                for a in found
+            ],
+            "note": (
+                "This wallet has several Lens accounts. Start again with "
+                "account=@name to pick the one Darkwire posts to."
+            ),
+        }
     account = found[0]
     challenge = await lens.challenge(client, address, account)
     flow = _new_flow(
@@ -555,17 +652,40 @@ async def _farcaster_finish(
 
 
 # --- Mastodon --------------------------------------------------------------------
+def mastodon_server(raw: str) -> str:
+    """The server named by a handle, a profile address or a bare host.
+
+    Takes ``@you@mastodon.social``, ``you@mastodon.social``,
+    ``https://mastodon.social/@you`` and ``mastodon.social``.
+    """
+    from autonomedia.core.netutil import public_hostname
+
+    hint = "for example @you@mastodon.social, or just mastodon.social"
+    value = raw.strip()
+    bare = re.sub(r"^https?://", "", value, flags=re.IGNORECASE)
+    host = re.split(r"[/?#]", bare, maxsplit=1)[0]
+    if bare == value:  # a handle; an address with a user in it stays refused
+        host = host.rsplit("@", 1)[-1]
+    if "." not in host:
+        raise ActionError("invalid", f"{raw}: which Mastodon server is that on?", hint)
+    try:
+        return public_hostname(host)
+    except ValueError as exc:
+        raise ActionError("invalid", str(exc), hint) from None
+
+
 async def _mastodon_start(
     client: httpx.AsyncClient, params: dict[str, Any]
 ) -> dict[str, Any]:
     from autonomedia.apis import check
-    from autonomedia.core.netutil import public_hostname
 
-    raw = _need(params, "instance", "your server, for example mastodon.social")
-    try:
-        instance = public_hostname(raw)
-    except ValueError as exc:
-        raise ActionError("invalid", f"{raw}: {exc}") from None
+    instance = mastodon_server(
+        _need(
+            params,
+            "instance",
+            "your handle or server, for example @you@mastodon.social",
+        )
+    )
     response = await client.post(
         f"https://{instance}/api/v1/apps",
         data={
@@ -868,8 +988,7 @@ async def _bluesky_start(
         "redirects": True,
         "note": (
             "Open the page and approve Darkwire. Bluesky then sends you back to "
-            "your Darkwire app, which finishes by itself; if that page does not "
-            "load, paste its whole address here."
+            "your Darkwire app, which finishes by itself: there is no code to copy."
         ),
     }
 

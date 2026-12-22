@@ -3,9 +3,14 @@
 // /api/connect/start and /api/connect/finish. Wallet steps sign in the
 // browser wallet when there is one (window.ethereum), else show the text to
 // sign and take the signature; Mastodon opens the authorize page and takes
-// the code. Everything is built with createElement and textContent.
+// the code; Bluesky finishes on its own callback page while this dialog waits
+// for the flow to finish. A wallet with several Lens accounts gets a list to
+// pick from. Everything is built with createElement and textContent.
 
-import { sendJSON } from './api.js';
+import { getJSON, sendJSON } from './api.js';
+
+// How often the dialog asks whether a flow finished on its callback page.
+const FLOW_POLL_MS = 2000;
 
 const TITLES = {
     lens: 'Connect Lens',
@@ -29,9 +34,15 @@ function el(tag, props = {}, children = []) {
     return node;
 }
 
-function field(id, labelText, placeholder) {
+// `example` stays visible below the input: a placeholder goes as you type.
+function field(id, labelText, placeholder, example = '') {
     const input = el('input', { type: 'text', id, placeholder, autocomplete: 'off' });
-    return { input, row: el('div', { className: 'form-group' }, [el('label', { for: id, text: labelText }), input]) };
+    const children = [el('label', { for: id, text: labelText }), input];
+    if (example) {
+        input.setAttribute('aria-describedby', `${id}-example`);
+        children.push(el('p', { className: 'muted field-example', id: `${id}-example`, text: `Example: ${example}` }));
+    }
+    return { input, row: el('div', { className: 'form-group' }, children) };
 }
 
 function ensureDialog() {
@@ -79,7 +90,10 @@ function errorText(err) {
 }
 
 async function finish(platform, flowId, payload) {
-    const result = await sendJSON('POST', '/api/connect/finish', { flow_id: flowId, ...payload });
+    showResult(platform, await sendJSON('POST', '/api/connect/finish', { flow_id: flowId, ...payload }));
+}
+
+function showResult(platform, result) {
     const body = [note(result.detail || 'Connected.', 'success')];
     if (result.approval_url) {
         if (result.qr_svg) {
@@ -180,11 +194,36 @@ function scanStep(platform, step) {
     waitForSigner(platform, step, status, null);
 }
 
+// The platform sends the browser back to Darkwire, which finishes the flow
+// there: wait for that, for as long as this step is on screen.
+async function waitForFlow(platform, step, status) {
+    while (dialog.open && status.isConnected) {
+        await new Promise((resolve) => { setTimeout(resolve, FLOW_POLL_MS); });
+        if (!dialog.open || !status.isConnected) return;
+        let flow;
+        try {
+            flow = await getJSON(`/api/connect/flow/${encodeURIComponent(step.flow_id)}`);
+        } catch (_err) {
+            continue; // the app may be restarting; ask again
+        }
+        if (!dialog.open || !status.isConnected) return;
+        if (flow.state === 'finished') {
+            showResult(platform, { detail: flow.detail });
+            return;
+        }
+        if (flow.state === 'expired') {
+            status.textContent = 'This request expired. Close this and connect again.';
+            return;
+        }
+        if (flow.detail) status.textContent = `Not connected: ${flow.detail}`;
+    }
+}
+
 function urlStep(platform, step) {
     const link = safeLink(step.url, 'Open the authorize page', { target: '_blank', rel: 'noopener noreferrer' });
-    const code = field('connect-code', step.redirects ? 'Only if the page that opens does not load: paste its whole address' : 'Code shown after you authorize (or the whole address)', '');
+    const code = field('connect-code', step.redirects ? 'Whole address of the page that did not load' : 'Code shown after you authorize (or the whole address)', '');
     const status = note('');
-    const submit = el('button', { type: 'button', className: 'primary', text: 'Connect' });
+    const submit = el('button', { type: 'button', className: step.redirects ? '' : 'primary', text: step.redirects ? 'Use this address' : 'Connect' });
     submit.addEventListener('click', async () => {
         const value = code.input.value.trim();
         if (!value) { status.textContent = 'Paste the code first.'; return; }
@@ -196,16 +235,63 @@ function urlStep(platform, step) {
             submit.disabled = false;
         }
     });
+    if (step.redirects) {
+        status.textContent = 'Waiting for you to approve on the page...';
+        render(TITLES[platform], [
+            note(step.note || ''),
+            el('p', {}, [link]),
+            status,
+            el('details', {}, [el('summary', { text: 'The page did not come back to Darkwire?' }), code.row, submit]),
+        ], []);
+        waitForFlow(platform, step, status);
+        return;
+    }
     render(TITLES[platform], [note(step.note || ''), el('p', {}, [link]), code.row, status], [submit]);
+}
+
+// Lens: one wallet, several accounts; the choice starts the sign-in.
+function accountStep(platform, method, step) {
+    const status = note('');
+    const next = el('button', { type: 'button', className: 'primary', text: 'Continue' });
+    const options = step.accounts.map((account, index) => {
+        const radio = el('input', { type: 'radio', name: 'connect-account', value: account.address });
+        radio.checked = index === 0;
+        const role = account.owned ? 'owned by this wallet' : 'managed by this wallet';
+        return el('label', { className: 'connect-account' }, [radio, el('span', { text: `${account.handle || account.address} (${role})` })]);
+    });
+    const list = el('fieldset', { className: 'connect-accounts' }, [
+        el('legend', { text: 'Which account should Darkwire post to?' }),
+        ...options,
+    ]);
+    next.addEventListener('click', async () => {
+        const account = list.querySelector('input:checked').value;
+        next.disabled = true;
+        status.textContent = 'Asking the platform...';
+        try {
+            showStep(platform, method, await sendJSON('POST', '/api/connect/start', { platform, method, address: step.address, account }));
+        } catch (err) {
+            status.textContent = errorText(err);
+            next.disabled = false;
+        }
+    });
+    render(TITLES[platform], [list, status], [next]);
+}
+
+function showStep(platform, method, step) {
+    if (step.step === 'open_url') urlStep(platform, step);
+    else if (step.step === 'approve_in_app') approveStep(platform, step);
+    else if (step.step === 'scan_qr') scanStep(platform, step);
+    else if (step.step === 'choose_account') accountStep(platform, method, step);
+    else signStep(platform, step);
 }
 
 function firstStep(platform) {
     const inputs = {
-        lens: field('connect-input', 'Wallet address that owns or manages your Lens account', '0x...'),
-        farcaster: field('connect-input', 'FID of the account that signs (yours)', '12345'),
-        mastodon: field('connect-input', 'Your Mastodon server', 'mastodon.social'),
-        threads: field('connect-input', 'Redirect address registered in your Meta app (empty: THREADS_REDIRECT_URI)', 'https://'),
-        bluesky: field('connect-input', 'Your Bluesky handle', 'you.bsky.social'),
+        lens: field('connect-input', 'Wallet address that owns or manages your Lens account', '0x...', '0x followed by 40 letters and digits (only the address)'),
+        farcaster: field('connect-input', 'FID of the account that signs (yours)', '12345', '12345 (a number, not your @name)'),
+        mastodon: field('connect-input', 'Your Mastodon handle or server', '@you@mastodon.social', '@you@mastodon.social, https://mastodon.social/@you or mastodon.social'),
+        threads: field('connect-input', 'Redirect address registered in your Meta app (empty: THREADS_REDIRECT_URI)', 'https://', 'https://example.com/callback'),
+        bluesky: field('connect-input', 'Your Bluesky handle', 'you.bsky.social', 'you.bsky.social'),
         nostr: field('connect-input', 'bunker:// address from your signer app (or show a QR code instead)', 'bunker://...'),
     };
     const key = { lens: 'address', farcaster: 'fid', mastodon: 'instance', threads: 'redirect_uri', bluesky: 'handle', nostr: 'bunker' }[platform];
@@ -245,10 +331,7 @@ function firstStep(platform) {
             const payload = { platform, method };
             if (value) payload[key] = value;
             const step = await sendJSON('POST', '/api/connect/start', payload);
-            if (step.step === 'open_url') urlStep(platform, step);
-            else if (step.step === 'approve_in_app') approveStep(platform, step);
-            else if (step.step === 'scan_qr') scanStep(platform, step);
-            else signStep(platform, step);
+            showStep(platform, method, step);
         } catch (err) {
             status.textContent = errorText(err);
             next.disabled = false;

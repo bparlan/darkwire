@@ -63,9 +63,15 @@ def connect_status() -> Any:
     return _run("connect.status", {})
 
 
+@router.get("/flow/{flow_id}")
+def connect_flow(flow_id: str) -> Any:
+    """Whether a started flow is pending, finished or expired (the dialog polls)."""
+    return _run("connect.flow", {"flow_id": flow_id})
+
+
 @router.post("/start")
 def connect_start(payload: StartRequest) -> Any:
-    """Start a flow; the answer says what to sign or open."""
+    """Start a flow; the answer says what to sign, open or choose."""
     return _run("connect.start", payload.model_dump())
 
 

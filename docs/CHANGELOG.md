@@ -1,5 +1,24 @@
 ## [Unreleased]
 
+## [0.33.1] - 2026-12-22
+
+Connect dialog fixes from the first full setup round.
+
+### Fixed
+- Connect Mastodon takes your handle (`@you@mastodon.social`) or profile
+  address as well as the server name.
+- Connect Bluesky finishes by itself: the dialog sees the callback page
+  complete the login and shows the account, instead of asking for a code. A
+  refusal on that page shows in the dialog too.
+- Connect Lens lists the wallet's accounts to pick from when it has several,
+  instead of stopping with an error.
+
+### Changed
+- Each Connect dialog input with a set format shows an example below it.
+- New read action `connect.flow` (`GET /api/connect/flow/{flow_id}`).
+  `connect.start` for Lens answers `choose_account` when the wallet has
+  several accounts and none was named.
+
 ## [0.33.0] - 2026-12-20
 
 Closes every item of `AUDIT_2026-12-20_v3.0.md` (35 items). Schema v18

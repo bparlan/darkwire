@@ -486,19 +486,21 @@ button. It opens a dialog that asks only for a wallet address, an fid or your
 server's name:
 
 - **Lens:** sign Lens's sign-in message in your browser wallet (or anywhere,
-  and paste the signature).
+  and paste the signature). If the wallet has several Lens accounts, pick one
+  from the list (CLI: `-p account=@name`).
 - **Farcaster:** sign the signer request in the wallet that holds your
   account's custody address, then scan the QR code with your phone and approve
   in the Farcaster app. `NEYNAR_API_KEY` must be in `.env` first.
-- **Mastodon:** open the authorize page on your server, approve Darkwire, paste
-  the code.
+- **Mastodon:** enter your handle (`@you@mastodon.social`), profile address or
+  server, open the authorize page, approve Darkwire, paste the code.
 - **Threads:** with `THREADS_APP_ID`, `THREADS_APP_SECRET` (and
   `THREADS_REDIRECT_URI`, the https address registered in your Meta app) in
   `.env`, allow Darkwire on Meta's page, then paste the code (or the whole
   address) it redirects to. Darkwire keeps the 60-day token fresh.
 - **Bluesky:** enter your handle, approve Darkwire on Bluesky's own page; it
   sends you back to your Darkwire app (`http://127.0.0.1:8000`), which
-  finishes by itself. No app password is needed; if `BLUESKY_HANDLE` and
+  finishes by itself; the dialog notices and shows the account, with no code
+  to paste. No app password is needed; if `BLUESKY_HANDLE` and
   `BLUESKY_APP_PASSWORD` are in `.env`, they still win.
 - **Nostr:** keep your key in a signer app (nsec.app, Amber, nsecBunker):
   paste its `bunker://` address and approve, or show the QR code and scan it

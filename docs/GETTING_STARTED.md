@@ -66,12 +66,12 @@ the app.
 
 | Platform | Easiest route | What you do |
 |---|---|---|
-| Mastodon | **Connect Mastodon** (OAuth) | enter your server, approve Darkwire on its page, paste the code |
-| Bluesky | **Connect Bluesky** (OAuth) | enter your handle, approve on Bluesky's page; it returns to the dashboard and finishes by itself |
+| Mastodon | **Connect Mastodon** (OAuth) | enter your handle (`@you@mastodon.social`) or server, approve Darkwire on its page, paste the code |
+| Bluesky | **Connect Bluesky** (OAuth) | enter your handle, approve on Bluesky's page; the dialog then shows you as connected, no code to paste |
 | Threads | **Connect Threads** (OAuth) | needs `THREADS_APP_ID`, `THREADS_APP_SECRET` and `THREADS_REDIRECT_URI` in `.env`; allow on Meta's page, paste the code or the whole address |
 | Farcaster | **Connect Farcaster** | needs `NEYNAR_API_KEY` in `.env`; sign the signer request in the wallet holding your custody address, scan the QR code, approve in the Farcaster app |
 | Nostr | **Connect Nostr** (signer app) | paste a `bunker://` address from nsec.app, Amber or nsecBunker, or scan the QR code; the app must be reachable when the scheduler posts |
-| Lens | **Connect Lens** | turn on *signless* in your Lens app first; enter your wallet address and sign Lens's sign-in message (it cannot move funds) |
+| Lens | **Connect Lens** | turn on *signless* in your Lens app first; enter your wallet address, pick the account if the wallet has several, and sign Lens's sign-in message (it cannot move funds) |
 | X, LinkedIn, Facebook Page | Buffer | connect each network in Buffer, put `BUFFER_API_KEY` in `.env`, restart |
 
 Notes:
