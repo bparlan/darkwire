@@ -20,6 +20,42 @@ export function actionButton(row, action, text, extraClass) {
     return button;
 }
 
+// On or off: whether Darkwire may publish there (the same setting as
+// Settings > Publishing). Turning on asks first, since a live scheduler acts.
+function platformSwitch(row) {
+    const name = row.label || row.platform;
+    const label = document.createElement('label');
+    label.className = 'platform-switch';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = Boolean(row.on);
+    box.setAttribute('aria-label', `${name} on`);
+    box.addEventListener('change', async () => {
+        const on = box.checked;
+        box.disabled = true;
+        try {
+            if (on && !await confirmAction({
+                title: `Turn ${name} on?`,
+                message: `Darkwire may then publish approved drafts to ${name} when the scheduler is live, once its first post is confirmed.`,
+                confirmLabel: 'Turn on',
+            })) {
+                box.checked = false;
+                return;
+            }
+            await sendJSON('POST', `/api/connections/${row.platform}/switch`, { on });
+            await loadConnections();
+            refreshRail();
+        } catch (err) {
+            box.checked = !on;
+            await noticeAction({ title: 'Not changed', message: err.message });
+        } finally {
+            box.disabled = false;
+        }
+    });
+    label.append(box, row.on ? 'On' : 'Off');
+    return label;
+}
+
 export function platformCard(row, typedHandles, firstPost, methods = []) {
     const card = document.createElement('div');
     card.className = 'platform-card';
@@ -43,6 +79,10 @@ export function platformCard(row, typedHandles, firstPost, methods = []) {
 
     const heading = document.createElement('h3');
     heading.append(platformIcon(row.platform), row.label || row.platform);
+    if (typeof row.on === 'boolean') {
+        heading.append(platformSwitch(row));
+        card.classList.toggle('platform-card--off', !row.on);
+    }
     card.appendChild(heading);
 
     if (row.blurb) {

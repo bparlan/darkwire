@@ -326,3 +326,93 @@ async def test_research_clustering_shares_the_gateway_client(monkeypatch, gatewa
         "max_retries": cluster.CLUSTER_MAX_RETRIES,
     }
     assert gateway.request["max_tokens"] == cluster.CLUSTER_MAX_TOKENS
+
+
+# --- fitting the platform's limit --------------------------------------------------
+def _replies(gateway, monkeypatch, texts: list[str]) -> list[list[dict]]:
+    """Answer each call with the next text; returns the messages of each call."""
+    calls: list[list[dict]] = []
+
+    async def complete(_client, *, messages, **_):
+        calls.append(list(messages))
+        return texts[min(len(calls), len(texts)) - 1], "m"
+
+    monkeypatch.setattr(freellmapi, "_complete", complete)
+    return calls
+
+
+async def test_the_model_is_told_the_room_the_link_and_tags_leave(db, gateway):
+    link = "https://example.org/" + "a" * 60
+    prompt = freellmapi._prompt(
+        "farcaster", "T", "notes", hashtags=["#one", "#two"], link=link
+    )
+    room = 320 - len(f"#one #two {link}") - 4
+    assert f"Hard limit: {room} characters" in prompt
+    assert f"about {room // 7} words" in prompt
+
+
+async def test_a_long_reply_is_shortened_twice_before_the_template(
+    db, gateway, monkeypatch
+):
+    _turn_model_on(monkeypatch)
+    calls = _replies(gateway, monkeypatch, ["w" * 400, "w" * 340, "fits"])
+
+    rewrite = await freellmapi.rewrite_for_platform("farcaster", "notes")
+
+    assert rewrite.text == "fits" and rewrite.provider == freellmapi.GATEWAY_PROVIDER
+    assert "at most 272 characters" in calls[1][-1]["content"]
+    assert "at most 208 characters" in calls[2][-1]["content"]
+
+    _replies(gateway, monkeypatch, ["w" * 400])
+    rewrite = await freellmapi.rewrite_for_platform("farcaster", "notes")
+    assert rewrite.provider == freellmapi.TEMPLATE_PROVIDER
+
+
+async def test_farcaster_counts_bytes_not_characters(db, gateway, monkeypatch):
+    from autonomedia.content.checks import check_variant
+
+    _turn_model_on(monkeypatch)
+    turkish = "ş" * 200  # 200 characters, 400 bytes
+    calls = _replies(gateway, monkeypatch, [turkish, "kısa"])
+
+    rewrite = await freellmapi.rewrite_for_platform("farcaster", "notes")
+
+    assert rewrite.text == "kısa" and len(calls) == 2
+    limit = {c.name: c for c in check_variant(turkish, platform="farcaster", link=None)}
+    assert not limit["limit"].ok and limit["limit"].detail == "400/320 bytes"
+
+
+async def test_a_reply_that_is_the_models_reasoning_is_asked_for_again(
+    db, gateway, monkeypatch
+):
+    _turn_model_on(monkeypatch)
+    thinking = "We need to produce a post body only, following constraints"
+    leaked = SimpleNamespace(
+        finish_reason="stop",
+        message=SimpleNamespace(content=thinking, reasoning=thinking),
+    )
+    cut_off = SimpleNamespace(
+        finish_reason="length", message=SimpleNamespace(content="Half a po")
+    )
+    good = SimpleNamespace(
+        finish_reason="stop",
+        message=SimpleNamespace(content="The post", reasoning="Short, then."),
+    )
+    replies = [leaked, cut_off, good]
+
+    async def create(**_):
+        return SimpleNamespace(model="m", choices=[replies.pop(0)])
+
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    monkeypatch.setattr(freellmapi, "_client", lambda: client)
+
+    # LinkedIn's limit is long enough to have stored the reasoning as a draft.
+    assert (await freellmapi.rewrite_for_platform("linkedin", "notes")).text == (
+        "The post"
+    )
+
+    replies[:] = [leaked] * 3
+    with pytest.raises(RewriteError, match="the model's reasoning"):
+        await freellmapi.rewrite_for_platform("linkedin", "notes")

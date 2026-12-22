@@ -12,11 +12,19 @@ import asyncio
 import logging
 import weakref
 from dataclasses import dataclass
+from typing import Any
 
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam
 
-from autonomedia.content.render import MODEL, PROVIDER, draft_limit
+from autonomedia.content.render import (
+    BYTE_LIMITED,
+    MODEL,
+    PROVIDER,
+    body_room,
+    draft_length,
+    draft_limit,
+)
 from autonomedia.core.config import settings
 
 #: Seconds the gateway gets per rewrite, and how often the client retries.
@@ -60,6 +68,15 @@ def _client() -> AsyncOpenAI:
 
 
 GATEWAY_PROVIDER = "freellmapi"
+#: Requests for one usable reply (not empty, not cut off, not reasoning).
+REPLY_TRIES = 3
+#: Share of the room each corrective retry asks for: models count characters
+#: badly, so each try aims lower than the last.
+SHORTEN_STEPS = (0.85, 0.65)
+#: Average characters per word, to give a short limit in words too.
+CHARS_PER_WORD = 7
+#: Limits up to this are also given in words.
+SHORT_LIMIT = 500
 TEMPLATE_PROVIDER = PROVIDER
 TEMPLATE_MODEL = MODEL
 
@@ -80,7 +97,7 @@ _PLATFORM_STYLE = {
     "threads": "Lightweight, conversational, and easy to reply to.",
     "linkedin": "Professional and insight-led. Short paragraphs, no hype.",
     "facebook_pages": "Clear, friendly page voice written for a broad audience.",
-    "farcaster": "Builder-friendly and direct. One idea, short; 320 bytes at most.",
+    "farcaster": "Builder-friendly and direct. One idea in one or two sentences.",
     "nostr": "Plain, independent voice for an open network. No corporate tone.",
     "lens": "Crypto-native but human. Clear and specific; no hype or shilling.",
 }
@@ -119,7 +136,9 @@ def _prompt(
     disclose: bool = False,
     avoid: list[str] | None = None,
 ) -> str:
-    limit = draft_limit(platform)
+    limit = body_room(
+        platform, hashtags=hashtags, mentions=mentions, link=link, disclose=disclose
+    )
     rule = (
         _LINKEDIN_RULE
         if platform == "linkedin"
@@ -137,7 +156,8 @@ def _prompt(
         f"Platform: {platform}\n"
         f"Style: {_PLATFORM_STYLE.get(platform, 'Clear and concise.')}\n"
         f"{_notes_line(platform)}"
-        f"Hard limit: {limit} characters for the finished post.\n"
+        f"Hard limit: {limit} characters for what you write."
+        f"{_size_hint(platform, limit)}\n"
         f"{rule}\n"
         f"Hashtags available: {tags}\n"
         f"Mentions available: {handles}\n"
@@ -151,6 +171,28 @@ def _prompt(
         f"Idea notes: {content}\n\n"
         f"{_avoid_block(avoid)}"
         "Write the post."
+    )
+
+
+def _size_hint(platform: str, limit: int) -> str:
+    """A short limit in words, and what counts extra on a byte-limited platform."""
+    hint = (
+        f" That is about {limit // CHARS_PER_WORD} words."
+        if limit <= SHORT_LIMIT
+        else ""
+    )
+    if platform in BYTE_LIMITED:
+        hint += " Accented letters count twice and an emoji four times."
+    return hint
+
+
+def _shorten_request(length: int, room: int, share: float) -> str:
+    target = int(room * share)
+    return (
+        f"That draft is {length} characters, over the {room}-character limit. "
+        f"Rewrite it in at most {target} characters (about "
+        f"{max(1, target // CHARS_PER_WORD)} words): keep one point and drop the "
+        "rest. Return only the post body."
     )
 
 
@@ -172,6 +214,24 @@ def _avoid_block(avoid: list[str] | None) -> str:
     )
 
 
+def _unusable(choice: Any, text: str) -> str | None:
+    """Why a reply is not a post, or ``None``.
+
+    The gateway may route to a reasoning model that answers with its thinking
+    instead of the post; stored, that would be a draft of notes to itself.
+    """
+    if not text:
+        return "it is empty"
+    if getattr(choice, "finish_reason", None) == "length":
+        return "it was cut off"
+    reasoning = str(getattr(choice.message, "reasoning", None) or "").strip()
+    if reasoning and text.startswith(reasoning):
+        return "it is the model's reasoning"
+    if text.lstrip().lower().startswith("<think"):
+        return "it is the model's reasoning"
+    return None
+
+
 async def _complete(
     client: AsyncOpenAI,
     *,
@@ -180,15 +240,29 @@ async def _complete(
     limit: int,
     temperature: float = DEFAULT_TEMPERATURE,
 ) -> tuple[str, str]:
-    response = await client.chat.completions.create(
-        model=model,
-        messages=messages,
-        max_tokens=max(MIN_MAX_TOKENS, limit // 2),
-        temperature=temperature,
-        extra_body={"reasoning_effort": settings.freellmapi_reasoning_effort},
-    )
-    text = (response.choices[0].message.content or "").strip()
-    return text, getattr(response, "model", None) or model
+    """One usable reply and the model that wrote it.
+
+    An unusable one is asked for again from the start: the gateway may pick
+    another model. Raises ``RewriteError`` after ``REPLY_TRIES``.
+    """
+    problem = ""
+    for _ in range(REPLY_TRIES):
+        response = await client.chat.completions.create(
+            model=model,
+            messages=messages,
+            max_tokens=max(MIN_MAX_TOKENS, limit // 2),
+            temperature=temperature,
+            extra_body={"reasoning_effort": settings.freellmapi_reasoning_effort},
+        )
+        choice = response.choices[0]
+        text = (choice.message.content or "").strip()
+        resolved = getattr(response, "model", None) or model
+        found = _unusable(choice, text)
+        if found is None:
+            return text, resolved
+        problem = f"the reply from {resolved} is unusable: {found}"
+        logger.info(f"FreeLLMAPI: {problem}")
+    raise RewriteError(f"FreeLLMAPI gave no post in {REPLY_TRIES} tries; {problem}")
 
 
 async def complete(
@@ -265,9 +339,11 @@ async def rewrite_for_platform(
     ``avoid`` lists earlier posts of the idea on the platform: the model is
     asked for a fresh variant, at a higher temperature.
 
-    A reply over the platform limit gets one corrective retry. If the retry is
-    still over, the deterministic template body is returned instead; stored
-    drafts therefore never exceed the limit because the model ignored it.
+    A reply longer than the room the added link, tags and mentions leave gets
+    up to ``len(SHORTEN_STEPS)`` corrective retries, each asking for less. If
+    the last one is still over the platform limit, the deterministic template
+    body is returned instead; stored drafts therefore never exceed the limit
+    because the model ignored it.
     """
     if not enabled() or not content.strip():
         return Rewrite(content, TEMPLATE_PROVIDER, TEMPLATE_MODEL)
@@ -298,23 +374,25 @@ async def rewrite_for_platform(
             limit=limit,
             temperature=temperature,
         )
-        if not text:
-            raise RewriteError(f"FreeLLMAPI returned an empty draft for {platform}")
-        if len(text) > limit:
-            logger.warning(
-                f"FreeLLMAPI draft for {platform} exceeded {limit} characters; "
-                "retrying once"
+        for share in SHORTEN_STEPS:
+            room = body_room(
+                platform,
+                text,
+                hashtags=hashtags,
+                mentions=mentions,
+                link=link,
+                disclose=disclose,
+            )
+            length = draft_length(platform, text)
+            if length <= room:
+                break
+            logger.info(
+                f"FreeLLMAPI draft for {platform} is {length} long, room for "
+                f"{room}; asking for a shorter one"
             )
             messages.append({"role": "assistant", "content": text})
             messages.append(
-                {
-                    "role": "user",
-                    "content": (
-                        f"That draft is {len(text)} characters, over the "
-                        f"{limit}-character limit. Rewrite it shorter and "
-                        "return only the post body."
-                    ),
-                }
+                {"role": "user", "content": _shorten_request(length, room, share)}
             )
             text, resolved = await _complete(
                 client,
@@ -323,16 +401,14 @@ async def rewrite_for_platform(
                 limit=limit,
                 temperature=temperature,
             )
-    except RewriteError:
-        raise
+    except RewriteError as exc:
+        raise RewriteError(f"no {platform} draft: {exc}") from exc
     except Exception as exc:
         raise RewriteError(f"FreeLLMAPI rewrite failed for {platform}: {exc}") from exc
 
-    if not text:
-        raise RewriteError(f"FreeLLMAPI returned an empty draft for {platform}")
-    if len(text) > limit:
+    if draft_length(platform, text) > limit:
         logger.warning(
-            f"FreeLLMAPI draft for {platform} still exceeded {limit} characters; "
+            f"FreeLLMAPI draft for {platform} still exceeded the limit of {limit}; "
             "using the deterministic template"
         )
         return Rewrite(content, TEMPLATE_PROVIDER, TEMPLATE_MODEL)

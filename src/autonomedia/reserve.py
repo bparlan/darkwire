@@ -55,7 +55,9 @@ def _live_unpublished(
 def needs(idea_id: str | None = None) -> list[dict[str, Any]]:
     """Recurring idea × targeted platform pairs below the reserve, most short first.
 
-    With ``idea_id``, only that idea's pairs (a job's own check, audit C3).
+    A platform that is turned off (not in ``publishable_platforms``) needs
+    nothing: its variants could not be posted. With ``idea_id``, only that
+    idea's pairs (a job's own check, audit C3).
     """
     reserve = settings.variant_reserve
     if reserve <= 0:
@@ -69,9 +71,12 @@ def needs(idea_id: str | None = None) -> list[dict[str, Any]]:
             f"AND paused_at IS NULL AND archived_at IS NULL {only}ORDER BY id",
             (RECURRING,) if idea_id is None else (RECURRING, idea_id),
         ).fetchall()
+    switched_on = settings.publishable_platforms
     short: list[dict[str, Any]] = []
     for idea in ideas:
         for platform in idea_targets(idea["platforms"]):
+            if platform not in switched_on:
+                continue
             count = have.get((idea["id"], platform), 0)
             if count < reserve:
                 short.append(

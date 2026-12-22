@@ -125,7 +125,7 @@ The **Live** block refreshes every 20 s (not while the tab is hidden) from
 
 - **Scheduler**: `running`, `stale` (no heartbeat for two ticks plus 3 min: the
   loop is stuck or the process died), `stopped`, or `not started`.
-- **Platforms**, first rule wins: grey = publishing disabled, compose-only or
+- **Platforms**, first rule wins: grey = publishing disabled, turned off or
   paused; red = halted, the platform refused the session, or not connected;
   green = verified within the session check interval; amber = stale (checked
   again before any publish). `n/cap` is posts in the rolling 24 h the daily cap
@@ -133,6 +133,12 @@ The **Live** block refreshes every 20 s (not while the tab is hidden) from
 - **Alerts**: warning and error events from the last 24 h. **Last activity**: the
   newest five events. Hover any line for its kind and exact time.
 - Times are shown in the timezone from Settings.
+
+**Turning a platform off.** Each Platforms card has an on/off switch, the same
+setting as *Platforms allowed to publish*. Off, Darkwire never posts there,
+raises no alerts or problems for it and writes no reserve drafts; its sign-in
+and drafts stay. Turning it on asks first, and the scheduler still waits for a
+confirmed first post.
 
 ## Stats
 
@@ -761,7 +767,7 @@ why old content keeps rendering.
 ## Repeat policy and lifetime window (M25)
 
 Each idea has a cadence floor and an optional lifetime window, set on create or
-edited later in the rail's **Interval Policy** card:
+edited later in the **Interval policy** card on the Settings page:
 
 ```bash
 curl -s -X POST http://localhost:8000/api/ideas/{id}/policy \

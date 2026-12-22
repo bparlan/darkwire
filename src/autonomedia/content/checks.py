@@ -6,7 +6,7 @@ Five checks, each a plain rule with no model involved:
 * ``brands``: no brand token is left unresolved.
 * ``mentions``: every ``@`` mention is an official handle for this platform
   in the Brand Ledger (``content/mentions.py``).
-* ``limit``: the body fits the platform's character limit.
+* ``limit``: the body fits the platform's limit (bytes on Farcaster).
 * ``fresh``: the body is not too close to an earlier variant of the same idea
   on the same platform: ``difflib`` similarity below ``similarity_threshold``
   (0.85), compared without links, hashtags, mentions, case or spacing, which
@@ -27,7 +27,7 @@ from typing import Any
 
 from autonomedia.content.brands import UNRESOLVED_CLOSE, UNRESOLVED_MARKER
 from autonomedia.content.mentions import Ledger, stray_mentions
-from autonomedia.content.render import draft_limit
+from autonomedia.content.render import BYTE_LIMITED, draft_length, draft_limit
 from autonomedia.core.config import settings
 
 _SHARED = re.compile(r"https?://\S+|[#@][\w.@-]+")
@@ -62,6 +62,8 @@ def check_variant(
 ) -> list[Check]:
     """Every check for one body, in a fixed order."""
     limit_value = draft_limit(platform)
+    length = draft_length(platform, body)
+    unit = "bytes" if platform in BYTE_LIMITED else "characters"
     clean_link = (link or "").strip()
     checks = [
         Check(
@@ -85,8 +87,8 @@ def check_variant(
         ),
         Check(
             "limit",
-            len(body) <= limit_value,
-            f"{len(body)}/{limit_value} characters",
+            length <= limit_value,
+            f"{length}/{limit_value} {unit}",
         ),
     ]
     bound = settings.similarity_threshold if threshold is None else threshold

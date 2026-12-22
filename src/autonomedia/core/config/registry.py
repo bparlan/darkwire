@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -187,7 +188,9 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "publishable_platforms",
         "Publishing",
         "Platforms allowed to publish",
-        "Enable a platform only after one supervised real post.",
+        "Enable a platform only after one supervised real post. A platform that is "
+        "off never posts, raises no alerts and gets no reserve rewrites. The same "
+        "switch is on each Platforms card.",
         "platforms",
         frozenset({"mastodon"}),
         env="PUBLISH_PLATFORMS",
@@ -1075,6 +1078,21 @@ def save(values: Mapping[str, Any]) -> dict[str, Any]:
     for change in changes:
         logger.info("setting changed", extra=change)
     return clean
+
+
+_switch_lock = threading.Lock()
+
+
+def switch_platform(platform: str, on: bool) -> None:
+    """Add ``platform`` to ``publishable_platforms`` or take it out.
+
+    One switch at a time: two cards switched together must not lose one.
+    """
+    with _switch_lock:
+        current = frozenset(get("publishable_platforms"))
+        wanted = current | {platform} if on else current - {platform}
+        if wanted != current:
+            save({"publishable_platforms": sorted(wanted)})
 
 
 def reset(key: str) -> None:

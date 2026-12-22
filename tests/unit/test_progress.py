@@ -197,7 +197,7 @@ def test_trust_levels_describe_the_state(
 
 # --- quests -----------------------------------------------------------------------
 def test_quests_list_missing_drafts_short_reserves_and_waiting_replies():
-    registry.save({"variant_reserve": 1})
+    registry.save({"variant_reserve": 1, "publishable_platforms": ["lens"]})
     idea = store_idea("Launch", "body", ["mastodon", "bluesky"])
     save_content(idea, "mastodon", "drafted")
     store_idea("Weekly", "body", ["lens"], kind=RECURRING)

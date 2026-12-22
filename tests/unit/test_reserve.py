@@ -21,7 +21,7 @@ from autonomedia import reserve, worker
 from autonomedia.ai import freellmapi
 from autonomedia.content import drafts
 from autonomedia.core import events, jobs, migrations
-from autonomedia.core.config import registry
+from autonomedia.core.config import CONNECTABLE_PLATFORMS, registry
 from autonomedia.core.database import (
     approve_content,
     archive_idea,
@@ -45,6 +45,7 @@ from autonomedia.web.main import app
 def db(tmp_path, monkeypatch):
     close_connection()
     monkeypatch.setenv("AUTONOMEDIA_DB_PATH", str(tmp_path / "reserve.db"))
+    monkeypatch.setenv("PUBLISH_PLATFORMS", ",".join(CONNECTABLE_PLATFORMS))
     init_db()
     try:
         yield
@@ -67,6 +68,15 @@ def publish(content_id: str) -> None:
     attempt_id = claim_content_for_publish(content_id)
     assert attempt_id is not None
     finish_publish_attempt(attempt_id, content_id, PUBLISHED, url="https://m/@o/1")
+
+
+def test_a_platform_that_is_turned_off_needs_no_reserve(db):
+    recurring(("mastodon", "lens"))
+    assert {row["platform"] for row in reserve.needs()} == {"mastodon", "lens"}
+
+    registry.switch_platform("lens", False)
+
+    assert {row["platform"] for row in reserve.needs()} == {"mastodon"}
 
 
 # --- variant lines ---------------------------------------------------------------

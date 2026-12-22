@@ -70,6 +70,7 @@
   "POST /api/connections/health",
   "POST /api/connections/{platform}/connect",
   "POST /api/connections/{platform}/refresh",
+  "POST /api/connections/{platform}/switch",
   "POST /api/contents/{content_id}/approve",
   "POST /api/contents/{content_id}/attempts/{attempt_id}/link",
   "POST /api/contents/{content_id}/pause",

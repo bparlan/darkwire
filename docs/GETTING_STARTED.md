@@ -95,7 +95,8 @@ Then, for every platform that posts through an API:
    ("X via Buffer" and so on) and save.
 2. **Platforms → Check** on its card. It should turn green with your handle
    and say "posts through the official API" (or "through Buffer").
-3. **Settings → Publishing → Platforms allowed to publish:** tick it.
+3. **Turn the platform on:** the switch on its Platforms card (the same as
+   Settings → Publishing → Platforms allowed to publish).
 
 **Remove platform** on a card wipes its browser profile and deletes the
 credentials Connect stored. It never edits `.env`: if a token there still

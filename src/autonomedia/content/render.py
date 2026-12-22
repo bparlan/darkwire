@@ -162,9 +162,10 @@ def render_draft(
     rendered = handler(profile_dir).format_post(body, tags, clean_link)
     rendered = rendered.strip()
     limit = draft_limit(platform)
-    if len(rendered) > limit:
+    if draft_length(platform, rendered) > limit:
         raise ValueError(
-            f"{platform} draft is {len(rendered)} characters; limit is {limit}"
+            f"{platform} draft is {draft_length(platform, rendered)} long; "
+            f"limit is {limit}"
         )
     return rendered
 
@@ -177,6 +178,43 @@ def draft_limit(platform: str) -> int:
     return handler.CHARACTER_LIMITS[_LIMIT_KEYS[platform]]
 
 
+#: Platforms whose limit counts UTF-8 bytes, not characters.
+BYTE_LIMITED = frozenset({"farcaster"})
+#: Blank lines and spaces the formatters put between body, tags and link.
+_SEPARATORS = 4
+
+
+def draft_length(platform: str, text: str) -> int:
+    """``text``'s length as the platform counts it: bytes on Farcaster."""
+    return len(text.encode("utf-8")) if platform in BYTE_LIMITED else len(text)
+
+
+def body_room(
+    platform: str,
+    content: str = "",
+    *,
+    hashtags: Sequence[str] | None = None,
+    mentions: Sequence[str] | None = None,
+    link: str | None = None,
+    disclose: bool = False,
+) -> int:
+    """How long a body may be before the formatter must cut it.
+
+    The limit less the mentions, tags and link the renderer adds to
+    ``content``; never under half the limit, so a long link leaves a body.
+    """
+    limit = draft_limit(platform)
+    body, tags, clean_link = _envelope(
+        platform, content, hashtags or [], mentions or [], link, disclose
+    )
+    added = " ".join(
+        part for part in (body[len(content) :].strip(), *tags, clean_link) if part
+    )
+    if not added:
+        return limit
+    return max(limit // 2, limit - draft_length(platform, added) - _SEPARATORS)
+
+
 def decorate_draft(row: dict[str, Any]) -> dict[str, Any]:
     """Add the length budget and unresolved-brand warnings a rail row needs."""
     body = row.get("body") or ""
@@ -186,7 +224,7 @@ def decorate_draft(row: dict[str, Any]) -> dict[str, Any]:
         limit = None
     return {
         **row,
-        "chars": len(body),
+        "chars": draft_length(row["platform"], body),
         "limit": limit,
         "warnings": unresolved_warnings(body),
         # ``api``: posts through an official API, so there is no composer.

@@ -1,5 +1,31 @@
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-22
+
+A switch per platform, and fixes from the first setup round.
+
+### Added
+- Each Platforms card has an on/off switch (`POST /api/connections/{platform}/switch`),
+  the same setting as "Platforms allowed to publish". A platform that is off
+  raises no alerts or problems and gets no reserve rewrites. Before, the
+  reserve also wrote variants for platforms that could not publish.
+
+### Fixed
+- A reply that is the model's reasoning, or cut off, is no longer taken for a
+  post: it is asked for again, up to three times. The gateway's `auto` routing
+  sometimes picks such a model; this was behind the over-long Farcaster drafts.
+- The model is told how much room the link, hashtags and mentions leave, in
+  characters and words, and gets two shortening retries that each ask for
+  less. Farcaster drafts are measured in bytes, as Farcaster counts them.
+- "Problems in 24 h" drops a failed reserve rewrite once its retry is written,
+  and hovering a clipped row shows its whole text.
+
+### Changed
+- Timeline rows show the platform's icon instead of its name.
+- The Ideas legend is one compact line of real platform marks.
+- The interval policy card moved from Ideas to Settings and offers ideas by
+  topic.
+
 ## [0.33.2] - 2026-12-22
 
 Lens signing and Threads setup explain themselves in the Connect dialog.

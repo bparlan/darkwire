@@ -78,6 +78,9 @@ def test_create_and_policy_update_reach_the_detail_cadence(
     assert create_json["cooldown_hours"] == 24
     assert create_json["lifetime_days"] == 7
     expect(create_region).to_be_hidden()
+    page.get_by_role("navigation", name="Main navigation").get_by_role(
+        "button", name="Settings", exact=True
+    ).click()
     expect(page.locator("#policy-idea-id")).to_have_value(idea_id)
 
     page.locator("#policy-cooldown").fill("48")
@@ -106,6 +109,9 @@ def test_policy_card_reports_an_unknown_idea_id(
 ) -> None:
     page.goto(f"{dashboard_base_url}/")
 
+    page.get_by_role("navigation", name="Main navigation").get_by_role(
+        "button", name="Settings", exact=True
+    ).click()
     page.locator("#policy-idea-id").fill("e2e-idea-that-does-not-exist")
     page.locator("#policy-cooldown").fill("24")
     with page.expect_response(

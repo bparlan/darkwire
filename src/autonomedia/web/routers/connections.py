@@ -21,7 +21,12 @@ from autonomedia import actions
 from autonomedia.browser.connect import ConnectTimeoutError, connect, revoke
 from autonomedia.browser.health import check_all
 from autonomedia.core import sessions
-from autonomedia.core.config import CONNECTABLE_PLATFORMS, PLATFORM_META, settings
+from autonomedia.core.config import (
+    CONNECTABLE_PLATFORMS,
+    PLATFORM_META,
+    registry,
+    settings,
+)
 from autonomedia.core.database import async_list_connections
 from autonomedia.core.status import PLANNED
 from autonomedia.web.validation import require_platform
@@ -34,6 +39,12 @@ class ConnectRequest(BaseModel):
     """Request body for connecting a platform: the account handle."""
 
     handle: str
+
+
+class SwitchRequest(BaseModel):
+    """Request body for turning a platform on or off."""
+
+    on: bool
 
 
 def _meta_fields(platform: str) -> dict[str, Any]:
@@ -53,6 +64,7 @@ def _row(platform: str, connection: dict[str, Any] | None = None) -> dict[str, A
         "platform": platform,
         **_meta_fields(platform),
         "connectable": True,
+        "on": platform in settings.publishable_platforms,
         "profile_path": state["profile_path"],
         "status": state["status"],
         "state_reason": state["reason"],
@@ -139,6 +151,18 @@ async def refresh_platform(platform: str) -> dict[str, Any]:
     require_platform(platform, allowed=CONNECTABLE_PLATFORMS)
     await sessions.check_now(platform)
     return await asyncio.to_thread(_row, platform)
+
+
+@router.post("/{platform}/switch")
+def switch_platform(platform: str, request: SwitchRequest) -> dict[str, Any]:
+    """Turn a platform on or off: whether Darkwire may publish there.
+
+    Off, it never posts, raises no alerts and gets no reserve rewrites; its
+    sign-in and drafts stay. On still needs a confirmed first post.
+    """
+    require_platform(platform, allowed=CONNECTABLE_PLATFORMS)
+    registry.switch_platform(platform, request.on)
+    return _row(platform)
 
 
 @router.delete("/{platform}")

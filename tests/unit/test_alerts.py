@@ -100,14 +100,18 @@ def test_safe_mode():
 
 def test_global_and_platform_halts():
     found = alerts.evaluate(
-        _facts(halt="ambiguous post", platform_halts={"x": "2 fails"})
+        _facts(halt="ambiguous post", platform_halts={"mastodon": "2 fails"})
     )
 
     assert [(alert["rule"], alert["platform"]) for alert in found] == [
         ("halted", None),
-        ("halted", "x"),
+        ("halted", "mastodon"),
     ]
     assert "ambiguous post" in found[0]["title"]
+
+
+def test_a_platform_that_is_turned_off_raises_no_halt():
+    assert alerts.evaluate(_facts(platform_halts={"lens": "2 fails"})) == []
 
 
 def test_expired_or_missing_session_on_a_publishing_platform():

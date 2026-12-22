@@ -39,6 +39,31 @@ export function platformMark(idea, platform, targeted, platformState) {
     return wrap;
 }
 
+// One real mark per state, so the legend cannot drift from the list.
+const LEGEND = [
+    ['targeted has-draft draft-ready', 'approved draft'],
+    ['targeted has-draft', 'draft to review'],
+    ['targeted needs-draft', 'no draft yet'],
+    ['untargeted', 'not targeted'],
+];
+
+export function renderIdeasLegend() {
+    const list = document.getElementById('ideas-legend');
+    if (!list) return;
+    const items = LEGEND.map(([classes, text]) => {
+        const item = document.createElement('li');
+        const mark = document.createElement('span');
+        mark.className = `platform-mark ${classes}`;
+        mark.appendChild(platformIcon('bluesky'));
+        item.append(mark, text);
+        return item;
+    });
+    const hint = document.createElement('li');
+    hint.className = 'ideas-legend-hint';
+    hint.textContent = 'Press a mark to add or remove that platform.';
+    list.replaceChildren(...items, hint);
+}
+
 export function platformPills(idea) {
     const wrap = document.createElement('div');
     wrap.className = 'platform-list';

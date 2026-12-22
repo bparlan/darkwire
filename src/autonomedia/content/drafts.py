@@ -17,7 +17,12 @@ from autonomedia.ai.freellmapi import GATEWAY_PROVIDER, rewrite_for_platform
 from autonomedia.content.brands import resolve_brands_with_tags
 from autonomedia.content.checks import Check, check_variant, failed
 from autonomedia.content.mentions import Ledger, guard_mentions, ledger_mentions
-from autonomedia.content.render import draft_limit, idea_envelope, render_draft
+from autonomedia.content.render import (
+    draft_length,
+    draft_limit,
+    idea_envelope,
+    render_draft,
+)
 from autonomedia.core.config import settings
 from autonomedia.core.database import latest_content, save_content
 
@@ -31,7 +36,7 @@ def _decorate(
     return {
         **row,
         "warnings": warnings or [],
-        "chars": len(body),
+        "chars": draft_length(platform, body),
         "limit": draft_limit(platform),
     }
 
@@ -146,8 +151,9 @@ def _finish(
     body, _ = guard_mentions(body, platform, ledger)
     if not body:
         raise ValueError("draft body is empty")
-    if len(body) > draft_limit(platform):
-        raise ValueError(f"{platform} draft is {len(body)} characters after mentions")
+    length = draft_length(platform, body)
+    if length > draft_limit(platform):
+        raise ValueError(f"{platform} draft is {length} long after mentions")
     if new_line:
         checks = check_variant(
             body, platform=platform, link=envelope["link"], earlier=earlier

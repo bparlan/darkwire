@@ -6,18 +6,8 @@
 // shown in the operator's timezone.
 
 import { getJSON } from './api.js';
-
-const PLATFORM_NAMES = {
-    x: 'X',
-    linkedin: 'LinkedIn',
-    facebook_pages: 'Facebook Pages',
-    mastodon: 'Mastodon',
-    threads: 'Threads',
-    bluesky: 'Bluesky',
-    farcaster: 'Farcaster',
-    nostr: 'Nostr',
-    lens: 'Lens',
-};
+import { platformIcon } from './icons.js';
+import { PLATFORM_LABELS } from './shared.js';
 
 function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -39,12 +29,22 @@ function formatter(timezone) {
     }
 }
 
+// The platform's icon in its own column, so rows line up; its name stays for
+// screen readers and as the tooltip. An event without a platform keeps the gap.
+function platformCell(platform) {
+    const cell = el('span', null, 'timeline-platform');
+    if (!platform) return cell;
+    const name = PLATFORM_LABELS[platform] || platform;
+    cell.title = name;
+    cell.append(platformIcon(platform), el('span', name, 'sr-only'));
+    return cell;
+}
+
 function pastItem(event, fmt) {
     const item = el('li', null, `timeline-item tone-${event.kind.split('.')[1] || 'info'}`);
     const when = el('time', fmt.format(new Date(event.ts)), 'timeline-when');
     when.dateTime = event.ts;
-    const platform = event.platform ? `${PLATFORM_NAMES[event.platform] || event.platform} · ` : '';
-    item.append(when, el('span', `${platform}${event.summary}`, 'timeline-what'));
+    item.append(when, platformCell(event.platform), el('span', event.summary, 'timeline-what'));
     const url = event.data?.url;
     if (url && /^https?:\/\//i.test(url)) {
         const link = el('a', 'open post', 'timeline-link');
@@ -60,8 +60,8 @@ function futureItem(pick, fmt) {
     const item = el('li', null, 'timeline-item tone-forecast');
     const when = el('time', fmt.format(new Date(pick.at)), 'timeline-when');
     when.dateTime = pick.at;
-    const what = `${PLATFORM_NAMES[pick.platform] || pick.platform} · ${pick.idea_topic} (${pick.idea_id})`;
-    item.append(when, el('span', what, 'timeline-what'));
+    const what = `${pick.idea_topic} (${pick.idea_id})`;
+    item.append(when, platformCell(pick.platform), el('span', what, 'timeline-what'));
     if (pick.overdue_days != null) {
         const owed = pick.overdue_days === 'never shown'
             ? 'owes first post' : `overdue ${Math.ceil(pick.overdue_days)} d`;

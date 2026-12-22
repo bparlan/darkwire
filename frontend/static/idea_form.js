@@ -1,7 +1,7 @@
 // frontend/static/idea_form.js
 // The new-idea dialog and its platform picker, plus the policy form.
 
-import { sendJSON } from './api.js';
+import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { updateHealth } from './status.js';
 import { PLATFORM_LABELS, PLATFORM_ORDER } from './shared.js';
@@ -64,6 +64,18 @@ export async function createIdea() {
     }
 }
 
+// The interval policy card (Settings) offers every idea by topic.
+export async function loadPolicyIdeas() {
+    const list = document.getElementById('policy-ideas');
+    try {
+        const data = await getJSON('/api/ideas?limit=500');
+        const ideas = Array.isArray(data) ? data : data.ideas || data.items || [];
+        list.replaceChildren(...ideas.map((idea) => new Option(idea.topic || idea.id, idea.id)));
+    } catch {
+        list.replaceChildren(); // the id can still be typed
+    }
+}
+
 export async function applyPolicy() {
     const ideaIdInput = document.getElementById('policy-idea-id');
     const cooldownInput = document.getElementById('policy-cooldown');
@@ -73,7 +85,7 @@ export async function applyPolicy() {
     const status = document.getElementById('policy-status');
     status.textContent = '';
     if (!ideaId) {
-        status.textContent = 'Enter the idea id whose policy you want to change.';
+        status.textContent = 'Choose the idea whose policy you want to change.';
         ideaIdInput.focus();
         return;
     }

@@ -119,6 +119,8 @@ def _check_halted(facts: Facts) -> list[Alert]:
     if facts.halt:
         found.append(_alert("halted", f"Publishing halted: {facts.halt}"))
     for platform, reason in sorted(facts.platform_halts.items()):
+        if platform not in facts.publishable:  # turned off: nothing to resume
+            continue
         found.append(
             _alert("halted", f"{platform} halted: {reason}", platform=platform)
         )

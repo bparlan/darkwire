@@ -184,7 +184,7 @@ def test_platform_signals():
     assert bluesky["session"] == "expired"
     linkedin = _platform(payload, "linkedin")  # not in PUBLISH_PLATFORMS
     assert linkedin["signal"] == "grey"
-    assert linkedin["reason"] == "compose-only"
+    assert linkedin["reason"] == "turned off"
 
 
 def test_a_fresh_connect_is_green_and_an_old_one_amber():
@@ -241,13 +241,28 @@ def test_today_counts_posts_in_the_last_day_against_the_cap():
 
 def test_incidents_are_recent_warnings_and_errors_newest_first():
     events.record("settings.reset", setting="timezone")  # info: not an incident
-    events.record("publish.failed", platform="x", error="timeout")
+    events.record("publish.failed", platform="mastodon", error="timeout")
+    events.record("publish.failed", platform="lens", error="off: not listed")
     events.record("probe.failed", error="browser gone")
 
     incidents = rail.rail_payload()["incidents"]
 
     assert [event["kind"] for event in incidents] == ["probe.failed", "publish.failed"]
     assert incidents[0]["summary"] == events.KINDS["probe.failed"].summary
+
+
+def test_a_rewrite_problem_goes_once_the_variant_is_written():
+    def kinds() -> list[str]:
+        return [event["kind"] for event in rail.rail_payload()["incidents"]]
+
+    events.record("rewrite.failed", platform="mastodon", idea_id="i1", error="e")
+    assert kinds() == ["rewrite.failed"]
+    events.record("rewrite.generated", platform="mastodon", idea_id="i2")
+    assert kinds() == ["rewrite.failed"]  # another idea's variant
+    events.record("rewrite.generated", platform="mastodon", idea_id="i1")
+    assert kinds() == []
+    events.record("rewrite.rejected", platform="mastodon", idea_id="i1")
+    assert kinds() == ["rewrite.rejected"]  # a new problem after the success
 
 
 def test_alerts_are_the_rules_that_hold_now(monkeypatch):

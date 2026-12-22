@@ -14,7 +14,7 @@ import { bindChat } from './chat.js';
 import { updateHealth } from './status.js';
 import { connectPlatform, loadConnections, refreshPlatform, removePlatform } from './platforms.js';
 import { openConnectDialog } from './connect_dialog.js';
-import { loadIdeas, toggleIdeaDetail } from './ideas.js';
+import { loadIdeas, renderIdeasLegend, toggleIdeaDetail } from './ideas.js';
 import { applyPolicy, buildPlatformPicker, closeIdeaDialog, createIdea, openIdeaDialog, setPlatformPicker, setSourceTopic, syncKindInputs, topicDraft } from './idea_form.js';
 import { closeIdeaDetails, refreshIdeaSurface, takeCreatedIdeaToReveal } from './ideas_state.js';
 import { switchView } from './views.js';
@@ -25,6 +25,7 @@ import { addBrand, loadBrands, openBrandDialog } from './brands.js';
 
 // Initial update
 buildPlatformPicker('create-platforms');
+renderIdeasLegend();
 for (const button of document.querySelectorAll('[data-picker-target]')) {
     button.addEventListener('click', () => {
         setPlatformPicker(

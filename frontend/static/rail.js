@@ -192,7 +192,8 @@ function eventRow(event, now) {
     const reason = event.data?.reason || event.data?.error;
     if (reason) text.push(`(${reason})`);
     row.append(el('span', 'live-event-text', text.join(' · ')));
-    row.title = `${event.kind} at ${event.ts}`;
+    // The row is clipped to the panel: the tooltip has the whole text.
+    row.title = `${text.join(' · ')}\n${event.kind} at ${event.ts}`;
     return row;
 }
 

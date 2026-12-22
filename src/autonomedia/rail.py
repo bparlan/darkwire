@@ -36,6 +36,9 @@ from autonomedia.scheduler import schedule_view
 # beats again; this much beyond two ticks is still "running".
 INCIDENT_WINDOW = timedelta(hours=24)
 INCIDENT_LIMIT = 10
+#: Newest events of the window looked through for incidents.
+INCIDENT_SCAN = 200
+REWRITE_PROBLEMS = frozenset({"rewrite.failed", "rewrite.rejected"})
 ACTIVITY_LIMIT = 5
 
 
@@ -89,7 +92,7 @@ def _platform_signal(
     if not runtime_settings.publish_enabled:
         return "grey", "publishing disabled"
     if platform not in publishable:
-        return "grey", "compose-only"
+        return "grey", "turned off"
     if paused:
         return "grey", "paused"
     if halt:
@@ -106,6 +109,34 @@ def _platform_signal(
             return "amber", "first post not confirmed"
         return "green", state["reason"]
     return "amber", state["reason"]  # stale: checked again before a publish
+
+
+def _incidents(now: datetime, publishable: set[str]) -> list[dict[str, Any]]:
+    """Warnings and errors of the last day that still ask for attention.
+
+    Left out: a platform that is turned off, and a failed reserve rewrite the
+    job has since written (it retries by itself).
+    """
+    since = now - INCIDENT_WINDOW
+    kinds = [
+        name
+        for name, kind in events.KINDS.items()
+        if kind.level in (events.WARNING, events.ERROR)
+    ]
+    written: dict[tuple[Any, Any], int] = {}
+    for event in events.recent(INCIDENT_SCAN, kinds=["rewrite.generated"], since=since):
+        written.setdefault((event["idea_id"], event["platform"]), event["id"])
+    found = []
+    for event in events.recent(INCIDENT_SCAN, kinds=kinds, since=since):
+        if event["platform"] in CONNECTABLE_PLATFORMS and (
+            event["platform"] not in publishable
+        ):
+            continue
+        pair = (event["idea_id"], event["platform"])
+        if event["kind"] in REWRITE_PROBLEMS and written.get(pair, 0) > event["id"]:
+            continue
+        found.append(_event_view(event))
+    return found[:INCIDENT_LIMIT]
 
 
 def _event_view(event: dict[str, Any]) -> dict[str, Any]:
@@ -207,18 +238,7 @@ def rail_payload(now: datetime | None = None) -> dict[str, Any]:
     active = alerts.evaluate(
         alerts.gather(current, view=view, stats_payload=payload, states=states)
     )
-    incidents = [
-        _event_view(event)
-        for event in events.recent(
-            INCIDENT_LIMIT,
-            kinds=[
-                name
-                for name, kind in events.KINDS.items()
-                if kind.level in (events.WARNING, events.ERROR)
-            ],
-            since=current - INCIDENT_WINDOW,
-        )
-    ]
+    incidents = _incidents(current, publishable)
     mode_value, mode_source = registry.resolve("scheduler_mode")
 
     return {

@@ -97,8 +97,11 @@ class RewriteError(RuntimeError)
 class Rewrite
 def enabled() -> bool
 def _prompt(platform: str, topic: str, content: str, *, hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, avoid: list[str] | None=None) -> str
+def _size_hint(platform: str, limit: int) -> str
+def _shorten_request(length: int, room: int, share: float) -> str
 def _notes_line(platform: str) -> str
 def _avoid_block(avoid: list[str] | None) -> str
+def _unusable(choice: Any, text: str) -> str | None
 async def _complete(client: AsyncOpenAI, *, model: str, messages: list[ChatCompletionMessageParam], limit: int, temperature: float=DEFAULT_TEMPERATURE) -> tuple[str, str]
 async def complete(system: str, user: str, *, max_tokens: int, temperature: float, timeout_seconds: float, max_retries: int) -> str
 async def describe_image(data_url: str, prompt: str, *, max_tokens: int, timeout_seconds: float) -> str
@@ -866,6 +869,8 @@ def _missing_mentions(content: str, mentions: Sequence[str]) -> list[str]
 def _envelope(platform: str, content: str, hashtags: Sequence[str], mentions: Sequence[str], link: str | None, disclose: bool) -> tuple[str, list[str], str | None]
 def render_draft(platform: str, content: str, *, hashtags: Sequence[str] | None=None, mentions: Sequence[str] | None=None, link: str | None=None, disclose: bool=False, profile_dir: str='') -> str
 def draft_limit(platform: str) -> int
+def draft_length(platform: str, text: str) -> int
+def body_room(platform: str, content: str='', *, hashtags: Sequence[str] | None=None, mentions: Sequence[str] | None=None, link: str | None=None, disclose: bool=False) -> int
 def decorate_draft(row: dict[str, Any]) -> dict[str, Any]
 def _transport(platform: str) -> str
 def idea_envelope(idea: dict[str, Any]) -> dict[str, Any]
@@ -937,6 +942,7 @@ def get(key: str) -> Any
 def validate(values: Mapping[str, Any]) -> dict[str, Any]
 def _retention_covers_delegation(clean: Mapping[str, Any]) -> dict[str, str]
 def save(values: Mapping[str, Any]) -> dict[str, Any]
+def switch_platform(platform: str, on: bool) -> None
 def reset(key: str) -> None
 def describe() -> dict[str, Any]
 ```
@@ -1972,6 +1978,7 @@ _One payload for the left panel: ``GET /api/rail``._
 def scheduler_state(raw: str | None, now: datetime) -> dict[str, Any]
 def _today(publishes: list[dict[str, Any]], platform: str, now: datetime) -> int
 def _platform_signal(platform: str, *, halt: str | None, platform_halt: str | None, publishable: set[str], paused: bool, state: dict[str, Any], confirmed: bool=True) -> tuple[str, str]
+def _incidents(now: datetime, publishable: set[str]) -> list[dict[str, Any]]
 def _event_view(event: dict[str, Any]) -> dict[str, Any]
 def background() -> dict[str, Any]
 def rail_payload(now: datetime | None=None) -> dict[str, Any]
@@ -2332,6 +2339,7 @@ def bluesky_callback(request: Request) -> HTMLResponse
 _Connections router: the account plane shared by the rail and Platforms page._
 ```python
 class ConnectRequest(BaseModel)
+class SwitchRequest(BaseModel)
 def _meta_fields(platform: str) -> dict[str, Any]
 def _row(platform: str, connection: dict[str, Any] | None=None) -> dict[str, Any]
 def _planned_row(platform: str) -> dict[str, Any]
@@ -2340,6 +2348,7 @@ async def list_connections() -> list[dict[str, Any]]
 async def connection_health() -> dict[str, Any]
 async def connect_platform(platform: str, request: ConnectRequest) -> dict[str, Any]
 async def refresh_platform(platform: str) -> dict[str, Any]
+def switch_platform(platform: str, request: SwitchRequest) -> dict[str, Any]
 async def remove_platform(platform: str, confirm: bool=False) -> dict[str, Any]
 def removable_profile(platform: str, path: Path) -> bool
 ```
