@@ -539,8 +539,9 @@ class LensClient:
             )
         if not me.get("isSponsored"):
             raise AuthError(
-                f"Lens {name}: posts are not sponsored for this app, so each one "
-                "would need gas from your wallet"
+                f"Lens {name}: signed in, but posts are not sponsored: the Lens app "
+                f"it signs in through ({app_address()}) pays no fees, and Darkwire "
+                "cannot pay them. Signing in again does not help"
             )
         update_private_json(
             store_path(),

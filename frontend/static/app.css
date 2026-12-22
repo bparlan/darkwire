@@ -1354,6 +1354,28 @@
     font-size: 0.8rem;
 }
 
+#connect-dialog p:not(.muted, .error, .success),
+#connect-dialog li {
+    color: var(--fg);
+}
+
+#connect-dialog .error {
+    color: var(--error);
+}
+
+.connect-guide {
+    margin: 0.5rem 0;
+    padding-left: 1.5rem;
+}
+
+.connect-guide li {
+    margin: 0 0 0.5rem;
+}
+
+.connect-setup {
+    margin: 0 0 1rem;
+}
+
 .field-example {
     margin: 0.35rem 0 0;
     font-size: 0.8rem;

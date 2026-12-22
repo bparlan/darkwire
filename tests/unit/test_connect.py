@@ -50,7 +50,7 @@ def _run(coro):
 
 
 # --- Lens ------------------------------------------------------------------------
-def _lens_transport(seen: list[httpx.Request]):
+def _lens_transport(seen: list[httpx.Request], sponsored: bool = True):
     def route(request: httpx.Request) -> httpx.Response:
         seen.append(request)
         query = json.loads(request.content)["query"]
@@ -68,6 +68,18 @@ def _lens_transport(seen: list[httpx.Request]):
                             },
                         }
                     ]
+                }
+            },
+            "Me": {
+                "me": {
+                    "isSignless": True,
+                    "isSponsored": sponsored,
+                    "loggedInAs": {
+                        "account": {
+                            "address": LENS_ACCOUNT,
+                            "username": {"localName": "me"},
+                        }
+                    },
                 }
             },
             "Challenge": {"challenge": {"id": "c-1", "text": "Sign in to Lens"}},
@@ -111,6 +123,30 @@ def test_lens_wallet_flow_signs_in_without_a_secret(db):
     assert done["connected"] is True
     assert lens.read_store()["refresh_token"] == "r-1"
     assert flows._pending() == {}  # the finished flow is gone
+
+
+@pytest.mark.parametrize("sponsored", [True, False])
+def test_a_lens_sign_in_says_whether_it_can_post(db, sponsored):
+    from autonomedia.core import sessions
+
+    transport = _lens_transport([], sponsored)
+    step = _run(
+        flows.start("lens", "wallet", {"address": WALLET.address}, transport=transport)
+    )
+    signature = _sign_message(step["message"])
+    done = _run(
+        flows.finish(step["flow_id"], {"signature": signature}, transport=transport)
+    )
+
+    assert done["connected"] is True and done["can_post"] is sponsored
+    state = sessions.session_state("lens")
+    if sponsored:
+        assert done["detail"] == "signed in to @me"
+        assert state["status"] == sessions.GREEN
+    else:
+        assert "cannot post" in done["detail"]
+        # The card shows Lens's reason, not "refused the credentials".
+        assert "posts are not sponsored" in state["reason"]
 
 
 def test_lens_refuses_a_signature_from_another_wallet(db):
@@ -362,7 +398,16 @@ def test_status_reports_every_platform_and_agents_may_read_it(db):
             "source",
             "missing",
             "methods",
+            "unset",
         }
+
+
+def test_status_names_the_env_settings_a_flow_still_needs(db, monkeypatch):
+    monkeypatch.setenv("THREADS_APP_ID", "app-1")
+    monkeypatch.delenv("THREADS_APP_SECRET", raising=False)
+
+    assert flows.status("threads")[0]["unset"] == ["THREADS_APP_SECRET"]
+    assert flows.status("mastodon")[0]["unset"] == []
 
 
 def test_start_and_finish_are_refused_to_agents(db):

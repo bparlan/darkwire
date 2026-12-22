@@ -156,6 +156,7 @@ def http_client(transport: httpx.AsyncBaseTransport | None=None) -> httpx.AsyncC
 def check(response: httpx.Response, what: str) -> dict[str, Any]
 def check_json(response: httpx.Response, what: str) -> Any
 async def probe(platform: str, *, transport_override: httpx.AsyncBaseTransport | None=None) -> dict[str, Any]
+def _record_api_refusal(platform: str, result: dict[str, Any]) -> None
 def _record_api_check(platform: str, handle: str, result: dict[str, Any]) -> None
 async def probe_all(platforms: list[str]) -> list[dict[str, Any]]
 def _evidence(platform: str, payload: dict[str, Any]) -> str
@@ -752,6 +753,7 @@ def platform_errors(platform: str) -> Iterator[None]
 def _need(params: dict[str, Any], name: str, hint: str) -> str
 def _address(params: dict[str, Any]) -> str
 async def _lens_start(client: httpx.AsyncClient, params: dict[str, Any]) -> dict[str, Any]
+async def _with_posting_check(result: dict[str, Any], transport: httpx.AsyncBaseTransport | None) -> dict[str, Any]
 async def _lens_finish(client: httpx.AsyncClient, flow: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
 def farcaster_typed_data(fid: int, public_key: str, deadline: int) -> dict[str, Any]
 def typed_data_signer(typed_data: dict[str, Any], signature: str) -> str

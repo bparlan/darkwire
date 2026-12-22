@@ -55,6 +55,15 @@ THREADS_SCOPES = (
     "threads_basic,threads_content_publish,threads_manage_insights,threads_read_replies"
 )
 
+#: ``.env`` settings a platform's connect flow cannot start without.
+FLOW_SETTINGS: dict[str, dict[str, str]] = {
+    "threads": {
+        "THREADS_APP_ID": "threads_app_id",
+        "THREADS_APP_SECRET": "threads_app_secret",
+    },
+    "farcaster": {"NEYNAR_API_KEY": "neynar_api_key"},
+}
+
 METHODS: dict[str, tuple[str, ...]] = {
     "lens": ("wallet",),
     "farcaster": ("wallet",),
@@ -228,7 +237,10 @@ def flow_state(flow_id: str) -> dict[str, Any]:
 
 # --- status ----------------------------------------------------------------------
 def status(platform: str | None = None) -> list[dict[str, Any]]:
-    """Per connectable platform: connected, how, what is missing, which methods."""
+    """Per connectable platform: connected, how, what is missing, which methods.
+
+    ``unset`` names the ``.env`` settings its connect flow still needs.
+    """
     from autonomedia import apis
     from autonomedia.core import sessions
 
@@ -257,6 +269,11 @@ def status(platform: str | None = None) -> list[dict[str, Any]]:
                 "source": source,
                 "missing": gap,
                 "methods": list(METHODS.get(name, ())),
+                "unset": [
+                    env_name
+                    for env_name, attribute in FLOW_SETTINGS.get(name, {}).items()
+                    if not getattr(settings, attribute)
+                ],
             }
         )
     return rows
@@ -385,7 +402,8 @@ async def _finish(
     with platform_errors(flow["platform"]):
         async with apis.http_client(transport) as client:
             if flow["platform"] == "lens":
-                return await _lens_finish(client, flow, params)
+                result = await _lens_finish(client, flow, params)
+                return await _with_posting_check(result, transport)
             if flow["platform"] == "farcaster":
                 return await _farcaster_finish(client, flow, params)
             if flow["platform"] == "threads":
@@ -506,6 +524,22 @@ async def _lens_start(
         "account": account["handle"] or account["address"],
         "note": "Signing proves the address; it cannot move funds or approve anything.",
     }
+
+
+async def _with_posting_check(
+    result: dict[str, Any], transport: httpx.AsyncBaseTransport | None
+) -> dict[str, Any]:
+    """Add whether the new sign-in can post: Lens accepts one that cannot.
+
+    ``can_post`` is ``None`` when the check gave no clear answer.
+    """
+    from autonomedia import apis
+
+    checked = await apis.probe(result["platform"], transport_override=transport)
+    result["can_post"] = checked["live"]
+    if checked["live"] is False:
+        result["detail"] += f", but it cannot post: {checked['reason']}"
+    return result
 
 
 async def _lens_finish(
@@ -767,7 +801,8 @@ def _threads_start(params: dict[str, Any]) -> dict[str, Any]:
         raise ActionError(
             "invalid",
             "THREADS_APP_ID and THREADS_APP_SECRET are not both set",
-            "add them to .env from your Meta app (Threads API > Settings)",
+            "add them to .env from your Meta app (Use cases > Threads > Settings), "
+            "then restart Darkwire",
         )
     redirect = str(params.get("redirect_uri") or settings.threads_redirect_uri).strip()
     if not redirect.startswith("https://"):

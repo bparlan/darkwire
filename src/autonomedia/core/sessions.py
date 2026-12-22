@@ -155,7 +155,8 @@ def _api_state(
         age = max(timedelta(0), current - refused_at)
         state.update(
             status=EXPIRED,
-            reason="the API refused the credentials",
+            reason=database.runtime_flag(f"api_refused_reason:{platform}")
+            or "the API refused the credentials",
             verified_at=refused_at.isoformat(),
             age_hours=_hours(age),
         )

@@ -1,5 +1,25 @@
 ## [Unreleased]
 
+## [0.33.2] - 2026-12-22
+
+Lens signing and Threads setup explain themselves in the Connect dialog.
+
+### Fixed
+- Signing in a browser wallet (Lens, Farcaster) connects the wallet to the page
+  first, which wallets require, and says so when another account is selected.
+- A platform card shows the reason an API check was refused, not only "the API
+  refused the credentials".
+- Connect Lens checks at once whether the new sign-in can post and says why
+  not. The default Lens app sponsors no posts, which the docs had wrong.
+- With no wallet extension in the browser, the dialog says no request will
+  come and how to sign elsewhere, with a Copy message button.
+
+### Added
+- Every installed wallet extension gets its own sign button (EIP-6963).
+- Connect Threads carries the Meta app steps with links and the `.env` lines;
+  it opens by itself while the app id or secret is missing.
+- `connect.status` rows list `unset`: the `.env` settings the flow still needs.
+
 ## [0.33.1] - 2026-12-22
 
 Connect dialog fixes from the first full setup round.

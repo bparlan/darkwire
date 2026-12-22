@@ -181,3 +181,106 @@ def test_bluesky_finishes_by_itself_without_a_code(
     flow.update(state="finished", detail="connected as @me.bsky.social (OAuth)")
     expect(dialog).to_contain_text("connected as @me.bsky.social (OAuth)")
     expect(dialog.get_by_role("link", name="Open the authorize page")).to_have_count(0)
+
+
+SIGN_WALLET = "0x" + "aB" * 20
+
+#: A wallet that, like the real ones, refuses to sign for a page it is not
+#: connected to; ``window.offered`` is the account selected in it.
+FAKE_WALLET = """
+window.offered = '%s';
+window.calls = [];
+let connected = false;
+window.ethereum = { request: async ({ method, params }) => {
+    window.calls.push([method, params]);
+    if (method === 'eth_requestAccounts') { connected = true; return [window.offered]; }
+    if (!connected) throw { code: 4100, message: 'not authorized' };
+    return '0xsigned';
+} };
+"""
+
+
+def _lens_sign_step(page: Page, base_url: str) -> Locator:
+    page.route(
+        "**/api/connect/start",
+        lambda route: route.fulfill(
+            json={
+                "step": "sign_message",
+                "flow_id": "f1",
+                "address": SIGN_WALLET,
+                "account": "@me",
+                "message": "Sign in\nto Lens",
+                "note": "",
+            }
+        ),
+    )
+    dialog = _open_connect(page, base_url, "Lens")
+    dialog.get_by_label("Wallet address that owns or manages your Lens account").fill(
+        SIGN_WALLET
+    )
+    dialog.get_by_role("button", name="Continue").click()
+    return dialog
+
+
+def test_the_wallet_is_connected_before_it_signs(
+    page: Page, dashboard_base_url: str
+) -> None:
+    sent: list[dict[str, str]] = []
+
+    def finish(route: Route) -> None:
+        sent.append(route.request.post_data_json)
+        route.fulfill(json={"connected": True, "detail": "signed in to @me"})
+
+    page.route("**/api/connect/finish", finish)
+    page.add_init_script(FAKE_WALLET % ("0x" + "9" * 40))
+    dialog = _lens_sign_step(page, dashboard_base_url)
+
+    sign = dialog.get_by_role("button", name="Sign in browser wallet")
+    sign.click()
+    expect(dialog).to_contain_text("Switch to that account in the wallet")
+    assert not sent
+
+    page.evaluate("a => { window.offered = a; }", SIGN_WALLET.lower())
+    sign.click()
+    expect(dialog).to_contain_text("signed in to @me")
+    assert sent[0]["signature"] == "0xsigned"
+    method, params = page.evaluate("window.calls.at(-1)")
+    assert method == "personal_sign"
+    assert params == ["0x" + b"Sign in\nto Lens".hex(), SIGN_WALLET]
+
+
+def test_without_a_wallet_the_dialog_says_how_to_sign(
+    page: Page, dashboard_base_url: str
+) -> None:
+    dialog = _lens_sign_step(page, dashboard_base_url)
+
+    expect(dialog).to_contain_text("This browser has no wallet extension")
+    expect(dialog).to_contain_text(dashboard_base_url)
+    expect(
+        dialog.get_by_role("link", name="Etherscan's signature page")
+    ).to_be_visible()
+    expect(dialog.get_by_role("button", name="Copy message")).to_be_visible()
+    expect(dialog.get_by_role("button", name="Sign in")).to_have_count(0)
+
+
+@pytest.mark.parametrize("unset", [["THREADS_APP_ID", "THREADS_APP_SECRET"], []])
+def test_threads_explains_the_meta_app_until_it_is_set_up(
+    page: Page, dashboard_base_url: str, unset: list[str]
+) -> None:
+    page.route(
+        "**/api/connect/status",
+        lambda route: route.fulfill(
+            json={"platforms": [{"platform": "threads", "unset": unset}]}
+        ),
+    )
+    with page.expect_response("**/api/connect/status"):
+        dialog = _open_connect(page, dashboard_base_url, "Threads")
+
+    link = dialog.get_by_role("link", name="Meta: create an app")
+    if unset:
+        expect(link).to_be_visible()
+        expect(dialog).to_contain_text(
+            "Not in .env yet: THREADS_APP_ID, THREADS_APP_SECRET"
+        )
+    else:
+        expect(link).to_be_hidden()

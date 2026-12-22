@@ -140,7 +140,7 @@ parameter names.
 | `media.show` | read | One stored image: size, type, alt text, and whether AI alt text is on |
 | `media.set_alt` | draft | Save an image's alt text (never empty); a draft with an image needs it before approval. `drafted_by_ai` is operator only |
 | `media.draft_alt` | draft | Propose alt text with the vision model (operator only: agents and chat are refused); nothing is saved |
-| `connect.status` | read | Per platform: connected or not, how, what is missing |
+| `connect.status` | read | Per platform: connected or not, how, what is missing, `.env` settings Connect still needs (`unset`) |
 | `connect.flow` | read | Where a started connect flow stands: pending, finished or expired |
 | `connect.start` | connect | Begin connecting a platform; a wallet with several Lens accounts answers `choose_account` (operator) |
 | `connect.finish` | connect | Finish a connect flow with its signature or code (operator) |

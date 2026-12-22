@@ -486,14 +486,17 @@ button. It opens a dialog that asks only for a wallet address, an fid or your
 server's name:
 
 - **Lens:** sign Lens's sign-in message in your browser wallet (or anywhere,
-  and paste the signature). If the wallet has several Lens accounts, pick one
+  and paste the signature). The sign button appears only in a browser that has
+  the wallet extension, so open the dashboard there; without one the dialog
+  shows how to sign with a phone wallet. If the wallet has several Lens accounts, pick one
   from the list (CLI: `-p account=@name`).
 - **Farcaster:** sign the signer request in the wallet that holds your
   account's custody address, then scan the QR code with your phone and approve
   in the Farcaster app. `NEYNAR_API_KEY` must be in `.env` first.
 - **Mastodon:** enter your handle (`@you@mastodon.social`), profile address or
   server, open the authorize page, approve Darkwire, paste the code.
-- **Threads:** with `THREADS_APP_ID`, `THREADS_APP_SECRET` (and
+- **Threads:** the dialog lists the steps to make your Meta app and find these
+  values. With `THREADS_APP_ID`, `THREADS_APP_SECRET` (and
   `THREADS_REDIRECT_URI`, the https address registered in your Meta app) in
   `.env`, allow Darkwire on Meta's page, then paste the code (or the whole
   address) it redirects to. Darkwire keeps the 60-day token fresh.
@@ -526,9 +529,12 @@ settings; Farcaster: the signer in the Farcaster app).
 
 6. **Lens (always the Lens API; there is no browser path):** first turn on
    *signless* for your account in your Lens app (on Hey: settings, signless
-   transactions). Signless lets the Lens API sign and send your posts with
-   gas sponsored, so Darkwire never needs your wallet after sign-in. Then
-   sign in once:
+   transactions). Signless lets the Lens API sign and send your posts, so
+   Darkwire never needs your wallet after sign-in. **Signless is not enough:**
+   the Lens app you sign in through must also pay the network fee
+   (sponsorship). Lens's public app, the default, sponsored nothing on
+   2026-12-22, so posting needs `LENS_APP_ADDRESS` set to an app that sponsors
+   your account; Connect and Check say when it does not. Sign in once:
 
    ```bash
    uv run autonomedia-ideas lens-login --external
@@ -556,7 +562,7 @@ settings; Farcaster: the signer in the Farcaster app).
    the session and whether it can post. A post that would need a wallet
    signature (signless off, or not sponsored) is refused before anything is
    sent. Links open on hey.xyz. Optionally set `LENS_APP_ADDRESS=` to your own
-   Lens app (default: Lens's public app).
+   Lens app (default: Lens's public app), then sign in again.
 7. **Buffer (X, LinkedIn, Facebook Page):** connect each network in
    Buffer (publish.buffer.com; the free plan allows 3 channels, so don't spend
    one on Mastodon or Bluesky, which post directly). Then Settings → API →

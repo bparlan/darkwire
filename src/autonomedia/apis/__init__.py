@@ -303,8 +303,6 @@ async def probe(
     platform: str, *, transport_override: httpx.AsyncBaseTransport | None = None
 ) -> dict[str, Any]:
     """Verify one platform's credentials; ``live`` is ``None`` when unclear."""
-    from autonomedia.core import database
-
     result: dict[str, Any] = {
         "platform": platform,
         "checked_at": datetime.now(UTC).isoformat(),
@@ -320,16 +318,22 @@ async def probe(
         async with http_client(transport_override) as client:
             handle = await clients()[platform].verify(client)
     except AuthError as exc:
-        await asyncio.to_thread(
-            database.set_runtime_flag, f"api_refused:{platform}", result["checked_at"]
-        )
         result.update(live=False, reason=str(exc))
+        await asyncio.to_thread(_record_api_refusal, platform, result)
     except (ApiError, httpx.HTTPError) as exc:
         result.update(reason=f"API check unclear: {type(exc).__name__}: {exc}")
     else:
         await asyncio.to_thread(_record_api_check, platform, handle, result)
         result.update(live=True, handle=handle, reason="API credentials accepted")
     return result
+
+
+def _record_api_refusal(platform: str, result: dict[str, Any]) -> None:
+    from autonomedia.core import database  # local: database imports this package
+
+    # The reason first: a reader that sees the new time sees its reason too.
+    database.set_runtime_flag(f"api_refused_reason:{platform}", result["reason"])
+    database.set_runtime_flag(f"api_refused:{platform}", result["checked_at"])
 
 
 def _record_api_check(platform: str, handle: str, result: dict[str, Any]) -> None:
