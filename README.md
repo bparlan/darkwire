@@ -310,7 +310,7 @@ And the path a post takes:
 
 ```mermaid
 flowchart LR
-    idea[Idea<br/>text, image, link] -->|generate| draft[Draft per platform]
+    idea[Idea<br/>text, image, link] -->|generate| draft[Short and long text,<br/>a draft per platform]
     draft --> checks[Review checks]
     checks -->|pass| approve[Approve<br/>operator click]
     approve --> view[Schedule view]

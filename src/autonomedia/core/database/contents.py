@@ -47,8 +47,11 @@ def save_content(
     *,
     replaces: str | None = None,
     new_line: bool = False,
+    text_id: str | None = None,
 ) -> dict[str, Any]:
     """Append one draft row and return it.
+
+    ``text_id`` names the shared text (``texts``) it was made from, if any.
 
     Rows are never mutated: a new row gets the next ``v<N>`` for that idea and
     platform, so every draft stays traceable. An edit continues one variant's
@@ -107,9 +110,9 @@ def save_content(
             """
             INSERT INTO contents (
                 id, idea_id, platform, spec_id, provider, model, body, replaces,
-                origin, media_id
+                origin, media_id, text_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 content_id,
@@ -122,6 +125,7 @@ def save_content(
                 replaces,
                 origin,
                 media_id,
+                text_id,
             ),
         )
         if replaced:
@@ -163,6 +167,7 @@ def save_content(
             "approved_at": None,
             "paused_at": None,
             "media_id": media_id,
+            "text_id": text_id,
         }
 
 
@@ -226,7 +231,8 @@ def list_contents(
         WITH ranked AS (
             SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider,
                    c.model, c.body, c.approved_at, c.paused_at, c.created_at,
-                   c.origin, c.media_id, c.media_alt, i.topic AS idea_topic,
+                   c.origin, c.media_id, c.media_alt, c.text_id,
+                   i.topic AS idea_topic,
                    {CONTENT_FACT_COLUMNS},
                    ROW_NUMBER() OVER (
                        PARTITION BY c.idea_id, c.platform
@@ -238,7 +244,7 @@ def list_contents(
         )
         SELECT id, idea_id, idea_topic, platform, spec_id, provider, model,
                body, approved_at, paused_at, created_at, origin, media_id,
-               media_alt, {CONTENT_FACT_NAMES}
+               media_alt, text_id, {CONTENT_FACT_NAMES}
         FROM ranked
         {outer_where}
         ORDER BY idea_topic COLLATE NOCASE, platform, rank DESC
@@ -323,6 +329,7 @@ def get_content(content_id: str) -> dict[str, Any] | None:
             SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider, c.model,
                    c.body, c.approved_at, c.paused_at, c.created_at,
                    c.auto_approved_at, c.veto_until, c.media_id, c.media_alt,
+                   c.text_id,
                    {CONTENT_FACT_COLUMNS}
             FROM contents c WHERE c.id = ?
             """,
@@ -730,3 +737,20 @@ def published_bodies() -> list[str]:
             .fetchall()
         )
     return [str(row["body"]) for row in rows]
+
+
+def published_texts(idea_id: str, platforms: list[str]) -> list[str]:
+    """What an idea already posted on ``platforms``, newest first, once each."""
+    marks = ", ".join("?" for _ in platforms)
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                "SELECT c.body FROM post_history p JOIN contents c "
+                "ON c.id = p.content_id WHERE p.status = 'published' "
+                f"AND p.idea_id = ? AND p.platform IN ({marks}) ORDER BY p.id DESC",
+                (idea_id, *platforms),
+            )
+            .fetchall()
+        )
+    return list(dict.fromkeys(str(row["body"]) for row in rows))

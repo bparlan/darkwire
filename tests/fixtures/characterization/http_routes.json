@@ -109,6 +109,7 @@
   "POST /api/media/{media_id}/unapprove",
   "POST /api/research/runs",
   "POST /api/review/decide",
+  "POST /api/review/restore",
   "POST /api/review/scopes/approve-passing",
   "POST /api/review/undo",
   "POST /api/schedule/clear-halt",
@@ -118,10 +119,12 @@
   "POST /api/suggestions/read",
   "POST /api/suggestions/{card_id}/accept",
   "POST /api/suggestions/{card_id}/dismiss",
+  "POST /api/texts/write",
   "PUT /api/brands/{key}/handles/{platform}",
   "PUT /api/categories/{key}",
   "PUT /api/contents/{idea_id}/{platform}",
   "PUT /api/ideas/{idea_id}/platforms/{platform}",
   "PUT /api/media/{media_id}/alt",
-  "PUT /api/settings"
+  "PUT /api/settings",
+  "PUT /api/texts"
 ]

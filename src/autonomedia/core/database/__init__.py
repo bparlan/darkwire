@@ -144,6 +144,7 @@ from autonomedia.core.database.contents import (
     needs_review_since,
     pause_content,
     published_bodies,
+    published_texts,
     reject_content,
     resume_content,
     return_to_review,
@@ -260,6 +261,14 @@ from autonomedia.core.database.settings_store import (
     read_settings,
     write_settings,
 )
+from autonomedia.core.database.texts import (
+    LONG,
+    SHORT,
+    create_text,
+    current_text,
+    drop_unused_text,
+    get_text,
+)
 from autonomedia.core.status import (
     ATTEMPTING,
     COMPOSED,
@@ -274,6 +283,12 @@ from autonomedia.core.status import (
 )
 
 __all__ = [
+    "LONG",
+    "SHORT",
+    "create_text",
+    "current_text",
+    "drop_unused_text",
+    "get_text",
     "BUILT_IN_CATEGORIES",
     "CATEGORY_LABEL_MAX_CHARS",
     "CategoryExists",
@@ -437,6 +452,7 @@ __all__ = [
     "mark_auto_approved",
     "needs_review_since",
     "published_bodies",
+    "published_texts",
     "latest_posts_for_ideas",
     "latest_publish_attempt",
     "list_brands",

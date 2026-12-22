@@ -84,6 +84,7 @@ def queue(idea_id: str | None = None) -> list[dict[str, Any]]:
                 "link_url": idea.get("link_url"),
                 "platform": row["platform"],
                 "spec_id": row["spec_id"],
+                "text_id": row["text_id"],
                 "provider": row["provider"],
                 "origin": row.get("origin"),
                 "body": row["body"],

@@ -1,9 +1,9 @@
 {
   "active_milestone": "M36",
   "pipeline_stage": "Implemented",
-  "status": "M36S1 implemented 2026-12-22 (v0.36.0): review one idea at a time, with undo",
+  "status": "M36S2 implemented 2026-12-23 (v0.37.0): two texts per idea instead of one per platform",
   "last_milestone": "M35",
   "closure_record": "docs/archive/M35-closure.md",
-  "maintenance_tip": "v0.36.0 ships M36S1; evidence in docs/verifications/V-M36S1-01.md, behaviour in docs/CHANGELOG.md [0.36.0]",
-  "next_action": "M36S2: two texts per idea instead of one per platform (docs/milestones/M36.md)"
+  "maintenance_tip": "v0.37.0 ships M36S2; evidence in docs/verifications/V-M36S2-01.md, behaviour in docs/CHANGELOG.md [0.37.0]",
+  "next_action": "M36S3: one refreshed text shortly before an idea returns (docs/milestones/M36.md)"
 }

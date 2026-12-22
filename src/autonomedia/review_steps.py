@@ -21,9 +21,11 @@ from typing import Any
 
 from autonomedia import review
 from autonomedia.content.render import draft_length, draft_limit
+from autonomedia.content.texts import size_of
 from autonomedia.core.config import PLATFORM_META, settings
 from autonomedia.core.content_state import APPROVED, DRAFT, ELIGIBLE
 from autonomedia.core.database import (
+    OPERATOR_PROVIDER,
     ContentNotRejectable,
     _db_lock,
     _spec_number,
@@ -31,6 +33,7 @@ from autonomedia.core.database import (
     get_content,
     get_idea,
     get_pool,
+    get_text,
     list_categories,
     list_contents,
     reject_content,
@@ -108,6 +111,31 @@ def _due(
     return min(dates, default=never)
 
 
+def _texts(drafts: list[dict[str, Any]]) -> dict[str, str]:
+    """The shared texts these drafts were made from: ``{text_id: wording}``."""
+    ids = dict.fromkeys(d["text_id"] for d in drafts if d["text_id"])
+    return {key: row["body"] for key in ids if (row := get_text(key)) is not None}
+
+
+def _shareable(drafts: list[dict[str, Any]]) -> list[str]:
+    """Drafts one text per size could replace, when the operator asks for it.
+
+    A size counts when its platforms have more than one wording between them.
+    Once a text is shared, a platform the operator changed by hand is no reason
+    to ask again, and is left out.
+    """
+    sizes: dict[str, list[dict[str, Any]]] = {}
+    for draft in drafts:
+        sizes.setdefault(size_of(draft["platform"]), []).append(draft)
+    found: list[str] = []
+    for group in sizes.values():
+        if any(draft["text_id"] for draft in group):
+            group = [d for d in group if d["provider"] != OPERATOR_PROVIDER]
+        if len({draft["text_id"] or draft["id"] for draft in group}) > 1:
+            found += [draft["id"] for draft in group]
+    return found
+
+
 def steps(
     idea_id: str | None = None, *, items: list[dict[str, Any]] | None = None
 ) -> list[dict[str, Any]]:
@@ -136,6 +164,7 @@ def steps(
         per_idea.setdefault(owner, []).append(
             {
                 **newest,
+                "size": size_of(platform),
                 "chars": draft_length(platform, newest["body"]),
                 "limit": draft_limit(platform),
                 "older": [
@@ -162,6 +191,8 @@ def steps(
             "link_url": idea.get("link_url"),
             "source_text": idea.get("base_content") or "",
             "due_at": due.isoformat() if due > now else None,
+            "texts": _texts(drafts),
+            "shareable": _shareable(drafts),
             "drafts": drafts,
         }
         order = (not failing, due, str(idea.get("created_at") or ""), owner)
@@ -253,7 +284,34 @@ def restore_text(content_id: str, replaces: str) -> dict[str, Any] | None:
         provider=old["provider"],
         model=old["model"],
         replaces=replaces,
+        text_id=old["text_id"],
     )
+
+
+def restore_texts(pairs: Iterable[tuple[str | None, str]]) -> dict[str, Any]:
+    """Undo a change of several drafts: ``(earlier draft, its replacement)`` each.
+
+    With no earlier draft the new one is rejected (kept, never posted). A
+    replacement that is no longer current, or was decided on, is left (``kept``).
+    ``restored`` maps each earlier draft to the row that carries its text now:
+    an older undo step has to name that row.
+    """
+    restored: dict[str, str] = {}
+    kept: list[str] = []
+    for old, new in pairs:
+        now = get_content(new)
+        if now is None or not now["is_latest"] or now["approved_at"]:
+            kept.append(new)
+            continue
+        try:
+            row = restore_text(old, new) if old else reject_content(new)
+        except ValueError:
+            row = None
+        if row is None:
+            kept.append(new)
+        else:
+            restored[old or new] = row["id"]
+    return {"restored": restored, "kept": kept}
 
 
 __all__ = [
@@ -261,6 +319,7 @@ __all__ = [
     "ideas_waiting",
     "pairs",
     "restore_text",
+    "restore_texts",
     "steps",
     "undo",
 ]

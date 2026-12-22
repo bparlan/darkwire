@@ -26,12 +26,17 @@ def _idea(page: Page, base: str, topic: str, platforms: list[str]) -> str:
 
 
 @pytest.fixture(autouse=True)
-def bluesky_on(page: Page, dashboard_base_url: str) -> Iterator[None]:
+def platforms_on(page: Page, dashboard_base_url: str) -> Iterator[None]:
     """Review asks only about platforms that are on; the default is Mastodon."""
-    url = f"{dashboard_base_url}/api/connections/bluesky/switch"
-    assert page.request.post(url, data={"on": True}).ok
+
+    def switch(on: bool) -> None:
+        for name in ("bluesky", "linkedin"):
+            url = f"{dashboard_base_url}/api/connections/{name}/switch"
+            assert page.request.post(url, data={"on": on}).ok
+
+    switch(True)
     yield
-    assert page.request.post(url, data={"on": False}).ok
+    switch(False)
 
 
 def _open_review(page: Page, base: str, topic: str):
@@ -48,22 +53,23 @@ def _states(page: Page, base: str, topic: str) -> dict[str, str]:
 
 def test_drop_one_approve_the_rest_and_undo(page: Page, dashboard_base_url: str):
     topic = "E2E review keys"
-    _idea(page, dashboard_base_url, topic, ["bluesky", "mastodon"])
+    # One long and one short platform: two cards with their own wording.
+    _idea(page, dashboard_base_url, topic, ["linkedin", "mastodon"])
     view = _open_review(page, dashboard_base_url, topic)
     group = view.get_by_role("region", name=f"Drafts for {topic}")
     cards = group.locator(".review-card")
     expect(cards).to_have_count(2)
     expect(cards.first).to_be_focused()
-    expect(group.get_by_role("button", name="Approve 2 (Enter)")).to_be_visible()
+    expect(group.get_by_role("button", name="Approve 2 posts (Enter)")).to_be_visible()
 
     page.keyboard.press("j")
     expect(cards.nth(1)).to_be_focused()
     page.keyboard.press("1")
     expect(cards.first).to_contain_text("Will be dropped")
-    dropped = "mastodon" if "Mastodon" in cards.first.inner_text() else "bluesky"
-    kept = "bluesky" if dropped == "mastodon" else "mastodon"
+    dropped = "mastodon" if "Mastodon" in cards.first.inner_text() else "linkedin"
+    kept = "linkedin" if dropped == "mastodon" else "mastodon"
     expect(
-        group.get_by_role("button", name="Approve 1, drop 1 (Enter)")
+        group.get_by_role("button", name="Approve 1 post, drop 1 (Enter)")
     ).to_be_visible()
     page.keyboard.press("Enter")
 
@@ -81,6 +87,68 @@ def test_drop_one_approve_the_rest_and_undo(page: Page, dashboard_base_url: str)
     assert set(_states(page, dashboard_base_url, topic).values()) == {"draft"}
 
 
+def test_one_shared_text_for_several_platforms(page: Page, dashboard_base_url: str):
+    """M36S2: one card, edited once, with a platform dropped or changed alone."""
+    topic = "E2E review shared"
+    _idea(page, dashboard_base_url, topic, ["bluesky", "mastodon"])
+    view = _open_review(page, dashboard_base_url, topic)
+    group = view.get_by_role("region", name=f"Drafts for {topic}")
+    cards = group.locator(".review-card")
+    expect(cards).to_have_count(1)
+    expect(cards).to_contain_text("Short text")
+    tabs = group.get_by_role("group", name=f"Platforms of this text for {topic}")
+    expect(tabs.get_by_role("button")).to_have_count(2)
+
+    page.keyboard.press("e")
+    area = view.get_by_role("textbox", name=f"Text of the short text for {topic}")
+    area.fill("One text for both.")
+    page.keyboard.press("Control+Enter")
+    expect(view.get_by_role("status")).to_contain_text("Text saved for 2 platforms")
+    expect(cards).to_have_count(1)
+    for platform in ("Bluesky", "Mastodon"):
+        tabs.get_by_role("button", name=f"Show the {platform} post").click()
+        expect(cards).to_contain_text(f"As posted on {platform}")
+        expect(cards.locator(".draft-body").first).to_contain_text("One text for both")
+
+    group.get_by_role("button", name=f"Drop the Mastodon post for {topic} only").click()
+    expect(
+        group.get_by_role("button", name="Approve 1 post, drop 1 (Enter)")
+    ).to_be_visible()
+    group.get_by_role("button", name=f"Keep the Mastodon post for {topic} only").click()
+
+    group.get_by_role("button", name=f"Edit the Mastodon post for {topic} only").click()
+    view.get_by_role("textbox", name=f"Text of the Mastodon post for {topic}").fill(
+        "Mastodon alone."
+    )
+    page.keyboard.press("Control+Enter")
+    expect(cards).to_have_count(2)  # it has its own card now
+    page.keyboard.press("z")
+    expect(cards).to_have_count(1)
+
+
+def test_separate_drafts_become_shared_texts(page: Page, dashboard_base_url: str):
+    """Drafts from before M36S2: one wording per platform, joined on request."""
+    topic = "E2E review join"
+    api = dashboard_base_url
+    # Mastodon was the only short platform when its draft was written.
+    idea_id = _idea(page, api, topic, ["mastodon"])
+    page.request.post(f"{api}/api/ideas/{idea_id}/platforms/bluesky/draft")
+    view = _open_review(page, api, topic)
+    group = view.get_by_role("region", name=f"Drafts for {topic}")
+    cards = group.locator(".review-card")
+    expect(cards).to_have_count(2)
+
+    group.get_by_role("button", name=f"Write shared texts for {topic}").click()
+    expect(cards).to_have_count(1)
+    expect(cards).to_contain_text("Short text")
+    expect(
+        group.get_by_role("button", name=f"Write shared texts for {topic}")
+    ).to_have_count(0)
+
+    page.keyboard.press("z")
+    expect(cards).to_have_count(2)
+
+
 def test_a_failed_check_waits_for_a_choice(page: Page, dashboard_base_url: str):
     topic = "E2E review failing"
     idea_id = _idea(page, dashboard_base_url, topic, ["bluesky", "mastodon"])
@@ -93,7 +161,7 @@ def test_a_failed_check_waits_for_a_choice(page: Page, dashboard_base_url: str):
     failing = group.locator('.review-card[data-choice="later"]')
     expect(failing).to_have_count(1)
     expect(failing).to_contain_text("A mention is not official")
-    group.get_by_role("button", name="Approve 1, leave 1 (Enter)").click()
+    group.get_by_role("button", name="Approve 1 post, leave 1 (Enter)").click()
     expect(view.get_by_role("status")).to_contain_text("1 approved, 1 left for later")
     states = _states(page, dashboard_base_url, topic)
     assert states["mastodon"] == "draft"
@@ -126,3 +194,27 @@ def test_edit_in_place_and_take_it_back(page: Page, dashboard_base_url: str):
 
     page.keyboard.press("z")
     expect(card.locator(".draft-body").first).to_have_text("A body")
+
+
+def test_two_changes_are_undone_one_after_the_other(
+    page: Page, dashboard_base_url: str
+):
+    topic = "E2E review twice"
+    _idea(page, dashboard_base_url, topic, ["mastodon", "bluesky"])
+    view = _open_review(page, dashboard_base_url, topic)
+    text = view.locator(".review-card .draft-body").first
+    for words in ("First change.", "Second change."):
+        expect(view.locator(".review-card")).to_be_focused()
+        page.keyboard.press("e")
+        view.get_by_role("textbox", name=f"Text of the short text for {topic}").fill(
+            words
+        )
+        page.keyboard.press("Control+Enter")
+        expect(text).to_contain_text(words.rstrip("."))
+
+    page.keyboard.press("z")
+    expect(text).to_contain_text("First change")
+    page.keyboard.press("z")
+    expect(text).to_contain_text("A body")
+    expect(view.get_by_role("status")).not_to_contain_text("stayed")
+    expect(view.locator(".review-card")).to_have_count(1)

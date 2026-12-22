@@ -43,7 +43,8 @@
     "platform": "mastodon",
     "provider": "template",
     "scope": "operator|mastodon|recurring",
-    "spec_id": "v2"
+    "spec_id": "v2",
+    "text_id": null
   },
   {
     "band": 0,
@@ -89,6 +90,7 @@
     "platform": "mastodon",
     "provider": "template",
     "scope": "operator|mastodon|one_shot",
-    "spec_id": "v1"
+    "spec_id": "v1",
+    "text_id": null
   }
 ]

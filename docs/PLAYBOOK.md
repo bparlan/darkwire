@@ -699,23 +699,31 @@ uv run autonomedia-ideas alerts --rules    # the registry
 
 ## Reviewing drafts (P4.3, M36)
 
-The **Review** page shows one idea at a time, with the newest draft of every
-platform side by side. Ideas with a failed check come first, then the ones due
+The **Review** page shows one idea at a time. An idea has at most two texts:
+a short one for the micro-blogs and a long one for LinkedIn and Facebook. Each
+text is one card; its icons show the exact post for each platform, with that
+platform's handle, tags and link. Ideas with a failed check come first, then the ones due
 soonest. Passing drafts start as *Will be approved*: drop what is wrong and
 press `Enter`.
 
 | Key | Does |
 |---|---|
 | `Enter` | take the step: approve, drop, and open the next idea |
-| `1`–`9` | drop that draft, or keep it after all |
-| `j` / `k` | next / previous draft |
-| `e` | edit the focused draft in place (`Ctrl`/`Cmd`+`Enter` saves) |
+| `1`–`9` | drop that text, or keep it after all |
+| `j` / `k` | next / previous text |
+| `e` | edit the focused text in place, for all its platforms (`Ctrl`/`Cmd`+`Enter` saves) |
 | `r` | have the model write a new version of it |
 | `←` / `→` | previous / next idea, deciding nothing |
 | `z` | undo the last step, edit or new version |
 
 - A draft with a failed check, or an image without alt text, says *Needs a
   look*. `Enter` leaves it, unless you press **Approve anyway** on it.
+- **Only <platform>** edits or drops one platform's post; edited, it gets its
+  own card.
+- **Write shared texts** appears on ideas whose platforms still have separate
+  drafts. At most two new texts take their place; undo brings them back.
+- *Nearly the same as an earlier text* means a post that went out, or another
+  text that waits.
 - A dropped draft is kept and never posted; while the reserve is on, it writes
   a replacement.
 - Undo works until a draft starts posting. It covers the steps since you

@@ -109,6 +109,12 @@ running job per pair), `payload` JSON, `status` (`queued`, `running`, `done`,
 `failed`), `run_after`, `attempts`, `last_error`, `created_at`, `finished_at`.
 The only kind today is `rewrite` (the reserve, `src/autonomedia/reserve.py`).
 
+`texts` (schema v20) holds the shared texts: `id`, `idea_id`, `size` (`short`
+or `long`), `body` with its brand tokens, `source` (the idea's text it was
+written from), `provider`, `model`, `origin`, `created_at`. `contents.text_id`
+names the text a draft was made from; `NULL` means the platform's own wording.
+Rows never change: an edit is a new text. Older drafts have no `text_id`.
+
 `contents.rejected_at` (schema v7) marks a draft rejected in review: kept,
 unapproved, read as `archived`, outside the queue and the reserve count.
 Approving it, or switching its platform on, clears the mark; the bulk

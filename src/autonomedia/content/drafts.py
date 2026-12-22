@@ -74,7 +74,7 @@ async def _generate_draft(
     """
     # Brand and ledger reads, rendering and the save touch SQLite: they run in
     # a worker thread around the model call (audit v2.0 E1).
-    prepared = await asyncio.to_thread(_prepare, idea, platform)
+    prepared = await asyncio.to_thread(prepare, idea, platform)
     envelope, source, warnings, hashtags, mentions, ledger = prepared
     rewrite = await rewrite_for_platform(
         platform,
@@ -91,7 +91,7 @@ async def _generate_draft(
             f"the model did not write a {platform} variant (got {rewrite.provider})"
         )
     return await asyncio.to_thread(
-        _finish,
+        finish,
         idea,
         platform,
         rewrite,
@@ -107,35 +107,45 @@ _Prepared = tuple[
 ]
 
 
-def _prepare(idea: dict[str, Any], platform: str) -> _Prepared:
-    """Resolve brands and official mentions for one draft (sync)."""
-    envelope = idea_envelope(idea)
-    source_text = idea.get("base_content") or ""
-    if not source_text.strip() and idea.get("link_url"):
+def source_text(idea: dict[str, Any]) -> str:
+    """What a draft of ``idea`` is written from: its text, or topic and link."""
+    text = str(idea.get("base_content") or "")
+    if not text.strip() and idea.get("link_url"):
         # A bare-URL idea has no body left after extraction; its one line is
         # the topic plus the link, which the model (or the template) can carry.
         topic = (idea.get("topic") or "").strip()
-        source_text = f"{topic}\n\n{idea['link_url']}".strip()
-    source, warnings, brand_hashtags = resolve_brands_with_tags(source_text, platform)
+        text = f"{topic}\n\n{idea['link_url']}".strip()
+    return text
+
+
+def prepare(idea: dict[str, Any], platform: str, text: str | None = None) -> _Prepared:
+    """Resolve brands and official mentions for one draft (sync).
+
+    ``text`` is the wording to prepare; by default the idea's own.
+    """
+    envelope = idea_envelope(idea)
+    wording = source_text(idea) if text is None else text
+    source, warnings, brand_hashtags = resolve_brands_with_tags(wording, platform)
     # Only official accounts are tagged: the imported Mentions field goes
     # through the ledger, and the finished body is guarded below.
     ledger = Ledger()
     mentions, mention_tags = ledger_mentions(envelope["mentions"], platform, ledger)
     hashtags = [*envelope["hashtags"], *brand_hashtags, *mention_tags]
-    if not source.strip():
+    if text is None and not source.strip():
         raise ValueError("draft body is empty")
     return envelope, source, warnings, hashtags, mentions, ledger
 
 
-def _finish(
+def finish(
     idea: dict[str, Any],
     platform: str,
     rewrite: Any,
     prepared: _Prepared,
     *,
     replaces: str | None,
-    new_line: bool,
-    earlier: list[str],
+    new_line: bool = False,
+    earlier: list[str] | None = None,
+    text_id: str | None = None,
 ) -> dict[str, Any]:
     """Render, guard, check and store the rewritten draft (sync)."""
     envelope, _source, warnings, hashtags, mentions, ledger = prepared
@@ -156,7 +166,7 @@ def _finish(
         raise ValueError(f"{platform} draft is {length} long after mentions")
     if new_line:
         checks = check_variant(
-            body, platform=platform, link=envelope["link"], earlier=earlier
+            body, platform=platform, link=envelope["link"], earlier=earlier or []
         )
         if failed(checks):
             raise VariantRejected(platform, checks)
@@ -168,15 +178,24 @@ def _finish(
         model=rewrite.model,
         replaces=replaces,
         new_line=new_line,
+        text_id=text_id,
     )
     return _decorate(row, platform, warnings)
 
 
 async def ensure_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]:
-    """Return the newest stored draft, rewriting and storing one on first use."""
+    """Return the newest stored draft, rewriting and storing one on first use.
+
+    Platforms of one size share a text (M36S2, ``content/texts.py``); a size
+    with one target gets a rewrite of its own.
+    """
+    from autonomedia.content import texts  # local: it builds on this module
+
     draft = await asyncio.to_thread(latest_content, idea["id"], platform)
     if draft is not None:
         return await asyncio.to_thread(_decorate, draft, platform)
+    if len(texts.peers(idea, platform)) > 1:
+        return await texts.shared_draft(idea, platform)
     return await _generate_draft(idea, platform)
 
 
@@ -215,6 +234,10 @@ __all__ = [
     "VariantRejected",
     "VariantUnavailable",
     "ensure_draft",
+    "finish",
     "generate_variant",
+    "idea_envelope",
+    "prepare",
     "rerender_draft",
+    "source_text",
 ]

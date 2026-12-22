@@ -139,12 +139,13 @@ automatically.
 
 ## 4. Review and approve
 
-**Review** shows one idea at a time, with every platform's draft side by side.
-Each draft runs five checks: the link is present, every brand is resolved,
+**Review** shows one idea at a time, with a short text for the micro-blogs and
+a long one for LinkedIn and Facebook. Click an icon to see the exact post on
+that platform. Each draft runs five checks: the link is present, every brand is resolved,
 only recorded mentions are used, it fits the character limit, and it is not a
 near-copy of an earlier version. Only a failed check is shown.
 
-- Read the drafts. Press a draft's number (or **Drop**) for one you don't want.
+- Read the texts. Press a text's number (or **Drop**) for one you don't want.
 - Press `e` to edit a text, `r` for a new version. What you approved is
   exactly what posts.
 - Press `Enter` to approve the rest and open the next idea. `z` undoes it.

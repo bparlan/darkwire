@@ -1,0 +1,385 @@
+"""Two texts per idea instead of one per platform (M36S2).
+
+The short text goes to the micro-blogs, the long one to LinkedIn and Facebook.
+The model writes each once, with brands as ``@Name``; it is stored with
+``{{brand:key}}`` tokens, and code turns it into every platform's draft with
+that platform's handle or hashtag, tags and link. So the operator reads two
+texts, and each platform still has its own draft to approve, drop or change.
+
+A size with only one target platform has nothing to share: that platform keeps
+its own rewrite (``content/drafts.py``).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import weakref
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+from openai import OpenAIError
+
+from autonomedia.ai.freellmapi import Rewrite, RewriteError, rewrite_shared
+from autonomedia.content import drafts
+from autonomedia.content.brand_usage import MENTION
+from autonomedia.content.brands import BRAND_TOKEN
+from autonomedia.content.mentions import Ledger
+from autonomedia.content.render import body_room, draft_length
+from autonomedia.core.database import (
+    LONG,
+    OPERATOR_PROVIDER,
+    SHORT,
+    create_text,
+    current_text,
+    drop_unused_text,
+    get_content,
+    latest_content,
+    published_texts,
+)
+from autonomedia.core.targets import idea_targets
+
+#: Platforms that get the long text; every other platform gets the short one.
+LONG_PLATFORMS = frozenset({"linkedin", "facebook_pages"})
+#: Earlier posts shown to the model, so a new text does not repeat them.
+AVOID_LIMIT = 6
+
+
+class TextTooLong(ValueError):
+    """The operator's text does not fit every platform it is for."""
+
+
+def size_of(platform: str) -> str:
+    """``long`` or ``short``: which of the idea's two texts ``platform`` gets."""
+    return LONG if platform in LONG_PLATFORMS else SHORT
+
+
+def peers(idea: dict[str, Any], platform: str) -> list[str]:
+    """The idea's target platforms of ``platform``'s size, itself included."""
+    size = size_of(platform)
+    found = [name for name in idea_targets(idea["platforms"]) if size_of(name) == size]
+    return found if platform in found else [*found, platform]
+
+
+# --- brands: tokens in storage, @Name for the model --------------------------------
+def with_tokens(text: str, ledger: Ledger) -> str:
+    """Every typed mention of an active brand as its ``{{brand:key}}`` token."""
+    result = text
+    for match in reversed(list(MENTION.finditer(text))):
+        key = ledger.brand_for(match.group(0))
+        if key is None or ledger.by_key[key.casefold()].get("archived_at"):
+            continue
+        result = f"{result[: match.start()]}{{{{brand:{key}}}}}{result[match.end() :]}"
+    return result
+
+
+def _name(ledger: Ledger, key: str) -> str:
+    brand = ledger.by_key[key.casefold()]
+    return str(brand.get("display_name") or brand["key"]).replace(" ", "")
+
+
+def for_model(text: str, ledger: Ledger) -> tuple[str, dict[str, str]]:
+    """``text`` with each token as ``@Name``, and ``{name: key}`` for the way back."""
+    names: dict[str, str] = {}
+
+    def show(match: re.Match[str]) -> str:
+        key = match.group(1).strip()
+        if key.casefold() not in ledger.by_key:
+            return match.group(0)  # unknown: the draft shows it as unresolved
+        name = _name(ledger, key)
+        names[name] = key
+        return f"@{name}"
+
+    return BRAND_TOKEN.sub(show, text), names
+
+
+def from_model(text: str, names: Mapping[str, str], ledger: Ledger) -> str:
+    """The model's text with tokens again.
+
+    A brand it wrote without ``@`` gets its token at the first place it is
+    named, so an official handle is never lost to a missing character.
+    """
+    result = with_tokens(text, ledger)
+    for name, key in names.items():
+        token = f"{{{{brand:{key}}}}}"
+        if token.casefold() in result.casefold():
+            continue
+        plain = re.compile(rf"(?<![\w@/#])#?{re.escape(name)}(?!\w)", re.IGNORECASE)
+        if found := plain.search(result):
+            result = result[: found.start()] + token + result[found.end() :]
+    return result
+
+
+# --- does it fit everywhere --------------------------------------------------------
+def _tightest(
+    idea: dict[str, Any], platforms: Iterable[str], text: str
+) -> tuple[str, int, int]:
+    """The platform with the least room to spare: ``(platform, length, room)``."""
+    worst: tuple[str, int, int] | None = None
+    for platform in platforms:
+        envelope, body, _warnings, tags, mentions, _ledger = drafts.prepare(
+            idea, platform, text
+        )
+        length = draft_length(platform, body)
+        room = body_room(
+            platform,
+            body,
+            hashtags=tags,
+            mentions=mentions,
+            link=envelope["link"],
+            disclose=envelope["disclose"],
+        )
+        if worst is None or room - length < worst[2] - worst[1]:
+            worst = (platform, length, room)
+    assert worst is not None  # callers pass at least one platform
+    return worst
+
+
+async def _write(
+    idea: dict[str, Any], size: str, platforms: list[str], avoid: list[str]
+) -> Rewrite:
+    """The model's text for ``platforms``, with tokens; AI off: the idea's own."""
+    ledger = await asyncio.to_thread(Ledger)
+    source = with_tokens(drafts.source_text(idea), ledger)
+    shown, names = for_model(source, ledger)
+    envelope = await asyncio.to_thread(drafts.idea_envelope, idea)
+
+    async def measure(text: str) -> tuple[int, int]:
+        stored = from_model(text, names, ledger)
+        _, length, room = await asyncio.to_thread(_tightest, idea, platforms, stored)
+        return length, room
+
+    rewrite = await rewrite_shared(
+        size,
+        platforms,
+        shown,
+        measure=measure,
+        topic=idea.get("topic") or "",
+        hashtags=envelope["hashtags"],
+        disclose=envelope["disclose"],
+        avoid=avoid,
+    )
+    if rewrite.text == shown:  # AI off: the operator's own words
+        return Rewrite(source, rewrite.provider, rewrite.model)
+    return Rewrite(
+        from_model(rewrite.text, names, ledger), rewrite.provider, rewrite.model
+    )
+
+
+# --- drafts from one text ----------------------------------------------------------
+def _spread(
+    idea: dict[str, Any],
+    text_id: str,
+    rewrite: Rewrite,
+    replaces: Mapping[str, str | None],
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """One draft per platform from a stored text; and why a platform has none."""
+    made: list[dict[str, Any]] = []
+    failed: dict[str, str] = {}
+    for platform, old in replaces.items():
+        prepared = drafts.prepare(idea, platform, rewrite.text)
+        try:
+            row = drafts.finish(
+                idea,
+                platform,
+                Rewrite(prepared[1], rewrite.provider, rewrite.model),
+                prepared,
+                replaces=old,
+                text_id=text_id,
+            )
+        except ValueError as exc:
+            failed[platform] = str(exc)
+            continue
+        made.append(row)
+    return made, failed
+
+
+def _store(
+    idea: dict[str, Any],
+    size: str,
+    rewrite: Rewrite,
+    replaces: Mapping[str, str | None],
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """Store the text and its drafts; nothing stays when no platform takes it."""
+    text = create_text(
+        idea["id"],
+        size,
+        rewrite.text,
+        source=drafts.source_text(idea),
+        provider=rewrite.provider,
+        model=rewrite.model,
+    )
+    made, failed = _spread(idea, text["id"], rewrite, replaces)
+    if not made:
+        drop_unused_text(text["id"])
+    return made, failed
+
+
+_locks: weakref.WeakKeyDictionary[
+    asyncio.AbstractEventLoop, dict[tuple[str, str], asyncio.Lock]
+] = weakref.WeakKeyDictionary()
+
+
+def _lock(idea_id: str, size: str) -> asyncio.Lock:
+    """One writer per idea and size: a second request takes the first one's text."""
+    per_loop = _locks.setdefault(asyncio.get_running_loop(), {})
+    return per_loop.setdefault((idea_id, size), asyncio.Lock())
+
+
+async def shared_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]:
+    """``platform``'s first draft: from the idea's current text, or a new one."""
+    size = size_of(platform)
+    async with _lock(idea["id"], size):
+        text = await asyncio.to_thread(
+            current_text, idea["id"], size, drafts.source_text(idea)
+        )
+        if text is not None:
+            rewrite = Rewrite(text["body"], text["provider"], text["model"])
+            made, failed = await asyncio.to_thread(
+                _spread, idea, text["id"], rewrite, {platform: None}
+            )
+        else:
+            rewrite = await _write(idea, size, peers(idea, platform), [])
+            made, failed = await asyncio.to_thread(
+                _store, idea, size, rewrite, {platform: None}
+            )
+    if not made:
+        raise ValueError(failed[platform])
+    return made[0]
+
+
+def _without_draft(idea: dict[str, Any]) -> list[str]:
+    """The idea's target platforms that never had a draft."""
+    return [
+        platform
+        for platform in idea_targets(idea["platforms"])
+        if latest_content(idea["id"], platform) is None
+    ]
+
+
+def _swaps(
+    made: list[dict[str, Any]], old: Mapping[str, str | None]
+) -> list[dict[str, Any]]:
+    """Which draft took the place of which (``None``: of nothing), for an undo."""
+    return [
+        {"platform": row["platform"], "old": old[row["platform"]], "new": row["id"]}
+        for row in made
+    ]
+
+
+# --- the operator asks for new texts, or writes one --------------------------------
+async def write_texts(
+    idea: dict[str, Any],
+    rows: list[dict[str, Any]],
+    *,
+    fresh: bool = False,
+    fill: bool = False,
+) -> dict[str, Any]:
+    """Write one new text per size in place of the given drafts of ``idea``.
+
+    ``fill`` also gives the text to target platforms of that size that have no
+    draft at all. ``fresh`` also avoids the wording of those drafts; earlier
+    posts are always avoided. A size with one platform gets that platform's own
+    rewrite. One size failing leaves its drafts as they are and does not stop
+    the other.
+    """
+    changed: list[dict[str, Any]] = []
+    failed: list[dict[str, Any]] = []
+    empty = await asyncio.to_thread(_without_draft, idea) if fill else []
+    for size in (SHORT, LONG):
+        group = {
+            row["platform"]: row for row in rows if size_of(row["platform"]) == size
+        }
+        if not group:
+            continue
+        replaces: dict[str, str | None] = {
+            **{platform: row["id"] for platform, row in group.items()},
+            **{platform: None for platform in empty if size_of(platform) == size},
+        }
+        avoid = await asyncio.to_thread(published_texts, idea["id"], list(group))
+        if fresh:
+            avoid = [*(row["body"] for row in group.values()), *avoid]
+        avoid = list(dict.fromkeys(avoid))[:AVOID_LIMIT]
+        try:
+            if len(replaces) == 1:
+                ((platform, old),) = group.items()
+                made = [
+                    await drafts.rerender_draft(
+                        idea, platform, replaces=old["id"], avoid=avoid or None
+                    )
+                ]
+                refused: dict[str, str] = {}
+            else:
+                rewrite = await _write(idea, size, list(replaces), avoid)
+                made, refused = await asyncio.to_thread(
+                    _store, idea, size, rewrite, replaces
+                )
+        except (RewriteError, OpenAIError, ValueError) as exc:
+            failed.append({"platforms": list(group), "error": exc})
+            continue
+        changed += _swaps(made, replaces)
+        failed += [
+            {"platforms": [name], "error": ValueError(why)}
+            for name, why in refused.items()
+        ]
+    return {"changed": changed, "failed": failed}
+
+
+def edit_text(
+    idea: dict[str, Any], rows: list[dict[str, Any]], body: str
+) -> dict[str, Any]:
+    """Store the operator's wording for several drafts at once (sync).
+
+    Typed handles of known brands become tokens, so each platform gets its own.
+
+    Raises:
+        TextTooLong: it does not fit one of the platforms; nothing is stored.
+    """
+    text = with_tokens(body.strip(), Ledger())
+    platforms: dict[str, str | None] = {row["platform"]: row["id"] for row in rows}
+    platform, length, room = _tightest(idea, platforms, text)
+    if length > room:
+        raise TextTooLong(
+            f"too long for {platform}: {length} characters, room for {room} "
+            "with its link and tags"
+        )
+    made, failed = _store(
+        idea,
+        size_of(platform),
+        Rewrite(text, OPERATOR_PROVIDER, OPERATOR_PROVIDER),
+        platforms,
+    )
+    return {
+        "changed": _swaps(made, platforms),
+        "failed": [
+            {"platforms": [name], "error": ValueError(why)}
+            for name, why in failed.items()
+        ],
+    }
+
+
+def rows_of(idea_id: str, content_ids: Iterable[str]) -> list[dict[str, Any]]:
+    """The live drafts ``content_ids`` names, all of ``idea_id``.
+
+    Raises:
+        ValueError: one is unknown, replaced, or of another idea.
+    """
+    rows = []
+    for content_id in dict.fromkeys(content_ids):
+        row = get_content(content_id)
+        if row is None or row["idea_id"] != idea_id or not row["is_latest"]:
+            raise ValueError(f"{content_id} is not a current draft of {idea_id}")
+        rows.append(row)
+    return rows
+
+
+__all__ = [
+    "LONG_PLATFORMS",
+    "TextTooLong",
+    "edit_text",
+    "peers",
+    "rows_of",
+    "shared_draft",
+    "size_of",
+    "write_texts",
+]

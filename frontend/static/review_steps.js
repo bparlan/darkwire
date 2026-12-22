@@ -1,7 +1,8 @@
 // frontend/static/review_steps.js
 //
-// Review one idea at a time (UX plan §4.2, M36S1): every platform's newest
-// draft side by side. Each passing draft starts as "will be approved"; the
+// Review one idea at a time (UX plan §4.2, M36S1): its texts side by side. A
+// card is one text: the short or the long one, with every platform it goes to
+// (M36S2), or one platform's own wording. Each passing draft starts as "will be approved"; the
 // operator drops what is wrong, and one key takes the step and opens the next
 // idea. A draft with a failed check is never part of that key unless the
 // operator picks "Approve anyway" on it. Every step can be undone until the
@@ -34,7 +35,8 @@ const settled = new Set(); // idea ids decided in this round
 const choices = new Map(); // draft id → APPROVE | DROP | LATER, when changed
 const history = []; // steps that can be undone, newest last
 const tally = { approved: 0, dropped: 0 };
-let editing = null; // the id of the draft whose text box is open
+const shownOn = new Map(); // card key → the platform whose exact post is shown
+let editing = null; // the open text box: { key, draft } (draft: only that platform)
 let busy = false;
 
 function el(tag, text, className) {
@@ -86,7 +88,7 @@ function cards() {
 
 function focusDraft(draftId) {
     const all = cards();
-    const card = all.find((node) => node.dataset.id === draftId) || all[0];
+    const card = all.find((node) => (node.dataset.ids || '').split(' ').includes(draftId)) || all[0];
     if (card) card.focus({ preventScroll: true });
     else byId('review-list').querySelector('button')?.focus();
 }
@@ -134,6 +136,32 @@ function nextOpen(from) {
     let at = from;
     while (at < ideas.length && settled.has(ideas[at].idea_id)) at += 1;
     return at;
+}
+
+// The idea's cards: one per shared text, one per platform with its own wording.
+function cardsOf(idea) {
+    const found = new Map();
+    for (const draft of idea.drafts) {
+        const key = draft.text_id || draft.id;
+        if (!found.has(key)) found.set(key, { key, shared: Boolean(draft.text_id), drafts: [] });
+        found.get(key).drafts.push(draft);
+    }
+    return [...found.values()];
+}
+
+function shownDraft(card) {
+    return card.drafts.find((draft) => draft.platform === shownOn.get(card.key)) || card.drafts[0];
+}
+
+// What a card says: dropped when all of it is, else approved when any of it is.
+function cardChoice(card) {
+    const all = card.drafts.map(choiceOf);
+    if (all.every((choice) => choice === DROP)) return DROP;
+    return all.includes(APPROVE) ? APPROVE : LATER;
+}
+
+function names(drafts) {
+    return drafts.map((draft) => platformName(draft.platform)).join(', ');
 }
 
 function picked(idea) {
@@ -192,6 +220,15 @@ async function takeStep() {
     });
 }
 
+// A restored text is a new row: older steps must name that row from now on.
+function renameInHistory(moved) {
+    const now = (id) => moved[id] || id;
+    for (const step of history) {
+        if (step.kind === 'decide') step.ids = step.ids.map(now);
+        else step.pairs = step.pairs.map((pair) => ({ ...pair, new: now(pair.new) }));
+    }
+}
+
 async function undoStep() {
     if (busy) return;
     if (editing) {
@@ -205,6 +242,7 @@ async function undoStep() {
     }
     await working('Undo', async () => {
         let note;
+        let moved = {};
         if (last.kind === 'decide') {
             const result = await sendJSON('POST', '/api/review/undo', { content_ids: last.ids });
             tally.approved = Math.max(0, tally.approved - last.step.approved);
@@ -214,12 +252,13 @@ async function undoStep() {
                 note += ` ${plural(result.kept.length, 'text')} could not be taken back: already posting or posted.`;
             }
         } else {
-            await sendJSON('POST', `/api/contents/${encodeURIComponent(last.oldId)}/restore`, {
-                replaces: last.newId,
-            });
-            note = `${last.topic}: the earlier ${platformName(last.platform)} text is back.`;
+            const result = await sendJSON('POST', '/api/review/restore', { pairs: last.pairs });
+            moved = result.restored;
+            note = `${last.topic}: the earlier ${last.pairs.length > 1 ? 'texts are' : 'text is'} back.`;
+            if (result.kept.length) note += ` ${plural(result.kept.length, 'post')} had changed again and stayed.`;
         }
         history.pop();
+        if (last.kind === 'text') renameInHistory(moved);
         settled.delete(last.ideaId);
         await reloadIdea(last.ideaId);
         const at = ideas.findIndex((idea) => idea.idea_id === last.ideaId);
@@ -228,135 +267,221 @@ async function undoStep() {
     });
 }
 
-function choose(draft, choice) {
-    if (busy) return;
+function setChoice(draft, choice) {
     if (choice === normalChoice(draft)) choices.delete(draft.id);
     else choices.set(draft.id, choice);
-    render();
-    // Back to the card: Enter then takes the step, not the button again.
-    focusDraft(draft.id);
 }
 
-function toggle(draft) {
-    choose(draft, choiceOf(draft) === DROP ? normalChoice(draft) : DROP);
+function choose(drafts, choice) {
+    if (busy) return;
+    for (const draft of drafts) setChoice(draft, choice || normalChoice(draft));
+    render();
+    // Back to the card: Enter then takes the step, not the button again.
+    focusDraft(drafts[0].id);
+}
+
+// Drop the whole card, or keep it after all.
+function toggle(card) {
+    choose(card.drafts, cardChoice(card) === DROP ? null : DROP);
 }
 
 // --- text changes -----------------------------------------------------------
 
-function openEditor(draft) {
+// `draft` set: change that one platform only.
+function openEditor(card, draft = null) {
     if (busy || editing) return;
-    editing = draft.id;
+    editing = { key: card.key, draft };
     render();
-    const area = byId('review-list').querySelector('.review-edit textarea');
-    area?.focus();
+    byId('review-list').querySelector('.review-edit textarea')?.focus();
 }
 
-function closeEditor(draft) {
+function closeEditor(card) {
     editing = null;
     render();
-    focusDraft(draft.id);
+    focusDraft(card.drafts[0].id);
 }
 
-async function changedText(idea, draft, row) {
-    history.push({
-        kind: 'text', ideaId: idea.idea_id, topic: idea.topic,
-        platform: draft.platform, oldId: draft.id, newId: row.id,
-    });
-    choices.delete(draft.id);
+// Drafts were replaced: show the new ones and remember how to go back.
+async function changedTexts(idea, pairs) {
+    if (pairs.length) history.push({ kind: 'text', ideaId: idea.idea_id, topic: idea.topic, pairs });
+    for (const pair of pairs) if (pair.old) choices.delete(pair.old);
     await reloadIdea(idea.idea_id);
     editing = null;
     render();
-    focusDraft(row.id);
+    focusDraft(pairs[0]?.new);
 }
 
-async function saveEdit(draft, body) {
+function failures(result) {
+    return result.failed
+        .map((row) => `${row.platforms.map(platformName).join(', ')}: ${row.error}`)
+        .join('; ');
+}
+
+async function saveEdit(card, body) {
     const idea = current();
+    const only = editing.draft;
+    const before = only || !card.shared ? shownDraft(card).body : idea.texts[card.key];
     if (!body.trim()) {
-        say('The text is empty. Drop the draft instead.');
+        say('The text is empty. Drop it instead.');
         return;
     }
-    if (body.trim() === draft.body.trim()) {
-        closeEditor(draft);
+    if (body.trim() === before.trim()) {
+        closeEditor(card);
         return;
     }
     await working('Saving the text', async () => {
-        const row = await sendJSON(
-            'PUT',
-            `/api/contents/${encodeURIComponent(draft.idea_id)}/${encodeURIComponent(draft.platform)}`,
-            { body, replaces: draft.id },
-        );
-        await changedText(idea, draft, row);
-        say(`${platformName(draft.platform)} text saved. Press z to undo.`);
+        let pairs;
+        let left = '';
+        if (only || !card.shared) {
+            const draft = only || card.drafts[0];
+            const row = await sendJSON(
+                'PUT',
+                `/api/contents/${encodeURIComponent(draft.idea_id)}/${encodeURIComponent(draft.platform)}`,
+                { body, replaces: draft.id },
+            );
+            pairs = [{ old: draft.id, new: row.id }];
+        } else {
+            const result = await sendJSON('PUT', '/api/texts', {
+                idea_id: idea.idea_id, content_ids: card.drafts.map((draft) => draft.id), body,
+            });
+            pairs = result.changed.map((row) => ({ old: row.old, new: row.new }));
+            if (result.failed.length) left = ` Not changed: ${failures(result)}.`;
+        }
+        await changedTexts(idea, pairs);
+        say(`Text saved for ${plural(pairs.length, 'platform')}.${left} Press z to undo.`);
     });
 }
 
-async function newVersion(draft) {
+// New wording from the model for these drafts; `fill` adds platforms without one.
+async function writeTexts(drafts, options, what) {
     if (busy) return;
     if (editing) {
         say('Save or cancel the open text first.');
         return;
     }
     const idea = current();
-    const name = platformName(draft.platform);
-    say(`Writing a new ${name} text…`);
-    await working('The new version', async () => {
-        let row;
-        try {
-            row = await sendJSON(
-                'POST',
-                `/api/contents/${encodeURIComponent(draft.idea_id)}/${encodeURIComponent(draft.platform)}/rerender`,
-                { replaces: draft.id, fresh: true },
-            );
-        } catch (err) {
-            say(`No new ${name} text; the draft is unchanged.`);
-            throw err;
+    say(`${what}: the model is writing…`);
+    await working(what, async () => {
+        const result = await sendJSON('POST', '/api/texts/write', {
+            idea_id: idea.idea_id, content_ids: drafts.map((draft) => draft.id), ...options,
+        });
+        const pairs = result.changed.map((row) => ({ old: row.old, new: row.new }));
+        if (!pairs.length) {
+            say(`No new text; the drafts are unchanged. ${failures(result)}`);
+            return;
         }
-        await changedText(idea, draft, row);
-        say(row.provider === 'template'
-            ? `AI writing is off, so the ${name} text is your own text again. Press z to undo.`
-            : `New ${name} text. Press z to undo.`);
+        await changedTexts(idea, pairs);
+        const left = result.failed.length ? ` Unchanged: ${failures(result)}.` : '';
+        const off = current()?.drafts.find((draft) => draft.id === pairs[0].new)?.provider === 'template';
+        say(off
+            ? `AI writing is off, so this is your own text again.${left} Press z to undo.`
+            : `New text for ${plural(pairs.length, 'platform')}.${left} Press z to undo.`);
     });
+}
+
+function newVersion(card) {
+    writeTexts(card.drafts, { fresh: true }, 'New version');
 }
 
 // --- drawing ----------------------------------------------------------------
 
-function editorFor(draft, name, topic) {
+function editorFor(card, label, topic) {
+    const { draft } = editing;
+    const shared = card.shared && !draft;
     const box = el('div', null, 'review-edit');
     const area = document.createElement('textarea');
-    area.value = draft.body;
-    area.rows = Math.min(18, Math.max(6, draft.body.split('\n').length + 3));
-    area.setAttribute('aria-label', `Text of the ${name} draft for ${topic}`);
+    area.value = shared ? current().texts[card.key] : (draft || card.drafts[0]).body;
+    area.rows = Math.min(18, Math.max(6, area.value.split('\n').length + 3));
+    area.setAttribute('aria-label', `Text of the ${label} for ${topic}`);
     area.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
             event.preventDefault();
-            closeEditor(draft);
+            closeEditor(card);
         } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();
-            saveEdit(draft, area.value);
+            saveEdit(card, area.value);
         }
     });
+    box.append(area);
+    if (shared) {
+        box.append(el('p', `Goes to ${names(card.drafts)}. Each platform's handle, tags and link are added; `
+            + '{{brand:name}} becomes the handle.', 'muted'));
+    } else if (draft) {
+        box.append(el('p', `Changes ${platformName(draft.platform)} only; it then has its own card.`, 'muted'));
+    }
     const row = el('div', null, 'row-actions');
     row.append(
-        button('Save', `Save the ${name} text for ${topic}`, () => saveEdit(draft, area.value), 'primary'),
-        button('Cancel', `Cancel editing the ${name} text`, () => closeEditor(draft)),
+        button('Save', `Save the ${label} for ${topic}`, () => saveEdit(card, area.value), 'primary'),
+        button('Cancel', `Cancel editing the ${label}`, () => closeEditor(card)),
         el('span', 'Ctrl or Cmd + Enter saves · Esc cancels', 'muted'),
     );
-    box.append(area, row);
+    box.append(row);
     return box;
 }
 
-function problemList(draft) {
-    const failed = draft.checks.filter((check) => !check.ok);
-    if (!failed.length) return null;
+function problemText(check) {
+    const describe = PROBLEMS[check.name];
+    return describe ? describe(check.detail) : check.detail;
+}
+
+// Failed checks, each once, with the platforms it is about on a shared card.
+function problemList(card) {
+    const found = new Map();
+    for (const draft of card.drafts) {
+        for (const check of draft.checks.filter((item) => !item.ok)) {
+            const text = problemText(check);
+            if (!found.has(text)) found.set(text, { drafts: [], detail: `${check.name}: ${check.detail}` });
+            found.get(text).drafts.push(draft);
+        }
+    }
+    if (!found.size) return null;
     const list = el('ul', null, 'review-problems');
     list.setAttribute('aria-label', 'Problems');
-    for (const check of failed) {
-        const describe = PROBLEMS[check.name];
-        const item = el('li', describe ? describe(check.detail) : check.detail);
-        item.title = `${check.name}: ${check.detail}`;
+    for (const [text, { drafts, detail }] of found) {
+        const where = drafts.length < card.drafts.length ? `${names(drafts)}: ` : '';
+        const item = el('li', where + text);
+        item.title = detail;
         list.append(item);
     }
     return list;
+}
+
+// One button per platform of a shared card: shows that platform's exact post.
+function platformTabs(card, topic) {
+    const shown = shownDraft(card);
+    const bar = el('div', null, 'review-tabs');
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', `Platforms of this text for ${topic}`);
+    for (const draft of card.drafts) {
+        const name = platformName(draft.platform);
+        const choice = choiceOf(draft);
+        const tab = button(null, `Show the ${name} post, ${CHOICE_TEXT[choice].toLowerCase()}`, () => {
+            shownOn.set(card.key, draft.platform);
+            render();
+            focusDraft(draft.id);
+        }, 'review-tab');
+        tab.dataset.choice = choice;
+        tab.setAttribute('aria-pressed', String(draft === shown));
+        tab.title = `${name}: ${CHOICE_TEXT[choice].toLowerCase()}`;
+        tab.append(platformIcon(draft.platform));
+        bar.append(tab);
+    }
+    return bar;
+}
+
+// What can be done to the shown platform alone.
+function onlyHere(card, topic) {
+    const draft = shownDraft(card);
+    const name = platformName(draft.platform);
+    const row = el('div', null, 'review-only');
+    const dropped = choiceOf(draft) === DROP;
+    row.append(
+        el('span', `Only ${name}:`, 'muted'),
+        button('Edit', `Edit the ${name} post for ${topic} only`, () => openEditor(card, draft)),
+        button(dropped ? 'Keep' : 'Drop', `${dropped ? 'Keep' : 'Drop'} the ${name} post for ${topic} only`,
+            () => choose([draft], dropped ? null : DROP)),
+    );
+    return row;
 }
 
 function moreAbout(draft) {
@@ -387,32 +512,42 @@ const CHOICE_TEXT = {
     [LATER]: 'Needs a look',
 };
 
-function card(draft, number, topic) {
-    const name = platformName(draft.platform);
-    const choice = choiceOf(draft);
+function cardLabel(card) {
+    if (!card.shared) return `${platformName(card.drafts[0].platform)} draft`;
+    return `${card.drafts[0].size} text`;
+}
+
+function cardNode(card, number, topic) {
+    const draft = shownDraft(card);
+    const label = cardLabel(card);
+    const choice = cardChoice(card);
     const node = el('article', null, `review-card review-card--${choice}`);
     node.tabIndex = 0;
-    node.dataset.id = draft.id;
+    node.dataset.ids = card.drafts.map((item) => item.id).join(' ');
     node.dataset.choice = choice;
-    node.setAttribute('aria-label', `${name} draft for ${topic}: ${CHOICE_TEXT[choice].toLowerCase()}`);
+    node.setAttribute('aria-label', `${label} for ${topic}: ${CHOICE_TEXT[choice].toLowerCase()}`);
 
     const head = el('header', null, 'review-card-head');
     const title = el('strong', null, 'review-platform');
-    title.append(platformIcon(draft.platform), el('span', name));
-    head.append(
-        el('kbd', number),
-        title,
-        el('span', `${draft.chars}/${draft.limit}`, 'muted review-length'),
-        el('span', CHOICE_TEXT[choice], 'review-choice'),
-    );
+    if (card.shared) title.append(el('span', draft.size === 'long' ? 'Long text' : 'Short text'));
+    else title.append(platformIcon(draft.platform), el('span', platformName(draft.platform)));
+    head.append(el('kbd', number), title);
+    if (!card.shared) head.append(el('span', `${draft.chars}/${draft.limit}`, 'muted review-length'));
+    head.append(el('span', CHOICE_TEXT[choice], 'review-choice'));
     node.append(head);
 
-    if (editing === draft.id) {
-        node.append(editorFor(draft, name, topic));
+    if (editing?.key === card.key) {
+        const only = editing.draft;
+        node.append(editorFor(card, only ? `${platformName(only.platform)} post` : label, topic));
         return node;
     }
+    if (card.shared) {
+        node.append(platformTabs(card, topic));
+        node.append(el('span', `As posted on ${platformName(draft.platform)} · ${draft.chars}/${draft.limit}`,
+            'muted review-length'));
+    }
     node.append(el('div', draft.body, 'draft-body'));
-    const problems = problemList(draft);
+    const problems = problemList(card);
     if (problems) node.append(problems);
     if (draft.media) {
         const image = el('div', null, 'review-image');
@@ -429,25 +564,29 @@ function card(draft, number, topic) {
 
     const actions = el('div', null, 'row-actions');
     if (choice === DROP) {
-        actions.append(button('Keep', `Keep the ${name} draft for ${topic}`, () => toggle(draft)));
+        actions.append(button('Keep', `Keep the ${label} for ${topic}`, () => toggle(card)));
     } else {
-        if (choice === LATER) {
-            actions.append(button('Approve anyway', `Approve the ${name} draft for ${topic} anyway`,
-                () => choose(draft, APPROVE)));
+        const waiting = card.drafts.filter((item) => choiceOf(item) === LATER);
+        if (waiting.length) {
+            const where = card.shared ? ` on ${names(waiting)}` : '';
+            actions.append(button(`Approve${where} anyway`, `Approve the ${label} for ${topic}${where} anyway`,
+                () => choose(waiting, APPROVE)));
         }
-        actions.append(button('Drop', `Drop the ${name} draft for ${topic}`, () => toggle(draft)));
+        actions.append(button('Drop', `Drop the ${label} for ${topic}`, () => toggle(card)));
     }
     actions.append(
-        button('Edit', `Edit the ${name} draft for ${topic}`, () => openEditor(draft)),
-        button('New version', `Write a new ${name} text for ${topic}`, () => newVersion(draft)),
+        button('Edit', `Edit the ${label} for ${topic}`, () => openEditor(card)),
+        button('New version', `Write a new ${label} for ${topic}`, () => newVersion(card)),
     );
-    node.append(actions, moreAbout(draft));
+    node.append(actions);
+    if (card.shared && card.drafts.length > 1) node.append(onlyHere(card, topic));
+    node.append(moreAbout(draft));
     return node;
 }
 
 function stepLabel({ approve, drop, later }) {
     const parts = [];
-    if (approve.length) parts.push(`Approve ${approve.length}`);
+    if (approve.length) parts.push(`Approve ${plural(approve.length, 'post')}`);
     if (drop.length) parts.push(`${approve.length ? 'drop' : 'Drop'} ${drop.length}`);
     if (!parts.length) return 'Leave for later';
     return parts.join(', ') + (later.length ? `, leave ${later.length}` : '');
@@ -477,6 +616,19 @@ function ideaHead(idea) {
         const own = el('details', null, 'review-more');
         own.append(el('summary', 'Your own text'), el('div', idea.source_text, 'draft-body'));
         head.append(own);
+    }
+    if (idea.shareable.length) {
+        // Drafts from before M36S2: one wording per platform.
+        const offer = el('div', null, 'review-offer');
+        const drafts = idea.drafts.filter((draft) => idea.shareable.includes(draft.id));
+        const handmade = drafts.filter((draft) => draft.provider === 'operator').length;
+        offer.append(
+            button('Write shared texts', `Write shared texts for ${idea.topic}`,
+                () => writeTexts(drafts, { fill: true }, 'Shared texts')),
+            el('span', `Writes at most one short and one long text in place of these ${drafts.length} drafts`
+                + `${handmade ? `, ${handmade} of them saved by hand` : ''}. Can be undone.`, 'muted'),
+        );
+        head.append(offer);
     }
     return head;
 }
@@ -518,7 +670,7 @@ function render() {
     section.setAttribute('aria-label', `Drafts for ${idea.topic}`);
     section.dataset.idea = idea.idea_id;
     const grid = el('div', null, 'review-grid');
-    grid.append(...idea.drafts.map((draft, at) => card(draft, at + 1, idea.topic)));
+    grid.append(...cardsOf(idea).map((card, at) => cardNode(card, at + 1, idea.topic)));
     section.append(
         ideaHead(idea),
         idea.drafts.length ? grid : el('p', 'Nothing left to review for this idea.', 'muted'),
@@ -532,6 +684,7 @@ export function startRound(found, startAt = null) {
     ideas = found;
     settled.clear();
     choices.clear();
+    shownOn.clear();
     tally.approved = 0;
     tally.dropped = 0;
     editing = null;
@@ -576,16 +729,16 @@ export function reviewKey(event) {
         return true;
     }
     if (/^[1-9]$/.test(event.key)) {
-        const draft = idea.drafts[Number(event.key) - 1];
-        if (!draft || editing) return false;
-        toggle(draft);
+        const card = cardsOf(idea)[Number(event.key) - 1];
+        if (!card || editing) return false;
+        toggle(card);
         return true;
     }
     if (event.key === 'e' || event.key === 'r') {
-        const draft = idea.drafts[Math.max(0, at)];
-        if (!draft) return false;
-        if (event.key === 'e') openEditor(draft);
-        else newVersion(draft);
+        const card = cardsOf(idea)[Math.max(0, at)];
+        if (!card) return false;
+        if (event.key === 'e') openEditor(card);
+        else newVersion(card);
         return true;
     }
     return false;

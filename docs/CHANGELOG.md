@@ -1,5 +1,34 @@
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-23
+
+Two texts per idea instead of one per platform (M36S2). Schema v20 (`texts`,
+`contents.text_id`); the database migrates on the next start, after the
+automatic backup. Existing drafts are not changed.
+
+### Added
+- New drafts share a text: a short one for Mastodon, X, Threads, Bluesky,
+  Farcaster, Nostr and Lens, a long one for LinkedIn and Facebook. Code adds
+  each platform's handle or hashtag, tags and link. A platform added later
+  gets the current text without a model call.
+- Review shows one card per text. The icons show the exact post for each
+  platform; one platform can be edited or dropped alone.
+- *Write shared texts* on ideas with older, separate drafts: at most two texts
+  take their place, also on platforms that had no draft. It can be undone.
+- Routes `POST /api/texts/write`, `PUT /api/texts`, `POST /api/review/restore`.
+
+### Changed
+- *Nearly the same as an earlier text* compares only with posts that went out
+  and texts that wait, not with drafts you rejected or replaced.
+- Redrafting after an edit of the idea writes one text per size.
+- The model may not add facts or speak for a brand, and has more room to
+  think: many failed drafts were replies cut off at 400 tokens.
+- A shared text that is too long for a platform is refused with the platform's
+  name, never cut.
+
+### Fixed
+- Undoing two text changes in a row brings back both.
+
 ## [0.36.0] - 2026-12-22
 
 Review one idea at a time, with undo (M36S1). No schema change.

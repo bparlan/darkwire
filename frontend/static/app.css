@@ -1307,6 +1307,15 @@
         .review-choice { margin-left: auto; font-size: 0.75rem; color: var(--success); }
         .review-card--later .review-choice { color: var(--warning); }
         .review-card--drop .review-choice { color: var(--faint); }
+        .review-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+        .review-tab { padding: 0.3rem 0.45rem; line-height: 0; border: 1px solid var(--border); background: none; color: var(--fg); }
+        .review-tab .platform-icon { width: 1.05rem; height: 1.05rem; fill: currentColor; }
+        .review-tab[aria-pressed="true"] { border-color: var(--fg); background-color: var(--surface-2); }
+        .review-tab[data-choice="later"] { color: var(--warning); }
+        .review-tab[data-choice="drop"] { opacity: 0.4; }
+        .review-only { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+        .review-only button { padding: 0.15rem 0.5rem; font-size: 0.8rem; }
+        .review-offer { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-top: 0.25rem; }
         .review-problems, .review-problems li, .review-finished p { color: inherit; }
         .review-problems { list-style: none; margin: 0; padding: 0; color: var(--warning); font-size: 0.85rem; }
         .review-problems li { color: var(--warning); }

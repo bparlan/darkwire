@@ -110,7 +110,9 @@ def _unusable(choice: Any, text: str) -> str | None
 async def _complete(client: AsyncOpenAI, *, model: str, messages: list[ChatCompletionMessageParam], limit: int, temperature: float=DEFAULT_TEMPERATURE) -> tuple[str, str]
 async def complete(system: str, user: str, *, max_tokens: int, temperature: float, timeout_seconds: float, max_retries: int) -> str
 async def describe_image(data_url: str, prompt: str, *, max_tokens: int, timeout_seconds: float) -> str
+async def _write(label: str, prompt: str, measure: Measure, limit: int, *, fresh: bool) -> tuple[str, str]
 async def rewrite_for_platform(platform: str, content: str, *, topic: str='', hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, avoid: list[str] | None=None) -> Rewrite
+async def rewrite_shared(size: str, platforms: Sequence[str], content: str, *, measure: Measure, topic: str='', hashtags: list[str] | None=None, disclose: bool=False, avoid: list[str] | None=None) -> Rewrite
 ```
 
 ### src/autonomedia/alerts.py
@@ -830,8 +832,9 @@ class VariantUnavailable(RuntimeError)
 class VariantRejected(VariantUnavailable)
     def __init__(self, platform: str, checks: list[Check]) -> None
 async def _generate_draft(idea: dict[str, Any], platform: str, *, avoid: list[str] | None=None, new_line: bool=False, earlier: list[str] | None=None, replaces: str | None=None) -> dict[str, Any]
-def _prepare(idea: dict[str, Any], platform: str) -> _Prepared
-def _finish(idea: dict[str, Any], platform: str, rewrite: Any, prepared: _Prepared, *, replaces: str | None, new_line: bool, earlier: list[str]) -> dict[str, Any]
+def source_text(idea: dict[str, Any]) -> str
+def prepare(idea: dict[str, Any], platform: str, text: str | None=None) -> _Prepared
+def finish(idea: dict[str, Any], platform: str, rewrite: Any, prepared: _Prepared, *, replaces: str | None, new_line: bool=False, earlier: list[str] | None=None, text_id: str | None=None) -> dict[str, Any]
 async def ensure_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]
 async def rerender_draft(idea: dict[str, Any], platform: str, *, replaces: str | None=None, avoid: list[str] | None=None) -> dict[str, Any]
 async def generate_variant(idea: dict[str, Any], platform: str, avoid: list[str], earlier: list[str] | None=None) -> dict[str, Any]
@@ -881,6 +884,29 @@ def _transport(platform: str) -> str
 def discloses(category: str) -> bool
 def idea_envelope(idea: dict[str, Any]) -> dict[str, Any]
 def render_idea_draft(platform: str, content: str, idea: dict[str, Any], *, profile_dir: str='') -> str
+```
+
+### src/autonomedia/content/texts.py
+_Two texts per idea instead of one per platform (M36S2)._
+```python
+class TextTooLong(ValueError)
+def size_of(platform: str) -> str
+def peers(idea: dict[str, Any], platform: str) -> list[str]
+def with_tokens(text: str, ledger: Ledger) -> str
+def _name(ledger: Ledger, key: str) -> str
+def for_model(text: str, ledger: Ledger) -> tuple[str, dict[str, str]]
+def from_model(text: str, names: Mapping[str, str], ledger: Ledger) -> str
+def _tightest(idea: dict[str, Any], platforms: Iterable[str], text: str) -> tuple[str, int, int]
+async def _write(idea: dict[str, Any], size: str, platforms: list[str], avoid: list[str]) -> Rewrite
+def _spread(idea: dict[str, Any], text_id: str, rewrite: Rewrite, replaces: Mapping[str, str | None]) -> tuple[list[dict[str, Any]], dict[str, str]]
+def _store(idea: dict[str, Any], size: str, rewrite: Rewrite, replaces: Mapping[str, str | None]) -> tuple[list[dict[str, Any]], dict[str, str]]
+def _lock(idea_id: str, size: str) -> asyncio.Lock
+async def shared_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]
+def _without_draft(idea: dict[str, Any]) -> list[str]
+def _swaps(made: list[dict[str, Any]], old: Mapping[str, str | None]) -> list[dict[str, Any]]
+async def write_texts(idea: dict[str, Any], rows: list[dict[str, Any]], *, fresh: bool=False, fill: bool=False) -> dict[str, Any]
+def edit_text(idea: dict[str, Any], rows: list[dict[str, Any]], body: str) -> dict[str, Any]
+def rows_of(idea_id: str, content_ids: Iterable[str]) -> list[dict[str, Any]]
 ```
 
 ### src/autonomedia/core/__init__.py
@@ -1134,7 +1160,7 @@ def delete_connection(platform: str) -> None
 _Drafts (``contents`` rows): save, list, approve, reject, pause._
 ```python
 def _newest_live(conn: sqlite3.Connection, idea_id: str, platform: str) -> str | None
-def save_content(idea_id: str, platform: str, body: str, spec_id: str | None=None, provider: str='template', model: str='v1', *, replaces: str | None=None, new_line: bool=False) -> dict[str, Any]
+def save_content(idea_id: str, platform: str, body: str, spec_id: str | None=None, provider: str='template', model: str='v1', *, replaces: str | None=None, new_line: bool=False, text_id: str | None=None) -> dict[str, Any]
 def get_contents(idea_id: str) -> list[dict[str, Any]]
 def list_contents(*, latest_only: bool=False, q: str | None=None, platform: str | None=None, limit: int | None=100, offset: int=0) -> list[dict[str, Any]]
 def latest_contents_for_ideas(idea_ids: list[str]) -> dict[str, list[dict[str, Any]]]
@@ -1156,6 +1182,7 @@ def mark_auto_approved(content_id: str, veto_until: str, *, still: Callable[[], 
 def auto_approved_since(since: str) -> list[dict[str, Any]]
 def needs_review_since(since: str) -> list[dict[str, Any]]
 def published_bodies() -> list[str]
+def published_texts(idea_id: str, platforms: list[str]) -> list[str]
 ```
 
 ### src/autonomedia/core/database/ideas.py
@@ -1298,6 +1325,15 @@ def write_settings(values: dict[str, str], *, changes: list[dict[str, Any]] | No
 def delete_setting(key: str) -> None
 ```
 
+### src/autonomedia/core/database/texts.py
+_Shared texts (``texts`` rows, schema v20): one wording for several platforms._
+```python
+def create_text(idea_id: str, size: str, body: str, *, source: str, provider: str, model: str) -> dict[str, Any]
+def get_text(text_id: str) -> dict[str, Any] | None
+def drop_unused_text(text_id: str) -> None
+def current_text(idea_id: str, size: str, source: str) -> dict[str, Any] | None
+```
+
 ### src/autonomedia/core/events.py
 _The event log: one append-only row per thing the runtime did or decided._
 ```python
@@ -1396,6 +1432,7 @@ def _v16_auto_approval(conn: sqlite3.Connection) -> None
 def _v17_media(conn: sqlite3.Connection) -> None
 def _v18_idea_origin(conn: sqlite3.Connection) -> None
 def _v19_categories(conn: sqlite3.Connection) -> None
+def _v20_shared_texts(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -2136,7 +2173,7 @@ def calls_last_hour(now: datetime | None=None) -> int
 def paused_reason() -> str | None
 def plan() -> dict[str, Any]
 def ready(now: datetime | None=None) -> bool
-def earlier_posts(idea_id: str, platform: str, *, exclude: str | None=None) -> list[str]
+def earlier_posts(idea_id: str, platform: str, *, exclude: str | None=None, unposted: bool=True) -> list[str]
 def _still_short(idea_id: str, platform: str) -> bool
 async def handle(job: dict[str, Any]) -> dict[str, Any]
 async def _handle(job: dict[str, Any]) -> dict[str, Any]
@@ -2163,10 +2200,13 @@ def pairs(rows: Iterable[dict[str, Any]], switched_on: Collection[str]) -> dict[
 def ideas_waiting(rows: Iterable[dict[str, Any]]) -> int
 def _last_posts(idea_ids: Collection[str]) -> dict[tuple[str, str], str]
 def _due(idea: dict[str, Any], platforms: Iterable[str], last: dict[tuple[str, str], str]) -> datetime
+def _texts(drafts: list[dict[str, Any]]) -> dict[str, str]
+def _shareable(drafts: list[dict[str, Any]]) -> list[str]
 def steps(idea_id: str | None=None, *, items: list[dict[str, Any]] | None=None) -> list[dict[str, Any]]
 def decide(idea_id: str, approve: Iterable[str], reject: Iterable[str]=(), anyway: Iterable[str]=()) -> dict[str, Any]
 def undo(content_ids: Iterable[str]) -> dict[str, Any]
 def restore_text(content_id: str, replaces: str) -> dict[str, Any] | None
+def restore_texts(pairs: Iterable[tuple[str | None, str]]) -> dict[str, Any]
 ```
 
 ### src/autonomedia/run_manual.py
@@ -2575,6 +2615,9 @@ class Decision(BaseModel)
 def decide_step(body: Decision) -> Any
 class Undo(BaseModel)
 def undo_step(body: Undo) -> Any
+class Swap(BaseModel)
+class Restore(BaseModel)
+def restore_step(body: Restore) -> dict[str, Any]
 def reject(content_id: str) -> dict[str, Any]
 def approve_all_passing(idea_id: str) -> dict[str, Any]
 class Scope(BaseModel)
@@ -2624,6 +2667,18 @@ def accept_suggestion(card_id: int) -> Any
 def dismiss_suggestion(card_id: int) -> Any
 def progress() -> dict[str, Any]
 def read_now() -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/texts.py
+_Shared texts (M36S2): one wording for several platforms' drafts._
+```python
+class WriteTexts(BaseModel)
+class EditText(BaseModel)
+async def _idea(idea_id: str) -> dict[str, Any]
+def _rows(body: WriteTexts) -> list[dict[str, Any]]
+def _answer(result: dict[str, Any]) -> dict[str, Any]
+async def write(body: WriteTexts) -> dict[str, Any]
+async def edit(body: EditText) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/timeline.py

@@ -16,7 +16,7 @@ from autonomedia.core.database import ContentNotRejectable, get_idea, reject_con
 from autonomedia.lifecycle import with_states
 from autonomedia.progress import confidence, delegation
 from autonomedia.review import approve_passing, queue
-from autonomedia.review_steps import steps
+from autonomedia.review_steps import restore_texts, steps
 
 router = APIRouter()
 
@@ -86,6 +86,25 @@ class Undo(BaseModel):
 def undo_step(body: Undo) -> Any:
     """Put decided drafts back in review; one that is posting or posted stays."""
     return _run("review.undo", body.model_dump())
+
+
+class Swap(BaseModel):
+    """An earlier draft and the one that took its place."""
+
+    old: str | None = Field(default=None, max_length=100)
+    new: str = Field(max_length=100)
+
+
+class Restore(BaseModel):
+    """The changed drafts to bring back."""
+
+    pairs: list[Swap] = Field(min_length=1, max_length=50)
+
+
+@router.post("/review/restore")
+def restore_step(body: Restore) -> dict[str, Any]:
+    """Undo an edit or a new text: the earlier drafts become current again."""
+    return restore_texts([(pair.old, pair.new) for pair in body.pairs])
 
 
 @router.post("/contents/{content_id}/reject")

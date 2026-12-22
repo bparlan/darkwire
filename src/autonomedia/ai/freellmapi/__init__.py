@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import weakref
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -33,8 +34,9 @@ GATEWAY_MAX_RETRIES = 1
 #: Rewrite temperature; a fresh reserve variant (``avoid`` set) runs hotter.
 DEFAULT_TEMPERATURE = 0.4
 FRESH_VARIANT_TEMPERATURE = 0.8
-#: Floor for ``max_tokens`` (the reply budget is otherwise half the limit).
-MIN_MAX_TOKENS = 400
+#: Floor for ``max_tokens`` (the reply budget is otherwise half the limit). A
+#: reasoning model spends most of it before it writes: 400 cut short posts off.
+MIN_MAX_TOKENS = 2000
 
 logger = logging.getLogger("autonomedia.llm")
 
@@ -208,7 +210,7 @@ def _avoid_block(avoid: list[str] | None) -> str:
         return ""
     earlier = "\n---\n".join(text.strip() for text in avoid if text.strip())
     return (
-        "Earlier posts of this idea on this platform follow. Write a fresh "
+        "Earlier posts of this idea follow. Write a fresh "
         "variant: a different opening, angle and wording; reuse none of their "
         f"sentences.\n---\n{earlier}\n---\n\n"
     )
@@ -323,6 +325,54 @@ async def describe_image(
     return (response.choices[0].message.content or "").strip()
 
 
+#: Measures a text: ``(its length, the room there is for it)``.
+Measure = Callable[[str], Awaitable[tuple[int, int]]]
+
+
+async def _write(
+    label: str, prompt: str, measure: Measure, limit: int, *, fresh: bool
+) -> tuple[str, str]:
+    """One text and the model that wrote it, shortened while it does not fit.
+
+    The last one may still be too long; the caller decides what that means.
+    """
+    model = settings.freellmapi_model
+    temperature = FRESH_VARIANT_TEMPERATURE if fresh else DEFAULT_TEMPERATURE
+    messages: list[ChatCompletionMessageParam] = [
+        {"role": "system", "content": _SYSTEM},
+        {"role": "user", "content": prompt},
+    ]
+    client = _client()
+    try:
+        text, resolved = await _complete(
+            client, model=model, messages=messages, limit=limit, temperature=temperature
+        )
+        for share in SHORTEN_STEPS:
+            length, room = await measure(text)
+            if length <= room:
+                break
+            logger.info(
+                f"FreeLLMAPI draft for {label} is {length} long, room for "
+                f"{room}; asking for a shorter one"
+            )
+            messages.append({"role": "assistant", "content": text})
+            messages.append(
+                {"role": "user", "content": _shorten_request(length, room, share)}
+            )
+            text, resolved = await _complete(
+                client,
+                model=model,
+                messages=messages,
+                limit=limit,
+                temperature=temperature,
+            )
+    except RewriteError as exc:
+        raise RewriteError(f"no {label} draft: {exc}") from exc
+    except Exception as exc:
+        raise RewriteError(f"FreeLLMAPI rewrite failed for {label}: {exc}") from exc
+    return text, resolved
+
+
 async def rewrite_for_platform(
     platform: str,
     content: str,
@@ -347,7 +397,6 @@ async def rewrite_for_platform(
     """
     if not enabled() or not content.strip():
         return Rewrite(content, TEMPLATE_PROVIDER, TEMPLATE_MODEL)
-    model = settings.freellmapi_model
     limit = draft_limit(platform)
     prompt = _prompt(
         platform,
@@ -359,52 +408,19 @@ async def rewrite_for_platform(
         disclose=disclose,
         avoid=avoid,
     )
-    temperature = FRESH_VARIANT_TEMPERATURE if avoid else DEFAULT_TEMPERATURE
-    messages: list[ChatCompletionMessageParam] = [
-        {"role": "system", "content": _SYSTEM},
-        {"role": "user", "content": prompt},
-    ]
-    client = _client()
-    resolved = model
-    try:
-        text, resolved = await _complete(
-            client,
-            model=model,
-            messages=messages,
-            limit=limit,
-            temperature=temperature,
+
+    async def measure(text: str) -> tuple[int, int]:
+        room = body_room(
+            platform,
+            text,
+            hashtags=hashtags,
+            mentions=mentions,
+            link=link,
+            disclose=disclose,
         )
-        for share in SHORTEN_STEPS:
-            room = body_room(
-                platform,
-                text,
-                hashtags=hashtags,
-                mentions=mentions,
-                link=link,
-                disclose=disclose,
-            )
-            length = draft_length(platform, text)
-            if length <= room:
-                break
-            logger.info(
-                f"FreeLLMAPI draft for {platform} is {length} long, room for "
-                f"{room}; asking for a shorter one"
-            )
-            messages.append({"role": "assistant", "content": text})
-            messages.append(
-                {"role": "user", "content": _shorten_request(length, room, share)}
-            )
-            text, resolved = await _complete(
-                client,
-                model=model,
-                messages=messages,
-                limit=limit,
-                temperature=temperature,
-            )
-    except RewriteError as exc:
-        raise RewriteError(f"no {platform} draft: {exc}") from exc
-    except Exception as exc:
-        raise RewriteError(f"FreeLLMAPI rewrite failed for {platform}: {exc}") from exc
+        return draft_length(platform, text), room
+
+    text, resolved = await _write(platform, prompt, measure, limit, fresh=bool(avoid))
 
     if draft_length(platform, text) > limit:
         logger.warning(
@@ -416,4 +432,85 @@ async def rewrite_for_platform(
     return Rewrite(text, GATEWAY_PROVIDER, resolved)
 
 
-__all__ = ["Rewrite", "RewriteError", "complete", "enabled", "rewrite_for_platform"]
+#: The two shared texts (M36S2): how each reads, and its longest useful length.
+_SIZE_STYLE = {
+    "short": "One clear idea, hook first, conversational. One or two sentences.",
+    "long": (
+        "A strong opening line of its own, a blank line, then short paragraphs. "
+        "Insight-led and friendly, no hype. Do not pad: stay close to the length "
+        "of the notes when they are short."
+    ),
+}
+_SIZE_LIMIT = {"short": 280, "long": 1200}
+
+
+async def rewrite_shared(
+    size: str,
+    platforms: Sequence[str],
+    content: str,
+    *,
+    measure: Measure,
+    topic: str = "",
+    hashtags: list[str] | None = None,
+    disclose: bool = False,
+    avoid: list[str] | None = None,
+) -> Rewrite:
+    """One text for several platforms, or ``content`` verbatim when AI is off.
+
+    Brands are written ``@Name`` in ``content`` and must stay so: code puts in
+    each platform's handle. ``measure`` tells whether a text fits the tightest
+    platform.
+
+    Raises:
+        RewriteError: no usable text, or it still does not fit after the
+            retries. It is never cut.
+    """
+    if not enabled() or not content.strip():
+        return Rewrite(content, TEMPLATE_PROVIDER, TEMPLATE_MODEL)
+    used, free = await measure("")
+    limit = min(_SIZE_LIMIT[size], free - used)
+    notes = "".join(
+        f"Operator's notes for {name}: {note}\n"
+        for name in platforms
+        if (note := settings.rewrite_hints.get(name, ""))
+    )
+    disclosure = (
+        "The #ad label is added by code; do not write it.\n" if disclose else ""
+    )
+    prompt = (
+        f"One text that goes to: {', '.join(platforms)}.\n"
+        f"Style: {_SIZE_STYLE[size]}\n"
+        f"{notes}"
+        f"Hard limit: {limit} characters. That is about "
+        f"{limit // CHARS_PER_WORD} words.\n"
+        f"Hashtags available: {' '.join(hashtags or []) or '(none)'}, and those "
+        "in the notes. Use no others.\n"
+        "Write a name that has @ in the notes exactly as it is there, with its @. "
+        "Tag no other account.\n"
+        "Code adds the link at the end; do not write it.\n"
+        f"{disclosure}"
+        "Every sentence must say something the notes say: add no facts, "
+        "benefits, experiences or opinions. Write I or we only for what the "
+        "notes say about the writer; never claim to be part of a brand.\n\n"
+        f"Topic: {topic}\n"
+        f"Notes: {content}\n\n"
+        f"{_avoid_block(avoid)}"
+        "Write the text."
+    )
+    label = f"{size} text"
+    text, resolved = await _write(label, prompt, measure, limit, fresh=bool(avoid))
+    length, room = await measure(text)
+    if length > room:
+        raise RewriteError(f"the {label} is still {length} long, room for {room}")
+    logger.info(f"Wrote the {label} with {resolved}")
+    return Rewrite(text, GATEWAY_PROVIDER, resolved)
+
+
+__all__ = [
+    "Rewrite",
+    "RewriteError",
+    "complete",
+    "enabled",
+    "rewrite_for_platform",
+    "rewrite_shared",
+]

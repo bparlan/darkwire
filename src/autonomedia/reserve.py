@@ -135,9 +135,18 @@ def ready(now: datetime | None = None) -> bool:
 
 
 def earlier_posts(
-    idea_id: str, platform: str, *, exclude: str | None = None
+    idea_id: str,
+    platform: str,
+    *,
+    exclude: str | None = None,
+    unposted: bool = True,
 ) -> list[str]:
     """The pair's stored bodies a variant must differ from, newest first.
+
+    ``unposted=False`` leaves out drafts that never went out and never will:
+    rejected ones and those an edit replaced. Being close to one of them
+    repeats nothing; review uses this. The reserve keeps them, so that it does
+    not write again what the operator rejected.
 
     With ``exclude`` (a stored draft) the draft itself and its own unpublished
     earlier versions are left out: an edit is meant to resemble the text it
@@ -146,10 +155,12 @@ def earlier_posts(
     with _db_lock:
         conn = get_pool()
         rows = conn.execute(
-            "SELECT c.id, c.body, c.replaces, EXISTS ("
+            "SELECT c.id, c.body, c.replaces, c.rejected_at, EXISTS ("
             "  SELECT 1 FROM post_history p"
             "  WHERE p.content_id = c.id AND p.status = 'published'"
-            ") AS published FROM contents c WHERE c.idea_id = ? AND c.platform = ? "
+            ") AS published, EXISTS ("
+            "  SELECT 1 FROM contents x WHERE x.replaces = c.id"
+            ") AS replaced FROM contents c WHERE c.idea_id = ? AND c.platform = ? "
             "ORDER BY CAST(SUBSTR(c.spec_id, 2) AS INTEGER) DESC",
             (idea_id, platform),
         ).fetchall()
@@ -162,7 +173,11 @@ def earlier_posts(
     return [
         str(row["body"])
         for row in rows
-        if row["id"] != exclude and (row["id"] not in own or row["published"])
+        if row["id"] != exclude
+        and (row["id"] not in own or row["published"])
+        and (
+            unposted or row["published"] or not (row["rejected_at"] or row["replaced"])
+        )
     ]
 
 
@@ -244,7 +259,9 @@ def checks_for(row: dict[str, Any], idea: dict[str, Any]) -> dict[str, Any]:
         row["body"],
         platform=row["platform"],
         link=idea.get("link_url"),
-        earlier=earlier_posts(row["idea_id"], row["platform"], exclude=row["id"]),
+        earlier=earlier_posts(
+            row["idea_id"], row["platform"], exclude=row["id"], unposted=False
+        ),
     )
     if row.get("media_id"):
         checks.append(_image_check(str(row["media_id"])))

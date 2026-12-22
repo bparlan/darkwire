@@ -456,6 +456,25 @@ def _v19_categories(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v20_shared_texts(conn: sqlite3.Connection) -> None:
+    """Shared texts (M36S2): one wording for several platforms' drafts.
+
+    Existing drafts keep ``text_id`` empty: each is its platform's own.
+    """
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS texts ("
+        "id TEXT PRIMARY KEY, idea_id TEXT NOT NULL, "
+        "size TEXT NOT NULL CHECK (size IN ('short', 'long')), "
+        "body TEXT NOT NULL, source TEXT NOT NULL, "
+        "provider TEXT NOT NULL, model TEXT NOT NULL, origin TEXT, "
+        "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS texts_idea ON texts (idea_id, size)")
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(contents)")}
+    if "text_id" not in existing:
+        conn.execute("ALTER TABLE contents ADD COLUMN text_id TEXT")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -478,6 +497,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(17, "images: media table, ideas and contents media_id", _v17_media),
     Migration(18, "who wrote each idea; auto-approval index", _v18_idea_origin),
     Migration(19, "categories with a shared rhythm", _v19_categories),
+    Migration(20, "one text for several platforms: texts", _v20_shared_texts),
 )
 LATEST = MIGRATIONS[-1].version
 

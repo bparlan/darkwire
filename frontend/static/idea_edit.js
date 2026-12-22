@@ -4,7 +4,7 @@
 // frequency, platforms and image; and insert {{brand:key}} tokens into
 // any idea text box. Saving never touches drafts: when the text, link or
 // hashtags changed, the operator is offered a redraft of each platform written from
-// the old text (POST /api/contents/{idea}/{platform}/rerender).
+// the old text (POST /api/texts/write).
 
 import { getJSON, sendJSON } from './api.js';
 import { confirmAction, noticeAction } from './ui.js';
@@ -148,19 +148,14 @@ export async function openIdeaEditor(idea, saved) {
     byId('idea-edit-content').focus();
 }
 
+// One new text per size (M36S2) for the platforms that had a draft.
 async function redraft(ideaId, platforms) {
-    const failed = [];
-    for (const platform of platforms) {
-        try {
-            await sendJSON(
-                'POST',
-                `/api/contents/${encodeURIComponent(ideaId)}/${encodeURIComponent(platform)}/rerender`,
-            );
-        } catch (err) {
-            failed.push(`${platform}: ${err.status ? err.message : 'network error'}`);
-        }
+    try {
+        const result = await sendJSON('POST', '/api/texts/write', { idea_id: ideaId, platforms });
+        return result.failed.map((row) => `${row.platforms.join(', ')}: ${row.error}`);
+    } catch (err) {
+        return [err.status ? err.message : 'network error'];
     }
-    return failed;
 }
 
 // After the base content changed: offer to redraft the platforms whose
@@ -170,7 +165,7 @@ export async function offerRedraft(ideaId, drafted) {
     const yes = await confirmAction({
         title: 'Redraft from the new text?',
         message: `${drafted.join(', ')} still carry drafts written from the old text. `
-            + 'Redrafting writes a new draft for each; an approved one goes back to review. '
+            + 'Redrafting writes them again; an approved one goes back to review. '
             + 'Published posts stay in history. Nothing is posted.',
         confirmLabel: `Redraft ${drafted.length}`,
         cancelLabel: 'Keep old drafts',

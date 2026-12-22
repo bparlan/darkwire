@@ -16,6 +16,7 @@ Timestamps the code writes use `schema._sqlite_now()` (SQLite's
 | `connection.py` | `get_pool`, `close_connection`, `init_db`, `_db_lock` |
 | `schema.py` | baseline DDL (`INIT_SCHEMA`), shared column lists, legacy upgrades |
 | `ideas.py` | `ideas`: create, edit, targets, approval, archive, status |
+| `texts.py` | `texts`: one short and one long wording per idea, shared by platforms (M36) |
 | `categories.py` | `categories`: shared rhythm, platforms, `#ad` rule; writes the rhythm to the ideas that follow (M35) |
 | `contents.py` | `contents` (drafts): save, list, approve, reject, pause |
 | `post_history.py` | `post_history`: compose and publish rows, retries |

@@ -49,7 +49,7 @@ def test_edit_an_idea_insert_a_brand_and_redraft(
     dialog.get_by_role("button", name="Save idea").click()
     confirm = page.get_by_role("dialog", name="Redraft from the new text?")
     expect(confirm).to_be_visible()
-    with page.expect_response(f"**/api/contents/{idea_id}/mastodon/rerender"):
+    with page.expect_response("**/api/texts/write"):
         confirm.get_by_role("button", name="Redraft 1").click()
 
     detail = page.locator(f"#idea-detail-{idea_id}")

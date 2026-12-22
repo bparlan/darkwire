@@ -74,7 +74,7 @@ def test_attach_alt_text_and_approve(page: Page, dashboard_base_url: str) -> Non
         "alt", "A plain green rectangle."
     )
 
-    group.get_by_role("button", name="Approve 1 (Enter)").click()
+    group.get_by_role("button", name="Approve 1 post (Enter)").click()
     expect(group).to_have_count(0)
     rows = page.request.get(f"{api}/api/contents?q={topic}").json()
     assert {row["state"] for row in rows} <= {"approved", "eligible"}
