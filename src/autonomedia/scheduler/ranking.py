@@ -6,6 +6,7 @@ from typing import Any
 
 from autonomedia.core.timeutil import local_zone
 from autonomedia.scheduler.pacing import RECURRING_LEAD_DAYS
+from autonomedia.scheduler.pins import NOW, pin_time
 
 
 def turn_seed(day: str, platform: str) -> str:
@@ -25,6 +26,7 @@ def rank_eligible(
 ) -> None:
     """Rank the eligible rows in place (plan P5.2): who posts next.
 
+    0. A post whose set time has come (M40S1), the earliest time first.
     1. Overdue recurring pairs, most overdue first (never shown first).
     2. Recurring pairs at risk: within ``RECURRING_LEAD_DAYS`` of their
        longest gap, least time left first. Without this tier a busy
@@ -44,6 +46,9 @@ def rank_eligible(
         row["turn_seed"] = turn_seed(day, row["platform"])
 
     def urgency(row: dict[str, Any]) -> tuple[int, float]:
+        if row.get("pin") == NOW:
+            at = pin_time(row)
+            return -1, at.timestamp() if at else 0.0
         days = row["overdue_days"]
         if days is not None:
             return 0, -(float("inf") if days == "never shown" else float(days))

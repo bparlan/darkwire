@@ -42,6 +42,7 @@ from autonomedia.core.database import (
     init_db,
     join_campaign,
     save_content,
+    set_pinned_at,
     store_idea,
 )
 from autonomedia.core.idea_kind import RECURRING
@@ -68,6 +69,8 @@ class Run:
     """What the simulated world saw."""
 
     posts: list[dict[str, Any]] = field(default_factory=list)
+    asked: dict[str, datetime] = field(default_factory=dict)
+    awake: set[datetime] = field(default_factory=set)
     wakes: int = 0
     ticks: int = 0
 
@@ -187,13 +190,32 @@ def _publisher(run: Run, clock: list[datetime]):
             ),
         )
         conn.commit()
-        run.posts.append({**dict(row), "at": clock[0]})
+        run.posts.append({**dict(row), "at": clock[0], "content_id": content_id})
         return {"outcome": "published", "content_id": content_id}
 
     return publish
 
 
-def simulate(*, keep_up: bool, spares: bool = True) -> Run:
+def _operator_sets_times(run: Run, now: datetime) -> None:
+    """Every third morning: two posts get a time the next evening (M40S1).
+
+    More than a day ahead, so the scheduler can keep the platform's daily limit
+    free for them."""
+    zone = ZoneInfo(ZONE)
+    tomorrow = now.astimezone(zone) + timedelta(days=1)
+    evening = tomorrow.replace(hour=18, minute=30, second=0)
+    view = scheduler.schedule_view(now, health=dict.fromkeys(ALL, True))
+    free = [r for r in view["rows"] if not r["published_count"] and not r["pin"]]
+    for platform, at in (("x", evening), ("mastodon", evening + timedelta(hours=1))):
+        # The one whose rhythm is furthest away: only the set time can bring it.
+        row = max(
+            (r for r in free if r["platform"] == platform), key=lambda r: r["next_due"]
+        )
+        set_pinned_at(row["content_id"], at)
+        run.asked[row["content_id"]] = at
+
+
+def simulate(*, keep_up: bool, spares: bool = True, set_times: bool = False) -> Run:
     """Run the real loop rules over 30 simulated days."""
     rng = random.Random(20270104)
     closed = _closed_afternoons(rng)
@@ -213,6 +235,8 @@ def simulate(*, keep_up: bool, spares: bool = True) -> Run:
                     _operator_keeps_up()
                 else:
                     _operator_reads_refreshes(now)
+                if set_times and (now - START).days % 3 == 0:
+                    _operator_sets_times(run, now)
                 last_morning = local_day
             if scheduler.woke_from_sleep(last_pass, now):
                 run.wakes += 1  # the wake pass publishes nothing (D5)
@@ -223,6 +247,7 @@ def simulate(*, keep_up: bool, spares: bool = True) -> Run:
                     )
                 )
                 run.ticks += 1
+                run.awake.add(now)
             last_pass = now
         clock[0] = now + TICK
     return run
@@ -265,18 +290,24 @@ def _check_turns(run: Run, campaigns: dict[str, str]) -> None:
     assert in_a_row == 0, f"{in_a_row} times one topic posted twice in a row"
 
 
-@pytest.mark.parametrize("world_of", ["reserve", "refresh", "campaigns"])
+@pytest.mark.parametrize("world_of", ["reserve", "refresh", "campaigns", "times"])
 def test_thirty_days_with_approvals_keeping_up(world, world_of):
     spares = world_of != "refresh"
     if not spares:
         registry.save({"variant_reserve": 0})
     campaigns = _campaigns_of_two() if world_of == "campaigns" else {}
-    run = simulate(keep_up=True, spares=spares)
+    run = simulate(keep_up=True, spares=spares, set_times=world_of == "times")
     caps = settings.sched_platform_caps
 
     assert run.posts, "the scheduler never published"
     if campaigns:
         _check_turns(run, campaigns)
+    if world_of == "times":
+        went = {post["content_id"]: post["at"] for post in run.posts}
+        assert len(run.asked) >= 2 * DAYS // 3 - 2
+        late = [at for c, at in run.asked.items() if went.get(c) != at]
+        assert late, "no set time fell into an afternoon with the lid shut"
+        assert not run.awake.intersection(late), "a set time was not kept"
     assert run.wakes >= DAYS  # every night, the afternoons, the day away
 
     # Caps: no rolling 24 hours ever holds more than the platform's cap.

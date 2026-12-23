@@ -1,5 +1,23 @@
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-23
+
+The Calendar's week, with movable posts (M40S1). Schema v23 (`contents.pinned_at`).
+
+### Added
+- *Calendar* opens on *Week*: a column per day, a row per posting window. Drag a
+  post to another window, or open it and write a time. Undo takes it back.
+- A set time is kept ahead of the rhythm and the posting windows. Daily limits,
+  gaps, halts and sign-in still hold, and room is kept free for it. Missed by two
+  hours, it lapses.
+- Approved texts that wait are listed below the week and in empty windows.
+- `GET /api/calendar`, `POST /api/contents/{id}/time`; actions `drafts.set_time`
+  and `drafts.clear_time` (the operator, and Chat after a confirmation).
+
+### Changed
+- The forecast steps to the minute of a set time.
+- Schedule rows carry `pinned_at` and `pin`.
+
 ## [0.44.2] - 2026-12-23
 
 ### Fixed

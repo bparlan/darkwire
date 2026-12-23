@@ -124,7 +124,7 @@ just install-agent   # optional: start at login
 |---|---|
 | **Today** | Overview · Review · Suggestions |
 | **Library** | Ideas · All drafts · Topics · Brand Ledger |
-| **Calendar** | Scheduler · Timeline · Stats |
+| **Calendar** | Week · Scheduler · Timeline · Stats |
 | **Inbox** | |
 | **Setup** | Platforms · Settings |
 
@@ -398,7 +398,8 @@ the session again before the next post. The rail's *Window* line shows
 
 ## Who posts next (P5.2)
 
-Of the drafts that may post now, the scheduler picks in this order:
+Of the drafts that may post now, a post whose set time has come goes first (see
+**The Calendar**). Then the scheduler picks in this order:
 
 1. **Overdue recurring ideas**: a recurring idea that has not appeared on a
    platform within its longest gap (30 days by default), or never has. The
@@ -411,7 +412,8 @@ Of the drafts that may post now, the scheduler picks in this order:
    it, ideas follow a shuffle that is new each day but fixed for the day.
 
 The queue lists the eligible drafts first, in that order (*next*, *#2*, …).
-Caps, gaps and windows always win: ranking never lets a draft past them.
+Caps, gaps and windows always win: ranking never lets a draft past them (a set
+time skips the windows, never caps and gaps).
 Each decision in the event log carries its rank and seed.
 
 ### The 30-day simulation (P5.3)
@@ -423,6 +425,25 @@ stretched every idea's cadence to about two months, and that a recurring
 idea's repeat interval could outrun its 30-day promise; both are fixed (the
 pool counts ideas, and a recurring cadence is capped three days inside its
 gap).
+
+## The Calendar (M40)
+
+**Calendar → Week** shows what posts in the next seven days, by posting window;
+the arrow turns to the seven after.
+
+- **Move a post:** drag it into another window, or click it and write a day and
+  time. It goes out then, before anything else, even outside the windows or
+  before its rhythm. `z` undoes the change.
+- **What still counts:** daily limits, gaps between posts, pauses, halts and
+  sign-in. If one of them stops a post, *Cannot go out at the set time* says so.
+- **Bring something forward:** the approved texts that wait are below the week.
+  Drag one up, or press **+** in an empty window.
+- **Give it back:** open the post, *Let Darkwire choose*.
+- **Computer asleep at that time?** It still goes out if you wake it within two
+  hours. After that it follows its rhythm again; the Calendar notes the miss.
+
+A set time belongs to one text on one platform. The idea's other texts for that
+platform wait until it is out.
 
 ## Timeline and forecast (P5.4)
 

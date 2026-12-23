@@ -23,6 +23,7 @@ const ROUTES = [
     [/\/api\/review\/undo$/, () => 'Undoing the review'],
     [/\/api\/contents\/[^/]+\/restore$/, () => 'Bringing back the earlier text'],
     [/\/api\/contents\/[^/]+\/(approve|pause|resume|reject)$/, (m) => `Draft: ${m[1]}`],
+    [/\/api\/contents\/[^/]+\/time$/, () => 'Setting the time'],
     [/\/api\/contents\/[^/]+\/[^/]+$/, () => 'Saving the draft'],
     [/\/api\/ideas\/[^/]+\/preview$/, () => 'Generating drafts (the model is writing)'],
     [/\/api\/ideas\/[^/]+\/compose$/, () => 'Typing into the composer (a browser opens)'],

@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException
 from openai import OpenAIError
 from pydantic import BaseModel, Field
 
+from autonomedia import calendar
 from autonomedia.ai.freellmapi import RewriteError
 from autonomedia.content.drafts import rerender_draft
 from autonomedia.content.render import decorate_draft
@@ -15,6 +16,7 @@ from autonomedia.core.config import PLATFORMS
 from autonomedia.core.content_state import STATES
 from autonomedia.core.database import (
     ImageNeedsAltText,
+    NotSchedulable,
     async_approve_content,
     async_get_content,
     async_get_content_variants,
@@ -46,6 +48,13 @@ class Rerender(BaseModel):
 
     replaces: str | None = None
     fresh: bool = False
+
+
+class SetTime(BaseModel):
+    """``at``: a local or offset time, empty for none; ``undo`` puts one back."""
+
+    at: str | None = Field(default=None, max_length=40)
+    undo: bool = False
 
 
 class Restore(BaseModel):
@@ -221,3 +230,20 @@ async def resume_content(content_id: str) -> dict[str, Any]:
     if row is None:
         raise HTTPException(status_code=404, detail=f"unknown content: {content_id}")
     return await _stated(content_id)
+
+
+@router.post("/{content_id}/time")
+def set_time(content_id: str, payload: SetTime) -> dict[str, Any]:
+    """Post this approved draft at a set time, or by its rhythm again (M40S1)."""
+    try:
+        if payload.undo:
+            result = calendar.restore_time(content_id, payload.at)
+        else:
+            result = calendar.set_time(content_id, payload.at)
+    except calendar.BadTime as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except NotSchedulable as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if result is None:
+        raise HTTPException(status_code=404, detail=f"unknown content: {content_id}")
+    return result

@@ -65,6 +65,7 @@ def simulate(start: datetime, days: int) -> list[dict[str, Any]]:
     """Step the real selector; run only against a copy (see ``main``)."""
     from autonomedia import scheduler
     from autonomedia.core.database import get_pool
+    from autonomedia.scheduler import pins
 
     picks: list[dict[str, Any]] = []
     now = start
@@ -72,9 +73,17 @@ def simulate(start: datetime, days: int) -> list[dict[str, Any]]:
     while now < end:
         view = scheduler.schedule_view(now, mode="dry")
         window = view["window"]
-        if not window["open"] and window["opens_at"]:
-            # Nothing is due outside a window: skip to the next one opening.
-            now = max(now + TICK, datetime.fromisoformat(window["opens_at"]))
+        # Set times (M40S1) count to the minute and in or out of a window.
+        times = [
+            at
+            for row in view["rows"]
+            if row["pin"] == pins.AHEAD and (at := pins.pin_time(row)) is not None
+        ]
+        waiting = any(row["pin"] == pins.NOW for row in view["rows"])
+        if not window["open"] and window["opens_at"] and not waiting:
+            # Nothing else is due outside a window: skip to the next opening.
+            opens = max(now + TICK, datetime.fromisoformat(window["opens_at"]))
+            now = min([opens, *times])
             continue
         selected = scheduler.select_next(view)
         if selected is not None:
@@ -91,9 +100,10 @@ def simulate(start: datetime, days: int) -> list[dict[str, Any]]:
                     "excerpt": body[:EXCERPT] + ("…" if len(body) > EXCERPT else ""),
                     "rank": selected.get("rank"),
                     "overdue_days": selected.get("overdue_days"),
+                    "pinned": selected["pin"] == pins.NOW,
                 }
             )
-        now += TICK
+        now = min([now + TICK, *times])
     return picks
 
 

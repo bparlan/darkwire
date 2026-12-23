@@ -318,6 +318,31 @@ def _drafts_reject(content_id: str) -> dict[str, Any]:
     return {"draft": row}
 
 
+def _drafts_set_time(content_id: str, at: str) -> dict[str, Any]:
+    if not at.strip():
+        raise ActionError("invalid", "at is empty", "drafts.clear_time removes a time")
+    return _timed(content_id, at)
+
+
+def _drafts_clear_time(content_id: str) -> dict[str, Any]:
+    return _timed(content_id, None)
+
+
+def _timed(content_id: str, at: str | None) -> dict[str, Any]:
+    from autonomedia import calendar
+    from autonomedia.core.database import NotSchedulable
+
+    try:
+        result = calendar.set_time(content_id, at)
+    except calendar.BadTime as exc:
+        raise ActionError("invalid", str(exc)) from None
+    except NotSchedulable as exc:
+        raise ActionError("conflict", str(exc)) from None
+    if result is None:
+        raise ActionError("not_found", f"no draft {content_id}")
+    return {key: result[key] for key in ("content_id", "pinned_at")}
+
+
 # --- media (M32S1) ------------------------------------------------------------------
 def _media_row(media_id: str) -> dict[str, Any]:
     from autonomedia.core.database import get_media
@@ -1082,6 +1107,23 @@ for _action in (
         "Reject one draft in review (kept; approving undoes it)",
         Permission.APPROVE,
         _drafts_reject,
+        (Param("content_id", "str", "the draft's id", required=True),),
+    ),
+    Action(
+        "drafts.set_time",
+        "Post one approved draft at a set time (it goes first then)",
+        Permission.SETTINGS,
+        _drafts_set_time,
+        (
+            Param("content_id", "str", "the draft's id", required=True),
+            Param("at", "str", "YYYY-MM-DDTHH:MM, local time", required=True),
+        ),
+    ),
+    Action(
+        "drafts.clear_time",
+        "Let an approved draft post by its rhythm again",
+        Permission.SETTINGS,
+        _drafts_clear_time,
         (Param("content_id", "str", "the draft's id", required=True),),
     ),
     Action(

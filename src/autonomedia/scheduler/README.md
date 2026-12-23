@@ -4,6 +4,7 @@
   state, next due time and rank. Built as gather facts, then evaluate each row,
   then present, then summarize.
 - `pacing.py`: repeat intervals, due times, lifetimes, overdue and slack days.
+- `pins.py`: posts at a time the operator set; room is kept free for them (M40S1).
 - `ranking.py`: who posts next: overdue recurring first, then seeded turn-taking.
 - `tick.py`: `run_tick()`: pick the first-ranked eligible row and publish it
   (live mode) or log it (dry mode); three failures in 24 h pause and halt.

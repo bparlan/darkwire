@@ -65,6 +65,13 @@ def _category(key: str) -> str:
     return str(found["label"]) if found else f"{key} (no such category)"
 
 
+def _first_words(text: Any) -> str:
+    words = " ".join(str(text or "").split())
+    if len(words) <= FIRST_WORDS_CHARS:
+        return words
+    return words[:FIRST_WORDS_CHARS].rstrip() + "…"
+
+
 def _ideas(idea_ids: list[str]) -> list[dict[str, str]]:
     """Each idea's topic and first words, in the order given."""
     from autonomedia.core.database import get_idea
@@ -75,9 +82,7 @@ def _ideas(idea_ids: list[str]) -> list[dict[str, str]]:
         if idea is None:
             named.append({"name": NOBODY, "words": idea_id})
             continue
-        words = " ".join(str(idea["base_content"] or "").split())
-        if len(words) > FIRST_WORDS_CHARS:
-            words = words[:FIRST_WORDS_CHARS].rstrip() + "…"
+        words = _first_words(idea["base_content"])
         named.append({"name": str(idea["topic"]), "words": words})
     return named
 
@@ -141,6 +146,29 @@ def _defaults(name: str) -> Payload:
 
 def _generate(_: Payload, ideas: list[dict[str, str]]) -> Words:
     return f"Write the missing drafts: {_whose(ideas)}", []
+
+
+def _draft(left: Payload) -> tuple[str, list[str]]:
+    """Which draft, by its idea and platform, and its first words."""
+    from autonomedia.core.database import get_content
+
+    content_id = left.pop("content_id")
+    draft = get_content(content_id)
+    if draft is None:
+        return f"a draft that no longer exists ({content_id})", []
+    (idea,) = _ideas([str(draft["idea_id"])])
+    words = _first_words(draft["body"])
+    return f"{idea['name']} on {_platform(draft['platform'])}", [f"Text: {words}"]
+
+
+def _set_time(left: Payload, _: list[dict[str, str]]) -> Words:
+    which, lines = _draft(left)
+    return f"Post at a set time: {which}", [f"Time: {left.pop('at')}", *lines]
+
+
+def _clear_time(left: Payload, _: list[dict[str, str]]) -> Words:
+    which, lines = _draft(left)
+    return f"Remove the set time: {which}", ["It posts by its rhythm again", *lines]
 
 
 def _campaigns(ids: list[str]) -> dict[str, str]:
@@ -294,7 +322,9 @@ WORDINGS: Mapping[str, Callable[[Payload, list[dict[str, str]]], Words]] = {
     "campaigns.join": _join,
     "campaigns.leave": _leave,
     "categories.set": _set_category,
+    "drafts.clear_time": _clear_time,
     "drafts.generate": _generate,
+    "drafts.set_time": _set_time,
     "ideas.change": _change,
     "ideas.create": _create,
     "media.attach": _attach,

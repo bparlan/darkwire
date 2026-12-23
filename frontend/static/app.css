@@ -1434,6 +1434,38 @@
             body.chat-open .layout { grid-template-columns: var(--rail) minmax(0, 1fr) var(--chat); }
         }
         @media (max-width: 900px) { .chat-drawer { padding-top: 3.2rem; } }
+        /* The Calendar's week (M40S1). */
+        .calendar-grid { width: 100%; min-width: 58rem; table-layout: fixed; border-collapse: collapse; }
+        .calendar-grid[aria-busy="true"] { opacity: 0.55; }
+        .calendar-grid th { padding: 0.35rem; font-size: 0.78rem; text-align: left; font-weight: 600; }
+        .calendar-grid thead th:first-child { width: 5.2rem; }
+        .calendar-grid th[aria-current="date"] { box-shadow: inset 0 -2px 0 var(--accent); }
+        #calendar-grid th, #calendar-grid td { border: 1px solid var(--border); background-image: none; }
+        .calendar-cell { padding: 0.25rem; vertical-align: top; height: 4rem; }
+        .calendar-cell--over-now { opacity: 0.6; background-color: var(--surface-2); }
+        .calendar-dragging .calendar-cell:not(.calendar-cell--over-now) { outline: 1px dashed var(--faint); outline-offset: -3px; }
+        .calendar-cell.calendar-cell--over { background-color: var(--surface-2); outline: 2px solid var(--accent); }
+        .calendar-post { display: grid; justify-items: start; justify-content: stretch; gap: 0.15rem; width: 100%; height: auto; margin: 0 0 0.25rem; padding: 0.3rem 0.4rem; text-align: left; white-space: normal; font-size: 0.78rem; font-weight: 400; background-color: var(--surface-2); border: 1px solid var(--border); border-left: 2px dashed var(--faint); overflow-wrap: anywhere; }
+        button.calendar-post { cursor: grab; }
+        .calendar-post--set { border-left: 3px solid var(--accent); }
+        .calendar-post--done { opacity: 0.75; border-left-style: solid; }
+        .calendar-post-head { display: flex; align-items: center; gap: 0.35rem; width: 100%; font-weight: 600; }
+        .calendar-platform { display: inline-flex; flex: none; }
+        .calendar-platform .platform-icon { width: 0.95rem; height: 0.95rem; fill: currentColor; }
+        #view-week li::before, .calendar-slot-list li::before { content: none; display: none; }
+        .calendar-set { margin-left: auto; font-size: 0.7rem; color: var(--muted); }
+        .calendar-post-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .calendar-note { font-size: 0.75rem; color: var(--warning); }
+        .calendar-add { width: 100%; min-height: 2rem; opacity: 0; border-style: dashed; }
+        .calendar-cell:hover .calendar-add, .calendar-add:focus-visible { opacity: 1; }
+        @media (hover: none) { .calendar-add { opacity: 0.6; } }
+        .calendar-waiting-list, .calendar-slot-list, .calendar-stuck ul { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+        .calendar-waiting-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.4rem; }
+        .calendar-slot-list { max-height: 50vh; overflow-y: auto; }
+        .calendar-stuck { margin: 0.6rem 0; padding: 0.5rem 0.75rem; border-left: 3px solid var(--warning); background-color: var(--surface-2); }
+        .calendar-stuck-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0; font-size: 0.85rem; }
+        .calendar-stuck-item button { margin-left: auto; }
+        .calendar-full-text { max-height: 40vh; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
         /* The command box. */
         .app-dialog.command-dialog { position: fixed; inset: 12vh 0 auto; margin: 0 auto; transform: none; translate: none; padding: 0.75rem; width: min(40rem, calc(100vw - 2rem)); }
         .command-dialog input { width: 100%; }

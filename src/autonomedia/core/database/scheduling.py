@@ -34,7 +34,7 @@ def schedule_snapshot(now: datetime | None = None) -> dict[str, Any]:
                 """
                 SELECT c.id, c.idea_id, c.platform, c.spec_id, c.body,
                        c.approved_at, c.paused_at, c.veto_until,
-                       c.media_id, c.media_alt,
+                       c.media_id, c.media_alt, c.pinned_at,
                        i.topic AS idea_topic,
                        i.link_url, i.cooldown_hours, i.lifetime_days,
                        i.kind AS idea_kind, i.max_gap_days, i.campaign_id,

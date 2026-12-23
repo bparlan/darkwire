@@ -36,6 +36,8 @@ PAST_LIMIT = 300
 CACHE_SECONDS = 120.0
 
 _cache: dict[int, tuple[float, dict[str, Any]]] = {}
+#: Counts ``forget`` calls, so a forecast begun before one is not stored.
+_changes = 0
 
 
 def past(days: int, now: datetime | None = None) -> list[dict[str, Any]]:
@@ -57,9 +59,18 @@ async def future(days: int = DEFAULT_DAYS, *, fresh: bool = False) -> dict[str, 
         cached = _cache.get(days)
         if cached and not fresh and time.monotonic() - cached[0] < CACHE_SECONDS:
             return cached[1]
+        asked_in = _changes
         result = await forecast(days)
-        _cache[days] = (time.monotonic(), result)
+        if asked_in == _changes:  # a change since then makes it yesterday's news
+            _cache[days] = (time.monotonic(), result)
         return result
+
+
+def forget() -> None:
+    """Drop the stored forecasts: what posts when has just changed (M40S1)."""
+    global _changes
+    _changes += 1
+    _cache.clear()
 
 
 def recent_picks(max_age_seconds: float, now: datetime) -> list[dict[str, Any]] | None:
@@ -94,4 +105,4 @@ def _fill_lock() -> asyncio.Lock:
     return lock
 
 
-__all__ = ["PAST_KINDS", "future", "past", "recent_picks"]
+__all__ = ["PAST_KINDS", "forget", "future", "past", "recent_picks"]

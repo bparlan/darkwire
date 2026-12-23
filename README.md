@@ -150,6 +150,7 @@ Publishing needs *Publishing enabled* (`PUBLISH_ENABLED`) and the platform in
 | Brands | the brand ledger and per-platform handles |
 | Platforms | connection state, checks, first-post checklist |
 | Scheduler | queue, next due draft, blocking reasons, halt and resume |
+| Calendar (Week) | what posts when; drag a post to another time |
 | Timeline | what was posted and what the scheduler expects to post next |
 | Topics | hot-topic research runs and their topics |
 | Stats | output, outcomes, runway, engagement per post and platform |

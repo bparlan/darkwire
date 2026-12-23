@@ -126,6 +126,8 @@ parameter names.
 | `drafts.generate` | draft | Write the missing drafts of the given ideas |
 | `drafts.approve` | approve | Approve one draft so the scheduler may publish it |
 | `drafts.reject` | approve | Reject one draft in review |
+| `drafts.set_time` | settings | Post one approved draft at a set time (local time) |
+| `drafts.clear_time` | settings | Let an approved draft post by its rhythm again |
 | `queue.show` | read | The scheduler's mode, queue counts and next pick |
 | `stats.show` | read | Posts per day, outcomes, queue, runway, recurring compliance |
 | `alerts.list` | read | Alert rules that hold now |

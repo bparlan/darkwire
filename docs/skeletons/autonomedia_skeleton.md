@@ -26,6 +26,9 @@ def _drafts_list(idea_id: str | None=None, platform: str | None=None, state: str
 async def _drafts_generate(idea_ids: list[str]) -> dict[str, Any]
 def _drafts_approve(content_id: str) -> dict[str, Any]
 def _drafts_reject(content_id: str) -> dict[str, Any]
+def _drafts_set_time(content_id: str, at: str) -> dict[str, Any]
+def _drafts_clear_time(content_id: str) -> dict[str, Any]
+def _timed(content_id: str, at: str | None) -> dict[str, Any]
 def _media_row(media_id: str) -> dict[str, Any]
 def _media_public(row: dict[str, Any]) -> dict[str, Any]
 def _operator_only(what: str) -> None
@@ -566,6 +569,20 @@ def _verified_at(session: dict[str, Any]) -> datetime | None
 def connection_status(profile_dir: str | Path, *, now: datetime | None=None, ttl: timedelta=SESSION_TTL) -> str
 ```
 
+### src/autonomedia/calendar.py
+_The Calendar: the coming days, one row per posting window (M40S1)._
+```python
+class BadTime(ValueError)
+def parse_local(text: str, now: datetime) -> datetime
+def set_time(content_id: str, at: str | None, now: datetime | None=None) -> dict[str, Any] | None
+def restore_time(content_id: str, before: str | None) -> dict[str, Any] | None
+class Cell
+def _grid(now: datetime, week: int) -> tuple[list[date], list[str], list[list[Cell]]]
+def _place(at: datetime, rows: list[list[Cell]]) -> dict[str, Any]
+def _queue_entry(row: dict[str, Any]) -> dict[str, Any]
+async def payload(week: int=0, now: datetime | None=None, *, fresh: bool=False) -> dict[str, Any]
+```
+
 ### src/autonomedia/campaigns.py
 _Campaigns as the dashboard reads them, and offers to join ideas (M38)._
 ```python
@@ -607,12 +624,16 @@ def _days(days: float) -> str
 def _rhythm(kind: str | None, days: float | None) -> str
 def _used(kind: str, days: float) -> float | None
 def _category(key: str) -> str
+def _first_words(text: Any) -> str
 def _ideas(idea_ids: list[str]) -> list[dict[str, str]]
 def _whose(ideas: list[dict[str, str]]) -> str
 def _change(left: Payload, ideas: list[dict[str, str]]) -> Words
 def _create(left: Payload, _: list[dict[str, str]]) -> Words
 def _defaults(name: str) -> Payload
 def _generate(_: Payload, ideas: list[dict[str, str]]) -> Words
+def _draft(left: Payload) -> tuple[str, list[str]]
+def _set_time(left: Payload, _: list[dict[str, str]]) -> Words
+def _clear_time(left: Payload, _: list[dict[str, str]]) -> Words
 def _campaigns(ids: list[str]) -> dict[str, str]
 def _join(left: Payload, ideas: list[dict[str, str]]) -> Words
 def _leave(left: Payload, ideas: list[dict[str, str]]) -> Words
@@ -1333,6 +1354,13 @@ def add_chat_suggestion(action: str, payload: dict[str, Any], *, title: str, why
 def prune_chat_suggestions(*, decided_before: str, open_before: str, dry_run: bool=False) -> int
 ```
 
+### src/autonomedia/core/database/pins.py
+_The time the operator set for an approved draft: ``contents.pinned_at`` (M40)._
+```python
+class NotSchedulable(ValueError)
+def set_pinned_at(content_id: str, at: datetime | None) -> dict[str, Any] | None
+```
+
 ### src/autonomedia/core/database/post_history.py
 _Post history: compose and publish rows, retries, latest posts._
 ```python
@@ -1525,6 +1553,7 @@ def _v19_categories(conn: sqlite3.Connection) -> None
 def _v20_shared_texts(conn: sqlite3.Connection) -> None
 def _v21_refreshes(conn: sqlite3.Connection) -> None
 def _v22_campaigns(conn: sqlite3.Connection) -> None
+def _v23_pins(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -2413,6 +2442,14 @@ def overdue_days(content: dict[str, Any], now: datetime) -> float | None
 def slack_days(content: dict[str, Any], now: datetime) -> float | None
 ```
 
+### src/autonomedia/scheduler/pins.py
+_Posts at a time of the operator's choosing (M40S1)._
+```python
+def pin_time(content: dict[str, Any]) -> datetime | None
+def pin_phase(content: dict[str, Any], now: datetime) -> str | None
+def in_the_way(row: dict[str, Any], pin: dict[str, Any], now: datetime, *, gap: timedelta, global_gap: timedelta, cap: int | None, posted: list[datetime]) -> bool
+```
+
 ### src/autonomedia/scheduler/ranking.py
 _Who posts next (plan P5.2): overdue first, then seeded turn-taking._
 ```python
@@ -2449,6 +2486,7 @@ def _held_for(facts: ViewFacts, content: dict[str, Any]) -> str | None
 def _parse_time(value: Any) -> datetime | None
 def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict
 def _yield_turns(judged: list[tuple[dict[str, Any], RowVerdict]], now: datetime) -> None
+def _keep_free(facts: ViewFacts, judged: list[tuple[dict[str, Any], RowVerdict]]) -> None
 def _present_row(facts: ViewFacts, content: dict[str, Any], verdict: RowVerdict) -> dict[str, Any]
 def _summarize(facts: ViewFacts, rows: list[dict[str, Any]]) -> dict[str, Any]
 def _schedule_view(now: datetime | None=None, *, health: dict[str, bool] | None=None, check_session: bool=True, mode: str | None=None) -> dict[str, Any]
@@ -2477,6 +2515,7 @@ _The timeline (plan P5.4): what happened, now, and what would happen next._
 ```python
 def past(days: int, now: datetime | None=None) -> list[dict[str, Any]]
 async def future(days: int=DEFAULT_DAYS, *, fresh: bool=False) -> dict[str, Any]
+def forget() -> None
 def recent_picks(max_age_seconds: float, now: datetime) -> list[dict[str, Any]] | None
 def _fill_lock() -> asyncio.Lock
 ```
@@ -2641,6 +2680,7 @@ _Contents router: reviewable per-platform drafts._
 ```python
 class ContentEdit(BaseModel)
 class Rerender(BaseModel)
+class SetTime(BaseModel)
 class Restore(BaseModel)
 async def list_contents(idea_id: str | None=None, latest_only: bool=False, q: str | None=None, platform: str | None=None, status: str | None=None, limit: int=100, offset: int=0) -> list[dict[str, Any]]
 async def edit_content(idea_id: str, platform: str, payload: ContentEdit) -> dict[str, Any]
@@ -2651,6 +2691,7 @@ def restore_content(content_id: str, payload: Restore) -> dict[str, Any]
 async def approve_content(content_id: str) -> dict[str, Any]
 async def pause_content(content_id: str) -> dict[str, Any]
 async def resume_content(content_id: str) -> dict[str, Any]
+def set_time(content_id: str, payload: SetTime) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/engagement.py
@@ -2866,10 +2907,11 @@ async def edit(body: EditText) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/timeline.py
-_The Timeline (P5.4): past events and the 7-day forecast._
+_The Calendar (M40S1) and the Timeline (P5.4): the forecast and past events._
 ```python
 async def _forecast(days: int, *, fresh: bool) -> dict[str, Any]
 async def get_forecast(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS), fresh: bool=False) -> dict[str, Any]
+async def get_calendar(week: int=Query(0, ge=0, lt=calendar.WEEKS), fresh: bool=False) -> dict[str, Any]
 async def get_timeline(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS), fresh: bool=False) -> dict[str, Any]
 ```
 

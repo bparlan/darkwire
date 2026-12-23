@@ -164,6 +164,8 @@ _KINDS: tuple[EventKind, ...] = (
     EventKind(
         "content.rejected", INFO, "the operator rejected a draft in review; it is kept"
     ),
+    EventKind("content.pinned", INFO, "the operator set the time of a post"),
+    EventKind("content.unpinned", INFO, "a post goes by its rhythm again"),
     EventKind(
         "content.returned", INFO, "a review decision was undone; the draft waits again"
     ),

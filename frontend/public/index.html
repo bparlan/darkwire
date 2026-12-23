@@ -132,6 +132,9 @@
                 <button type="button" class="nav-item" data-page="library" hidden data-view="brands" aria-label="Brand Ledger">
                     <span class="nav-label">Brand Ledger</span>
                 </button>
+                <button type="button" class="nav-item" data-page="calendar" hidden data-view="week" aria-label="Week">
+                    <span class="nav-label">Week</span>
+                </button>
                 <button type="button" class="nav-item" data-page="calendar" hidden data-view="scheduler" aria-label="Scheduler" aria-describedby="nav-scheduler-status">
                     <span class="nav-label">Scheduler</span>
                     <span class="nav-metric" id="nav-scheduler-status">
@@ -375,6 +378,35 @@
                         <div id="topics-list" class="topics-list"></div>
                     </section>
                 </div>
+            </section>
+
+            <section id="view-week" class="view" role="region" aria-label="Week view" hidden>
+                <div class="card">
+                    <div class="view-head">
+                        <h2 class="page-title">Calendar</h2>
+                        <div class="stats-controls">
+                            <button id="calendar-earlier" type="button" aria-label="The days before" disabled>←</button>
+                            <button id="calendar-later" type="button" aria-label="The days after">→</button>
+                            <button id="calendar-refresh" type="button">Refresh</button>
+                        </div>
+                    </div>
+                    <p id="calendar-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
+                    <section id="calendar-stuck" class="calendar-stuck" aria-label="Cannot go out at the set time" hidden>
+                        <h3>Cannot go out at the set time</h3>
+                        <ul id="calendar-stuck-list"></ul>
+                    </section>
+                    <div class="table-wrap">
+                        <table id="calendar-grid" class="calendar-grid" aria-label="Posts by day and posting time">
+                            <thead id="calendar-head"></thead>
+                            <tbody id="calendar-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <section id="calendar-waiting" class="card" aria-label="Approved, not in these days" hidden>
+                    <h3>Approved, not in these days</h3>
+                    <p class="muted">They wait for their rhythm. Drag one into a window to post it sooner.</p>
+                    <ul id="calendar-waiting-list" class="calendar-waiting-list"></ul>
+                </section>
             </section>
 
             <section id="view-timeline" class="view" role="region" aria-label="Timeline view" hidden>
@@ -761,6 +793,34 @@
         <ul id="command-list" class="command-list" role="listbox" aria-label="Results"></ul>
         <p id="command-empty" class="command-empty muted" hidden>Nothing found.</p>
         <p class="command-keys muted keys-hint"><kbd>↑</kbd>/<kbd>↓</kbd> choose · <kbd>Enter</kbd> go · <kbd>Esc</kbd> close</p>
+    </dialog>
+
+    <dialog id="post-time-dialog" class="app-dialog" aria-labelledby="post-time-title">
+        <form method="dialog" class="dialog-form" id="post-time-form">
+            <h2 id="post-time-title">Post</h2>
+            <p id="post-time-text" class="calendar-full-text"></p>
+            <div class="form-group">
+                <label for="post-time-at">Goes out</label>
+                <input type="datetime-local" id="post-time-at">
+                <p id="post-time-zone" class="muted"></p>
+            </div>
+            <p id="post-time-status" class="composer-note error" role="status" aria-live="polite"></p>
+            <div class="dialog-actions">
+                <button id="post-time-idea" type="button">Open idea</button>
+                <button id="post-time-clear" type="button">Let Darkwire choose</button>
+                <button id="post-time-cancel" type="button">Cancel</button>
+                <button id="post-time-save" type="submit" class="primary">Set time</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="slot-dialog" class="app-dialog" aria-labelledby="slot-title">
+        <div class="dialog-form">
+            <h2 id="slot-title">Choose a post</h2>
+            <p class="muted">Approved texts that wait. The chosen one goes out in this window.</p>
+            <ul id="slot-list" class="calendar-slot-list"></ul>
+            <div class="dialog-actions"><button id="slot-cancel" type="button">Cancel</button></div>
+        </div>
     </dialog>
 
     <dialog id="idea-dialog" class="app-dialog wide" aria-labelledby="idea-dialog-title">

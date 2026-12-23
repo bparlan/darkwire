@@ -265,6 +265,10 @@ These are requirements, not descriptions; each has a test in
 - **INV-49 — A proposal card says all of the change, in code's words (v0.44.1).** `chat/wording.py` names the
   ideas and settings and lists every input; one it has no words for is listed by its own name
   (`tests/unit/test_chat_wording.py`). The model's reason is shown apart and marked.
+- **INV-50 — A set time beats the rhythm, never the protection (M40S1).** `scheduler/pins.py`: a draft with
+  `contents.pinned_at` waits for its time, then ranks first and skips the repeat interval, campaign waits, the
+  link window and the posting windows. Caps, gaps, halts, sessions and content checks hold it; other rows wait
+  where they would take its room; it lapses after `PIN_GRACE` (`tests/unit/test_calendar.py`, simulation `times`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

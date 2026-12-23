@@ -116,6 +116,9 @@ written from), `provider`, `model`, `origin`, `created_at`. `contents.text_id`
 names the text a draft was made from; `NULL` means the platform's own wording.
 Rows never change: an edit is a new text. Older drafts have no `text_id`.
 
+`contents.pinned_at` (schema v23) is the time the operator set for an approved draft
+(UTC, M40); `NULL` means its rhythm decides. It stays after posting as history.
+
 `campaigns` (schema v22): `id`, `name`, `created_at`. `ideas.campaign_id` names an
 idea's campaign (M38); `NULL` means it is on its own. Campaign rows are never
 deleted, so an undo can always put an idea back. Hidden offers are the runtime

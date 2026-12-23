@@ -24,8 +24,10 @@ from autonomedia.publish.errors import (
 )
 from autonomedia.scheduler import (
     CAMPAIGN_REASONS,
+    KEPT_FREE_REASON,
     NEEDS_REVIEW_REASON,
     PASSED_OVER_REASON,
+    PIN_REASON,
     SPENT_REASON,
     WINDOW_REASON,
     schedule_view,
@@ -68,6 +70,8 @@ def _ignore_manual_blocks(block: str, *, retry_review: bool = False) -> bool:
             "repeat not due",
             "first post not confirmed",  # a manual publish is how the first one happens
             SPENT_REASON,  # the already-published check below names the CLI override
+            PIN_REASON,  # "post now" is newer than the time set earlier (M40S1)
+            KEPT_FREE_REASON,
             WINDOW_REASON,  # windows pace the loop; an operator posts when they choose
             *CAMPAIGN_REASONS.values(),  # turns pace the loop too (M38)
         )

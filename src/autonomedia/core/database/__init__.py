@@ -213,6 +213,7 @@ from autonomedia.core.database.observations import (
     suggestion_input_hash,
     sync_suggestions,
 )
+from autonomedia.core.database.pins import NotSchedulable, set_pinned_at
 from autonomedia.core.database.post_history import (
     BACKOFF_BASE_SECONDS,
     MAX_ATTEMPTS,
@@ -331,6 +332,8 @@ __all__ = [
     "idea_draft_images",
     "media_paths",
     "set_idea_media",
+    "NotSchedulable",
+    "set_pinned_at",
     "set_media_alt",
     "store_media",
     "unapprove_media_drafts",

@@ -187,7 +187,7 @@ Darkwire never retries an unclear result on its own.
 1. Stay on **dry** for a while. The **Scheduler** view shows the next due
    draft and why each other draft is waiting (a daily cap, a gap, the
    posting window, the link-reuse window, an image or alt text missing). The
-   **Timeline** shows what it expects to post.
+   **Calendar** shows what it expects to post; drag a post to change its time.
 2. When the dry picks look right, switch to **Live** on Today and confirm the dialog.
    From then on the scheduler posts at most one approved draft per tick,
    under your caps and gaps.

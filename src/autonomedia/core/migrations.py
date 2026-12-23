@@ -498,6 +498,13 @@ def _v22_campaigns(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS ideas_campaign ON ideas (campaign_id)")
 
 
+def _v23_pins(conn: sqlite3.Connection) -> None:
+    """Set times (M40): when the operator wants an approved draft to post."""
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(contents)")}
+    if "pinned_at" not in existing:
+        conn.execute("ALTER TABLE contents ADD COLUMN pinned_at TEXT")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -523,6 +530,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(20, "one text for several platforms: texts", _v20_shared_texts),
     Migration(21, "refreshed texts: contents.refreshes", _v21_refreshes),
     Migration(22, "campaigns: ideas whose texts take turns", _v22_campaigns),
+    Migration(23, "posts at a set time: contents.pinned_at", _v23_pins),
 )
 LATEST = MIGRATIONS[-1].version
 

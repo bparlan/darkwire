@@ -7,6 +7,7 @@ import { bindBrandInserter, bindIdeaEditor } from './idea_edit.js';
 import { fitWordmark, startRail } from './rail.js';
 import { loadReview, reviewIdeaNext } from './review.js';
 import { reviewKey } from './review_steps.js';
+import { bindCalendar } from './calendar.js';
 import { bindTimeline } from './timeline.js';
 import { bindTopics } from './topics.js';
 import { bindStats } from './stats.js';
@@ -251,5 +252,6 @@ document.getElementById('sched-halt-btn')?.addEventListener('click', async (even
 });
 
 document.getElementById('review-refresh-btn')?.addEventListener('click', loadReview);
+bindCalendar();
 bindTimeline();
 startViews();

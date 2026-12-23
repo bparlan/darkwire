@@ -36,6 +36,15 @@ from autonomedia.scheduler.pacing import (
     reuse_from,
     slack_days,
 )
+from autonomedia.scheduler.pins import (
+    AHEAD,
+    KEPT_FREE_REASON,
+    NOW,
+    PIN_REASON,
+    in_the_way,
+    pin_phase,
+    pin_time,
+)
 from autonomedia.scheduler.ranking import rank_eligible
 
 # D3: a published variant is spent on its platform; it never posts again.
@@ -102,6 +111,8 @@ _REASON_ACTIONS: tuple[tuple[str, str], ...] = (
     (REUSE_REASON, "Wait, or approve a text with new words."),
     (CAMPAIGN_REASONS["turn"], "Wait; the texts of a campaign alternate."),
     (CAMPAIGN_REASONS["spread"], "Wait; a topic posts about once a day."),
+    (PIN_REASON, "Wait for its time, or change it in Calendar."),
+    (KEPT_FREE_REASON, "Wait; the post with a set time goes first."),
     ("variant spent", "Write and approve a fresh rewrite for the next repeat."),
     (
         NEEDS_REVIEW_REASON,
@@ -134,6 +145,8 @@ _TIMING_REASON_PREFIXES: tuple[str, ...] = (
     "link used within the window",
     PASSED_OVER_REASON,
     REUSE_REASON,
+    PIN_REASON,
+    KEPT_FREE_REASON,
     *CAMPAIGN_REASONS.values(),
 )
 
@@ -401,7 +414,11 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
         "published_count": content["pair_published_count"],
         "last_published_at": content["pair_last_published_at"],
     }
-    due = next_due(enriched, current)
+    phase = pin_phase(content, current)
+    # M40S1: a set time stands above the rhythm (due, turns, link, windows);
+    # caps, gaps, halts and every safety rule below still hold it.
+    timed = phase in (AHEAD, NOW)
+    due = current if timed else next_due(enriched, current)
     next_eligible = due
     expires = lifetime_expires_at(content)
     retired = expires is not None and current >= expires
@@ -411,7 +428,10 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
         reasons.append(SPENT_REASON)
     if content.get("last_attempt_status") == NEEDS_REVIEW:
         reasons.append(f"{NEEDS_REVIEW_REASON}: record the link or retry by hand")
-    if not facts.window["open"]:
+    if phase == AHEAD:
+        reasons.append(PIN_REASON)
+        next_eligible = max(next_eligible, pin_time(content) or next_eligible)
+    if not facts.window["open"] and not timed:
         reasons.append(WINDOW_REASON)
         next_eligible = max(next_eligible, facts.window["opens_at"])
     if facts.halt:
@@ -477,7 +497,7 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
             next_eligible = max(next_eligible, global_until)
     if retired:
         reasons.append("lifetime reached")
-    holder = _held_for(facts, content)
+    holder = None if timed else _held_for(facts, content)
     if holder:
         reasons.append(
             f"link held for {holder}: its longest gap closes within "
@@ -490,7 +510,8 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
         reasons.append(reuse[0])
         next_eligible = max(next_eligible, reuse[1] or next_eligible)
     interval = repeat_interval_days(enriched, int(enriched["pool_size"]))
-    for name, until in campaign_waits(content, interval, current).items():
+    waits = {} if timed else campaign_waits(content, interval, current)
+    for name, until in waits.items():
         reasons.append(CAMPAIGN_REASONS[name])
         next_eligible = max(next_eligible, until)
     held_until = facts.stepping_aside.get(content["id"])
@@ -498,7 +519,7 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
         reasons.append(f"{PASSED_OVER_REASON} until {held_until.isoformat()}")
         next_eligible = max(next_eligible, held_until)
     link = (content.get("link_url") or "").strip()
-    if link:
+    if link and not timed:
         link_times = [
             publish["_at"]
             for publish in facts.recent_by_link.get(link, [])
@@ -522,6 +543,8 @@ def _yield_turns(
     """
     groups: dict[tuple[str, str], list[tuple[dict[str, Any], RowVerdict]]] = {}
     for content, verdict in judged:
+        if pin_phase(content, now) in (AHEAD, NOW):
+            continue  # a set time neither waits for a turn nor holds one up
         if content.get("campaign_id") and content.get("idea_kind") == RECURRING:
             key = (content["campaign_id"], content["platform"])
             groups.setdefault(key, []).append((content, verdict))
@@ -544,6 +567,41 @@ def _yield_turns(
             if CAMPAIGN_REASONS["turn"] not in verdict.reasons:
                 verdict.reasons.append(CAMPAIGN_REASONS["turn"])
             verdict.next_eligible = max(verdict.next_eligible, min(earlier))
+
+
+def _keep_free(
+    facts: ViewFacts, judged: list[tuple[dict[str, Any], RowVerdict]]
+) -> None:
+    """Hold back whatever would keep a post with a set time from it (M40S1).
+
+    Only a post that time alone holds back counts: a paused or signed-out one
+    must not reserve room it cannot use.
+    """
+    pins = [
+        content
+        for content, verdict in judged
+        if pin_phase(content, facts.current) == AHEAD and _only_time(verdict.reasons)
+    ]
+    for content, verdict in judged:
+        if pin_phase(content, facts.current) in (AHEAD, NOW):
+            continue
+        times = [
+            at
+            for pin in pins
+            if (at := pin_time(pin)) is not None
+            and in_the_way(
+                content,
+                pin,
+                facts.current,
+                gap=timedelta(minutes=settings.sched_min_gap_minutes),
+                global_gap=timedelta(minutes=settings.sched_global_gap_minutes),
+                cap=facts.caps.get(pin["platform"]),
+                posted=facts.today_by_platform.get(pin["platform"], []),
+            )
+        ]
+        if times:
+            verdict.reasons.append(KEPT_FREE_REASON)
+            verdict.next_eligible = max(verdict.next_eligible, max(times))
 
 
 def _present_row(
@@ -586,6 +644,8 @@ def _present_row(
         "last_published_url": content["last_published_url"],
         "idea_kind": content.get("idea_kind"),
         "campaign_id": content.get("campaign_id"),
+        "pinned_at": content.get("pinned_at"),
+        "pin": pin_phase(content, facts.current),
         "overdue_days": _json_days(overdue_days(content, facts.current)),
         "slack_days": slack_days(content, facts.current),
         "rank": None,
@@ -661,6 +721,7 @@ def _schedule_view(
     )
     judged = [(content, _evaluate_row(facts, content)) for content in facts.contents]
     _yield_turns(judged, current)
+    _keep_free(facts, judged)
     rows = [_present_row(facts, content, verdict) for content, verdict in judged]
     return _summarize(facts, rows)
 

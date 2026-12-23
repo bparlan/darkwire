@@ -1,4 +1,4 @@
-"""The Timeline (P5.4): past events and the 7-day forecast."""
+"""The Calendar (M40S1) and the Timeline (P5.4): the forecast and past events."""
 
 import asyncio
 import logging
@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 
+from autonomedia import calendar
 from autonomedia.forecast import DEFAULT_DAYS, MAX_DAYS
 from autonomedia.timeline import future, past
 
@@ -32,6 +33,19 @@ async def get_forecast(
 ) -> dict[str, Any]:
     """What the scheduler would post over the next ``days`` (nothing is posted)."""
     return await _forecast(days, fresh=fresh)
+
+
+@router.get("/calendar")
+async def get_calendar(
+    week: int = Query(0, ge=0, lt=calendar.WEEKS),
+    fresh: bool = False,
+) -> dict[str, Any]:
+    """A week from today (or the one after): each day's posts, and what waits."""
+    try:
+        return await calendar.payload(week, fresh=fresh)
+    except (RuntimeError, TimeoutError) as exc:
+        logger.exception("forecast failed")
+        raise HTTPException(status_code=500, detail=FORECAST_FAILED_DETAIL) from exc
 
 
 @router.get("/timeline")

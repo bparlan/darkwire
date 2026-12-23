@@ -338,7 +338,7 @@ def get_content(content_id: str) -> dict[str, Any] | None:
             SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider, c.model,
                    c.body, c.approved_at, c.paused_at, c.created_at,
                    c.auto_approved_at, c.veto_until, c.media_id, c.media_alt,
-                   c.text_id, c.refreshes,
+                   c.text_id, c.refreshes, c.pinned_at,
                    {CONTENT_FACT_COLUMNS}
             FROM contents c WHERE c.id = ?
             """,
@@ -381,7 +381,8 @@ def approve_content(content_id: str) -> dict[str, Any] | None:
     Approval is the publishing gate from M21 onward: it names the row, not the
     idea, so later text cannot inherit it. A draft with an image copies the
     image's alt text, so the alt text approved is the alt text posted; with no
-    alt text it raises :class:`ImageNeedsAltText`.
+    alt text it raises :class:`ImageNeedsAltText`. A new version keeps the time
+    set for the one it replaces (M40S1).
     """
     with _db_lock:
         conn = get_pool()
@@ -389,7 +390,9 @@ def approve_content(content_id: str) -> dict[str, Any] | None:
         cursor = conn.execute(
             "UPDATE contents SET approved_at = CURRENT_TIMESTAMP, paused_at = NULL, "
             "rejected_at = NULL, auto_approved_at = NULL, veto_until = NULL, "
-            "media_alt = ? WHERE id = ?",
+            "media_alt = ?, pinned_at = COALESCE(pinned_at, "
+            "(SELECT o.pinned_at FROM contents o WHERE o.id = contents.replaces)) "
+            "WHERE id = ?",
             (alt, content_id),
         )
         if cursor.rowcount == 0:

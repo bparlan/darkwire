@@ -13,6 +13,7 @@ PAGE_OF = {
     "All drafts": "Library",
     "Topics": "Library",
     "Brand Ledger": "Library",
+    "Week": "Calendar",
     "Scheduler": "Calendar",
     "Timeline": "Calendar",
     "Stats": "Calendar",

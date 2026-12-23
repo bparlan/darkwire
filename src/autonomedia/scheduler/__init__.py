@@ -50,6 +50,7 @@ from autonomedia.scheduler.pacing import (
     repeat_interval_days,
     slack_days,
 )
+from autonomedia.scheduler.pins import KEPT_FREE_REASON, PIN_REASON
 from autonomedia.scheduler.ranking import (
     _turn_key,
     rank_eligible,
@@ -82,9 +83,11 @@ __all__ = [
     "HANDLERS",
     "HandlerType",
     "JITTER_MAX_SECONDS",
+    "KEPT_FREE_REASON",
     "NEEDS_REVIEW_REASON",
     "PASSED_OVER_REASON",
     "PASS_OVER_HOLD",
+    "PIN_REASON",
     "Prober",
     "Publisher",
     "RECURRING_LEAD_DAYS",

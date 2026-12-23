@@ -7,6 +7,7 @@
 
 import { loadReview } from './review.js';
 import { loadSettings, refreshSettings, showSetting } from './settings.js';
+import { loadCalendar } from './calendar.js';
 import { loadTimeline } from './timeline.js';
 import { loadToday } from './today.js';
 import { loadTopics } from './topics.js';
@@ -25,7 +26,7 @@ import { openView } from './shared.js';
 export const PAGES = {
     today: ['today', 'review', 'suggestions'],
     library: ['ideas', 'contents', 'topics', 'brands'],
-    calendar: ['scheduler', 'timeline', 'stats'],
+    calendar: ['week', 'scheduler', 'timeline', 'stats'],
     inbox: ['inbox'],
     setup: ['platforms', 'settings'],
 };
@@ -42,6 +43,7 @@ const LOADERS = {
     contents: () => loadContents(),
     topics: () => loadTopics(),
     brands: () => loadBrands(),
+    week: () => loadCalendar(),
     scheduler: () => loadScheduler(),
     timeline: () => loadTimeline(),
     stats: () => loadStats(),
