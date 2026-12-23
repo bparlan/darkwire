@@ -9,7 +9,8 @@ idea each, that ask only what is still needed:
 
 Ideas with a failed check come first, then the ones due soonest.
 :func:`decide` applies one step and :func:`undo` takes it back while nothing
-was posted. Nothing here publishes.
+was posted. Where the platform has posted the idea before, the operator may keep
+that text instead of the new one (M36S3). Nothing here publishes.
 """
 
 from __future__ import annotations
@@ -20,20 +21,27 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from autonomedia import review
-from autonomedia.content.render import draft_length, draft_limit
+from autonomedia.content.changes import changed_words
+from autonomedia.content.checks import check_variant
+from autonomedia.content.checks import failed as failing
+from autonomedia.content.render import (
+    DISCLOSURE,
+    draft_length,
+    draft_limit,
+    idea_envelope,
+)
 from autonomedia.content.texts import size_of
 from autonomedia.core.config import PLATFORM_META, settings
 from autonomedia.core.content_state import APPROVED, DRAFT, ELIGIBLE
 from autonomedia.core.database import (
     OPERATOR_PROVIDER,
     ContentNotRejectable,
-    _db_lock,
     _spec_number,
     approve_content,
     get_content,
     get_idea,
-    get_pool,
     get_text,
+    last_posts,
     list_categories,
     list_contents,
     reject_content,
@@ -42,6 +50,7 @@ from autonomedia.core.database import (
 )
 from autonomedia.core.timeutil import parse_utc
 from autonomedia.lifecycle import with_states
+from autonomedia.scheduler.pacing import NO_REUSE_PLATFORMS, reuse_from
 
 #: An approved text that has not been posted: the platform needs no other.
 _READY = frozenset({APPROVED, ELIGIBLE})
@@ -78,27 +87,10 @@ def ideas_waiting(rows: Iterable[dict[str, Any]]) -> int:
     return len({idea for idea, _ in pairs(rows, settings.publishable_platforms)})
 
 
-def _last_posts(idea_ids: Collection[str]) -> dict[tuple[str, str], str]:
-    """When each (idea, platform) last posted, as stored."""
-    if not idea_ids:
-        return {}
-    marks = ", ".join("?" for _ in idea_ids)
-    with _db_lock:
-        rows = (
-            get_pool()
-            .execute(
-                "SELECT idea_id, platform, MAX(last_posted_at) AS at "
-                "FROM post_history WHERE status = 'published' "
-                f"AND idea_id IN ({marks}) GROUP BY idea_id, platform",
-                sorted(idea_ids),
-            )
-            .fetchall()
-        )
-    return {(row["idea_id"], row["platform"]): row["at"] for row in rows}
-
-
 def _due(
-    idea: dict[str, Any], platforms: Iterable[str], last: dict[tuple[str, str], str]
+    idea: dict[str, Any],
+    platforms: Iterable[str],
+    last: dict[tuple[str, str], dict[str, Any]],
 ) -> datetime:
     """When the idea can first use one of these texts; long past = right away."""
     planned = parse_utc(idea.get("scheduled_at"))
@@ -106,9 +98,48 @@ def _due(
     never = datetime.min.replace(tzinfo=UTC)
     dates = []
     for platform in platforms:
-        posted = parse_utc(last.get((idea["id"], platform)))
+        posted = parse_utc(last.get((idea["id"], platform), {}).get("at"))
         dates.append(posted + rest if posted else planned or never)
     return min(dates, default=never)
+
+
+def _keep_problem(
+    idea: dict[str, Any], platform: str, post: dict[str, Any] | None
+) -> str | None:
+    """Why the text last posted on ``platform`` cannot be used again."""
+    if post is None or post["body"] is None:
+        return "nothing was posted here before"
+    if platform in NO_REUSE_PLATFORMS:
+        return f"{PLATFORM_META[platform].label} does not allow the same text twice"
+    envelope = idea_envelope(idea)
+    broken = failing(
+        check_variant(post["body"], platform=platform, link=envelope["link"])
+    )
+    if broken:
+        return f"the old text fails a check: {', '.join(c.name for c in broken)}"
+    if envelope["disclose"] and DISCLOSURE not in post["body"].split():
+        return f"the old text has no {DISCLOSURE}"
+    return None
+
+
+def _posted(
+    idea: dict[str, Any], draft: dict[str, Any], post: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    """The text a new draft follows, for *old | new*; ``None`` on a first post.
+
+    ``keep_from`` is when the old text may go out again, or ``None`` with the
+    reason in ``keep_problem``.
+    """
+    if post is None or post["body"] is None:
+        return None
+    problem = _keep_problem(idea, draft["platform"], post)
+    again = None if problem else reuse_from(draft["platform"], post["at"])
+    return {
+        "at": post["at"],
+        "keep_from": again.isoformat() if again else None,
+        "keep_problem": problem,
+        "changes": changed_words(post["body"], draft["body"]),
+    }
 
 
 def _texts(drafts: list[dict[str, Any]]) -> dict[str, str]:
@@ -174,7 +205,7 @@ def steps(
             }
         )
     labels = {row["key"]: row["label"] for row in list_categories()}
-    last = _last_posts(per_idea.keys())
+    last = last_posts(per_idea.keys())
     now = datetime.now(UTC)
     found: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
     for owner, drafts in per_idea.items():
@@ -182,6 +213,8 @@ def steps(
         if idea is None:
             continue
         drafts.sort(key=lambda d: _ORDER.get(d["platform"], len(_ORDER)))
+        for draft in drafts:
+            draft["posted"] = _posted(idea, draft, last.get((owner, draft["platform"])))
         due = _due(idea, [d["platform"] for d in drafts], last)
         failing = any(not draft["ok"] for draft in drafts)
         step = {
@@ -200,13 +233,51 @@ def steps(
     return [step for _, step in sorted(found, key=lambda pair: pair[0])]
 
 
+def _keep_posted(idea: dict[str, Any], draft: dict[str, Any]) -> str:
+    """Approve the text last posted on the draft's platform instead of the draft.
+
+    The old text becomes a new row, because a posted row is spent; the draft is
+    rejected. The scheduler lets it out only when ``pacing.reuse_from`` allows.
+
+    Raises:
+        ValueError: the old text cannot be used again; nothing changes.
+    """
+    platform = draft["platform"]
+    post = last_posts([idea["id"]]).get((idea["id"], platform))
+    problem = _keep_problem(idea, platform, post)
+    old = get_content(str(post["content_id"])) if post and not problem else None
+    if old is None:
+        raise ValueError(problem or "the old text is gone")
+    row = save_content(
+        idea["id"],
+        platform,
+        old["body"],
+        provider=old["provider"],
+        model=old["model"],
+        new_line=True,
+        text_id=old["text_id"],
+    )
+    try:
+        approve_content(row["id"])
+    except ValueError:  # its image has no alt text
+        reject_content(row["id"])
+        raise
+    reject_content(draft["id"])
+    return str(row["id"])
+
+
 def decide(
     idea_id: str,
     approve: Iterable[str],
     reject: Iterable[str] = (),
     anyway: Iterable[str] = (),
+    keep: Iterable[str] = (),
 ) -> dict[str, Any]:
     """Approve and reject drafts of one idea in one step.
+
+    For a draft in ``keep`` the text last posted on its platform is used again
+    and the draft is rejected; ``kept`` pairs the draft (``old``) with the row
+    that carries the kept text (``new``).
 
     A draft whose checks fail is approved only when it is also in ``anyway``:
     the operator saw the failure and chose it. A draft that is no longer in
@@ -214,17 +285,22 @@ def decide(
     stop the others.
 
     Raises:
-        ValueError: a draft is in both ``approve`` and ``reject``.
+        ValueError: a draft is in more than one of ``approve``, ``reject`` and
+            ``keep``.
     """
     wanted, unwanted = list(dict.fromkeys(approve)), list(dict.fromkeys(reject))
-    if both := set(wanted) & set(unwanted):
-        raise ValueError(f"both approved and rejected: {', '.join(sorted(both))}")
+    keeping = list(dict.fromkeys(keep))
+    every = [*wanted, *unwanted, *keeping]
+    if twice := {content_id for content_id in every if every.count(content_id) > 1}:
+        raise ValueError(f"decided in two ways: {', '.join(sorted(twice))}")
+    idea = get_idea(idea_id) or {}
     knowingly = set(anyway)
     waiting = {item["id"]: item for item in review.queue(idea_id)}
     approved: list[str] = []
     rejected: list[str] = []
+    kept: list[dict[str, str]] = []
     skipped: list[dict[str, Any]] = []
-    for content_id in [*wanted, *unwanted]:
+    for content_id in every:
         item = waiting.get(content_id)
         entry: dict[str, Any] = {
             "id": content_id,
@@ -241,6 +317,10 @@ def decide(
             skipped.append({**entry, "failed": failed, "reason": reason})
             continue
         try:
+            if content_id in keeping:
+                new = _keep_posted(idea, item)
+                kept.append({"old": content_id, "new": new})
+                continue
             row = approve_content(content_id) if accept else reject_content(content_id)
         except (ContentNotRejectable, ValueError, sqlite3.Error) as exc:
             skipped.append({**entry, "reason": str(exc)})
@@ -253,14 +333,33 @@ def decide(
         "idea_id": idea_id,
         "approved": approved,
         "rejected": rejected,
+        "kept": kept,
         "skipped": skipped,
     }
 
 
-def undo(content_ids: Iterable[str]) -> dict[str, Any]:
-    """Put decided drafts back in review; a draft already posting stays."""
-    wanted = list(dict.fromkeys(content_ids))
-    returned = return_to_review(wanted)
+def undo(content_ids: Iterable[str], kept_texts: Iterable[str] = ()) -> dict[str, Any]:
+    """Put decided drafts back in review; a draft already posting stays.
+
+    ``kept_texts`` are the rows :func:`decide` stored for old texts it kept:
+    they are withdrawn. One that is posting stays, and so does the draft it was
+    chosen over.
+    """
+    wanted, texts = list(dict.fromkeys(content_ids)), list(dict.fromkeys(kept_texts))
+    withdrawn = return_to_review(texts)
+    for content_id in withdrawn:
+        reject_content(content_id)
+    staying = [
+        row for key in texts if key not in withdrawn and (row := get_content(key))
+    ]
+    taken = {(row["idea_id"], row["platform"]) for row in staying}
+    free = [
+        key
+        for key in wanted
+        if not (row := get_content(key))
+        or (row["idea_id"], row["platform"]) not in taken
+    ]
+    returned = return_to_review(free)
     kept = [content_id for content_id in wanted if content_id not in returned]
     return {"returned": returned, "kept": kept}
 

@@ -1,5 +1,27 @@
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-23
+
+One refreshed text shortly before an idea returns (M36S3), which completes M36.
+Schema v21 (`contents.refreshes`); the database migrates on the next start,
+after the automatic backup. Existing drafts are not changed.
+
+### Added
+- Four days before a recurring idea returns, the model writes one refreshed
+  text for the platforms where it returns. It waits in Review and never posts
+  unread. Setting *Refresh before a return* (days; 0 turns it off).
+- Review shows the text that went out next to the new one, with the changed
+  words marked. `k` keeps the old text; undo takes that back.
+- Action `refresh.status`; `keep` in `review.decide`, `kept` in `review.undo`.
+
+### Changed
+- A text that already went out on a platform waits 60 days before it may go out
+  there again, and never repeats on X, also when it was approved by hand.
+- No bulk or automatic approval takes a refresh.
+- *Rewrite reserve* is 0 unless you set it: the refresh takes its place.
+- In Review `j` goes to the next text and starts over at the end; `k` no longer
+  goes back.
+
 ## [0.37.1] - 2026-12-23
 
 ### Fixed

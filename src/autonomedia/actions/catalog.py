@@ -523,6 +523,12 @@ def _reserve_status() -> dict[str, Any]:
     return status()
 
 
+def _refresh_status() -> dict[str, Any]:
+    from autonomedia.refresh import status
+
+    return status()
+
+
 def _brands_list(archived: bool = False) -> dict[str, Any]:
     from autonomedia.core.database import list_brands
 
@@ -637,6 +643,7 @@ def _review_decide(
     approve: list[str] | None = None,
     reject: list[str] | None = None,
     anyway: list[str] | None = None,
+    keep: list[str] | None = None,
 ) -> dict[str, Any]:
     from autonomedia.core.database import get_idea
     from autonomedia.review_steps import decide
@@ -644,15 +651,17 @@ def _review_decide(
     if get_idea(idea_id) is None:
         raise ActionError("not_found", f"no idea {idea_id}")
     try:
-        return decide(idea_id, approve or [], reject or [], anyway or [])
+        return decide(idea_id, approve or [], reject or [], anyway or [], keep or [])
     except ValueError as exc:
         raise ActionError("invalid", str(exc)) from None
 
 
-def _review_undo(content_ids: list[str]) -> dict[str, Any]:
+def _review_undo(
+    content_ids: list[str] | None = None, kept: list[str] | None = None
+) -> dict[str, Any]:
     from autonomedia.review_steps import undo
 
-    return undo(content_ids)
+    return undo(content_ids or [], kept or [])
 
 
 def _review_approve_scope(origin: str, platform: str, kind: str) -> dict[str, Any]:
@@ -975,6 +984,12 @@ for _action in (
         _reserve_status,
     ),
     Action(
+        "refresh.status",
+        "Refreshed texts due before an idea returns, and queued jobs",
+        Permission.READ,
+        _refresh_status,
+    ),
+    Action(
         "brands.list",
         "The Brand Ledger: names, hashtags and official handles",
         Permission.READ,
@@ -1127,6 +1142,7 @@ for _action in (
             Param("approve", "list[str]", "drafts to approve"),
             Param("reject", "list[str]", "drafts to reject (kept)"),
             Param("anyway", "list[str]", "approve these although a check failed"),
+            Param("keep", "list[str]", "use the last posted text instead of these"),
         ),
     ),
     Action(
@@ -1134,7 +1150,10 @@ for _action in (
         "Put decided drafts back in review, unless they are posting or posted",
         Permission.APPROVE,
         _review_undo,
-        (Param("content_ids", "list[str]", "the drafts", required=True),),
+        (
+            Param("content_ids", "list[str]", "the drafts"),
+            Param("kept", "list[str]", "old texts that review.decide kept"),
+        ),
     ),
     Action(
         "review.approve_scope",

@@ -27,7 +27,13 @@ from autonomedia.core.targets import idea_targets
 
 JOB_KIND = "rewrite"
 AVOID_LIMIT = 6  # earlier posts shown to the model per pair
-RATE_KINDS = ("rewrite.generated", "rewrite.failed", "rewrite.rejected")
+RATE_KINDS = (
+    "rewrite.generated",
+    "rewrite.failed",
+    "rewrite.rejected",
+    "refresh.written",  # refresh.py shares the hourly limit
+    "refresh.failed",
+)
 
 
 def _live_unpublished(

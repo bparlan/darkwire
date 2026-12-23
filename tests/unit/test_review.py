@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from autonomedia import reserve, review
 from autonomedia.core import events
+from autonomedia.core.config import registry
 from autonomedia.core.content_state import ARCHIVED, content_state
 from autonomedia.core.database import (
     ContentNotRejectable,
@@ -42,6 +43,7 @@ def db(tmp_path, monkeypatch):
     close_connection()
     monkeypatch.setenv("AUTONOMEDIA_DB_PATH", str(tmp_path / "review.db"))
     init_db()
+    registry.save({"variant_reserve": 2})
     try:
         yield
     finally:

@@ -7,6 +7,9 @@
 // idea. A draft with a failed check is never part of that key unless the
 // operator picks "Approve anyway" on it. Every step can be undone until the
 // draft posts. Nothing here publishes.
+//
+// Where a platform has posted the idea before (M36S3), the card shows that text
+// next to the new one, and the operator may keep it: "will keep the old text".
 
 import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
@@ -18,6 +21,7 @@ import { noticeAction } from './ui.js';
 const APPROVE = 'approve';
 const DROP = 'drop';
 const LATER = 'later';
+const KEEP = 'keep'; // use the text posted last instead of the new one
 
 // What a failed check means, in plain words; the exact detail is the tooltip.
 const PROBLEMS = {
@@ -32,7 +36,7 @@ const PROBLEMS = {
 let ideas = []; // the round: every idea to review, in order
 let index = 0;
 const settled = new Set(); // idea ids decided in this round
-const choices = new Map(); // draft id → APPROVE | DROP | LATER, when changed
+const choices = new Map(); // draft id → APPROVE | DROP | LATER | KEEP, when changed
 const history = []; // steps that can be undone, newest last
 const tally = { approved: 0, dropped: 0 };
 const shownOn = new Map(); // card key → the platform whose exact post is shown
@@ -157,6 +161,7 @@ function shownDraft(card) {
 function cardChoice(card) {
     const all = card.drafts.map(choiceOf);
     if (all.every((choice) => choice === DROP)) return DROP;
+    if (all.includes(KEEP)) return KEEP;
     return all.includes(APPROVE) ? APPROVE : LATER;
 }
 
@@ -166,7 +171,7 @@ function names(drafts) {
 
 function picked(idea) {
     const by = (choice) => idea.drafts.filter((draft) => choiceOf(draft) === choice);
-    return { approve: by(APPROVE), drop: by(DROP), later: by(LATER) };
+    return { approve: by(APPROVE), drop: by(DROP), keep: by(KEEP), later: by(LATER) };
 }
 
 async function takeStep() {
@@ -176,8 +181,8 @@ async function takeStep() {
         say('Save or cancel the open text first.');
         return;
     }
-    const { approve, drop, later } = picked(idea);
-    if (!approve.length && !drop.length) {
+    const { approve, drop, keep, later } = picked(idea);
+    if (!approve.length && !drop.length && !keep.length) {
         say(`${idea.topic}: nothing decided, left for later.`);
         go(nextOpen(index + 1));
         return;
@@ -188,17 +193,20 @@ async function takeStep() {
             approve: approve.map((draft) => draft.id),
             reject: drop.map((draft) => draft.id),
             anyway: approve.filter((draft) => !draft.ok).map((draft) => draft.id),
+            keep: keep.map((draft) => draft.id),
         });
-        const ids = [...result.approved, ...result.rejected];
-        const step = { approved: result.approved.length, dropped: result.rejected.length };
+        const kept = result.kept.map((row) => row.new);
+        const ids = [...result.approved, ...result.rejected, ...result.kept.map((row) => row.old)];
+        const step = { approved: result.approved.length + kept.length, dropped: result.rejected.length };
         const parts = [];
-        if (step.approved) parts.push(`${step.approved} approved`);
+        if (result.approved.length) parts.push(`${result.approved.length} approved`);
+        if (kept.length) parts.push(`${plural(kept.length, 'old text')} kept`);
         if (step.dropped) parts.push(`${step.dropped} dropped`);
         for (const row of result.skipped) {
             parts.push(`${row.platform ? platformName(row.platform) : 'one text'} left: ${row.reason}`);
         }
         if (ids.length) {
-            history.push({ kind: 'decide', ideaId: idea.idea_id, topic: idea.topic, ids, step });
+            history.push({ kind: 'decide', ideaId: idea.idea_id, topic: idea.topic, ids, kept, step });
             tally.approved += step.approved;
             tally.dropped += step.dropped;
             // Texts left for later keep the idea open for this round.
@@ -224,7 +232,7 @@ async function takeStep() {
 function renameInHistory(moved) {
     const now = (id) => moved[id] || id;
     for (const step of history) {
-        if (step.kind === 'decide') step.ids = step.ids.map(now);
+        if (step.kind === 'decide') step.ids = step.ids.map(now); // kept texts never change
         else step.pairs = step.pairs.map((pair) => ({ ...pair, new: now(pair.new) }));
     }
 }
@@ -244,7 +252,9 @@ async function undoStep() {
         let note;
         let moved = {};
         if (last.kind === 'decide') {
-            const result = await sendJSON('POST', '/api/review/undo', { content_ids: last.ids });
+            const result = await sendJSON('POST', '/api/review/undo', {
+                content_ids: last.ids, kept: last.kept,
+            });
             tally.approved = Math.max(0, tally.approved - last.step.approved);
             tally.dropped = Math.max(0, tally.dropped - last.step.dropped);
             note = `${last.topic}: ${plural(result.returned.length, 'text')} back in review.`;
@@ -283,6 +293,26 @@ function choose(drafts, choice) {
 // Drop the whole card, or keep it after all.
 function toggle(card) {
     choose(card.drafts, cardChoice(card) === DROP ? null : DROP);
+}
+
+// Platforms of the card whose last post may be used again.
+function keepable(card) {
+    return card.drafts.filter((draft) => draft.posted?.keep_from);
+}
+
+// Use the text posted last instead of the new one, or the new one after all.
+function toggleKeep(card) {
+    if (busy || editing) return;
+    const able = keepable(card);
+    if (!able.length) {
+        const why = card.drafts.find((draft) => draft.posted)?.posted.keep_problem;
+        say(why ? `The old text cannot be kept: ${why}.` : 'There is no earlier post to keep.');
+        return;
+    }
+    const keeping = cardChoice(card) === KEEP;
+    choose(able, keeping ? null : KEEP);
+    const rest = card.drafts.filter((draft) => !able.includes(draft) && choiceOf(draft) === APPROVE);
+    if (!keeping && rest.length) say(`${names(rest)} still ${rest.length === 1 ? 'gets' : 'get'} the new text.`);
 }
 
 // --- text changes -----------------------------------------------------------
@@ -487,7 +517,6 @@ function onlyHere(card, topic) {
 function moreAbout(draft) {
     const box = el('details', null, 'review-more');
     const bits = ['Details'];
-    if (draft.last_published) bits.push('last post');
     if (draft.older.length) bits.push(plural(draft.older.length, 'older version'));
     box.append(el('summary', bits.join(' · ')));
     box.append(el('p', `Version ${draft.spec_id.replace(/^v/, '')}, written by ${draft.provider}`, 'muted'));
@@ -497,9 +526,6 @@ function moreAbout(draft) {
             check.ok ? 'check-ok' : 'check-fail'));
     }
     box.append(checks);
-    if (draft.last_published) {
-        box.append(el('h5', 'Last post on this platform'), el('div', draft.last_published, 'draft-body'));
-    }
     for (const spare of draft.older) {
         box.append(el('h5', `Version ${spare.spec_id.replace(/^v/, '')}`), el('div', spare.body, 'draft-body'));
     }
@@ -509,12 +535,46 @@ function moreAbout(draft) {
 const CHOICE_TEXT = {
     [APPROVE]: 'Will be approved',
     [DROP]: 'Will be dropped',
+    [KEEP]: 'Will keep the old text',
     [LATER]: 'Needs a look',
 };
 
 function cardLabel(card) {
     if (!card.shared) return `${platformName(card.drafts[0].platform)} draft`;
     return `${card.drafts[0].size} text`;
+}
+
+// A text as runs of same and changed words; the changed ones are marked.
+function markedText(runs) {
+    const node = el('div', null, 'draft-body');
+    for (const [text, changed] of runs) {
+        node.append(changed && text.trim() ? el('mark', text) : document.createTextNode(text));
+    }
+    return node;
+}
+
+// What went out last on the shown platform, next to the new text.
+function comparison(draft) {
+    const { posted } = draft;
+    const box = el('div', null, 'review-compare');
+    const old = el('section', null, 'review-old');
+    old.setAttribute('aria-label', 'Last posted text');
+    old.append(el('h5', `Last posted ${formatWhen(posted.at)}`), markedText(posted.changes.old));
+    const next = el('section', null, 'review-new');
+    next.setAttribute('aria-label', 'New text');
+    next.append(el('h5', 'New text'), markedText(posted.changes.new));
+    box.append(old, next);
+    return box;
+}
+
+// What the choice means where the platform has posted before.
+function returnNote(draft, choice) {
+    const { posted } = draft;
+    if (choice === KEEP) return `The old text goes out again, not before ${formatWhen(posted.keep_from)}.`;
+    if (choice === DROP && draft.refreshes) {
+        return 'Nothing goes out here until you write a new text; no other one is written by itself.';
+    }
+    return posted.keep_problem ? `The old text cannot be kept: ${posted.keep_problem}.` : null;
 }
 
 function cardNode(card, number, topic) {
@@ -546,7 +606,14 @@ function cardNode(card, number, topic) {
         node.append(el('span', `As posted on ${platformName(draft.platform)} · ${draft.chars}/${draft.limit}`,
             'muted review-length'));
     }
-    node.append(el('div', draft.body, 'draft-body'));
+    if (draft.posted) {
+        node.classList.add('review-card--compare');
+        node.append(comparison(draft));
+        const note = returnNote(draft, choiceOf(draft));
+        if (note) node.append(el('p', note, 'muted'));
+    } else {
+        node.append(el('div', draft.body, 'draft-body'));
+    }
     const problems = problemList(card);
     if (problems) node.append(problems);
     if (draft.media) {
@@ -573,6 +640,12 @@ function cardNode(card, number, topic) {
                 () => choose(waiting, APPROVE)));
         }
         actions.append(button('Drop', `Drop the ${label} for ${topic}`, () => toggle(card)));
+        if (keepable(card).length) {
+            const keeping = choice === KEEP;
+            actions.append(button(keeping ? 'Use the new text' : 'Keep the old text',
+                keeping ? `Use the new ${label} for ${topic}` : `Keep the old ${label} for ${topic}`,
+                () => toggleKeep(card)));
+        }
     }
     actions.append(
         button('Edit', `Edit the ${label} for ${topic}`, () => openEditor(card)),
@@ -584,12 +657,15 @@ function cardNode(card, number, topic) {
     return node;
 }
 
-function stepLabel({ approve, drop, later }) {
+function stepLabel({ approve, drop, keep, later }) {
     const parts = [];
-    if (approve.length) parts.push(`Approve ${plural(approve.length, 'post')}`);
-    if (drop.length) parts.push(`${approve.length ? 'drop' : 'Drop'} ${drop.length}`);
+    if (approve.length) parts.push(`approve ${plural(approve.length, 'post')}`);
+    if (keep.length) parts.push(`keep ${plural(keep.length, 'old text')}`);
+    if (drop.length) parts.push(`drop ${drop.length}`);
     if (!parts.length) return 'Leave for later';
-    return parts.join(', ') + (later.length ? `, leave ${later.length}` : '');
+    if (later.length) parts.push(`leave ${later.length}`);
+    const text = parts.join(', ');
+    return text[0].toUpperCase() + text.slice(1);
 }
 
 function stepBar(idea) {
@@ -720,10 +796,9 @@ export function reviewKey(event) {
         go(index + (event.key === 'ArrowRight' ? 1 : -1));
         return true;
     }
-    if (event.key === 'j' || event.key === 'k') {
+    if (event.key === 'j') {
         if (!all.length) return false;
-        const next = at === -1 ? 0 : at + (event.key === 'j' ? 1 : -1);
-        const node = all[Math.max(0, Math.min(next, all.length - 1))];
+        const node = all[(at + 1) % all.length]; // after the last text, the first
         node.focus();
         node.scrollIntoView({ block: 'nearest' });
         return true;
@@ -732,6 +807,12 @@ export function reviewKey(event) {
         const card = cardsOf(idea)[Number(event.key) - 1];
         if (!card || editing) return false;
         toggle(card);
+        return true;
+    }
+    if (event.key === 'k') {
+        const card = cardsOf(idea)[Math.max(0, at)];
+        if (!card) return false;
+        if (!event.repeat) toggleKeep(card);
         return true;
     }
     if (event.key === 'e' || event.key === 'r') {

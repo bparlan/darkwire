@@ -177,6 +177,10 @@ _KINDS: tuple[EventKind, ...] = (
         WARNING,
         "a reserve rewrite failed a mechanical check and was not stored",
     ),
+    EventKind(
+        "refresh.written", INFO, "a refreshed text waits in review before it returns"
+    ),
+    EventKind("refresh.failed", WARNING, "a refreshed text could not be written"),
     EventKind("job.failed", ERROR, "a background job gave up after its retries"),
     EventKind(
         "research.finished",

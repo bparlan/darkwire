@@ -42,6 +42,7 @@
     "origin": "operator",
     "platform": "mastodon",
     "provider": "template",
+    "refreshes": null,
     "scope": "operator|mastodon|recurring",
     "spec_id": "v2",
     "text_id": null
@@ -89,6 +90,7 @@
     "origin": "operator",
     "platform": "mastodon",
     "provider": "template",
+    "refreshes": null,
     "scope": "operator|mastodon|one_shot",
     "spec_id": "v1",
     "text_id": null

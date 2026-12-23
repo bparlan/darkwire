@@ -114,8 +114,8 @@ def _platform_signal(
 def _incidents(now: datetime, publishable: set[str]) -> list[dict[str, Any]]:
     """Warnings and errors of the last day that still ask for attention.
 
-    Left out: a platform that is turned off, and a failed reserve rewrite the
-    job has since written (it retries by itself).
+    Left out: a platform that is turned off, and a failed rewrite or refresh
+    the job has since written (it retries by itself).
     """
     since = now - INCIDENT_WINDOW
     kinds = [
@@ -126,14 +126,20 @@ def _incidents(now: datetime, publishable: set[str]) -> list[dict[str, Any]]:
     written: dict[tuple[Any, Any], int] = {}
     for event in events.recent(INCIDENT_SCAN, kinds=["rewrite.generated"], since=since):
         written.setdefault((event["idea_id"], event["platform"]), event["id"])
+    for event in events.recent(INCIDENT_SCAN, kinds=["refresh.written"], since=since):
+        written.setdefault((event["idea_id"], event["data"].get("size")), event["id"])
     found = []
     for event in events.recent(INCIDENT_SCAN, kinds=kinds, since=since):
         if event["platform"] in CONNECTABLE_PLATFORMS and (
             event["platform"] not in publishable
         ):
             continue
-        pair = (event["idea_id"], event["platform"])
-        if event["kind"] in REWRITE_PROBLEMS and written.get(pair, 0) > event["id"]:
+        refresh = event["kind"] == "refresh.failed"
+        about = event["data"].get("size") if refresh else event["platform"]
+        pair = (event["idea_id"], about)
+        if (refresh or event["kind"] in REWRITE_PROBLEMS) and written.get(
+            pair, 0
+        ) > event["id"]:
             continue
         found.append(_event_view(event))
     return found[:INCIDENT_LIMIT]
@@ -146,6 +152,7 @@ def _event_view(event: dict[str, Any]) -> dict[str, Any]:
 
 # What a background job is doing, in the activity bar's words.
 JOB_LABELS = {
+    "refresh": "writing a refreshed text",
     "rewrite": "writing a fresh variant",
     "research": "researching hot topics",
     "engagement": "reading engagement",

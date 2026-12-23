@@ -25,7 +25,7 @@ Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
   platform within that platform's limits (a language model rewrites when one is
   configured, a deterministic template otherwise). A category sets how often
   its ideas post; an idea can have its own frequency. Ideas are one-shot or
-  recurring, and recurring ideas keep a reserve of fresh rewrites.
+  recurring, and a recurring idea gets a refreshed text before it returns.
 - **Review before anything posts.** Every draft runs five mechanical checks
   (the link is present, no unresolved brand, only ledger-approved mentions,
   within the character limit, not a near-copy of an earlier version); you
@@ -299,7 +299,7 @@ flowchart LR
     actions -->|draft| content[Drafts<br/>content, ai, media]
     actions -->|approve| db[(SQLite<br/>WAL)]
     content --> db
-    worker[Worker<br/>reserve, observe, confidence] --> db
+    worker[Worker<br/>refresh, reserve, observe, confidence] --> db
     db --> scheduler[Scheduler<br/>gates per draft]
     scheduler -->|1 per tick| publish[Publish<br/>preflight, claim, finish]
     publish --> transports[apis/ or browser flow]

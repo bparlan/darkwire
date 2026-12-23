@@ -107,13 +107,18 @@ existing spec to the one before it, so older history keeps its meaning.
 `jobs` (schema v6) is the background queue: `kind`, `key` (one queued or
 running job per pair), `payload` JSON, `status` (`queued`, `running`, `done`,
 `failed`), `run_after`, `attempts`, `last_error`, `created_at`, `finished_at`.
-The only kind today is `rewrite` (the reserve, `src/autonomedia/reserve.py`).
+Kinds: `rewrite` (the reserve), `refresh`, `research`, `engagement`, `observe`
+and `confidence` (`worker.KINDS`).
 
 `texts` (schema v20) holds the shared texts: `id`, `idea_id`, `size` (`short`
 or `long`), `body` with its brand tokens, `source` (the idea's text it was
 written from), `provider`, `model`, `origin`, `created_at`. `contents.text_id`
 names the text a draft was made from; `NULL` means the platform's own wording.
 Rows never change: an edit is a new text. Older drafts have no `text_id`.
+
+`contents.refreshes` (schema v21) is set on a refreshed text (M36S3): the posted
+draft it follows. A row that replaces a refresh keeps it. `NULL` on every other
+draft.
 
 `contents.rejected_at` (schema v7) marks a draft rejected in review: kept,
 unapproved, read as `archived`, outside the queue and the reserve count.

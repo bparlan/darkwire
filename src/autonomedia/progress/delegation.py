@@ -387,7 +387,7 @@ def auto_approve(key: str) -> list[str]:
     for item in items:
         if len(approved) >= room:
             break
-        if excluded(item) is not None:
+        if item.get("refreshes") or excluded(item) is not None:
             continue
         veto_until = (
             _now() + timedelta(hours=settings.confidence_veto_hours)

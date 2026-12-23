@@ -35,6 +35,7 @@ def db(tmp_path, monkeypatch):
     close_connection()
     monkeypatch.setenv("AUTONOMEDIA_DB_PATH", str(tmp_path / "checks.db"))
     init_db()
+    registry.save({"variant_reserve": 2})
     try:
         yield
     finally:

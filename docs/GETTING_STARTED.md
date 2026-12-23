@@ -148,6 +148,8 @@ near-copy of an earlier version. Only a failed check is shown.
 - Read the texts. Press a text's number (or **Drop**) for one you don't want.
 - Press `e` to edit a text, `r` for a new version. What you approved is
   exactly what posts.
+- When an idea returns, the old and the new text stand side by side: `k` keeps
+  the old one.
 - Press `Enter` to approve the rest and open the next idea. `z` undoes it.
 
 ## 5. The supervised first post, once per platform
@@ -193,8 +195,8 @@ Darkwire never retries an unclear result on its own.
 
 ## 7. Keep it alive
 
-- **Runway:** add a few **recurring** ideas. Each keeps a reserve of
-  rewrites, so the queue does not run dry. The Setup card's last step asks
+- **Runway:** add a few **recurring** ideas. Shortly before one
+  returns, a refreshed text waits in Review, so the queue does not run dry. The Setup card's last step asks
   for 14 days of runway.
 - **Suggestions:** the weekly observer turns your own post history into
   cards: posting windows that work better, handles worth adding to the brand

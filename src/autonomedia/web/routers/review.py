@@ -62,12 +62,16 @@ def get_steps(idea_id: str | None = None) -> dict[str, Any]:
 
 
 class Decision(BaseModel):
-    """One step's outcome; ``anyway`` names failing drafts approved knowingly."""
+    """One step's outcome; ``anyway`` names failing drafts approved knowingly.
+
+    ``keep`` names drafts whose platform keeps the text it posted last.
+    """
 
     idea_id: str = Field(max_length=100)
     approve: list[str] = Field(default_factory=list, max_length=100)
     reject: list[str] = Field(default_factory=list, max_length=100)
     anyway: list[str] = Field(default_factory=list, max_length=100)
+    keep: list[str] = Field(default_factory=list, max_length=100)
 
 
 @router.post("/review/decide")
@@ -77,9 +81,10 @@ def decide_step(body: Decision) -> Any:
 
 
 class Undo(BaseModel):
-    """The drafts whose decision is taken back."""
+    """The drafts whose decision is taken back, and the old texts it kept."""
 
-    content_ids: list[str] = Field(min_length=1, max_length=200)
+    content_ids: list[str] = Field(default_factory=list, max_length=200)
+    kept: list[str] = Field(default_factory=list, max_length=200)
 
 
 @router.post("/review/undo")

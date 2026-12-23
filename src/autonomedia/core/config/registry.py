@@ -379,13 +379,25 @@ REGISTRY: tuple[SettingSpec, ...] = (
         env="FREELLMAPI_REASONING_EFFORT",
     ),
     SettingSpec(
+        "refresh_lead_days",
+        "Drafts",
+        "Refresh before a return",
+        "Days before a recurring idea returns that one refreshed text is written "
+        "for review, next to the text that went out. 0 stops it.",
+        "int",
+        4,
+        minimum=0,
+        maximum=14,
+        unit="days",
+    ),
+    SettingSpec(
         "variant_reserve",
         "Drafts",
         "Rewrite reserve",
-        "Fresh, unpublished variants kept ready per recurring idea and platform; "
-        "the reserve job writes rewrites until each pair has this many. 0 stops it.",
+        "Extra unpublished drafts kept ready per recurring idea and platform. "
+        "0 (recommended): the refresh writes one text when it is needed.",
         "int",
-        2,
+        0,
         minimum=0,
         maximum=5,
         unit="variants",

@@ -20,10 +20,17 @@ from typing import Any
 
 from openai import OpenAIError
 
-from autonomedia.ai.freellmapi import Rewrite, RewriteError, rewrite_shared
+from autonomedia.ai.freellmapi import (
+    GATEWAY_PROVIDER,
+    Rewrite,
+    RewriteError,
+    rewrite_shared,
+)
 from autonomedia.content import drafts
 from autonomedia.content.brand_usage import MENTION
 from autonomedia.content.brands import BRAND_TOKEN
+from autonomedia.content.checks import check_variant
+from autonomedia.content.checks import failed as failing
 from autonomedia.content.mentions import Ledger
 from autonomedia.content.render import body_room, draft_length
 from autonomedia.core.database import (
@@ -173,8 +180,13 @@ def _spread(
     text_id: str,
     rewrite: Rewrite,
     replaces: Mapping[str, str | None],
+    refreshes: Mapping[str, str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, str]]:
-    """One draft per platform from a stored text; and why a platform has none."""
+    """One draft per platform from a stored text; and why a platform has none.
+
+    ``refreshes`` names the posted draft each one follows: a new line, so that
+    the posted draft stays as it is.
+    """
     made: list[dict[str, Any]] = []
     failed: dict[str, str] = {}
     for platform, old in replaces.items():
@@ -187,6 +199,8 @@ def _spread(
                 prepared,
                 replaces=old,
                 text_id=text_id,
+                new_line=refreshes is not None,
+                refreshes=(refreshes or {}).get(platform),
             )
         except ValueError as exc:
             failed[platform] = str(exc)
@@ -200,6 +214,7 @@ def _store(
     size: str,
     rewrite: Rewrite,
     replaces: Mapping[str, str | None],
+    refreshes: Mapping[str, str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, str]]:
     """Store the text and its drafts; nothing stays when no platform takes it."""
     text = create_text(
@@ -210,7 +225,7 @@ def _store(
         provider=rewrite.provider,
         model=rewrite.model,
     )
-    made, failed = _spread(idea, text["id"], rewrite, replaces)
+    made, failed = _spread(idea, text["id"], rewrite, replaces, refreshes)
     if not made:
         drop_unused_text(text["id"])
     return made, failed
@@ -324,6 +339,54 @@ async def write_texts(
             for name, why in refused.items()
         ]
     return {"changed": changed, "failed": failed}
+
+
+def _store_refresh(
+    idea: dict[str, Any],
+    size: str,
+    rewrite: Rewrite,
+    posted: Mapping[str, str],
+    earlier: Mapping[str, list[str]],
+) -> list[dict[str, Any]]:
+    """Check every platform's post first, then store them all, or nothing."""
+    for platform in posted:
+        prepared = drafts.prepare(idea, platform, rewrite.text)
+        checks = check_variant(
+            drafts.rendered(platform, prepared[1], prepared),
+            platform=platform,
+            link=prepared[0]["link"],
+            earlier=earlier.get(platform, []),
+        )
+        if failing(checks):
+            raise drafts.VariantRejected(platform, checks)
+    made, _ = _store(idea, size, rewrite, dict.fromkeys(posted), posted)
+    return made
+
+
+async def write_refresh(
+    idea: dict[str, Any],
+    size: str,
+    posted: Mapping[str, str],
+    *,
+    avoid: list[str],
+    earlier: Mapping[str, list[str]],
+) -> list[dict[str, Any]]:
+    """One new text to follow the ``posted`` draft of each platform (M36S3).
+
+    Written from the idea's own text, so its claims do not drift from refresh
+    to refresh. ``earlier`` holds what each platform's post must differ from.
+
+    Raises:
+        VariantUnavailable: the model did not write it, or a check failed.
+        RewriteError: the model gave no usable text.
+    """
+    async with _lock(idea["id"], size):
+        rewrite = await _write(idea, size, list(posted), avoid)
+        if rewrite.provider != GATEWAY_PROVIDER:
+            raise drafts.VariantUnavailable("the model did not write the refresh")
+        return await asyncio.to_thread(
+            _store_refresh, idea, size, rewrite, posted, earlier
+        )
 
 
 def edit_text(

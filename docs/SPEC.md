@@ -197,7 +197,7 @@ These are requirements, not descriptions; each has a test in
   turn. A row is live (`is_latest`) while nothing replaces it; superseded rows never enter the queue.
 - **INV-27 — The rewrite reserve writes, never approves (P4.1, D11).** One background worker drains
   the `jobs` table (schema v6: one active job per kind and key, retries with backoff, `job.failed`
-  after the last attempt, crash recovery). The reserve keeps `variant_reserve` live, unpublished
+  after the last attempt, crash recovery). The reserve keeps `variant_reserve` (default 0) live, unpublished
   variants per recurring idea and targeted platform, at most `rewrite_per_hour` model calls an
   hour, only while model rewrites are on. Each rewrite is asked to differ from the pair's earlier
   posts and is refused if the model did not write it or it repeats one; it is stored as a draft
@@ -227,6 +227,13 @@ These are requirements, not descriptions; each has a test in
   every platform it is for is refused, never cut. A model's text, shared or for one platform, may
   tag only accounts the operator named (`drafts.tag_check`). `POST /api/texts/write` and `PUT /api/texts`
   replace the named drafts and change no other (`tests/unit/test_texts.py`).
+- **INV-42 — One refresh before a return, never unread (M36S3).** `refresh.py` writes one text per
+  idea and size `refresh_lead_days` before the scheduler's own due date, only for pairs that posted
+  and have no other text waiting; `contents.refreshes` (schema v21) names the posted draft, which is
+  refreshed once. It is stored only when every platform's draft passes the checks. Bulk and automatic
+  approvals leave it out. The schedule holds a text identical to an earlier post of the pair for
+  `REUSE_AFTER_DAYS` (60), and for good on X; a manual publish obeys the same hold
+  (`tests/unit/test_refresh.py`, `tests/simulation/`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

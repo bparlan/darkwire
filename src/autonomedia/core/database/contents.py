@@ -3,7 +3,7 @@
 import json
 import sqlite3
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import UTC, datetime
 from typing import Any
 
@@ -48,10 +48,13 @@ def save_content(
     replaces: str | None = None,
     new_line: bool = False,
     text_id: str | None = None,
+    refreshes: str | None = None,
 ) -> dict[str, Any]:
     """Append one draft row and return it.
 
-    ``text_id`` names the shared text (``texts``) it was made from, if any.
+    ``text_id`` names the shared text (``texts``) it was made from, if any, and
+    ``refreshes`` the posted draft it was written to follow (M36S3); a row that
+    replaces a refresh is one too.
 
     Rows are never mutated: a new row gets the next ``v<N>`` for that idea and
     platform, so every draft stays traceable. An edit continues one variant's
@@ -91,6 +94,11 @@ def save_content(
                 ).fetchall()
             ]
             spec_id = f"v{max(numbers, default=0) + 1}"
+        if refreshes is None and replaces is not None:
+            before = conn.execute(
+                "SELECT refreshes FROM contents WHERE id = ?", (replaces,)
+            ).fetchone()
+            refreshes = before["refreshes"] if before else None
         content_id = str(uuid.uuid4())
         typed = provider == OPERATOR_PROVIDER
         idea = conn.execute(
@@ -110,9 +118,9 @@ def save_content(
             """
             INSERT INTO contents (
                 id, idea_id, platform, spec_id, provider, model, body, replaces,
-                origin, media_id, text_id
+                origin, media_id, text_id, refreshes
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 content_id,
@@ -126,6 +134,7 @@ def save_content(
                 origin,
                 media_id,
                 text_id,
+                refreshes,
             ),
         )
         if replaced:
@@ -231,7 +240,7 @@ def list_contents(
         WITH ranked AS (
             SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider,
                    c.model, c.body, c.approved_at, c.paused_at, c.created_at,
-                   c.origin, c.media_id, c.media_alt, c.text_id,
+                   c.origin, c.media_id, c.media_alt, c.text_id, c.refreshes,
                    i.topic AS idea_topic,
                    {CONTENT_FACT_COLUMNS},
                    ROW_NUMBER() OVER (
@@ -244,7 +253,7 @@ def list_contents(
         )
         SELECT id, idea_id, idea_topic, platform, spec_id, provider, model,
                body, approved_at, paused_at, created_at, origin, media_id,
-               media_alt, text_id, {CONTENT_FACT_NAMES}
+               media_alt, text_id, refreshes, {CONTENT_FACT_NAMES}
         FROM ranked
         {outer_where}
         ORDER BY idea_topic COLLATE NOCASE, platform, rank DESC
@@ -329,7 +338,7 @@ def get_content(content_id: str) -> dict[str, Any] | None:
             SELECT c.id, c.idea_id, c.platform, c.spec_id, c.provider, c.model,
                    c.body, c.approved_at, c.paused_at, c.created_at,
                    c.auto_approved_at, c.veto_until, c.media_id, c.media_alt,
-                   c.text_id,
+                   c.text_id, c.refreshes,
                    {CONTENT_FACT_COLUMNS}
             FROM contents c WHERE c.id = ?
             """,
@@ -482,6 +491,7 @@ def return_to_review(content_ids: list[str]) -> list[str]:
 def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]:
     """Approve the newest draft per platform for one idea.
 
+    A refresh is skipped (M36S3): it is read next to the text it follows.
     Operator-edited rows are skipped: a bulk click must never approve text the
     operator changed after generation. Those rows stay drafts until approved
     one by one. A rejected newest row is not approved either (audit item B5):
@@ -494,7 +504,7 @@ def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]:
             """
             WITH ranked AS (
                 SELECT id, platform, spec_id, provider, model, body, approved_at,
-                       paused_at, created_at, rejected_at,
+                       paused_at, created_at, rejected_at, refreshes,
                        ROW_NUMBER() OVER (
                            PARTITION BY platform
                            ORDER BY CAST(SUBSTR(spec_id, 2) AS INTEGER) DESC
@@ -503,7 +513,7 @@ def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]:
                 WHERE idea_id = ?
             )
             SELECT id, platform, spec_id, provider, model, body, approved_at,
-                   paused_at, created_at, rejected_at
+                   paused_at, created_at, rejected_at, refreshes
             FROM ranked
             WHERE rank = 1
             ORDER BY platform
@@ -515,10 +525,11 @@ def approve_latest_contents_for_idea(idea_id: str) -> dict[str, Any]:
         rejected: list[dict[str, Any]] = []
         for row in rows:
             item = dict(row)
+            refresh = item.pop("refreshes") is not None
             if item.pop("rejected_at") is not None:
                 rejected.append(item)
                 continue
-            if item["provider"] == "operator":
+            if refresh or item["provider"] == "operator":
                 skipped.append(item)
                 continue
             try:
@@ -645,7 +656,8 @@ def mark_auto_approved(
 
     Only a draft still in review (not approved, rejected or paused) is taken;
     returns ``None`` otherwise, so a concurrent operator decision wins. A
-    draft with an image is never taken (M32S1): it waits for the operator.
+    draft with an image (M32S1) or a refresh (M36S3) is never taken: it waits
+    for the operator.
     ``still`` is asked inside the write transaction, under SQLite's write
     lock: ``False`` (the scope was switched off meanwhile) takes nothing
     (audit v3.0 A2).
@@ -662,7 +674,7 @@ def mark_auto_approved(
             "UPDATE contents SET approved_at = CURRENT_TIMESTAMP, "
             "auto_approved_at = ?, veto_until = ? WHERE id = ? "
             "AND approved_at IS NULL AND rejected_at IS NULL AND paused_at IS NULL "
-            "AND media_id IS NULL",
+            "AND media_id IS NULL AND refreshes IS NULL",
             (datetime.now(UTC).isoformat(), veto_until, content_id),
         )
         if cursor.rowcount == 0:
@@ -754,3 +766,84 @@ def published_texts(idea_id: str, platforms: list[str]) -> list[str]:
             .fetchall()
         )
     return list(dict.fromkeys(str(row["body"]) for row in rows))
+
+
+def posted_pairs(idea_id: str | None = None) -> list[dict[str, Any]]:
+    """Pairs whose last post is the last word: no text waits to follow it (M36S3).
+
+    One row per active recurring idea and platform that has posted, where no
+    live draft waits and the posted draft was never refreshed. It carries the
+    idea's pacing fields and the pair's last post (``content_id``,
+    ``last_published_at``) and count, as ``scheduler.pacing`` reads them.
+    """
+    only = "AND i.id = ?" if idea_id is not None else ""
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                f"""
+            WITH posts AS (
+                SELECT idea_id, platform, content_id, last_posted_at,
+                       COUNT(*) OVER pair AS published_count,
+                       MIN(last_posted_at) OVER (PARTITION BY idea_id) AS first_at,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY idea_id, platform
+                           ORDER BY last_posted_at DESC, id DESC
+                       ) AS newest
+                FROM post_history
+                WHERE status = 'published' AND last_posted_at IS NOT NULL
+                WINDOW pair AS (PARTITION BY idea_id, platform)
+            )
+            SELECT i.id AS idea_id, i.topic, i.platforms, i.cooldown_hours,
+                   i.max_gap_days, i.lifetime_days, i.kind AS idea_kind,
+                   p.platform, p.content_id, p.published_count,
+                   p.last_posted_at AS last_published_at,
+                   p.first_at AS idea_first_published_at
+            FROM ideas i
+            JOIN posts p ON p.idea_id = i.id AND p.newest = 1
+            LEFT JOIN connections conn ON conn.platform = p.platform
+            WHERE i.kind = 'recurring' AND i.paused_at IS NULL
+              AND i.archived_at IS NULL AND conn.paused_at IS NULL
+              AND p.content_id IS NOT NULL {only}
+              AND NOT EXISTS (
+                  SELECT 1 FROM contents r WHERE r.idea_id = i.id
+                    AND r.platform = p.platform AND r.refreshes = p.content_id
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM contents c WHERE c.idea_id = i.id
+                    AND c.platform = p.platform AND c.rejected_at IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM contents x WHERE x.replaces = c.id)
+                    AND NOT EXISTS (SELECT 1 FROM post_history h
+                        WHERE h.content_id = c.id AND h.status = 'published')
+              )
+            ORDER BY i.id, p.platform
+            """,
+                () if idea_id is None else (idea_id,),
+            )
+            .fetchall()
+        )
+    return [dict(row) for row in rows]
+
+
+def last_posts(idea_ids: Collection[str]) -> dict[tuple[str, str], dict[str, Any]]:
+    """The last post per (idea, platform): ``content_id``, ``body`` and ``at``."""
+    if not idea_ids:
+        return {}
+    marks = ", ".join("?" for _ in idea_ids)
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                "SELECT idea_id, platform, content_id, body, at FROM ("
+                "  SELECT p.idea_id, p.platform, p.content_id, c.body,"
+                "    p.last_posted_at AS at, ROW_NUMBER() OVER ("
+                "      PARTITION BY p.idea_id, p.platform"
+                "      ORDER BY p.last_posted_at DESC, p.id DESC) AS newest"
+                "  FROM post_history p LEFT JOIN contents c ON c.id = p.content_id"
+                f"  WHERE p.status = 'published' AND p.idea_id IN ({marks})"
+                ") WHERE newest = 1",
+                sorted(idea_ids),
+            )
+            .fetchall()
+        )
+    return {(row["idea_id"], row["platform"]): dict(row) for row in rows}

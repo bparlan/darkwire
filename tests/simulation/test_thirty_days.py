@@ -32,9 +32,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from autonomedia import reserve, scheduler, stats
+from autonomedia import refresh, reserve, scheduler, stats
 from autonomedia.core import windows
-from autonomedia.core.config import CONNECTABLE_PLATFORMS, settings
+from autonomedia.core.config import CONNECTABLE_PLATFORMS, registry, settings
 from autonomedia.core.database import (
     approve_content,
     close_connection,
@@ -84,9 +84,8 @@ def world(tmp_path, monkeypatch):
         uuid, "uuid4", lambda: uuid.UUID(int=ids.getrandbits(128), version=4)
     )
     init_db()
-    from autonomedia.core.config import registry
-
-    registry.save({"timezone": ZONE})
+    # This operator keeps spares, unless a test asks for refreshes only (M36S3).
+    registry.save({"timezone": ZONE, "variant_reserve": 2})
     _library()
     try:
         yield
@@ -121,12 +120,21 @@ def _library() -> None:
 _written = 0
 
 
-def _variant(idea_id: str, platform: str) -> str:
+def _variant(idea_id: str, platform: str, refreshes: str | None = None) -> str:
     """A fresh, unique body: what an approved reserve rewrite would be."""
     global _written
     _written += 1
     body = f"Variant {_written} of {idea_id[:8]} for {platform}."
-    return str(save_content(idea_id, platform, body, new_line=True)["id"])
+    return str(
+        save_content(idea_id, platform, body, new_line=True, refreshes=refreshes)["id"]
+    )
+
+
+def _operator_reads_refreshes(now: datetime) -> None:
+    """Each morning: approve the refreshes written for what returns soon (M36S3)."""
+    for row in refresh.due(now):
+        for platform, source in row["posted"].items():
+            approve_content(_variant(row["idea_id"], platform, source))
 
 
 def _operator_keeps_up() -> None:
@@ -184,7 +192,7 @@ def _publisher(run: Run, clock: list[datetime]):
     return publish
 
 
-def simulate(*, keep_up: bool) -> Run:
+def simulate(*, keep_up: bool, spares: bool = True) -> Run:
     """Run the real loop rules over 30 simulated days."""
     rng = random.Random(20270104)
     closed = _closed_afternoons(rng)
@@ -200,7 +208,10 @@ def simulate(*, keep_up: bool) -> Run:
         if _laptop_open(now, rng, closed):
             local_day = now.astimezone(ZoneInfo(ZONE)).date()
             if keep_up and local_day != last_morning:
-                _operator_keeps_up()
+                if spares:
+                    _operator_keeps_up()
+                else:
+                    _operator_reads_refreshes(now)
                 last_morning = local_day
             if scheduler.woke_from_sleep(last_pass, now):
                 run.wakes += 1  # the wake pass publishes nothing (D5)
@@ -217,8 +228,11 @@ def simulate(*, keep_up: bool) -> Run:
 
 
 # --- the assertions ---------------------------------------------------------------
-def test_thirty_days_with_approvals_keeping_up(world):
-    run = simulate(keep_up=True)
+@pytest.mark.parametrize("spares", [True, False], ids=["reserve", "refresh"])
+def test_thirty_days_with_approvals_keeping_up(world, spares):
+    if not spares:
+        registry.save({"variant_reserve": 0})
+    run = simulate(keep_up=True, spares=spares)
     caps = settings.sched_platform_caps
 
     assert run.posts, "the scheduler never published"

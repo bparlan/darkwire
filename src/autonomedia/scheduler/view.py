@@ -22,18 +22,26 @@ from autonomedia.core.status import (
 from autonomedia.media.gate import media_blocker
 from autonomedia.scheduler.pacing import (
     RECURRING_LEAD_DAYS,
+    REUSE_AFTER_DAYS,
     _in_window,
     _json_days,
     _parse_timestamp,
     lifetime_expires_at,
     next_due,
     overdue_days,
+    pool_sizes,
+    reuse_from,
     slack_days,
 )
 from autonomedia.scheduler.ranking import rank_eligible
 
 # D3: a published variant is spent on its platform; it never posts again.
 SPENT_REASON = "variant spent; a repeat needs a fresh rewrite"
+
+
+#: M36S3: the same words went out on this platform before.
+REUSE_REASON = f"same text posted within {REUSE_AFTER_DAYS} days"
+NO_REUSE_REASON = "platform does not allow the same text twice"
 
 
 # D5 (P5.1): outside every posting window nothing is due; it is not made up.
@@ -80,6 +88,8 @@ _REASON_ACTIONS: tuple[tuple[str, str], ...] = (
     ("minimum gap", "Wait for the pacing gap."),
     ("lifetime reached", "Raise the lifetime window or retire the idea."),
     ("repeat not due", "Wait for the next due time."),
+    (NO_REUSE_REASON, "Approve a text with new words for this platform."),
+    (REUSE_REASON, "Wait, or approve a text with new words."),
     ("variant spent", "Write and approve a fresh rewrite for the next repeat."),
     (
         NEEDS_REVIEW_REASON,
@@ -111,6 +121,7 @@ _TIMING_REASON_PREFIXES: tuple[str, ...] = (
     "repeat not due",
     "link used within the window",
     PASSED_OVER_REASON,
+    REUSE_REASON,
 )
 
 
@@ -236,14 +247,7 @@ def _gather_facts(
         stepping_aside=_stepping_aside(current),
     )
 
-    # The pool is the ideas in rotation on a platform, not its draft rows:
-    # reserve variants and spent drafts of one idea must not stretch every
-    # idea's cadence (the P5.3 simulation found a 59-day repeat this way).
-    pool_ideas: dict[str, set[str]] = {}
-    for content in facts.contents:
-        if content["paused_at"] is None and content["idea_paused_at"] is None:
-            pool_ideas.setdefault(content["platform"], set()).add(content["idea_id"])
-    facts.pools = {platform: len(ideas) for platform, ideas in pool_ideas.items()}
+    facts.pools = pool_sizes(facts.contents)
 
     for publish in facts.publishes:
         at = _parse_timestamp(publish.get("last_posted_at"))
@@ -295,6 +299,7 @@ def _gather_facts(
             and content["platform_paused_at"] is None
             and content["platform"] in facts.publishable
             and content["platform"] not in facts.halted_platforms
+            and _reuse_hold(content, current) is None
         ):
             facts.holders.setdefault(link, []).append(content)
     return facts
@@ -318,6 +323,19 @@ def _stepping_aside(current: datetime) -> dict[str, datetime]:
         if content_id and at <= current < until:
             held[str(content_id)] = max(until, held.get(str(content_id), until))
     return held
+
+
+def _reuse_hold(
+    content: dict[str, Any], current: datetime
+) -> tuple[str, datetime | None] | None:
+    """Why a text that already went out on its platform must wait, and until when."""
+    posted_at = content.get("same_text_posted_at")
+    if not posted_at:
+        return None
+    until = reuse_from(content["platform"], posted_at)
+    if until is None:
+        return NO_REUSE_REASON, None
+    return (REUSE_REASON, until) if current < until else None
 
 
 def _claims_link(
@@ -450,6 +468,10 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
         )
     if current < due:
         reasons.append("repeat not due")
+    reuse = _reuse_hold(content, current)
+    if reuse is not None:
+        reasons.append(reuse[0])
+        next_eligible = max(next_eligible, reuse[1] or next_eligible)
     held_until = facts.stepping_aside.get(content["id"])
     if held_until is not None:
         reasons.append(f"{PASSED_OVER_REASON} until {held_until.isoformat()}")

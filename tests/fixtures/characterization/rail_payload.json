@@ -100,7 +100,7 @@
     "inbox_unread": 0,
     "needs_approval": 2,
     "recurring_overdue": 1,
-    "reserve_missing": 1,
+    "reserve_missing": 0,
     "review_ideas": 1,
     "runway_days": 0.0,
     "suggestions_open": 0,
@@ -216,7 +216,7 @@
     "tick_seconds": 60.0
   },
   "timezone": "UTC",
-  "version": "0.37.1",
+  "version": "0.38.0",
   "window": {
     "always": true,
     "closes_at": null,

@@ -368,10 +368,18 @@ class Settings:
         return float(registry.get("sched_max_interval_days"))
 
     @property
+    def refresh_lead_days(self) -> int:
+        """Days before a return that its refreshed text is written (M36S3).
+
+        Saved setting only (no env var); default 4, 0 is off.
+        """
+        return int(registry.get("refresh_lead_days"))
+
+    @property
     def variant_reserve(self) -> int:
         """Unpublished variants kept per recurring idea and platform.
 
-        Saved setting only (no env var); default 2.
+        Saved setting only (no env var); default 0: the refresh writes instead.
         """
         return int(registry.get("variant_reserve"))
 

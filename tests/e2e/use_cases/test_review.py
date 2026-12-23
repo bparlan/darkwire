@@ -7,12 +7,17 @@ left out of Enter; an edit is saved in place and can be undone.
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Iterator
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, expect
 
 pytestmark = pytest.mark.e2e
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _idea(page: Page, base: str, topic: str, platforms: list[str]) -> str:
@@ -218,3 +223,53 @@ def test_two_changes_are_undone_one_after_the_other(
     expect(text).to_contain_text("A body")
     expect(view.get_by_role("status")).not_to_contain_text("stayed")
     expect(view.locator(".review-card")).to_have_count(1)
+
+
+def _went_out(base: str, idea_id: str, platforms: list[str]) -> None:
+    """Record a post of the idea's drafts four weeks ago in the server's database."""
+    path = REPO_ROOT / "runtime" / "tmp" / f"e2e-{base.rsplit(':', 1)[1]}.db"
+    at = (datetime.now(UTC) - timedelta(days=28)).isoformat()
+    with closing(sqlite3.connect(path, timeout=10)) as conn, conn:
+        for platform in platforms:
+            conn.execute(
+                "INSERT INTO post_history (idea_id, platform, status, content_id, "
+                "last_posted_at) SELECT idea_id, platform, 'published', id, ? "
+                "FROM contents WHERE idea_id = ? AND platform = ?",
+                (at, idea_id, platform),
+            )
+
+
+def test_old_and_new_text_side_by_side_and_keeping_the_old(
+    page: Page, dashboard_base_url: str
+):
+    """M36S3: what went out stands next to the new text; k keeps it."""
+    topic = "E2E review return"
+    idea_id = _idea(page, dashboard_base_url, topic, ["mastodon"])
+    _went_out(dashboard_base_url, idea_id, ["mastodon"])
+    page.request.put(
+        f"{dashboard_base_url}/api/contents/{idea_id}/mastodon",
+        data={"body": "A brand new wording."},
+    )
+    view = _open_review(page, dashboard_base_url, topic)
+    card = view.locator(".review-card")
+    old = card.get_by_role("region", name="Last posted text")
+    expect(old).to_contain_text("A body")
+    new = card.get_by_role("region", name="New text")
+    expect(new).to_contain_text("A brand new wording.")
+    expect(new.locator("mark").first).to_be_visible()
+    expect(card).to_be_focused()
+
+    page.keyboard.press("k")
+    expect(card).to_contain_text("Will keep the old text")
+    expect(card).to_contain_text("The old text goes out again, not before")
+    page.keyboard.press("k")
+    expect(card).to_contain_text("Will be approved")
+    page.keyboard.press("k")
+    page.keyboard.press("Enter")
+    note = view.get_by_role("status")
+    expect(note).to_contain_text(f"{topic}: 1 old text kept")
+
+    page.keyboard.press("z")
+    expect(note).to_contain_text(f"{topic}: 1 text back in review")
+    expect(card).to_contain_text("Will keep the old text")  # the choice is kept
+    expect(new).to_contain_text("A brand new wording.")

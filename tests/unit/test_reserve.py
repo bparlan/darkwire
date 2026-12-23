@@ -47,6 +47,7 @@ def db(tmp_path, monkeypatch):
     monkeypatch.setenv("AUTONOMEDIA_DB_PATH", str(tmp_path / "reserve.db"))
     monkeypatch.setenv("PUBLISH_PLATFORMS", ",".join(CONNECTABLE_PLATFORMS))
     init_db()
+    registry.save({"variant_reserve": 2})
     try:
         yield
     finally:

@@ -85,6 +85,7 @@ def queue(idea_id: str | None = None) -> list[dict[str, Any]]:
                 "platform": row["platform"],
                 "spec_id": row["spec_id"],
                 "text_id": row["text_id"],
+                "refreshes": row["refreshes"],
                 "provider": row["provider"],
                 "origin": row.get("origin"),
                 "body": row["body"],
@@ -111,12 +112,14 @@ def queue(idea_id: str | None = None) -> list[dict[str, Any]]:
 
 #: Why a bulk approval leaves a passing draft with an image (audit v3.0 A6).
 IMAGE_NEEDS_A_LOOK = "has an image: approve it on its own"
+#: Why a bulk approval leaves a refresh (M36S3).
+REFRESH_NEEDS_A_LOOK = "a refreshed text: compare it with the old one in Review"
 
 
 def approve_each(items: list[dict[str, Any]]) -> dict[str, list[Any]]:
-    """Approve each passing draft without an image; skip the rest, saying why.
+    """Approve each passing draft, no image or refresh; skip the rest, saying why.
 
-    One bulk click never approves an image (auto-approve refuses them too),
+    One bulk click never approves an image or a refresh (nor does auto-approve),
     and one draft's failure does not stop the others (audit v3.0 A6). Each
     skipped entry has ``id``, ``platform``, ``failed`` (check names) and,
     when no check failed, ``reason``.
@@ -131,6 +134,9 @@ def approve_each(items: list[dict[str, Any]]) -> dict[str, list[Any]]:
             continue
         if item.get("media"):
             skipped.append({**entry, "reason": IMAGE_NEEDS_A_LOOK})
+            continue
+        if item.get("refreshes"):
+            skipped.append({**entry, "reason": REFRESH_NEEDS_A_LOOK})
             continue
         try:
             row = approve_content(item["id"])

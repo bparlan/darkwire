@@ -35,6 +35,33 @@ def _jitter_seconds(content_id: str) -> int:
 
 RECURRING_LEAD_DAYS = 3.0
 
+# M36S3: a text the operator kept may go out again, but not soon.
+REUSE_AFTER_DAYS = 60
+#: Platforms whose rules forbid posting the same text twice.
+NO_REUSE_PLATFORMS = frozenset({"x"})
+
+
+def reuse_from(platform: str, posted_at: str | None) -> datetime | None:
+    """When a text posted at ``posted_at`` may go out again; ``None``: never."""
+    last = _parse_timestamp(posted_at)
+    if platform in NO_REUSE_PLATFORMS or last is None:
+        return None
+    return last + timedelta(days=REUSE_AFTER_DAYS)
+
+
+def pool_sizes(contents: list[dict[str, Any]]) -> dict[str, int]:
+    """Ideas in rotation per platform, from approved drafts.
+
+    The pool is the ideas, not their draft rows: reserve variants and spent
+    drafts of one idea must not stretch every idea's cadence (the P5.3
+    simulation found a 59-day repeat this way).
+    """
+    ideas: dict[str, set[str]] = {}
+    for content in contents:
+        if content["paused_at"] is None and content["idea_paused_at"] is None:
+            ideas.setdefault(content["platform"], set()).add(content["idea_id"])
+    return {platform: len(found) for platform, found in ideas.items()}
+
 
 def repeat_interval_days(content: dict[str, Any], pool_size: int) -> float:
     """Return the repeat interval for one content at its current cycle count."""

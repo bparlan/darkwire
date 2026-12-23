@@ -41,6 +41,7 @@ def _stats_show(days: int=7) -> dict[str, Any]
 def _alerts_list() -> dict[str, Any]
 def _review_list(idea_id: str | None=None) -> dict[str, Any]
 def _reserve_status() -> dict[str, Any]
+def _refresh_status() -> dict[str, Any]
 def _brands_list(archived: bool=False) -> dict[str, Any]
 def _brands_add(key: str, platform: str, username: str, display_name: str | None=None) -> dict[str, Any]
 def _suggestions_list(status: str='open') -> dict[str, Any]
@@ -52,8 +53,8 @@ def _progress_show(platform: str | None=None) -> dict[str, Any]
 def _quests_list(kind: str | None=None, platform: str | None=None) -> dict[str, Any]
 def _scorecard_show(origin: str | None=None) -> dict[str, Any]
 def _review_steps(idea_id: str | None=None) -> dict[str, Any]
-def _review_decide(idea_id: str, approve: list[str] | None=None, reject: list[str] | None=None, anyway: list[str] | None=None) -> dict[str, Any]
-def _review_undo(content_ids: list[str]) -> dict[str, Any]
+def _review_decide(idea_id: str, approve: list[str] | None=None, reject: list[str] | None=None, anyway: list[str] | None=None, keep: list[str] | None=None) -> dict[str, Any]
+def _review_undo(content_ids: list[str] | None=None, kept: list[str] | None=None) -> dict[str, Any]
 def _review_approve_scope(origin: str, platform: str, kind: str) -> dict[str, Any]
 def _confidence_show() -> dict[str, Any]
 def _confidence_delegate(scope: str, on: bool) -> dict[str, Any]
@@ -813,6 +814,13 @@ def unknown_brand_keys(text: str) -> list[str]
 def unresolved_warnings(text: str) -> list[Warning]
 ```
 
+### src/autonomedia/content/changes.py
+_Which words differ between two texts, for review's *old | new* view._
+```python
+def _runs(words: list[str], changed: list[bool]) -> list[Run]
+def changed_words(old: str, new: str) -> dict[str, list[Run]]
+```
+
 ### src/autonomedia/content/checks.py
 _Mechanical checks a variant passes before review (plan P4.2)._
 ```python
@@ -836,7 +844,8 @@ async def _generate_draft(idea: dict[str, Any], platform: str, *, avoid: list[st
 def source_text(idea: dict[str, Any]) -> str
 def tag_check(idea: dict[str, Any], envelope: dict[str, Any], platforms: Iterable[str], ledger: Ledger) -> Unnamed
 def prepare(idea: dict[str, Any], platform: str, text: str | None=None) -> _Prepared
-def finish(idea: dict[str, Any], platform: str, rewrite: Any, prepared: _Prepared, *, replaces: str | None, new_line: bool=False, earlier: list[str] | None=None, text_id: str | None=None) -> dict[str, Any]
+def rendered(platform: str, text: str, prepared: _Prepared) -> str
+def finish(idea: dict[str, Any], platform: str, rewrite: Any, prepared: _Prepared, *, replaces: str | None, new_line: bool=False, earlier: list[str] | None=None, text_id: str | None=None, refreshes: str | None=None) -> dict[str, Any]
 async def ensure_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]
 async def rerender_draft(idea: dict[str, Any], platform: str, *, replaces: str | None=None, avoid: list[str] | None=None) -> dict[str, Any]
 async def generate_variant(idea: dict[str, Any], platform: str, avoid: list[str], earlier: list[str] | None=None) -> dict[str, Any]
@@ -902,13 +911,15 @@ def for_model(text: str, ledger: Ledger) -> tuple[str, dict[str, str]]
 def from_model(text: str, names: Mapping[str, str], ledger: Ledger) -> str
 def _tightest(idea: dict[str, Any], platforms: Iterable[str], text: str) -> tuple[str, int, int]
 async def _write(idea: dict[str, Any], size: str, platforms: list[str], avoid: list[str]) -> Rewrite
-def _spread(idea: dict[str, Any], text_id: str, rewrite: Rewrite, replaces: Mapping[str, str | None]) -> tuple[list[dict[str, Any]], dict[str, str]]
-def _store(idea: dict[str, Any], size: str, rewrite: Rewrite, replaces: Mapping[str, str | None]) -> tuple[list[dict[str, Any]], dict[str, str]]
+def _spread(idea: dict[str, Any], text_id: str, rewrite: Rewrite, replaces: Mapping[str, str | None], refreshes: Mapping[str, str] | None=None) -> tuple[list[dict[str, Any]], dict[str, str]]
+def _store(idea: dict[str, Any], size: str, rewrite: Rewrite, replaces: Mapping[str, str | None], refreshes: Mapping[str, str] | None=None) -> tuple[list[dict[str, Any]], dict[str, str]]
 def _lock(idea_id: str, size: str) -> asyncio.Lock
 async def shared_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]
 def _without_draft(idea: dict[str, Any]) -> list[str]
 def _swaps(made: list[dict[str, Any]], old: Mapping[str, str | None]) -> list[dict[str, Any]]
 async def write_texts(idea: dict[str, Any], rows: list[dict[str, Any]], *, fresh: bool=False, fill: bool=False) -> dict[str, Any]
+def _store_refresh(idea: dict[str, Any], size: str, rewrite: Rewrite, posted: Mapping[str, str], earlier: Mapping[str, list[str]]) -> list[dict[str, Any]]
+async def write_refresh(idea: dict[str, Any], size: str, posted: Mapping[str, str], *, avoid: list[str], earlier: Mapping[str, list[str]]) -> list[dict[str, Any]]
 def edit_text(idea: dict[str, Any], rows: list[dict[str, Any]], body: str) -> dict[str, Any]
 def rows_of(idea_id: str, content_ids: Iterable[str]) -> list[dict[str, Any]]
 ```
@@ -1031,6 +1042,7 @@ class Settings
     def sched_link_window_scope(self) -> str
     def sched_soft_pool(self) -> int
     def sched_max_interval_days(self) -> float
+    def refresh_lead_days(self) -> int
     def variant_reserve(self) -> int
     def similarity_threshold(self) -> float
     def rewrite_per_hour(self) -> int
@@ -1164,7 +1176,7 @@ def delete_connection(platform: str) -> None
 _Drafts (``contents`` rows): save, list, approve, reject, pause._
 ```python
 def _newest_live(conn: sqlite3.Connection, idea_id: str, platform: str) -> str | None
-def save_content(idea_id: str, platform: str, body: str, spec_id: str | None=None, provider: str='template', model: str='v1', *, replaces: str | None=None, new_line: bool=False, text_id: str | None=None) -> dict[str, Any]
+def save_content(idea_id: str, platform: str, body: str, spec_id: str | None=None, provider: str='template', model: str='v1', *, replaces: str | None=None, new_line: bool=False, text_id: str | None=None, refreshes: str | None=None) -> dict[str, Any]
 def get_contents(idea_id: str) -> list[dict[str, Any]]
 def list_contents(*, latest_only: bool=False, q: str | None=None, platform: str | None=None, limit: int | None=100, offset: int=0) -> list[dict[str, Any]]
 def latest_contents_for_ideas(idea_ids: list[str]) -> dict[str, list[dict[str, Any]]]
@@ -1187,6 +1199,8 @@ def auto_approved_since(since: str) -> list[dict[str, Any]]
 def needs_review_since(since: str) -> list[dict[str, Any]]
 def published_bodies() -> list[str]
 def published_texts(idea_id: str, platforms: list[str]) -> list[str]
+def posted_pairs(idea_id: str | None=None) -> list[dict[str, Any]]
+def last_posts(idea_ids: Collection[str]) -> dict[tuple[str, str], dict[str, Any]]
 ```
 
 ### src/autonomedia/core/database/ideas.py
@@ -1396,6 +1410,7 @@ def enqueue(kind: str, key: str, payload: dict[str, Any] | None=None, *, now: da
 def claim_next(kind: str, *, now: datetime | None=None) -> dict[str, Any] | None
 def finish(job_id: int, *, now: datetime | None=None) -> None
 def fail(job_id: int, error: str, *, now: datetime | None=None) -> str
+def failed_since(kind: str, since: datetime) -> set[str]
 def recover(*, now: datetime | None=None) -> int
 def active(kind: str | None=None) -> list[dict[str, Any]]
 ```
@@ -1437,6 +1452,7 @@ def _v17_media(conn: sqlite3.Connection) -> None
 def _v18_idea_origin(conn: sqlite3.Connection) -> None
 def _v19_categories(conn: sqlite3.Connection) -> None
 def _v20_shared_texts(conn: sqlite3.Connection) -> None
+def _v21_refreshes(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -2064,6 +2080,20 @@ def background() -> dict[str, Any]
 def rail_payload(now: datetime | None=None) -> dict[str, Any]
 ```
 
+### src/autonomedia/refresh.py
+_One refreshed text shortly before an idea returns (M36S3)._
+```python
+def _returns(now: datetime, idea_id: str | None=None) -> list[dict[str, Any]]
+def due(now: datetime | None=None, idea_id: str | None=None) -> list[dict[str, Any]]
+def paused_reason() -> str | None
+def _key(row: dict[str, Any]) -> str
+def plan() -> dict[str, Any]
+def ready(now: datetime | None=None) -> bool
+async def handle(job: dict[str, Any]) -> dict[str, Any]
+async def _handle(job: dict[str, Any]) -> dict[str, Any]
+def status() -> dict[str, Any]
+```
+
 ### src/autonomedia/research/__init__.py
 _Hot topics (plan Phase 7): research that runs only when the operator clicks._
 
@@ -2202,13 +2232,15 @@ _Review one idea at a time (UX plan §4.2, M36S1)._
 ```python
 def pairs(rows: Iterable[dict[str, Any]], switched_on: Collection[str]) -> dict[tuple[str, str], list[dict[str, Any]]]
 def ideas_waiting(rows: Iterable[dict[str, Any]]) -> int
-def _last_posts(idea_ids: Collection[str]) -> dict[tuple[str, str], str]
-def _due(idea: dict[str, Any], platforms: Iterable[str], last: dict[tuple[str, str], str]) -> datetime
+def _due(idea: dict[str, Any], platforms: Iterable[str], last: dict[tuple[str, str], dict[str, Any]]) -> datetime
+def _keep_problem(idea: dict[str, Any], platform: str, post: dict[str, Any] | None) -> str | None
+def _posted(idea: dict[str, Any], draft: dict[str, Any], post: dict[str, Any] | None) -> dict[str, Any] | None
 def _texts(drafts: list[dict[str, Any]]) -> dict[str, str]
 def _shareable(drafts: list[dict[str, Any]]) -> list[str]
 def steps(idea_id: str | None=None, *, items: list[dict[str, Any]] | None=None) -> list[dict[str, Any]]
-def decide(idea_id: str, approve: Iterable[str], reject: Iterable[str]=(), anyway: Iterable[str]=()) -> dict[str, Any]
-def undo(content_ids: Iterable[str]) -> dict[str, Any]
+def _keep_posted(idea: dict[str, Any], draft: dict[str, Any]) -> str
+def decide(idea_id: str, approve: Iterable[str], reject: Iterable[str]=(), anyway: Iterable[str]=(), keep: Iterable[str]=()) -> dict[str, Any]
+def undo(content_ids: Iterable[str], kept_texts: Iterable[str]=()) -> dict[str, Any]
 def restore_text(content_id: str, replaces: str) -> dict[str, Any] | None
 def restore_texts(pairs: Iterable[tuple[str | None, str]]) -> dict[str, Any]
 ```
@@ -2267,6 +2299,8 @@ _Pacing rules per draft: repeat intervals, due times, lifetimes, gaps._
 ```python
 def _parse_timestamp(value: str | None) -> datetime | None
 def _jitter_seconds(content_id: str) -> int
+def reuse_from(platform: str, posted_at: str | None) -> datetime | None
+def pool_sizes(contents: list[dict[str, Any]]) -> dict[str, int]
 def repeat_interval_days(content: dict[str, Any], pool_size: int) -> float
 def next_due(content: dict[str, Any], now: datetime) -> datetime
 def lifetime_expires_at(content: dict[str, Any]) -> datetime | None
@@ -2305,6 +2339,7 @@ class ViewFacts
 class RowVerdict
 def _gather_facts(current: datetime, *, health: dict[str, bool] | None, check_session: bool, mode: str | None) -> ViewFacts
 def _stepping_aside(current: datetime) -> dict[str, datetime]
+def _reuse_hold(content: dict[str, Any], current: datetime) -> tuple[str, datetime | None] | None
 def _claims_link(facts: ViewFacts, publish: dict[str, Any], content: dict[str, Any]) -> bool
 def _held_for(facts: ViewFacts, content: dict[str, Any]) -> str | None
 def _parse_time(value: Any) -> datetime | None

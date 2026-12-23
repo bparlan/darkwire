@@ -60,7 +60,13 @@ def schedule_snapshot(now: datetime | None = None) -> dict[str, Any]:
                        (SELECT MAX(p.last_posted_at)
                         FROM post_history p INDEXED BY ix_post_history_pair
                         WHERE p.idea_id = c.idea_id AND p.platform = c.platform
-                          AND p.status = 'published') AS pair_last_published_at
+                          AND p.status = 'published') AS pair_last_published_at,
+                       (SELECT MAX(p.last_posted_at)
+                        FROM post_history p INDEXED BY ix_post_history_pair
+                        JOIN contents o ON o.id = p.content_id
+                        WHERE p.idea_id = c.idea_id AND p.platform = c.platform
+                          AND p.status = 'published' AND o.id != c.id
+                          AND o.body = c.body) AS same_text_posted_at
                 FROM contents c
                 JOIN ideas i ON i.id = c.idea_id
                 LEFT JOIN connections conn ON conn.platform = c.platform

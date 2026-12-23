@@ -152,6 +152,23 @@ def fail(job_id: int, error: str, *, now: datetime | None = None) -> str:
         return status
 
 
+def failed_since(kind: str, since: datetime) -> set[str]:
+    """Keys of the ``kind`` jobs that gave up after ``since``."""
+    from autonomedia.core import database
+
+    with database._db_lock:
+        rows = (
+            database.get_pool()
+            .execute(
+                "SELECT DISTINCT key FROM jobs WHERE kind = ? AND status = ? "
+                "AND finished_at > ?",
+                (kind, FAILED, since.astimezone(UTC).isoformat()),
+            )
+            .fetchall()
+        )
+    return {str(row["key"]) for row in rows}
+
+
 def recover(*, now: datetime | None = None) -> int:
     """Queue again every job a crash left running; return how many.
 
@@ -200,6 +217,7 @@ __all__ = [
     "claim_next",
     "enqueue",
     "fail",
+    "failed_since",
     "finish",
     "recover",
 ]

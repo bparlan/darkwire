@@ -282,9 +282,9 @@ idea's cadence, counted from the last post of that idea on that platform.
 
 ## The rewrite reserve (P4.1)
 
-Each recurring idea needs a new variant per platform for every repeat. The
-reserve job keeps two fresh, unpublished variants ready per recurring idea and
-platform (setting *Rewrite reserve*), asking the model for wording unlike the
+Off by default since v0.38.0: the refresh below writes one text when it is
+needed. Set *Rewrite reserve* above 0 to have that many spare drafts ready per
+recurring idea and platform. The job then fills them, asking the model for wording unlike the
 earlier posts. It runs inside the app, at most *Rewrites per hour* (12) model
 calls an hour, and only while *Model rewrites* is on. New variants arrive as
 drafts in Contents; nothing is approved or posted for you.
@@ -710,7 +710,8 @@ press `Enter`.
 |---|---|
 | `Enter` | take the step: approve, drop, and open the next idea |
 | `1`–`9` | drop that text, or keep it after all |
-| `j` / `k` | next / previous text |
+| `k` | keep the text that went out last instead of the new one |
+| `j` | next text |
 | `e` | edit the focused text in place, for all its platforms (`Ctrl`/`Cmd`+`Enter` saves) |
 | `r` | have the model write a new version of it |
 | `←` / `→` | previous / next idea, deciding nothing |
@@ -724,8 +725,8 @@ press `Enter`.
   drafts. At most two new texts take their place; undo brings them back.
 - *Nearly the same as an earlier text* means a post that went out, or another
   text that waits.
-- A dropped draft is kept and never posted; while the reserve is on, it writes
-  a replacement.
+- A dropped draft is kept and never posted. No other one is written by itself,
+  unless you turned the reserve on.
 - Undo works until a draft starts posting. It covers the steps since you
   opened the dashboard; after a reload, approve or edit a draft in Contents.
 - A platform that already has an approved text waiting is not asked again, and
@@ -739,6 +740,28 @@ the scheduler. The commands below work on the full list of drafts.
 uv run autonomedia-ideas review               # what is waiting, with check results
 uv run autonomedia-ideas reject <content_id>
 uv run autonomedia-ideas approve-passing <idea_id>
+```
+
+### When an idea returns (M36S3)
+
+Four days before a recurring idea returns, Darkwire writes one refreshed text
+and leaves it in Review: the text that went out on the left, the new one on the
+right, changed words underlined. Platforms that return within the next two
+weeks share it.
+
+- `Enter` takes the new text, `e` edits it, `k` keeps the old one.
+- An unread refresh never posts, and no bulk or automatic approval takes it.
+  Until you decide, the idea does not return and other posts take the slot.
+- An old text goes out again no sooner than 60 days after its last post, and
+  never on X. It cannot be kept when it breaks a rule of today, for example a
+  referral post without `#ad`.
+- If you drop a refresh, no other is written for that return. Use *Generate
+  drafts* on the idea, or write one yourself.
+- It needs AI writing. *Refresh before a return* in Settings → Drafts sets the
+  days; 0 turns it off.
+
+```bash
+uv run autonomedia-ideas do refresh.status    # what is due, what is queued
 ```
 
 ## Archiving an idea (P3.3)

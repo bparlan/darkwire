@@ -475,6 +475,13 @@ def _v20_shared_texts(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE contents ADD COLUMN text_id TEXT")
 
 
+def _v21_refreshes(conn: sqlite3.Connection) -> None:
+    """Refreshes (M36S3): the posted draft a refreshed text follows."""
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(contents)")}
+    if "refreshes" not in existing:
+        conn.execute("ALTER TABLE contents ADD COLUMN refreshes TEXT")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -498,6 +505,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(18, "who wrote each idea; auto-approval index", _v18_idea_origin),
     Migration(19, "categories with a shared rhythm", _v19_categories),
     Migration(20, "one text for several platforms: texts", _v20_shared_texts),
+    Migration(21, "refreshed texts: contents.refreshes", _v21_refreshes),
 )
 LATEST = MIGRATIONS[-1].version
 

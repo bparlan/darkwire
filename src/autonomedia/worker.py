@@ -15,7 +15,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
-from autonomedia import reserve
+from autonomedia import refresh, reserve
 from autonomedia.core import jobs
 from autonomedia.engagement import collect as engagement
 from autonomedia.observe import job as observe
@@ -41,6 +41,7 @@ class JobKind:
 
 
 KINDS: dict[str, JobKind] = {
+    refresh.JOB_KIND: JobKind(refresh.plan, refresh.ready, refresh.handle),
     reserve.JOB_KIND: JobKind(reserve.plan, reserve.ready, reserve.handle),
     research.JOB_KIND: JobKind(research.plan, research.ready, research.handle),
     engagement.JOB_KIND: JobKind(engagement.plan, engagement.ready, engagement.handle),

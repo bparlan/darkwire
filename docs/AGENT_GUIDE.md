@@ -134,6 +134,7 @@ parameter names.
 | `review.decide` | approve | Approve and reject drafts of one idea in one step (operator) |
 | `review.undo` | approve | Put decided drafts back in review, unless they are posting or posted (operator) |
 | `reserve.status` | read | The rewrite reserve: short pairs and queued jobs |
+| `refresh.status` | read | Refreshed texts due before an idea returns, and queued jobs |
 | `brands.list` | read | The Brand Ledger |
 | `brands.add` | brands | Add a brand, or a handle to an existing brand (operator) |
 | `media.attach` | draft | Attach an image (JPEG, PNG, WebP) to an idea as `data_base64` (a local `path` is operator only); drafts written afterwards carry it. A swap lists approved drafts that still carry the old image |

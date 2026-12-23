@@ -163,22 +163,16 @@ def prepare(idea: dict[str, Any], platform: str, text: str | None = None) -> _Pr
     return envelope, source, warnings, hashtags, mentions, ledger
 
 
-def finish(
-    idea: dict[str, Any],
-    platform: str,
-    rewrite: Any,
-    prepared: _Prepared,
-    *,
-    replaces: str | None,
-    new_line: bool = False,
-    earlier: list[str] | None = None,
-    text_id: str | None = None,
-) -> dict[str, Any]:
-    """Render, guard, check and store the rewritten draft (sync)."""
-    envelope, _source, warnings, hashtags, mentions, ledger = prepared
+def rendered(platform: str, text: str, prepared: _Prepared) -> str:
+    """The exact post ``text`` becomes: tags, link and official mentions (sync).
+
+    Raises:
+        ValueError: it is empty, or too long for the platform.
+    """
+    envelope, _source, _warnings, hashtags, mentions, ledger = prepared
     body = render_draft(
         platform,
-        rewrite.text,
+        text,
         hashtags=hashtags,
         mentions=mentions,
         link=envelope["link"],
@@ -191,6 +185,24 @@ def finish(
     length = draft_length(platform, body)
     if length > draft_limit(platform):
         raise ValueError(f"{platform} draft is {length} long after mentions")
+    return body
+
+
+def finish(
+    idea: dict[str, Any],
+    platform: str,
+    rewrite: Any,
+    prepared: _Prepared,
+    *,
+    replaces: str | None,
+    new_line: bool = False,
+    earlier: list[str] | None = None,
+    text_id: str | None = None,
+    refreshes: str | None = None,
+) -> dict[str, Any]:
+    """Render, guard, check and store the rewritten draft (sync)."""
+    envelope, warnings = prepared[0], prepared[2]
+    body = rendered(platform, rewrite.text, prepared)
     if new_line:
         checks = check_variant(
             body, platform=platform, link=envelope["link"], earlier=earlier or []
@@ -206,6 +218,7 @@ def finish(
         replaces=replaces,
         new_line=new_line,
         text_id=text_id,
+        refreshes=refreshes,
     )
     return _decorate(row, platform, warnings)
 
@@ -265,6 +278,7 @@ __all__ = [
     "generate_variant",
     "idea_envelope",
     "prepare",
+    "rendered",
     "rerender_draft",
     "source_text",
     "tag_check",

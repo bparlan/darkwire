@@ -9,7 +9,7 @@
       "url": "https://github.com/bparlan/darkwire",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "4c47f425bc0dd10bfaeb0995cfb00d594d90aa64"
+      "revision": "64e274c51845bc3c045052ad579493008db3ef8e"
     },
     "views": [
       {
@@ -33,7 +33,7 @@
           "worker",
           "db"
         ],
-        "note": "Ideas become one stored draft per platform; the worker keeps a reserve and reads history."
+        "note": "Ideas become one stored draft per platform; the worker refreshes returning texts and reads history."
       },
       {
         "id": "publishing",
@@ -87,7 +87,7 @@
       "id": "worker",
       "type": "backend",
       "label": "Worker",
-      "sublabel": "reserve, observe, confidence",
+      "sublabel": "refresh, observe, confidence",
       "pos": [
         690,
         110
