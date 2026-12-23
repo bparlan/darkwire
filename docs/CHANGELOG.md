@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+## [0.44.2] - 2026-12-23
+
+### Fixed
+- The Brand Ledger no longer shows each brand twice when it is refreshed while
+  it is still loading.
+
 ## [0.44.1] - 2026-12-23
 
 ### Changed

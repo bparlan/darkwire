@@ -234,7 +234,12 @@ export function buildBrandHead(platforms) {
     }
 }
 
+// A refresh can overlap a read under way; only the newest answer renders, or
+// every brand would stand there twice.
+let brandsTicket = 0;
+
 export async function loadBrands() {
+    const ticket = ++brandsTicket;
     const tbody = document.getElementById('brands-tbody');
     tbody.innerHTML = '';
     let platformCount = 0;
@@ -248,6 +253,7 @@ export async function loadBrands() {
             getJSON('/api/brands/coverage'),
             loadBrandUsage(),
         ]);
+        if (ticket !== brandsTicket) return;
         renderBrandUsage(usage, { onChanged: loadBrands, onAddBrand: openBrandDialog });
         const gaps = coverage.filter((entry) => (entry.missing || []).length);
         const missing = gaps.reduce((total, entry) => total + entry.missing.length, 0);
@@ -413,6 +419,7 @@ export async function loadBrands() {
             tbody.appendChild(row);
         }
     } catch (err) {
+        if (ticket !== brandsTicket) return;
         const row = document.createElement('tr');
         const cell = document.createElement('td');
         cell.colSpan = platformCount + 4;

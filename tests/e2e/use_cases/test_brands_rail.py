@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from playwright.sync_api import APIResponse, Page, expect
+from playwright.sync_api import APIResponse, Page, Route, expect
 
 from use_cases.nav import open_view
 
@@ -271,6 +271,36 @@ def test_archiving_removes_a_brand_until_include_archived_is_toggled(
     expect(
         row.get_by_role("button", name=f"Unarchive {key}", exact=True)
     ).to_be_visible()
+
+
+def test_a_late_answer_does_not_show_a_brand_twice(
+    page: Page, dashboard_base_url: str
+) -> None:
+    key = "e2e-brands-late"
+    _create_brand(page, dashboard_base_url, key, "E2E Late Brand")
+    held: list[Route] = []
+
+    def answer(route: Route) -> None:
+        if "include_archived=false" in route.request.url:
+            held.append(route)  # the page's first read, still under way
+            return
+        route.continue_()
+
+    page.route("**/api/brands?*", answer)
+    page.goto(f"{dashboard_base_url}/")
+    open_view(page, "Brand Ledger")
+    brands_view = _brands_view(page)
+    add_form = brands_view.get_by_role("group", name="Add brand")
+    add_form.get_by_label("Include archived").check()
+    add_form.get_by_role("button", name="Refresh Ledger", exact=True).click()
+    row = _brand_row(brands_view, key)
+    expect(row).to_have_count(1)
+
+    assert held
+    for route in held:
+        route.continue_()
+    page.wait_for_load_state("networkidle")
+    expect(row).to_have_count(1)
 
 
 def test_handle_edit_keeps_stored_draft_text_until_an_explicit_rerender(
