@@ -123,12 +123,12 @@ just install-agent   # optional: start at login
 | Menu | Tabs |
 |---|---|
 | **Today** | Overview · Review · Suggestions · Chat (when AI is on) |
-| **Library** | Ideas · Contents · Topics · Brand Ledger |
+| **Library** | Ideas · All drafts · Topics · Brand Ledger |
 | **Calendar** | Scheduler · Timeline · Stats |
 | **Inbox** | |
 | **Setup** | Platforms · Settings |
 
-Where this guide names a page, for example *Contents* or *Platforms*, it is one
+Where this guide names a page, for example *All drafts* or *Platforms*, it is one
 of these tabs. Every tab has an address (`http://127.0.0.1:8000/#review`), so
 bookmarks, a reload and the browser's Back button work. `n` or **New idea** in
 the left panel starts an idea from any page.
@@ -287,7 +287,7 @@ PUBLISH_PLATFORMS=mastodon
 PUBLISH_MIN_INTERVAL_SECONDS=30
 SCHEDULER_MODE=off   # or dry to watch selection
 
-# Press "Publish now" on the approved row in Contents, or:
+# Press "Publish now" on the approved row in All drafts, or:
 curl -s -X POST http://localhost:8000/api/contents/<content-id>/publish
 # Retry explicitly after a failed/unproven attempt:
 curl -s -X POST http://localhost:8000/api/contents/<content-id>/retry \
@@ -305,7 +305,7 @@ Watch the content or `GET /api/ideas/<id>/posts` for the outcome:
 | `409` before launch | Disabled, unapproved, paused, already claimed, no draft, unresolved brand token, or platform not enabled | Fix the gate; nothing was posted |
 | `429` before launch | Inside `PUBLISH_MIN_INTERVAL_SECONDS` | Wait; nothing was posted |
 
-**A draft posts once.** After a published attempt, Contents shows *Published;
+**A draft posts once.** After a published attempt, All drafts shows *Published;
 a repeat needs a fresh rewrite* instead of **Publish now**, and the API and
 retry route answer `409 already published`. A repeat is a new, approved
 rewrite (plan D3). To post the same text again on purpose, use the CLI, which
@@ -328,7 +328,7 @@ needed. Set *Rewrite reserve* above 0 to have that many spare drafts ready per
 recurring idea and platform. The job then fills them, asking the model for wording unlike the
 earlier posts. It runs inside the app, at most *Rewrites per hour* (12) model
 calls an hour, and only while *Model rewrites* is on. New variants arrive as
-drafts in Contents; nothing is approved or posted for you.
+drafts in All drafts; nothing is approved or posted for you.
 
 ```bash
 uv run autonomedia-ideas reserve          # what is short, hourly use, queued jobs
@@ -709,7 +709,7 @@ page that fixes it. Errors come first.
 | `safe_mode` | warning | `AUTONOMEDIA_SAFE_MODE` is set, so nothing publishes | unset it and restart |
 | `recurring_overdue` | warning | recurring ideas are past their maximum gap (one line per platform) | Stats |
 | `recurring_due_unready` | warning | a recurring idea is due within 3 days with no approved fresh variant | Review (approve one) |
-| `runway_low` | warning | under 7 days of fresh approved posts at the daily cap | Contents / Review |
+| `runway_low` | warning | under 7 days of fresh approved posts at the daily cap | All drafts / Review |
 
 Only platforms that publish and are not paused are watched. Before go-live,
 expect `recurring_overdue` (*N never posted*) and `runway_low` on every
@@ -754,7 +754,7 @@ press `Enter`.
 - A dropped draft is kept and never posted. No other one is written by itself,
   unless you turned the reserve on.
 - Undo works until a draft starts posting. It covers the steps since you
-  opened the dashboard; after a reload, approve or edit a draft in Contents.
+  opened the dashboard; after a reload, approve or edit a draft in All drafts.
 - A platform that already has an approved text waiting is not asked again, and
   drafts for a platform that is off are not shown (the page names it).
 - Older versions, the last post and the passed checks are under *Details*.
@@ -798,14 +798,15 @@ Ideas on one topic can be one **campaign**. Its texts then take turns:
   post 14 days apart, and none posts twice while the other has an approved text
   waiting.
 - **Across platforms** a topic posts about once a day, not everywhere at once.
-  This holds for every recurring idea, also one without a campaign. A one-shot
-  idea still goes out everywhere together.
+  This holds for every recurring idea, also one without a campaign; but two
+  ideas on one topic count apart until you join them. A one-shot idea still goes
+  out everywhere together.
 - A text close to its longest gap goes anyway, and **Publish now** ignores both
   rules.
 
 **Library → Ideas** lists topics that several ideas share. **Join** makes them a
 campaign, **Not now** hides the offer; both can be undone. An idea leaves again
-with **Leave campaign** in its details. Drafts, approvals and history never
+with **Leave campaign** on its page. Drafts, approvals and history never
 change. Darkwire only offers, it never joins by itself.
 
 ```bash
@@ -813,9 +814,33 @@ uv run autonomedia-ideas do campaigns.list
 uv run autonomedia-ideas do campaigns.join -p 'idea_ids=["006","015"]'
 ```
 
+## The Library (M38)
+
+**Library → Ideas** has one row per campaign; an idea on its own is a campaign
+of one. A row shows category and rhythm, the platforms, the next post within 7
+days, the last one, and what it waits for. Paused ones come last.
+
+- **Platform marks** speak for all texts of the row. Pressing one adds the
+  platform everywhere, or removes it everywhere and withdraws its approvals.
+- **Open** a row for its page: *Text* (edit, pause, image), *Drafts*,
+  *Schedule* (when it posts, or why it waits) and *Results* (every attempt with
+  its link). `Esc` or the browser's Back returns to the list.
+- **Change several:** tick rows, then *Change…* (category, how often, platforms),
+  *Pause*, *Resume* or *Archive*. Only rows you see are changed.
+- To give ideas with a rhythm of their own back to their category, choose
+  *Repeats: As the category*.
+
+Every change offers Undo, also for approvals that a removed platform took away.
+Drafts keep their words. When a new category turns `#ad` on or off, the page
+names the drafts still written under the old rule.
+
+```bash
+uv run autonomedia-ideas do ideas.change -p 'idea_ids=["006","015"]' -p follow_category=true
+```
+
 ## Archiving an idea (P3.3)
 
-Nothing deletes an idea. **Archive idea** on the idea detail (or
+Nothing deletes an idea. **Archive idea** on the idea's page (or
 `uv run autonomedia-ideas archive <idea_id>`) hides it from the Ideas list, the
 queue and the recurring Overdue count, and every draft of it reads *archived*.
 Its drafts and posting history are kept. It does not ask; the note offers Undo.
@@ -846,7 +871,7 @@ before the model or template runs. A known brand with no handle for that
 platform gets its baseline hashtag (`#OpenAI` by default, editable in the Brands
 view) instead of an unofficial account. An unknown brand is not fatal to
 drafting: it leaves `⟨unresolved:openai⟩` in the text, shows a warning in the
-Contents matrix, and makes the publish gate return `409` with the platform and
+All drafts matrix, and makes the publish gate return `409` with the platform and
 token. Fix the ledger, then **Re-render** that idea/platform; re-rendering
 appends a new unapproved spec row and leaves the old specs untouched. Adding the
 handle also replaces the hashtag with that account on the next render. Approve
@@ -949,8 +974,8 @@ the Live block and the Scheduler page, each with its own Clear button.
 
 The dashboard is a fixed rail plus view tabs. The rail shows version, halt
 state, `db`/`runtime`/`tests`/`src` indicators (`ok`, `missing`, `unknown`), and
-every platform's connection status. Ideas supports search/status/platform/batch
-filters and inline draft coverage; Contents supports search/platform/status and
+every platform's connection status. Ideas filters by text, status, platform and
+category while you type; All drafts supports search/platform/status and
 the latest-draft-per-pair view; Brands edits identity, per-platform handles,
 freshness and archive state.
 
@@ -1173,7 +1198,7 @@ by auto-creating a profile or by adding a submit step.
 
 **Symptom:** Publish returns `409` with
 `"<platform> draft still contains an unresolved brand token ⟨unresolved:<key>⟩; ..."`.
-The Contents row shows the same warning.
+The All drafts row shows the same warning.
 
 **Cause:** The idea body uses `{{brand:<key>}}` with an unknown key, or the
 draft was generated before the brand existed. A known brand with no handle for
@@ -1234,7 +1259,7 @@ the composer.
 
 **Mitigation:** Treat `needs_review` as terminal for the runtime. Inspect the
 screenshot and look on the platform. If the post is there, open it, copy its
-address, and record it: in Contents open the draft and press **Record the real
+address, and record it: in All drafts open the draft and press **Record the real
 link** (or `uv run autonomedia-ideas record-link <content_id> <attempt_id>
 <url>`). The attempt becomes `published` with that link, paced from when it
 went out, and a `publish.link_recorded` event keeps the old state. The same

@@ -10,6 +10,8 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
+from use_cases.nav import open_idea
+
 pytestmark = pytest.mark.e2e
 
 TOPIC = "E2E idea edit"
@@ -31,12 +33,7 @@ def test_edit_an_idea_insert_a_brand_and_redraft(
 
     page.goto(f"{api}/#ideas")
     page.locator("#ideas-status").select_option("")
-    page.get_by_role("button", name="Apply filters").click()
-    page.get_by_role("region", name="Ideas list").get_by_role(
-        "button", name=f"Toggle details for {TOPIC}", exact=True
-    ).click()
-    detail = page.locator(f"#idea-detail-{idea_id}")
-    detail.get_by_role("button", name=f"Edit idea {TOPIC}").click()
+    open_idea(page, TOPIC).get_by_role("button", name=f"Edit idea {TOPIC}").click()
 
     dialog = page.locator("#idea-edit-dialog")
     expect(dialog).to_be_visible()

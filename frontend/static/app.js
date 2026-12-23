@@ -16,9 +16,9 @@ import { bindChat } from './chat.js';
 import { updateHealth } from './status.js';
 import { connectPlatform, loadConnections, refreshPlatform, removePlatform } from './platforms.js';
 import { openConnectDialog } from './connect_dialog.js';
-import { loadIdeas, renderIdeasLegend, toggleIdeaDetail } from './ideas.js';
+import { bindIdeas, renderIdeasLegend } from './ideas.js';
 import { buildPlatformPicker, closeIdeaDialog, createIdea, openIdeaDialog, setPlatformPicker, setSourceTopic, topicDraft } from './idea_form.js';
-import { closeIdeaDetails, refreshIdeaSurface, takeCreatedIdeaToReveal } from './ideas_state.js';
+import { refreshIdeaSurface, takeCreatedIdeaToReveal } from './ideas_state.js';
 import { PAGES, startViews, switchView } from './views.js';
 import { bindToday } from './today.js';
 import { bindUndo, undoLast } from './undo.js';
@@ -32,6 +32,7 @@ buildPlatformPicker('create-platforms');
 buildPlatformPicker('idea-edit-platforms');
 bindCategories();
 renderIdeasLegend();
+bindIdeas();
 for (const button of document.querySelectorAll('[data-picker-target]')) {
     button.addEventListener('click', () => {
         setPlatformPicker(
@@ -111,15 +112,8 @@ document.getElementById('close-idea-dialog')?.addEventListener('click', closeIde
 document.getElementById('idea-dialog')?.addEventListener('close', () => {
     setSourceTopic(null);
     const ideaId = takeCreatedIdeaToReveal();
-    if (!ideaId) return;
-    switchView('ideas');
-    const rowButton = [...document.querySelectorAll('[data-idea-role="disclosure"]')]
-        .find((button) => button.dataset.ideaToggle === ideaId);
-    if (!rowButton) return;
-    rowButton.scrollIntoView({ block: 'center' });
-    toggleIdeaDetail({ id: ideaId }, rowButton);
+    if (ideaId) switchView('ideas', ideaId);
 });
-document.getElementById('refresh-ideas-btn')?.addEventListener('click', loadIdeas);
 document.getElementById('refresh-contents-btn')?.addEventListener('click', loadContents);
 document.getElementById('open-brand-dialog')?.addEventListener('click', openBrandDialog);
 document.getElementById('brand-form')?.addEventListener('submit', (event) => {
@@ -136,19 +130,12 @@ document.getElementById('sched-show-paused')?.addEventListener('change', (event)
     setSchedulerShowPaused(event.target.checked);
     loadScheduler();
 });
-document.getElementById('ideas-filter-btn').addEventListener('click', loadIdeas);
 document.getElementById('contents-filter-btn').addEventListener('click', loadContents);
-for (const id of ['ideas-search', 'ideas-batch', 'contents-search']) {
-    document.getElementById(id).addEventListener('keydown', (event) => {
-        if (event.key !== 'Enter') return;
-        event.preventDefault();
-        if (id.startsWith('ideas')) loadIdeas();
-        else loadContents();
-    });
-}
-for (const id of ['ideas-status', 'ideas-platform']) {
-    document.getElementById(id).addEventListener('change', loadIdeas);
-}
+document.getElementById('contents-search').addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    loadContents();
+});
 for (const id of ['contents-status', 'contents-platform', 'contents-latest-only']) {
     document.getElementById(id).addEventListener('change', loadContents);
 }
@@ -173,14 +160,16 @@ document.querySelectorAll('.nav-item[data-view]').forEach((button) => {
 document.querySelectorAll('.nav-item[data-open]').forEach((button) => {
     button.addEventListener('click', () => switchView(PAGES[button.dataset.open][0]));
 });
-// A card of "Needs you" opens Contents on the drafts it is about.
+// A card of "Needs you" opens All drafts on the drafts it is about.
 const CARD_FILTERS = { unproven: 'needs_review', failed: 'failed' };
 document.addEventListener('darkwire:open', async (event) => {
-    const { view, platform, card } = event.detail;
+    const { view, platform, card, item } = event.detail;
     if (CARD_FILTERS[card]) document.getElementById('contents-status').value = CARD_FILTERS[card];
-    await switchView(view);
+    await switchView(view, item);
     if (platform) {
         document.querySelector(`.platform-card[data-platform="${platform}"]`)?.scrollIntoView({ block: 'start' });
+    } else if (card === 'campaigns') {
+        document.getElementById('campaign-offers-fold').open = true;
     } else if (card === 'fit') {
         document.getElementById('categories-title').scrollIntoView({ block: 'start' });
     }
@@ -203,7 +192,7 @@ document.addEventListener('keydown', (event) => {
             toggle.setAttribute('aria-expanded', 'false');
             toggle.focus();
         }
-        closeIdeaDetails();
+        if (location.hash.startsWith('#ideas/')) switchView('ideas');
         closeSchedulerDetails();
         return;
     }
@@ -224,7 +213,7 @@ document.addEventListener('keydown', (event) => {
         filter.querySelector('input[type="text"]')?.focus();
     } else if (event.key === 'j' || event.key === 'k') {
         if (document.getElementById('view-ideas').hidden) return;
-        const rows = Array.from(document.querySelectorAll('#ideas-tbody [data-idea-role="disclosure"]'));
+        const rows = Array.from(document.querySelectorAll('#ideas-tbody [data-idea-role="open"]'));
         if (!rows.length) return;
         event.preventDefault();
         const current = rows.indexOf(document.activeElement);

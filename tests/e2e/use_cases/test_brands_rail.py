@@ -327,11 +327,11 @@ def test_handle_edit_keeps_stored_draft_text_until_an_explicit_rerender(
     ]
     assert after == before
 
-    # The Contents surface must still show the text rendered from the old
+    # All drafts must still show the text rendered from the old
     # handle; only an explicit re-render appends the new one.
     page.goto(f"{dashboard_base_url}/")
-    open_view(page, "Contents")
-    contents_view = page.get_by_role("region", name="Contents view")
+    open_view(page, "All drafts")
+    contents_view = page.get_by_role("region", name="All drafts view")
     row = contents_view.get_by_role("row").filter(has_text=idea_id)
     expect(row).to_be_visible()
     expect(row).not_to_contain_text(new_handle)

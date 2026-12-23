@@ -64,7 +64,7 @@ async def list_contents(
     limit: int = 100,
     offset: int = 0,
 ) -> list[dict[str, Any]]:
-    """Return drafts for one idea, or a filtered view for the Contents page.
+    """Return drafts for one idea, or a filtered view for the All drafts page.
 
     Every row carries its one ``state`` (plan D1); ``status`` filters on it,
     so with a filter the page is cut after the states are known.

@@ -12,7 +12,7 @@ import base64
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
-from use_cases.nav import open_view
+from use_cases.nav import open_idea, open_view
 
 pytestmark = pytest.mark.e2e
 
@@ -46,9 +46,7 @@ def _create(page: Page, form: Locator) -> dict:
 def _open_edit(page: Page, base_url: str, idea_id: str, topic: str) -> Locator:
     page.goto(f"{base_url}/#ideas")
     page.reload()  # the same address again does not load the page
-    page.get_by_role("region", name="Ideas list").get_by_role(
-        "button", name=f"Toggle details for {topic}", exact=True
-    ).click()
+    open_idea(page, topic)
     page.locator(f"#idea-detail-{idea_id}").get_by_role(
         "button", name=f"Edit idea {topic}"
     ).click()
@@ -91,7 +89,7 @@ def test_a_new_idea_follows_its_category(page: Page, dashboard_base_url: str) ->
     expect(detail).to_contain_text("every 4 weeks (from its category)")
 
     # The next idea starts from an empty form.
-    page.get_by_role("button", name="New idea", exact=True).click()
+    page.keyboard.press("n")
     expect(form.get_by_label("Topic", exact=True)).to_have_value("")
     expect(form.get_by_label("Category")).to_have_value("idea")
 

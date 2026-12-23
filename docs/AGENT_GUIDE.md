@@ -144,6 +144,7 @@ parameter names.
 | `media.show` | read | One stored image: size, type, alt text, and whether AI alt text is on |
 | `media.set_alt` | draft | Save an image's alt text (never empty); a draft with an image needs it before approval. `drafted_by_ai` is operator only |
 | `media.draft_alt` | draft | Propose alt text with the vision model (operator only: agents and chat are refused); nothing is saved |
+| `ideas.change` | settings | Change several ideas at once: category, rhythm, platforms, pause, archive; only the operator may change whether they carry `#ad` |
 | `campaigns.list` | read | Campaigns with their ideas, and topics that could become one |
 | `campaigns.join` | settings | Make one campaign of ideas, so their texts take turns |
 | `campaigns.leave` | settings | Take ideas out of their campaign |

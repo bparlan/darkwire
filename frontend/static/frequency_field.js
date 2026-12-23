@@ -45,8 +45,9 @@ function group(id, text, control) {
 }
 
 // `platforms()` returns the ticked platforms; `onCategory(category)` runs when
-// the operator picks another category (not when the form is filled).
-export function frequencyField(container, prefix, { platforms, onCategory }) {
+// the operator picks another category (not when the form is filled). `keep`
+// (several ideas at once) adds "Leave as is" to both, and starts there.
+export function frequencyField(container, prefix, { platforms, onCategory, keep = false }) {
     const category = el('select', { id: `${prefix}-category` });
     const repeats = el('select', { id: `${prefix}-repeats` });
     const days = el('input', { type: 'number', id: `${prefix}-days`, min: '1', max: '365', step: '1' });
@@ -78,11 +79,12 @@ export function frequencyField(container, prefix, { platforms, onCategory }) {
             ...PRESETS.map((n) => new Option(everyText(n).replace(/^e/, 'E'), String(n))),
             new Option('Other…', 'custom'),
         );
+        if (keep) repeats.prepend(new Option('Leave as is', 'keep'));
         repeats.value = value;
     }
 
     function everyDays() {
-        if (repeats.value === 'once') return null;
+        if (['keep', 'once'].includes(repeats.value)) return null;
         if (repeats.value === 'custom') return Number(days.value) || null;
         if (repeats.value !== 'follow') return Number(repeats.value);
         const row = chosen();
@@ -114,7 +116,7 @@ export function frequencyField(container, prefix, { platforms, onCategory }) {
 
     function sync() {
         daysGroup.hidden = repeats.value !== 'custom';
-        stopGroup.hidden = ['follow', 'once'].includes(repeats.value);
+        stopGroup.hidden = ['keep', 'follow', 'once'].includes(repeats.value);
         clearTimeout(timer);
         timer = setTimeout(checkFit, FIT_DELAY_MS);
     }
@@ -136,11 +138,12 @@ export function frequencyField(container, prefix, { platforms, onCategory }) {
             categories = await fetchCategories();
             ideaId = idea?.id || null;
             category.replaceChildren(...categories.map((row) => new Option(row.label, row.key)));
-            const key = idea?.category || DEFAULT_CATEGORY;
-            if (!categories.some((row) => row.key === key)) category.append(new Option(key, key));
+            if (keep) category.prepend(new Option('Leave as is', ''));
+            const key = idea?.category || (keep ? '' : DEFAULT_CATEGORY);
+            if (key && !categories.some((row) => row.key === key)) category.append(new Option(key, key));
             category.value = key;
             const every = (idea?.cooldown_hours ?? 168) / HOURS_PER_DAY;
-            let value = 'follow';
+            let value = keep ? 'keep' : 'follow';
             if (idea && !idea.follows_category) {
                 if (idea.kind !== 'recurring') value = 'once';
                 else value = PRESETS.includes(every) ? String(every) : 'custom';
@@ -160,11 +163,13 @@ export function frequencyField(container, prefix, { platforms, onCategory }) {
                 days.focus();
                 return { error: 'Enter how many days between posts.' };
             }
-            if (repeats.value === 'follow') return { category: category.value, frequency: { follow: true } };
-            if (repeats.value === 'once') return { category: category.value, frequency: { kind: 'one_shot' } };
+            const chosenCategory = category.value ? { category: category.value } : {};
+            if (repeats.value === 'keep') return chosenCategory;
+            if (repeats.value === 'follow') return { ...chosenCategory, frequency: { follow: true } };
+            if (repeats.value === 'once') return { ...chosenCategory, frequency: { kind: 'one_shot' } };
             const frequency = { kind: 'recurring', every_days: everyDays() };
             if (stop.value.trim()) frequency.lifetime_days = Number(stop.value);
-            return { category: category.value, frequency };
+            return { ...chosenCategory, frequency };
         },
     };
 }

@@ -95,6 +95,7 @@ from autonomedia.core.database.brands import (
     touch_brand,
     update_brand,
 )
+from autonomedia.core.database.bulk import UndoGone, change_ideas, undo_change
 from autonomedia.core.database.campaigns import (
     NAME_MAX_CHARS as CAMPAIGN_NAME_MAX_CHARS,
 )
@@ -314,6 +315,9 @@ __all__ = [
     "CAMPAIGN_NAME_MAX_CHARS",
     "UnknownIdea",
     "campaign_ideas",
+    "UndoGone",
+    "change_ideas",
+    "undo_change",
     "join_campaign",
     "leave_campaign",
     "restore_campaigns",

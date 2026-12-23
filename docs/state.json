@@ -1,9 +1,9 @@
 {
-  "active_milestone": "M38",
-  "pipeline_stage": "Implemented",
-  "status": "M38S1 implemented 2026-12-23 (v0.41.0): campaigns whose texts take turns, topics spread over days",
-  "last_milestone": "M37",
-  "closure_record": "docs/archive/M37-closure.md",
-  "maintenance_tip": "v0.41.0 ships M38S1; evidence in docs/verifications/V-M38S1-01.md, behaviour in docs/CHANGELOG.md [0.41.0]",
-  "next_action": "M38S2: Library with one row per campaign, its own page, bulk edit (docs/milestones/M38.md)"
+  "active_milestone": null,
+  "pipeline_stage": "Closed",
+  "status": "M38 closed 2026-12-23 (v0.42.0): campaigns whose texts take turns, a Library with one row and one page per campaign, bulk change",
+  "last_milestone": "M38",
+  "closure_record": "docs/archive/M38-closure.md",
+  "maintenance_tip": "v0.42.0 ships M38S2; evidence in docs/verifications/V-M38S2-01.md, behaviour in docs/CHANGELOG.md [0.42.0]",
+  "next_action": "M39 on operator confirmation: quick box, command box, chat drawer (plans/2026-12-22_UX_PLAN.md)"
 }

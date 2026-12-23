@@ -1,34 +1,12 @@
 // frontend/static/idea_actions.js
-// What the buttons on an idea do: target a platform, approve, pause, change
-// the kind, generate drafts, archive. Each refreshes the Ideas surface.
+// What the buttons on an idea do: review, pause, generate drafts, archive.
+// Each refreshes the Ideas surface.
 
 import { sendJSON } from './api.js';
 import { noticeAction } from './ui.js';
 import { showUndo } from './undo.js';
-import { PLATFORM_LABELS } from './shared.js';
-import { approvalNotes, closeIdeaDetails, expandedIdeas, refreshIdeaSurface } from './ideas_state.js';
-
-export async function setPlatformTarget(idea, platform, button, targeted) {
-    const name = PLATFORM_LABELS[platform] || platform;
-    button.disabled = true;
-    try {
-        await sendJSON(
-            'PUT',
-            `/api/ideas/${encodeURIComponent(idea.id)}/platforms/${encodeURIComponent(platform)}`,
-            { targeted: !targeted },
-        );
-        approvalNotes.set(idea.id, targeted
-            ? `${name} removed. Its stored drafts stay, but any approval was cleared.`
-            : `${name} targeted. Generate drafts to fill the gap.`);
-        await refreshIdeaSurface();
-    } catch (err) {
-        button.disabled = false;
-        await noticeAction({
-            title: 'Target change failed',
-            message: `Could not change the ${name} target: ${err.message}`,
-        });
-    }
-}
+import { openView } from './shared.js';
+import { approvalNotes, openIdeaPage, refreshIdeaSurface } from './ideas_state.js';
 
 // Open the Review page on this idea (app.js switches the view).
 export function reviewIdea(idea) {
@@ -37,12 +15,14 @@ export function reviewIdea(idea) {
 
 // Do `action` on the idea and offer its opposite as the undo.
 async function reversible(idea, action, opposite, done) {
-    const run = async (what) => {
-        await sendJSON('POST', `/api/ideas/${encodeURIComponent(idea.id)}/${what}`);
+    const send = (what) => sendJSON('POST', `/api/ideas/${encodeURIComponent(idea.id)}/${what}`);
+    await send(action);
+    // Before the refresh: a quick "z" must find it.
+    showUndo(`${idea.topic || idea.id} ${done}`, async () => {
+        await send(opposite);
         await refreshIdeaSurface();
-    };
-    await run(action);
-    showUndo(`${idea.topic || idea.id} ${done}`, () => run(opposite));
+    });
+    await refreshIdeaSurface();
 }
 
 export async function toggleIdeaPause(idea, button) {
@@ -71,9 +51,8 @@ export async function generateDrafts(idea, button) {
             idea.id,
             `${Object.keys(results).length - failed} draft(s) ready, ${failed} failed. Nothing posted.`,
         );
-        closeIdeaDetails();
-        expandedIdeas.add(idea.id);
         await refreshIdeaSurface();
+        openIdeaPage(idea.id, 'drafts');
     } catch (err) {
         button.disabled = false;
         await noticeAction({ title: 'Draft generation failed', message: err.message });
@@ -85,10 +64,10 @@ export async function archiveIdea(idea, button) {
     const action = idea.archived_at ? 'unarchive' : 'archive';
     button.disabled = true;
     try {
-        expandedIdeas.delete(idea.id);
         approvalNotes.delete(idea.id);
         if (action === 'archive') await reversible(idea, 'archive', 'unarchive', 'archived; its drafts and posts are kept');
         else await reversible(idea, 'unarchive', 'archive', 'is back');
+        openView('ideas'); // its page is gone from the list on screen
     } catch (err) {
         button.disabled = false;
         await noticeAction({ title: `${action} failed`, message: err.message });

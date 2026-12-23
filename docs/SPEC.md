@@ -29,7 +29,7 @@ Nothing types or clicks a submit control outside `src/autonomedia/publish/`.
 | Maintain the brand ledger | `GET|POST /api/brands`, `PATCH /api/brands/{key}` (`display_name` and/or `hashtag`), `PUT /api/brands/{key}/handles/{platform}`, `POST /api/brands/{key}/recheck|archive|unarchive`; `GET /api/brands/tokens` and `/coverage` feed the rail |
 | Resolve handles per platform | `{{brand:<key>}}` tokens resolve before rendering, case-insensitively; a known brand uses its platform handle, or its stored baseline hashtag (defaulting from the display name, for example `#Kalshi`) when that platform has no handle; an unknown key renders `⟨unresolved:<key>⟩`, reports a warning and blocks publish with `409` |
 | Approve, pause or resume one stored draft | `POST /api/contents/{content_id}/approve`, `/pause`, `/resume` — rows are approved one at a time; an edit revokes every earlier approval for that idea/platform; each answer carries the row's `state` |
-| See and filter a draft's state | `GET /api/contents?status=<state>` with one of `draft`, `approved`, `eligible`, `published`, `used`, `paused`, `needs_review`, `failed`, `archived` (422 otherwise); the Contents state filter; the chip on every draft. Publish now shows on `approved`, `eligible` and `failed` only |
+| See and filter a draft's state | `GET /api/contents?status=<state>` with one of `draft`, `approved`, `eligible`, `published`, `used`, `paused`, `needs_review`, `failed`, `archived` (422 otherwise); the *All drafts* state filter; the chip on every draft. Publish now shows on `approved`, `eligible` and `failed` only |
 | Bulk approve an idea's drafts | `POST /api/ideas/{id}/approve-drafts`; pause/resume all via `/api/ideas/{id}/pause` and `/resume` |
 | Enable or disable publishing for one idea/platform | `POST /api/ideas/{id}/platforms/{platform}/publish` with `{"enabled": true|false}` — enabling approves the newest draft of the pair; disabling revokes every approval of the pair |
 | Import an exported idea CSV | `uv run autonomedia-ideas import <csv> --batch <id> [--dry-run]` — derives platform sets, links, hashtags and mentions; re-imports change nothing |
@@ -49,7 +49,7 @@ Nothing types or clicks a submit control outside `src/autonomedia/publish/`.
 | Set the scheduler mode from the rail | `POST /api/schedule/mode` with `{"mode": "off"|"dry"|"live"}` — writes the `scheduler_mode` setting; a running loop reads it on its next tick |
 | Research hot topics (Phase 7) | **Research now** on the Topics page or `POST /api/research/runs` (queues one run; `200` returns the run already active), `GET /api/research/runs`, `GET /api/research/runs/{id}` (topics with cited items, matched brands and ideas), `GET /api/research/sources`; CLI `autonomedia-ideas research [run|list|show ID] [--json]`. Sources and watch terms are Research settings. **Use topic** opens a prefilled one-shot idea; `POST /api/ideas` takes `source_topic_id` |
 | Tune operator settings | `GET /api/settings`, `PUT /api/settings` (`{"values": {...}}`, all or nothing, `422` names each refused key), `DELETE /api/settings/{key}` (back to `.env` or default); Settings page in the rail; CLI `autonomedia-ideas settings [list|get|set|reset]`. One registry (`src/autonomedia/core/config/registry.py`) declares every key; resolution is safe mode > saved > `.env` > default |
-| Publish one approved draft | **Publish now** on an approved draft in Contents (asks first), or `POST /api/contents/{content_id}/publish` -> `202`; `GET` on the same path returns the latest publish attempt (`attempting` / `published` with its link / `failed` / `needs_*`), which the page follows; explicit retry via `/retry` with `confirm=true` |
+| Publish one approved draft | **Publish now** on an approved draft in *All drafts* (asks first), or `POST /api/contents/{content_id}/publish` -> `202`; `GET` on the same path returns the latest publish attempt (`attempting` / `published` with its link / `failed` / `needs_*`), which the page follows; explicit retry via `/retry` with `confirm=true` |
 | Run the scheduler | `autonomedia-ideas run --mode off` (or `dry`, `live`); `SCHEDULER_MODE` defaults to `off` |
 | Connection health per platform | `GET /api/connections` — `green` / `stale` / `expired` / `uninitialized` with reason and source, from `core/sessions.session_state()`, no browser launch; `POST /api/connections/{platform}/refresh` checks one platform now (one headless browser) |
 | System health | `GET /api/health` — version, database and section status, no browser launch |
@@ -250,6 +250,11 @@ These are requirements, not descriptions; each has a test in
   sibling that waited longer and only needs time), and for `SPREAD_HOURS` after the topic posted on another
   platform. Neither holds a pair near its longest gap, a one-shot idea or a manual publish
   (`tests/unit/test_campaigns.py`; the 30-day simulation asserts that no text and no topic posts twice in a row).
+- **INV-46 — A bulk change is undone exactly, once (M38S2).** `POST /api/ideas/bulk` (action `ideas.change`)
+  changes several ideas or none. What it replaced stays on the server; `POST /api/ideas/bulk/undo` puts back
+  only fields that still hold what the change wrote, and gives a withdrawn approval back only to a draft that
+  was not rejected and has no newer version. Agents get no undo and never change whether posts carry `#ad`
+  (`tests/unit/test_bulk_change.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

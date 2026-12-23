@@ -343,7 +343,7 @@ export async function loadScheduler() {
             cell.className = 'muted';
             cell.textContent = schedulerRows.length
                 ? `${hiddenPaused} paused content(s) hidden. Tick Show paused to review them.`
-                : 'No approved drafts. Approve a draft in Ideas or Contents first.';
+                : 'No approved drafts. Approve a draft in Review or All drafts first.';
             row.appendChild(cell);
             tbody.replaceChildren(row);
             return;

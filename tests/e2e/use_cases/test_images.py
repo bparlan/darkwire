@@ -5,10 +5,13 @@ refused with its reason."""
 from __future__ import annotations
 
 import io
+import re
 
 import pytest
 from PIL import Image
 from playwright.sync_api import Page, expect
+
+from use_cases.nav import idea_part, open_idea
 
 pytestmark = pytest.mark.e2e
 
@@ -30,10 +33,7 @@ def _open_detail(page: Page, base: str, topic: str, idea_id: str):
     page.goto(f"{base}/#ideas")
     page.reload()  # the same address again does not load the page
     page.locator("#ideas-status").select_option("")
-    page.get_by_role("button", name="Apply filters").click()
-    page.get_by_role("region", name="Ideas list").get_by_role(
-        "button", name=f"Toggle details for {topic}", exact=True
-    ).click()
+    open_idea(page, topic)
     return page.locator(f"#idea-detail-{idea_id}")
 
 
@@ -53,12 +53,12 @@ def test_attach_alt_text_and_approve(page: Page, dashboard_base_url: str) -> Non
     expect(image).to_contain_text("40×30")
 
     page.request.post(f"{api}/api/ideas/{idea_id}/platforms/mastodon/draft")
-    detail = _open_detail(page, api, topic, idea_id)
-    draft_card = detail.locator(".content-card")
+    _open_detail(page, api, topic, idea_id)
+    draft_card = idea_part(page, topic, "Drafts").locator(".content-card")
     expect(draft_card.locator("img.media-thumb")).to_be_visible()
     expect(draft_card).to_contain_text("no approved alt text yet")
 
-    page.get_by_role("button", name=f"Review the drafts for idea {topic}").click()
+    page.get_by_role("button", name=re.compile("^Review the drafts of")).click()
     view = page.get_by_role("region", name="Review view")
     group = view.get_by_role("region", name=f"Drafts for {topic}")
     card = group.locator(".review-card")
@@ -120,9 +120,10 @@ def test_removing_an_image_offers_to_unapprove_drafts_that_carry_it(
     ]
     page.request.post(f"{api}/api/contents/{draft['content_id']}/approve")
 
-    detail = _open_detail(page, api, topic, idea_id)
-    card = detail.locator(".content-card")
+    _open_detail(page, api, topic, idea_id)
+    card = idea_part(page, topic, "Drafts").locator(".content-card")
     expect(card).to_contain_text("Approved alt text: A green rectangle.")
+    detail = idea_part(page, topic, "Text")
     detail.get_by_role("button", name=f"Remove the image from {topic}").click()
     dialog = page.get_by_role("dialog", name="Approved drafts still post the old image")
     expect(dialog).to_contain_text("Mastodon")
@@ -130,7 +131,8 @@ def test_removing_an_image_offers_to_unapprove_drafts_that_carry_it(
         dialog.get_by_role("button", name="Unapprove them").click()
     after = page.request.get(f"{api}/api/ideas/{idea_id}/draft-images").json()
     assert after["drafts"][0]["approved_at"] is None
-    detail = _open_detail(page, api, topic, idea_id)
+    _open_detail(page, api, topic, idea_id)
+    detail = idea_part(page, topic, "Drafts")
     expect(detail.locator(".content-card")).to_contain_text(
         "the idea no longer has this image"
     )

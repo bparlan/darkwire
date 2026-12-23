@@ -8,9 +8,12 @@ The dashboard: `public/index.html` plus ES modules in `static/` (no bundler).
   `HTTP <status>`); `request` returns the raw response. `onRequest` lets a
   module watch requests (the activity bar uses it; nothing patches
   `window.fetch`).
-- Section modules: `ideas.js` (the Ideas list, its rows and filters),
+- Section modules: `ideas.js` (the Library list: one row per campaign,
+  filters, ticked rows), `library_rows.js` (what a row says),
+  `campaign_page.js` (a campaign's page), `bulk.js` (change several ideas),
+  `forecast.js` (next posts), `campaigns.js` (join and leave),
   `idea_form.js` (new-idea dialog, platform picker, policy form),
-  `idea_detail.js` (an idea's detail row and draft cards), `idea_actions.js`
+  `idea_detail.js` (one idea on its page: text, controls, draft cards), `idea_actions.js`
   (what an idea's buttons do), `ideas_state.js` (state they share and the
   refresh they call), `contents.js`, `scheduler.js`, `platforms.js`,
   `connect_dialog.js` (connect a platform without pasting a key, M28),

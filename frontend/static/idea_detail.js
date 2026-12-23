@@ -1,5 +1,5 @@
 // frontend/static/idea_detail.js
-// An idea's detail row: base content, facts, controls and its draft cards.
+// One idea on its campaign's page: base content, facts, controls and drafts.
 
 import { rhythmText } from './frequency_field.js';
 import { openIdeaEditor, useBrandTokens } from './idea_edit.js';
@@ -8,9 +8,9 @@ import { noticeAction } from './ui.js';
 import { PLATFORM_LABELS, draftStateAction, formatWhen, statusChip } from './shared.js';
 import { schedulerRows } from './scheduler.js';
 import { openDraftDialog, setContentState } from './contents.js';
-import { campaignLine, leaveCampaign } from './campaigns.js';
+import { inCampaign, leaveCampaign } from './campaigns.js';
 import { archiveIdea, generateDrafts, reviewIdea, toggleIdeaPause } from './idea_actions.js';
-import { approvalNotes, closeIdeaDetails, expandedIdeas, refreshIdeaSurface } from './ideas_state.js';
+import { approvalNotes, refreshIdeaSurface } from './ideas_state.js';
 import { imagePreview, imageSection } from './media.js';
 
 export function metaEntry(list, label, value) {
@@ -196,7 +196,7 @@ export function buildIdeaContentCards(idea) {
     if (!contents.length) {
         const empty = document.createElement('p');
         empty.className = 'muted';
-        empty.textContent = 'No drafts yet. Use Generate drafts in this idea\'s row to create one per targeted platform.';
+        empty.textContent = 'No drafts yet. Generate drafts, on the Text tab, writes one per targeted platform.';
         section.appendChild(empty);
         return section;
     }
@@ -210,13 +210,7 @@ export function buildIdeaContentCards(idea) {
     return section;
 }
 
-export function buildIdeaDetailRow(idea, expanded) {
-    const detail = document.createElement('tr');
-    detail.className = 'detail-row';
-    detail.id = `idea-detail-${idea.id}`;
-    detail.hidden = !expanded;
-    const cell = document.createElement('td');
-    cell.colSpan = 7;
+export function ideaTextPanel(idea) {
     const grid = document.createElement('div');
     grid.className = 'detail-grid';
 
@@ -278,8 +272,6 @@ export function buildIdeaDetailRow(idea, expanded) {
             convert.disabled = true;
             try {
                 await useBrandTokens(idea.id);
-                closeIdeaDetails();
-                expandedIdeas.add(idea.id);
                 await refreshIdeaSurface();
             } catch (err) {
                 convert.disabled = false;
@@ -291,11 +283,7 @@ export function buildIdeaDetailRow(idea, expanded) {
     }
     left.append(meta);
     // M32S2: one image per idea; drafts written afterwards carry it.
-    left.append(imageSection(idea, async () => {
-        closeIdeaDetails();
-        expandedIdeas.add(idea.id);
-        await refreshIdeaSurface();
-    }));
+    left.append(imageSection(idea, refreshIdeaSurface));
 
     const right = document.createElement('div');
     const controlsTitle = document.createElement('h4');
@@ -335,16 +323,12 @@ export function buildIdeaDetailRow(idea, expanded) {
     editButton.type = 'button';
     editButton.textContent = 'Edit idea';
     editButton.setAttribute('aria-label', `Edit idea ${idea.topic || idea.id}`);
-    editButton.addEventListener('click', () => openIdeaEditor(idea, async (ideaId) => {
-        closeIdeaDetails();
-        expandedIdeas.add(ideaId);
-        await refreshIdeaSurface();
-    }));
+    editButton.addEventListener('click', () => openIdeaEditor(idea, refreshIdeaSurface));
 
     const detailActions = document.createElement('div');
     detailActions.className = 'row-actions';
     detailActions.append(editButton, pauseButton, generateButton, archiveButton);
-    if (campaignLine(idea)) {
+    if (inCampaign(idea)) {
         const leave = document.createElement('button');
         leave.type = 'button';
         leave.textContent = 'Leave campaign';
@@ -355,7 +339,5 @@ export function buildIdeaDetailRow(idea, expanded) {
     right.append(controlsTitle, controlsNote, detailActions);
 
     grid.append(left, right);
-    cell.append(grid, buildIdeaContentCards(idea));
-    detail.appendChild(cell);
-    return detail;
+    return grid;
 }

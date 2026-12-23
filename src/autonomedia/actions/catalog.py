@@ -24,6 +24,7 @@ from autonomedia.core.idea_kind import (
     KINDS,
     LIFETIME_DAYS_LIMIT,
     ONE_SHOT,
+    RECURRING,
 )
 
 #: Default and largest page of ``ideas.list`` and ``drafts.list``.
@@ -126,6 +127,62 @@ def _ideas_create(
         **placed,
     )
     return {"idea": get_idea(idea_id)}
+
+
+def _ideas_change(
+    idea_ids: list[str],
+    category: str | None = None,
+    every_days: float | None = None,
+    kind: str | None = None,
+    follow_category: bool = False,
+    add_platforms: list[str] | None = None,
+    remove_platforms: list[str] | None = None,
+    paused: bool | None = None,
+    archived: bool | None = None,
+) -> dict[str, Any]:
+    from autonomedia import frequency, library
+    from autonomedia.content.render import discloses
+    from autonomedia.core.database import UnknownIdea, get_category
+
+    if not idea_ids:
+        raise ActionError("invalid", "idea_ids is empty")
+    if category is not None:
+        if get_category(category) is None:
+            raise ActionError(
+                "not_found", f"no category {category}", "see categories.list"
+            )
+        if set(library.disclosure(idea_ids).values()) - {discloses(category)}:
+            _operator_only("changing whether posts carry #ad")
+    if kind is not None and kind not in KINDS:
+        raise ActionError("invalid", f"kind must be one of {', '.join(KINDS)}")
+    if every_days is not None and not (
+        0 < every_days <= COOLDOWN_HOURS_LIMIT / frequency.HOURS_PER_DAY
+    ):
+        raise ActionError("invalid", "every_days must be above 0 and at most 365")
+    own = every_days is not None or kind is not None
+    if own and follow_category:
+        raise ActionError("invalid", "give a rhythm or follow_category, not both")
+    if kind == RECURRING and every_days is None:
+        raise ActionError("invalid", "a recurring rhythm needs every_days")
+    add = _platforms(add_platforms) if add_platforms else []
+    remove = _platforms(remove_platforms) if remove_platforms else []
+    if set(add) & set(remove):
+        raise ActionError("invalid", "a platform is both added and removed")
+    try:
+        result = library.change(
+            idea_ids,
+            category=category,
+            rhythm=frequency.own_rhythm(kind or RECURRING, every_days) if own else None,
+            follow=follow_category,
+            add_platforms=add,
+            remove_platforms=remove,
+            paused=paused,
+            archived=archived,
+        )
+    except UnknownIdea as exc:
+        raise ActionError("not_found", str(exc)) from None
+    # The undo can give approvals back, so only the page gets it.
+    return {"changed": result["changed"], "outdated": result["outdated"]}
 
 
 # --- campaigns (M38) -------------------------------------------------------------
@@ -917,6 +974,32 @@ for _action in (
                 "str",
                 "a categories.list key; the idea follows it unless a rhythm is given",
             ),
+        ),
+    ),
+    Action(
+        "ideas.change",
+        "Change several ideas at once: category, rhythm, platforms, pause, archive",
+        Permission.SETTINGS,
+        _ideas_change,
+        (
+            Param("idea_ids", "list[str]", "the ideas", required=True),
+            Param("category", "str", "a categories.list key"),
+            Param("every_days", "float", "days between repeats, as their own rhythm"),
+            Param("kind", "str", "one_shot (once) or recurring"),
+            Param(
+                "follow_category",
+                "bool",
+                "give them their category's rhythm",
+                default=False,
+            ),
+            Param("add_platforms", "list[str]", "platforms to add"),
+            Param(
+                "remove_platforms",
+                "list[str]",
+                "platforms to remove; their approvals are withdrawn",
+            ),
+            Param("paused", "bool", "pause (true) or resume (false)"),
+            Param("archived", "bool", "archive (true) or bring back (false)"),
         ),
     ),
     Action(

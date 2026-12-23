@@ -10,7 +10,7 @@ PAGE_OF = {
     "Review": "Today",
     "Suggestions": "Today",
     "Ideas": "Library",
-    "Contents": "Library",
+    "All drafts": "Library",
     "Topics": "Library",
     "Brand Ledger": "Library",
     "Scheduler": "Calendar",
@@ -36,3 +36,15 @@ def open_view(page: Page, name: str) -> None:
     if name in PAGE_OF:
         tab(page, name).click()
         expect(tab(page, name)).to_have_attribute("aria-current", "page")
+
+
+def open_idea(page: Page, topic: str, part: str = "Text") -> Locator:
+    """Open an idea's page from the Library list, on one of its parts."""
+    rows = page.get_by_role("region", name="Ideas list")
+    rows.get_by_role("button", name=f"Open {topic}", exact=True).click()
+    return idea_part(page, topic, part)
+
+
+def idea_part(page: Page, topic: str, part: str) -> Locator:
+    page.get_by_role("button", name=f"{part} of {topic}", exact=True).click()
+    return page.locator("#campaign-page")

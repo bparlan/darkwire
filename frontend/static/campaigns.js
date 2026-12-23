@@ -99,6 +99,8 @@ function offerCard(offer) {
 
 function renderOffers() {
     document.getElementById('campaign-offers-box').hidden = !state.offers.length;
+    const count = state.offers.length;
+    document.getElementById('campaign-offers-title').textContent = `${count} ${count === 1 ? 'topic has' : 'topics have'} several texts: join them so they take turns?`;
     document.getElementById('campaign-offers').replaceChildren(...state.offers.map(offerCard));
 }
 
@@ -113,11 +115,8 @@ export async function loadCampaigns() {
     return state;
 }
 
-// "Campaign of 2 texts", or null for an idea on its own.
-export function campaignLine(idea) {
+// Whether other texts take turns with this idea.
+export function inCampaign(idea) {
     const found = state.campaigns.find((campaign) => campaign.id === idea.campaign_id);
-    if (!found || found.ideas.length < 2) return null;
-    const line = el('div', `Campaign of ${found.ideas.length} texts`, 'idea-excerpt');
-    line.title = [`${found.name}: they take turns`, ...found.ideas.map((member) => member.excerpt || member.id)].join('\n');
-    return line;
+    return Boolean(found && found.ideas.length > 1);
 }

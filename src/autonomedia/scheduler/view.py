@@ -91,7 +91,7 @@ _REASON_ACTIONS: tuple[tuple[str, str], ...] = (
         "first post not confirmed",
         "Publish one post by hand, look at it, then confirm it in Platforms.",
     ),
-    ("content paused", "Resume the draft in Contents."),
+    ("content paused", "Resume the draft in All drafts."),
     ("idea paused", "Resume the idea in Ideas."),
     ("platform paused", "Resume the platform in Platforms."),
     ("daily cap reached", "Wait for the next day's cap."),
@@ -110,7 +110,7 @@ _REASON_ACTIONS: tuple[tuple[str, str], ...] = (
     (PASSED_OVER_REASON, "Wait; it is tried again when the hold ends."),
     (WINDOW_REASON, "Wait for the next posting window."),
     ("link used within the window", "Wait for the link window or change the link."),
-    ("stored draft is empty", "Redraft it in Contents."),
+    ("stored draft is empty", "Redraft it in All drafts."),
     ("unresolved brand token", "Fix the handle in Brands, then re-render the draft."),
     ("not in the Brand Ledger", "Redraft it without the stray mentions."),
 )

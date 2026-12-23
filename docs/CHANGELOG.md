@@ -1,5 +1,27 @@
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-23
+
+The Library: one row per campaign (M38S2). This completes M38. No schema change.
+
+### Added
+- A campaign, or an idea on its own, opens as a page with *Text*, *Drafts*,
+  *Schedule* and *Results*, at its own address (`#ideas/<id>`).
+- Rows show category, rhythm, next and last post. Tick several to change
+  category, rhythm or platforms, or to pause, resume or archive them.
+- `POST /api/ideas/bulk` with `/undo`; action `ideas.change`.
+- A category filter; the search also finds an import batch.
+
+### Changed
+- One row per campaign instead of one per idea; paused ones come last.
+- Filters work while typing; *Apply filters* and *Refresh* are gone from Ideas.
+- Adding or removing a platform on a row can be undone, approvals included.
+- *Contents* is called *All drafts*. The API keeps its name.
+- The offers to join ideas are folded into one line.
+
+### Fixed
+- The undo note appears before the list refreshes, so a quick `z` finds it.
+
 ## [0.41.0] - 2026-12-23
 
 Campaigns: texts on one topic take turns (M38S1). Schema v22 (`campaigns`,

@@ -16,6 +16,7 @@ def _platforms(names: list[str]) -> list[str]
 def _ideas_list(status: str | None=None, q: str | None=None, platform: str | None=None, archived: bool=False, limit: int=LIST_DEFAULT_LIMIT, offset: int=0) -> dict[str, Any]
 def _ideas_get(idea_id: str) -> dict[str, Any]
 def _ideas_create(topic: str, content: str, platforms: list[str], kind: str=ONE_SHOT, cooldown_hours: float=DEFAULT_COOLDOWN_HOURS, lifetime_days: float | None=None, category: str | None=None) -> dict[str, Any]
+def _ideas_change(idea_ids: list[str], category: str | None=None, every_days: float | None=None, kind: str | None=None, follow_category: bool=False, add_platforms: list[str] | None=None, remove_platforms: list[str] | None=None, paused: bool | None=None, archived: bool | None=None) -> dict[str, Any]
 def _campaigns_list() -> dict[str, Any]
 def _campaigns_join(idea_ids: list[str], name: str | None=None) -> dict[str, Any]
 def _campaigns_leave(idea_ids: list[str]) -> dict[str, Any]
@@ -1145,6 +1146,18 @@ def brand_index() -> dict[str, dict[str, Any]]
 def brand_coverage() -> list[dict[str, Any]]
 ```
 
+### src/autonomedia/core/database/bulk.py
+_One change to several ideas, and its undo (M38S2)._
+```python
+class UndoGone(LookupError)
+def _snapshot(conn: sqlite3.Connection, idea_ids: Sequence[str]) -> tuple[_Rows, _Rows]
+def _apply(idea_id: str, *, category: str | None, rhythm: dict[str, Any] | None, follow: bool, add_platforms: Sequence[str], remove_platforms: Sequence[str], paused: bool | None, archived: bool | None) -> None
+def _keep(conn: sqlite3.Connection, before: tuple[_Rows, _Rows], last_row: int) -> tuple[str, list[str]]
+def change_ideas(idea_ids: Sequence[str], *, category: str | None=None, rhythm: dict[str, Any] | None=None, follow: bool=False, add_platforms: Sequence[str]=(), remove_platforms: Sequence[str]=(), paused: bool | None=None, archived: bool | None=None) -> dict[str, Any]
+def _put_back(conn: sqlite3.Connection, stored: dict[str, Any]) -> None
+def undo_change(undo_id: str) -> list[str]
+```
+
 ### src/autonomedia/core/database/campaigns.py
 _Campaigns: ideas on one topic whose texts take turns (M38)._
 ```python
@@ -1672,6 +1685,7 @@ def main(argv: list[str] | None=None) -> None
 _How often ideas ask to post, and whether the platforms can take it (M35)._
 ```python
 def longest_gap(days: float) -> float | None
+def own_rhythm(kind: str, every_days: float | None, lifetime_days: float | None=None) -> dict[str, Any]
 def _recurring_ideas() -> list[dict[str, Any]]
 def _per_week(cooldown_hours: float | None) -> float
 def _rows(ideas: list[dict[str, Any]], every: dict[str, float] | None=None) -> list[dict[str, Any]]
@@ -1685,6 +1699,14 @@ _Import an exported idea CSV as the local library (M20)._
 def _extract(text: str) -> tuple[str | None, list[str], list[str]]
 def _sensitive(text: str) -> bool
 def import_csv(path: str | Path, *, batch_id: str | None=None, dry_run: bool=False, platforms: dict[str, Iterable[str]] | None=None) -> dict[str, Any]
+```
+
+### src/autonomedia/library.py
+_Changing several ideas at once, for the Library page and agents (M38S2)._
+```python
+def disclosure(idea_ids: Sequence[str]) -> dict[str, bool]
+def _outdated(before: dict[str, bool]) -> list[dict[str, Any]]
+def change(idea_ids: Sequence[str], *, category: str | None=None, **fields: Any) -> dict[str, Any]
 ```
 
 ### src/autonomedia/lifecycle.py
@@ -2618,6 +2640,10 @@ class IdeaCreate(BaseModel)
     def _connectable(cls, value: list[str] | None) -> list[str] | None
 class IdeaEdit(BaseModel)
     def _connectable(cls, value: list[str] | None) -> list[str] | None
+class IdeasChange(BaseModel)
+    def _connectable(cls, value: list[str]) -> list[str]
+    def _one_direction(self) -> Self
+class ChangeUndo(BaseModel)
 class IdeaKind(BaseModel)
 class IdeaPolicy(BaseModel)
 class PlatformApproval(BaseModel)
@@ -2631,6 +2657,8 @@ def _own_rhythm(rhythm: Rhythm) -> dict[str, Any]
 async def create_idea(payload: IdeaCreate) -> dict[str, Any]
 async def list_ideas(status: str | None=None, q: str | None=None, platform: str | None=None, batch_id: str | None=None, limit: int=100, offset: int=0, archived: bool=False) -> list[dict[str, Any]]
 async def summary() -> dict[str, int]
+def change_several(payload: IdeasChange) -> dict[str, Any]
+def undo_several(payload: ChangeUndo) -> dict[str, Any]
 async def list_post_history(idea_id: str) -> dict[str, Any]
 async def approve_latest_drafts(idea_id: str) -> dict[str, Any]
 async def prepare_platform_draft(idea_id: str, platform: str) -> dict[str, Any]

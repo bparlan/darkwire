@@ -210,7 +210,7 @@ def list_contents(
     limit: int | None = 100,
     offset: int = 0,
 ) -> list[dict[str, Any]]:
-    """Return drafts for the Contents page.
+    """Return drafts for the All drafts page.
 
     Rows carry the facts ``content_state()`` reads; the state itself, and any
     filter on it, is applied by ``autonomedia.lifecycle``. ``latest_only``

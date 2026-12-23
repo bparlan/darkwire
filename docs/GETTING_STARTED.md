@@ -158,7 +158,7 @@ The scheduler never posts on a platform until you have watched one post go
 out there and confirmed it. Do this once for each platform; the card's
 **first-post checklist** tracks it.
 
-1. **Contents:** find the approved draft for the platform and press
+1. **All drafts:** find the approved draft for the platform and press
    **Publish now**.
 2. Wait for the result. *Published* comes with the post's link.
 3. Open the link and look at the post.

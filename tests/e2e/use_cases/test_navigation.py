@@ -38,7 +38,7 @@ def test_five_pages_with_today_open(page: Page, dashboard_base_url: str) -> None
     expect(today).not_to_have_attribute("aria-current", "page")
     tabs = page.get_by_role("navigation", name="Page tabs").get_by_role("button")
     expect(tabs).to_have_text(
-        [re.compile(n) for n in ("Ideas", "Cont", "Top", "Brand")]
+        [re.compile(n) for n in ("Ideas", "All dr", "Top", "Brand")]
     )
 
     menu(page).get_by_role("button", name="Inbox", exact=True).click()
@@ -87,12 +87,12 @@ def test_contents_section_lists_append_only_drafts(
 ) -> None:
     page.goto(f"{dashboard_base_url}/")
 
-    open_view(page, "Contents")
+    open_view(page, "All drafts")
 
-    contents_view = _view(page, "Contents view")
+    contents_view = _view(page, "All drafts view")
     expect(contents_view).to_be_visible()
     expect(_view(page, "Ideas view")).to_be_hidden()
-    expect(tab(page, "Contents")).to_have_attribute("aria-current", "page")
+    expect(tab(page, "All drafts")).to_have_attribute("aria-current", "page")
 
     expect(contents_view).to_contain_text("Latest draft per idea and platform")
     expect(contents_view).to_contain_text("Spec")

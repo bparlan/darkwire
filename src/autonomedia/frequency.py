@@ -35,6 +35,19 @@ def longest_gap(days: float) -> float | None:
     return min(float(gap), MAX_GAP_DAYS_LIMIT)
 
 
+def own_rhythm(
+    kind: str, every_days: float | None, lifetime_days: float | None = None
+) -> dict[str, Any]:
+    """A rhythm of an idea's own as the ``ideas`` columns."""
+    days = every_days if kind == RECURRING else None
+    return {
+        "kind": kind,
+        "cooldown_hours": every_days * HOURS_PER_DAY if every_days else HOURS_PER_WEEK,
+        "lifetime_days": lifetime_days if days else None,
+        "max_gap_days": longest_gap(days) if days else None,
+    }
+
+
 def _recurring_ideas() -> list[dict[str, Any]]:
     with _db_lock:
         rows = (
@@ -140,4 +153,4 @@ def propose() -> list[dict[str, Any]]:
     ]
 
 
-__all__ = ["PRESET_DAYS", "SLACK_DAYS", "fit", "longest_gap", "propose"]
+__all__ = ["PRESET_DAYS", "SLACK_DAYS", "fit", "longest_gap", "own_rhythm", "propose"]

@@ -1,7 +1,7 @@
 """Use-case: create idea, then generate its first stored drafts.
 
 The cross-feature journey: form -> POST /api/ideas -> dialog closes and the new
-row opens -> row-level Generate drafts -> POST /api/ideas/{id}/preview ->
+idea's page opens -> Generate drafts -> POST /api/ideas/{id}/preview ->
 per-platform rewrite generation. A break in any link (JS wiring, API shape, DB
 round-trip, rewrite generation) fails here.
 """
@@ -38,9 +38,8 @@ def test_create_idea_then_preview_rewrites(page: Page, dashboard_base_url: str) 
     expect(page.get_by_text("E2E Launch Topic", exact=True).first).to_be_visible()
 
     with page.expect_response("**/api/ideas/*/preview") as post_response_info:
-        # Its own row: other tests leave ideas without drafts too.
-        page.locator(".idea-row").filter(has_text="E2E Launch Topic").locator(
-            '[data-idea-role="generate"]'
+        page.get_by_role(
+            "button", name="Generate drafts for idea E2E Launch Topic"
         ).click()
     assert post_response_info.value.ok
     assert "mastodon" in post_response_info.value.json()["results"]

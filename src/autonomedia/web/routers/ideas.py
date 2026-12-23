@@ -15,7 +15,7 @@ from pydantic import (
     model_validator,
 )
 
-from autonomedia import frequency
+from autonomedia import frequency, library
 from autonomedia.content import brand_usage
 from autonomedia.content.brands import unknown_brand_keys
 from autonomedia.content.drafts import ensure_draft
@@ -23,6 +23,8 @@ from autonomedia.content.render import decorate_draft, discloses
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, PLATFORMS
 from autonomedia.core.content_state import APPROVED_STATES
 from autonomedia.core.database import (
+    UndoGone,
+    UnknownIdea,
     add_idea_platform,
     async_add_idea_platform,
     async_approve_idea,
@@ -50,6 +52,7 @@ from autonomedia.core.database import (
     remove_idea_platform,
     set_idea_kind,
     set_idea_policy,
+    undo_change,
 )
 from autonomedia.core.database.ideas import DEFAULT_CATEGORY
 from autonomedia.core.database.schema import MAX_PAGE_SIZE
@@ -175,6 +178,39 @@ class IdeaEdit(BaseModel):
         return _connectable_only(value)
 
 
+class IdeasChange(BaseModel):
+    """One change to several ideas; omitted fields stay as they are."""
+
+    idea_ids: list[Annotated[str, Field(max_length=100)]] = Field(
+        min_length=1, max_length=IDEAS_LIST_MAX_LIMIT
+    )
+    category: str | None = Field(default=None, max_length=60)
+    frequency: Rhythm | None = None
+    add_platforms: list[str] = Field(default=[], max_length=len(CONNECTABLE_PLATFORMS))
+    remove_platforms: list[str] = Field(
+        default=[], max_length=len(CONNECTABLE_PLATFORMS)
+    )
+    paused: bool | None = None
+    archived: bool | None = None
+
+    @field_validator("add_platforms", "remove_platforms")
+    @classmethod
+    def _connectable(cls, value: list[str]) -> list[str]:
+        return _connectable_only(value) or []
+
+    @model_validator(mode="after")
+    def _one_direction(self) -> Self:
+        if both := set(self.add_platforms) & set(self.remove_platforms):
+            raise ValueError(f"both added and removed: {', '.join(sorted(both))}")
+        return self
+
+
+class ChangeUndo(BaseModel):
+    """``undo`` as the change answered it."""
+
+    undo: str = Field(max_length=100)
+
+
 class IdeaKind(BaseModel):
     """``max_gap_days`` omitted keeps it; ``null`` follows the setting."""
 
@@ -269,16 +305,7 @@ async def _category(key: str | None) -> dict[str, Any] | None:
 
 def _own_rhythm(rhythm: Rhythm) -> dict[str, Any]:
     """An idea's own rhythm as the table's columns."""
-    days = rhythm.every_days
-    repeats = rhythm.kind == RECURRING and days is not None
-    return {
-        "kind": rhythm.kind,
-        "cooldown_hours": (
-            days * frequency.HOURS_PER_DAY if days else frequency.HOURS_PER_WEEK
-        ),
-        "lifetime_days": rhythm.lifetime_days if repeats else None,
-        "max_gap_days": frequency.longest_gap(days) if repeats and days else None,
-    }
+    return frequency.own_rhythm(rhythm.kind, rhythm.every_days, rhythm.lifetime_days)
 
 
 @router.post("", status_code=201)
@@ -405,6 +432,40 @@ async def list_ideas(
 async def summary() -> dict[str, int]:
     """Header counts for the Ideas and Contents surfaces."""
     return await async_idea_summary()
+
+
+@router.post("/bulk")
+def change_several(payload: IdeasChange) -> dict[str, Any]:
+    """Change several ideas at once; drafts keep their text.
+
+    ``outdated`` lists drafts written under the other ``#ad`` rule; ``undo``
+    takes the change back while it is the last one.
+    """
+    if payload.category is not None and get_category(payload.category) is None:
+        raise HTTPException(422, f"unknown category: {payload.category}")
+    rhythm = payload.frequency
+    try:
+        return library.change(
+            payload.idea_ids,
+            category=payload.category,
+            rhythm=_own_rhythm(rhythm) if rhythm and not rhythm.follow else None,
+            follow=bool(rhythm and rhythm.follow),
+            add_platforms=payload.add_platforms,
+            remove_platforms=payload.remove_platforms,
+            paused=payload.paused,
+            archived=payload.archived,
+        )
+    except UnknownIdea as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/bulk/undo")
+def undo_several(payload: ChangeUndo) -> dict[str, Any]:
+    """Take back the last bulk change, approvals it withdrew included."""
+    try:
+        return {"restored": undo_change(payload.undo)}
+    except UndoGone as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/{idea_id}/posts")

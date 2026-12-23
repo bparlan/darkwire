@@ -95,6 +95,8 @@
   "POST /api/first-post/{platform}/confirm",
   "POST /api/first-post/{platform}/unconfirm",
   "POST /api/ideas",
+  "POST /api/ideas/bulk",
+  "POST /api/ideas/bulk/undo",
   "POST /api/ideas/{idea_id}/approve",
   "POST /api/ideas/{idea_id}/approve-drafts",
   "POST /api/ideas/{idea_id}/approve-passing",

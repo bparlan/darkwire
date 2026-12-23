@@ -9,7 +9,7 @@ import { PLATFORM_LABELS, PLATFORM_ORDER } from './shared.js';
 import { loadContents } from './contents.js';
 import { attachImage } from './media.js';
 import { noticeAction } from './ui.js';
-import { reloadIdeas, revealCreatedIdea } from './ideas_state.js';
+import { clearIdeaFilters, reloadIdeas, revealCreatedIdea } from './ideas_state.js';
 
 export async function createIdea() {
     const topicInput = document.getElementById('topic-input');
@@ -60,10 +60,7 @@ export async function createIdea() {
             }
         }
         revealCreatedIdea(result.idea_id);
-        document.getElementById('ideas-search').value = '';
-        document.getElementById('ideas-status').value = '';
-        document.getElementById('ideas-platform').value = '';
-        document.getElementById('ideas-batch').value = '';
+        clearIdeaFilters();
         updateHealth();
         await Promise.all([reloadIdeas(), loadContents()]);
         closeIdeaDialog();

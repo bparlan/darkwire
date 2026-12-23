@@ -1,43 +1,48 @@
 // frontend/static/ideas.js
-// Ideas view: the list, its rows and filters.
-// The dialog lives in idea_form.js, the detail row in idea_detail.js, the
-// row actions in idea_actions.js and the shared state in ideas_state.js.
+// The Library's Ideas tab (M38S2): one row per campaign, filters, ticked rows.
+// What a row says is worked out in library_rows.js, a campaign's own page is
+// campaign_page.js, the change of several ideas bulk.js, and the state the
+// Ideas modules share is ideas_state.js.
 
 import { getJSON } from './api.js';
+import { bindBulk, changeFrom, openBulkDialog } from './bulk.js';
+import { renderCampaignPage } from './campaign_page.js';
+import { loadCampaigns, onCampaignChange } from './campaigns.js';
+import { forecastFailed, loadForecast, picksFor } from './forecast.js';
 import { platformIcon } from './icons.js';
-import { APPROVED_STATES, PLATFORM_LABELS, PLATFORM_ORDER, STATUS_LABELS, formatWhen, formatWhenParts, statusChip } from './shared.js';
-import { campaignLine, loadCampaigns, onCampaignChange } from './campaigns.js';
-import { loadScheduler } from './scheduler.js';
+import { generateDrafts, reviewIdea } from './idea_actions.js';
 import { openIdeaDialog } from './idea_form.js';
-import { buildIdeaDetailRow } from './idea_detail.js';
-import { generateDrafts, reviewIdea, setPlatformTarget } from './idea_actions.js';
-import { closeIdeaDetails, expandedIdeas, registerIdeaLoaders } from './ideas_state.js';
+import { clearIdeaFilters, openIdeaPage, pageTab, registerIdeaLoaders, setPageTab } from './ideas_state.js';
+import {
+    categoryText, coverage, findGroup, groupIdeas, groupStatus, ideaIds, lastAttempt, matches,
+    nextTodo, pausedCount, platformSummary, rhythmOf,
+} from './library_rows.js';
+import { loadScheduler } from './scheduler.js';
+import { PLATFORM_LABELS, openView, parseWhen, statusChip } from './shared.js';
 
-// Coverage marks are pure target toggles: no draft generation, no approval.
-// When the server sends per-platform states, use them instead of scanning drafts.
-export function platformMark(idea, platform, targeted, platformState) {
-    const drafts = Array.isArray(idea.contents) ? idea.contents : [];
-    const draft = platformState
-        ? (platformState.state ? { state: platformState.state } : null)
-        : drafts.find((item) => item.platform === platform);
-    const name = PLATFORM_LABELS[platform] || platform;
-    const state = !draft ? 'no draft yet' : (STATUS_LABELS[draft.state] || draft.state);
-    const wrap = document.createElement('button');
-    wrap.type = 'button';
-    wrap.className = 'platform-mark';
-    wrap.classList.add(targeted ? 'targeted' : 'untargeted');
-    if (draft) wrap.classList.add('has-draft');
-    else if (targeted) wrap.classList.add('needs-draft');
-    if (draft && APPROVED_STATES.has(draft.state)) {
-        wrap.classList.add('draft-ready');
-    }
-    wrap.setAttribute('aria-pressed', String(targeted));
-    wrap.setAttribute('aria-label', `${name}: ${targeted ? 'targeted' : 'not targeted'}, ${state}`);
-    wrap.title = `${name}: ${targeted ? 'targeted' : 'not targeted'}, ${state}. `
-        + (targeted ? 'Press to remove the target.' : 'Press to target this platform.');
-    wrap.addEventListener('click', () => setPlatformTarget(idea, platform, wrap, targeted));
-    wrap.appendChild(platformIcon(platform));
-    return wrap;
+// One platform for the whole campaign: pressing it adds the platform to every
+// text, or removes it from every text. It never generates or approves.
+function platformMark(group, summary) {
+    const { platform, name, targeted, texts, drafted, approved } = summary;
+    const draft = approved ? 'approved' : drafted ? 'draft' : 'no draft yet';
+    const some = targeted && targeted < texts ? ` by ${targeted} of ${texts} texts` : '';
+    const mark = document.createElement('button');
+    mark.type = 'button';
+    mark.className = `platform-mark ${targeted ? 'targeted' : 'untargeted'}`;
+    if (drafted) mark.classList.add('has-draft');
+    else if (targeted) mark.classList.add('needs-draft');
+    if (approved) mark.classList.add('draft-ready');
+    const state = `${name}: ${targeted ? 'targeted' : 'not targeted'}${some}, ${draft}`;
+    mark.setAttribute('aria-pressed', String(Boolean(targeted)));
+    mark.setAttribute('aria-label', `${state} (${group.name})`);
+    mark.title = `${state}. ${targeted ? 'Press to remove the platform; its approvals are withdrawn.' : 'Press to add the platform.'}`;
+    mark.addEventListener('click', () => changeFrom(
+        mark, ideaIds(group),
+        targeted ? { remove_platforms: [platform] } : { add_platforms: [platform] },
+        targeted ? `${name} removed from ${group.name}` : `${name} added to ${group.name}`,
+    ));
+    mark.appendChild(platformIcon(platform));
+    return mark;
 }
 
 // One real mark per state, so the legend cannot drift from the list.
@@ -65,40 +70,9 @@ export function renderIdeasLegend() {
     list.replaceChildren(...items, hint);
 }
 
-export function platformPills(idea) {
-    const wrap = document.createElement('div');
-    wrap.className = 'platform-list';
-    const states = Array.isArray(idea.platform_states) ? idea.platform_states : null;
-    if (states) {
-        for (const state of states) {
-            wrap.appendChild(platformMark(idea, state.platform, state.targeted, state));
-        }
-        return wrap;
-    }
-    const platforms = Array.isArray(idea.platforms) ? idea.platforms : [];
-    for (const platform of PLATFORM_ORDER) {
-        wrap.appendChild(platformMark(idea, platform, platforms.includes(platform)));
-    }
-    return wrap;
-}
-
-export const IDEAS_PAGE_SIZE = 500;
-
-export function ideaQuery() {
-    const params = new URLSearchParams();
-    params.set('limit', String(IDEAS_PAGE_SIZE));
-    const q = document.getElementById('ideas-search').value.trim();
-    const status = document.getElementById('ideas-status').value;
-    const platform = document.getElementById('ideas-platform').value;
-    const batch = document.getElementById('ideas-batch').value.trim();
-    if (q) params.set('q', q);
-    // "Archived" is not an idea status: it lists the archived ideas instead.
-    if (status === 'archived') params.set('archived', 'true');
-    else if (status) params.set('status', status);
-    if (platform) params.set('platform', platform);
-    if (batch) params.set('batch_id', batch);
-    return params;
-}
+// The newest ideas the page reads at once (the server's page size).
+const IDEAS_PAGE_SIZE = 500;
+const NEXT_DAYS = 'the next 7 days';
 
 export async function updateIdeasSummary() {
     const targets = [
@@ -115,137 +89,333 @@ export async function updateIdeasSummary() {
     }
 }
 
-export function toggleIdeaDetail(idea, button) {
-    const detail = document.getElementById(`idea-detail-${idea.id}`);
-    if (!detail) return;
-    const open = detail.hidden;
-    closeIdeaDetails();
-    if (!open) return;
-    expandedIdeas.add(idea.id);
-    detail.hidden = false;
-    for (const control of document.querySelectorAll(`[data-idea-toggle="${idea.id}"][data-idea-role="disclosure"]`)) {
-        control.setAttribute('aria-expanded', 'true');
-        control.textContent = '▾';
-    }
-    button.focus();
+let ideas = []; // as last read, archived ones only while they are asked for
+let campaigns = [];
+let pageKey = ''; // the campaign whose page is open, or '' for the list
+const ticked = new Set(); // keys of the ticked rows
+
+function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    if (className) node.className = className;
+    return node;
 }
 
-export function resetIdeaFilters() {
-    document.getElementById('ideas-search').value = '';
-    document.getElementById('ideas-status').value = '';
-    document.getElementById('ideas-platform').value = '';
-    document.getElementById('ideas-batch').value = '';
+function textButton(text, label, act, className) {
+    const node = el('button', text, className);
+    node.type = 'button';
+    node.setAttribute('aria-label', label);
+    node.addEventListener('click', () => act(node));
+    return node;
+}
+
+function filters() {
+    const value = (id) => document.getElementById(id).value;
+    return {
+        q: value('ideas-search').trim(),
+        status: value('ideas-status'),
+        platform: value('ideas-platform'),
+        category: value('ideas-category'),
+    };
+}
+
+function resetIdeaFilters() {
+    clearIdeaFilters();
     loadIdeas();
 }
 
-export function ideaDisclosureCell(idea) {
-    const cell = document.createElement('td');
-    cell.className = 'disclosure-cell';
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'disclosure-button';
-    button.dataset.ideaToggle = idea.id;
-    button.dataset.ideaRole = 'disclosure';
-    button.setAttribute('aria-expanded', String(expandedIdeas.has(idea.id)));
-    button.setAttribute('aria-controls', `idea-detail-${idea.id}`);
-    button.setAttribute('aria-label', `Toggle details for ${idea.topic || idea.id}`);
-    button.textContent = expandedIdeas.has(idea.id) ? '▾' : '▸';
-    button.addEventListener('click', () => toggleIdeaDetail(idea, button));
-    cell.appendChild(button);
+// --- one row ---------------------------------------------------------------
+
+function tickCell(group) {
+    const cell = el('td', null, 'tick-cell');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = ticked.has(group.key);
+    box.setAttribute('aria-label', `Select ${group.name}`);
+    box.addEventListener('change', () => {
+        if (box.checked) ticked.add(group.key);
+        else ticked.delete(group.key);
+        renderBulkBar();
+    });
+    cell.append(box);
     return cell;
 }
 
-export function ideaCoverageCell(idea) {
-    const cell = document.createElement('td');
-    cell.className = 'coverage-cell';
-    cell.appendChild(platformPills(idea));
-    return cell;
-}
-
-export function ideaDraftsCell(idea) {
-    const cell = document.createElement('td');
-    cell.className = 'num-cell';
-    const coverage = idea.coverage || {};
-    const approved = Number(coverage.approved || 0);
-    const targets = Number(coverage.targets || 0);
-    const drafted = Number(coverage.drafted || 0);
-    const warnings = Number(coverage.warnings || 0);
-    const value = document.createElement('span');
-    value.textContent = `${drafted}/${targets}`;
-    if (!drafted) value.className = 'muted';
-    cell.appendChild(value);
-    if (warnings) {
-        const badge = document.createElement('span');
-        badge.className = 'draft-warning';
-        badge.textContent = `⚠ ${warnings}`;
-        badge.title = `${warnings} warning(s) on the latest targeted drafts.`;
-        badge.setAttribute('aria-label', `${warnings} warnings on the latest targeted drafts`);
-        cell.append(' ', badge);
+function nameCell(group, twin) {
+    const cell = el('td');
+    const open = textButton(group.name, `Open ${group.name}`, () => openIdeaPage(group.key), 'topic-link idea-topic');
+    open.dataset.ideaRole = 'open';
+    open.title = group.name;
+    cell.append(open);
+    const texts = group.ideas.length > 1 ? `${group.ideas.length} texts · ` : '';
+    cell.append(el('div', `${texts}${categoryText(group)} · ${rhythmOf(group)}`, 'idea-facts'));
+    if (twin && group.ideas.length === 1) {
+        // Ideas that share a topic without being joined: say which one this is.
+        const text = (group.ideas[0].base_content || '').replace(/\s+/g, ' ').trim();
+        cell.append(el('div', text.length > 70 ? `${text.slice(0, 70)}…` : text, 'idea-excerpt'));
     }
-    cell.title = `${drafted} of ${targets} targeted platform(s) have a draft; `
-        + `${approved} approved; ${warnings} warning(s).`;
     return cell;
 }
 
-export function ideaActionsCell(idea) {
-    const cell = document.createElement('td');
-    const actions = document.createElement('div');
-    actions.className = 'row-actions idea-row-actions';
-    const coverage = idea.coverage || {};
-    const targets = Number(coverage.targets || 0);
-    const drafted = Number(coverage.drafted || 0);
-    const approved = Number(coverage.approved || 0);
-    const topic = idea.topic || idea.id;
+function platformsCell(group) {
+    const cell = el('td', null, 'coverage-cell');
+    const list = el('div', null, 'platform-list');
+    list.append(...platformSummary(group).map((summary) => platformMark(group, summary)));
+    cell.append(list);
+    return cell;
+}
 
-    if (drafted > approved) {
-        const review = document.createElement('button');
-        review.type = 'button';
-        review.dataset.ideaRole = 'review';
-        review.textContent = 'Review';
-        review.setAttribute('aria-label', `Review the drafts for idea ${topic}`);
-        review.addEventListener('click', () => reviewIdea(idea));
-        actions.appendChild(review);
-    } else if (drafted) {
-        const done = document.createElement('span');
-        done.className = 'muted';
-        done.textContent = 'Approved';
-        done.title = `All ${drafted} targeted draft(s) are approved.`;
-        actions.appendChild(done);
-    } else {
-        const generate = document.createElement('button');
-        generate.type = 'button';
-        generate.className = 'primary';
-        generate.dataset.ideaRole = 'generate';
-        generate.textContent = 'Generate drafts';
-        generate.disabled = !targets;
-        generate.setAttribute('aria-label', `Generate drafts for idea ${topic}`);
-        generate.addEventListener('click', () => generateDrafts(idea, generate));
-        actions.appendChild(generate);
+// "Next (icon) 24 Dec 18:00": one line of the posts column.
+function postLine(node, word, when, platform, note) {
+    node.replaceChildren(el('span', word, 'post-word muted'));
+    if (platform) {
+        node.append(platformIcon(platform));
+        node.title = `${word}: ${PLATFORM_LABELS[platform] || platform}, ${when}`;
     }
-    cell.appendChild(actions);
-    return cell;
+    node.append(el('span', when, platform ? '' : 'muted'));
+    if (note) node.append(note);
 }
 
-export function ideaFocusKey() {
-    const tbody = document.getElementById('ideas-tbody');
-    const active = document.activeElement;
-    if (!tbody || !active || !tbody.contains(active)) return null;
-    return active.getAttribute('aria-label');
-}
+const SHORT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const DAY = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 
-export function restoreIdeaFocus(key) {
-    if (!key) return;
-    const tbody = document.getElementById('ideas-tbody');
-    const match = Array.from(tbody.querySelectorAll('[aria-label]'))
-        .find((node) => node.getAttribute('aria-label') === key);
-    if (match) {
-        match.focus();
+function fillNext(node, group) {
+    const picks = picksFor(ideaIds(group));
+    node.title = '';
+    if (picks?.length) {
+        postLine(node, 'Next', SHORT.format(parseWhen(picks[0].at)), picks[0].platform);
         return;
     }
-    const expanded = expandedIdeas.values().next().value;
-    if (expanded) {
-        tbody.querySelector(`[data-idea-toggle="${CSS.escape(expanded)}"]`)?.focus();
+    const known = Boolean(picks) || forecastFailed();
+    postLine(node, 'Next', known ? '—' : '…');
+    node.title = !known ? 'Working out the forecast' : picks ? `Nothing in ${NEXT_DAYS}` : 'The forecast failed';
+}
+
+function postsCell(group) {
+    const cell = el('td', null, 'posts-cell');
+    const next = el('div', null, 'post-line');
+    next.dataset.nextFor = group.key;
+    fillNext(next, group);
+    const last = el('div', null, 'post-line');
+    const post = lastAttempt(group);
+    if (post) {
+        const note = post.status === 'published' ? null : statusChip(post.status);
+        postLine(last, 'Last', DAY.format(parseWhen(post.created_at)), post.platform, note);
+    } else {
+        postLine(last, 'Last', 'never');
     }
+    cell.append(next, last);
+    return cell;
+}
+
+function stateCell(group) {
+    const cell = el('td', null, 'state-cell');
+    const { drafted, targets, approved, warnings } = coverage(group);
+    const paused = pausedCount(group);
+    cell.append(statusChip(groupStatus(group)));
+    const counts = el('span', `${drafted}/${targets} drafts`, 'muted');
+    if (warnings) {
+        const badge = el('span', `⚠ ${warnings}`, 'draft-warning');
+        badge.setAttribute('aria-label', `${warnings} warnings on the latest targeted drafts`);
+        counts.append(' ', badge);
+    }
+    cell.append(counts);
+    if (paused && paused < group.ideas.length) cell.append(el('span', `${paused} paused`, 'muted'));
+    counts.title = `${drafted} of ${targets} drafts written, ${approved} approved, ${warnings} warning(s).`;
+    const todo = todoButton(group);
+    if (todo) cell.append(todo);
+    return cell;
+}
+
+// What the campaign waits for, as a button; null when nothing.
+function todoButton(group) {
+    const { what, idea } = nextTodo(group);
+    const topic = idea.topic || idea.id;
+    if (what === 'review') {
+        return textButton('Review', `Review the drafts for idea ${topic}`, () => reviewIdea(idea));
+    }
+    if (what === 'generate') {
+        return textButton('Generate drafts', `Generate drafts for idea ${topic}`, (node) => generateDrafts(idea, node), 'primary');
+    }
+    return null;
+}
+
+// --- several rows ----------------------------------------------------------
+
+function shownGroups() {
+    const wanted = filters();
+    const found = groupIdeas(ideas, campaigns).filter((group) => matches(group, wanted));
+    const paused = (group) => pausedCount(group) === group.ideas.length;
+    return [...found.filter((group) => !paused(group)), ...found.filter(paused)];
+}
+
+function tickedGroups() {
+    return shownGroups().filter((group) => ticked.has(group.key));
+}
+
+function renderBulkBar() {
+    const groups = tickedGroups();
+    const bar = document.getElementById('ideas-bulk');
+    const all = document.getElementById('ideas-tick-all');
+    const shown = shownGroups().length;
+    all.checked = Boolean(shown) && groups.length === shown;
+    all.indeterminate = groups.length > 0 && groups.length < shown;
+    bar.hidden = !groups.length;
+    if (!groups.length) return;
+    const name = groups.length === 1 ? groups[0].name : `${groups.length} campaigns`;
+    document.getElementById('ideas-bulk-count').textContent = `${name} selected`;
+}
+
+function bulkTarget() {
+    const groups = tickedGroups();
+    const name = groups.length === 1 ? groups[0].name : `${groups.length} campaigns`;
+    return { ids: groups.flatMap(ideaIds), name };
+}
+
+function untickAll() {
+    ticked.clear();
+    renderIdeas();
+}
+
+function bindBulkBar() {
+    const on = (id, act) => document.getElementById(id).addEventListener('click', (event) => act(event.currentTarget));
+    on('ideas-bulk-change', () => {
+        const { ids, name } = bulkTarget();
+        openBulkDialog(ids, name);
+    });
+    for (const [id, paused] of [['ideas-bulk-pause', true], ['ideas-bulk-resume', false]]) {
+        on(id, (node) => {
+            const { ids, name } = bulkTarget();
+            changeFrom(node, ids, { paused }, `${name} ${paused ? 'paused' : 'resumed'}`);
+        });
+    }
+    on('ideas-bulk-archive', async (node) => {
+        const { ids, name } = bulkTarget();
+        const back = filters().status === 'archived';
+        const note = back ? `${name} brought back` : `${name} archived; drafts and posts are kept`;
+        if (await changeFrom(node, ids, { archived: !back }, note)) untickAll();
+    });
+    on('ideas-bulk-clear', untickAll);
+    document.getElementById('ideas-tick-all').addEventListener('change', (event) => {
+        ticked.clear();
+        if (event.target.checked) for (const group of shownGroups()) ticked.add(group.key);
+        renderIdeas();
+    });
+}
+
+// --- the list and the page ---------------------------------------------------
+
+function messageRow(text, action, act) {
+    const row = el('tr');
+    const cell = el('td', null, 'empty-state');
+    cell.colSpan = 5;
+    cell.append(el('p', text));
+    if (action) cell.append(textButton(action, action, act));
+    row.append(cell);
+    return row;
+}
+
+function emptyRow() {
+    const { q, status, platform, category } = filters();
+    if (!(q || status || platform || category)) {
+        return messageRow('No ideas yet.', 'Add the first idea', () => openIdeaDialog());
+    }
+    const text = status === 'needs_review' ? 'Nothing needs review. The queue is clear.' : 'No ideas match these filters.';
+    return messageRow(text, 'Show all ideas', resetIdeaFilters);
+}
+
+function groupRow(group, twin) {
+    const row = el('tr', null, 'idea-row');
+    row.append(
+        tickCell(group), nameCell(group, twin), platformsCell(group),
+        postsCell(group), stateCell(group),
+    );
+    return row;
+}
+
+function renderList() {
+    const groups = shownGroups();
+    const keys = new Set(groups.map((group) => group.key));
+    for (const key of ticked) if (!keys.has(key)) ticked.delete(key); // never change what is not shown
+    const names = groups.map((group) => group.name);
+    const twin = (name) => names.filter((other) => other === name).length > 1;
+    const rows = groups.map((group) => groupRow(group, twin(group.name)));
+    document.getElementById('ideas-tbody').replaceChildren(...(rows.length ? rows : [emptyRow()]));
+    document.getElementById('ideas-bulk-archive').textContent = filters().status === 'archived' ? 'Bring back' : 'Archive';
+    renderBulkBar();
+}
+
+function renderPage(box) {
+    const group = findGroup(groupIdeas(ideas, campaigns), pageKey);
+    if (group) {
+        renderCampaignPage(box, group, renderIdeas);
+        return;
+    }
+    box.setAttribute('aria-label', 'Campaign');
+    box.replaceChildren(
+        el('p', 'This idea is not in the list. It may be archived.', 'muted'),
+        textButton('← All ideas', 'Back to all ideas', () => openView('ideas')),
+        ' ',
+        textButton('Look in the archive', 'Look in the archive', () => {
+            document.getElementById('ideas-status').value = 'archived';
+            loadIdeas();
+        }),
+    );
+}
+
+// A redraw replaces the focused button: find its twin by name.
+function keepFocus(draw) {
+    const view = document.getElementById('view-ideas');
+    const key = view.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+    draw();
+    if (!key || view.contains(document.activeElement)) return;
+    [...view.querySelectorAll('[aria-label]')].find((node) => node.getAttribute('aria-label') === key)?.focus();
+}
+
+let read = false; // until the first answer the table says "Loading…"
+
+function renderIdeas() {
+    const page = document.getElementById('campaign-page');
+    document.getElementById('ideas-list').hidden = Boolean(pageKey);
+    page.hidden = !pageKey;
+    if (!read) return;
+    keepFocus(() => {
+        if (pageKey) renderPage(page);
+        else {
+            page.replaceChildren();
+            renderList();
+        }
+    });
+}
+
+async function readForecast(fresh = false) {
+    if (!(await loadForecast(fresh))) return;
+    if (pageKey) {
+        if (pageTab() === 'schedule') renderIdeas();
+        return;
+    }
+    const groups = groupIdeas(ideas, campaigns);
+    for (const cell of document.querySelectorAll('[data-next-for]')) {
+        const group = findGroup(groups, cell.dataset.nextFor);
+        if (group) fillNext(cell, group);
+    }
+}
+
+// The view opened: the list, or the page of one campaign.
+export async function showIdeas(key) {
+    if (key !== pageKey && !key) setPageTab('text');
+    pageKey = key;
+    renderIdeas();
+    await readForecast();
+}
+
+function fillCategories() {
+    const select = document.getElementById('ideas-category');
+    const chosen = select.value;
+    const found = new Map(ideas.map((idea) => [idea.category, idea.category_label || idea.category]));
+    if (chosen && !found.has(chosen)) found.set(chosen, select.selectedOptions[0].textContent);
+    select.replaceChildren(new Option('All categories', ''), ...[...found].map(([value, label]) => new Option(label, value)));
+    select.value = chosen;
 }
 
 // Several actions refresh the list at once; only the newest answer renders,
@@ -254,115 +424,41 @@ let ideasTicket = 0;
 
 export async function loadIdeas() {
     const ticket = ++ideasTicket;
-    const tbody = document.getElementById('ideas-tbody');
-    const focusKey = ideaFocusKey();
-    const fragment = document.createDocumentFragment();
     updateIdeasSummary();
+    const params = new URLSearchParams({ limit: String(IDEAS_PAGE_SIZE) });
+    // "Archived" is not an idea status: it lists the archived ideas instead.
+    if (filters().status === 'archived') params.set('archived', 'true');
     try {
-        const params = ideaQuery();
-        const suffix = params.toString() ? `?${params}` : '';
-        const [ideas] = await Promise.all([getJSON(`/api/ideas${suffix}`), loadCampaigns()]);
+        const [found, state] = await Promise.all([getJSON(`/api/ideas?${params}`), loadCampaigns()]);
         if (ticket !== ideasTicket) return;
-        // Ideas that share a topic (imported twins) get a line of their text.
-        const topicCount = new Map();
-        for (const idea of ideas) topicCount.set(idea.topic, (topicCount.get(idea.topic) || 0) + 1);
-        if (!ideas.length) {
-            const row = document.createElement('tr');
-            const cell = document.createElement('td');
-            cell.colSpan = 7;
-            cell.className = 'empty-state';
-            const filtered = ['q', 'status', 'platform', 'batch_id'].some((key) => params.has(key));
-            if (filtered) {
-                const message = document.createElement('p');
-                message.textContent = params.get('status') === 'needs_review'
-                    ? 'Nothing needs review. The queue is clear.'
-                    : 'No ideas match these filters.';
-                const reset = document.createElement('button');
-                reset.type = 'button';
-                reset.textContent = 'Show all ideas';
-                reset.addEventListener('click', resetIdeaFilters);
-                cell.append(message, reset);
-            } else {
-                const message = document.createElement('p');
-                message.textContent = 'No ideas yet.';
-                const add = document.createElement('button');
-                add.type = 'button';
-                add.textContent = 'Add the first idea';
-                add.addEventListener('click', () => openIdeaDialog());
-                cell.append(message, add);
-            }
-            row.appendChild(cell);
-            fragment.appendChild(row);
-            tbody.replaceChildren(fragment);
-            restoreIdeaFocus(focusKey);
-            return;
-        }
-        for (const idea of ideas) {
-            const row = document.createElement('tr');
-            row.className = 'idea-row';
-            const ideaCell = document.createElement('td');
-            const topic = document.createElement('div');
-            topic.className = 'idea-topic';
-            topic.textContent = idea.topic || '(untitled)';
-            topic.title = idea.topic || '(untitled)';
-            const shortId = document.createElement('span');
-            shortId.className = 'muted-id';
-            shortId.textContent = idea.id;
-            shortId.title = idea.id;
-            ideaCell.append(topic, shortId);
-            if (topicCount.get(idea.topic) > 1) {
-                const excerpt = document.createElement('div');
-                excerpt.className = 'idea-excerpt';
-                const text = (idea.base_content || '').replace(/\s+/g, ' ').trim();
-                excerpt.textContent = text.length > 70 ? `${text.slice(0, 70)}…` : text;
-                excerpt.title = `${topicCount.get(idea.topic)} ideas share this topic; this one starts: ${text.slice(0, 200)}`;
-                ideaCell.append(excerpt);
-            }
-            const campaign = campaignLine(idea);
-            if (campaign) ideaCell.append(campaign);
-
-            const statusCell = document.createElement('td');
-            statusCell.appendChild(statusChip(idea.status));
-
-            const updatedCell = document.createElement('td');
-            updatedCell.className = 'updated-cell';
-            const updatedValue = idea.latest_draft_at || idea.created_at;
-            const updatedParts = formatWhenParts(updatedValue);
-            if (!updatedParts) {
-                updatedCell.textContent = '—';
-            } else {
-                const dateLine = document.createElement('span');
-                dateLine.className = 'updated-date';
-                dateLine.textContent = updatedParts.date;
-                const timeLine = document.createElement('span');
-                timeLine.className = 'updated-time';
-                timeLine.textContent = updatedParts.time;
-                updatedCell.title = formatWhen(updatedValue);
-                updatedCell.append(dateLine, timeLine);
-            }
-            row.append(
-                ideaDisclosureCell(idea),
-                ideaCell,
-                ideaCoverageCell(idea),
-                ideaDraftsCell(idea),
-                statusCell,
-                updatedCell,
-                ideaActionsCell(idea),
-            );
-            fragment.appendChild(row);
-            fragment.appendChild(buildIdeaDetailRow(idea, expandedIdeas.has(idea.id)));
-        }
-        tbody.replaceChildren(fragment);
-        restoreIdeaFocus(focusKey);
+        const changed = read;
+        ideas = found;
+        campaigns = state.campaigns;
+        read = true;
+        fillCategories();
+        renderIdeas();
+        if (changed && !document.getElementById('view-ideas').hidden) readForecast(true);
     } catch (err) {
-        const row = document.createElement('tr');
-        const cell = document.createElement('td');
-        cell.colSpan = 7;
-        cell.textContent = `Error: ${err.message}`;
-        row.appendChild(cell);
-        fragment.appendChild(row);
-        tbody.replaceChildren(fragment);
+        if (ticket !== ideasTicket) return;
+        document.getElementById('ideas-tbody').replaceChildren(messageRow(`Error: ${err.message}`));
     }
+}
+
+let archivedShown = false;
+
+export function bindIdeas() {
+    bindBulk();
+    bindBulkBar();
+    document.getElementById('ideas-search').addEventListener('input', renderIdeas);
+    for (const id of ['ideas-platform', 'ideas-category']) {
+        document.getElementById(id).addEventListener('change', renderIdeas);
+    }
+    document.getElementById('ideas-status').addEventListener('change', (event) => {
+        const archived = event.target.value === 'archived';
+        if (archived === archivedShown) renderIdeas();
+        else loadIdeas();
+        archivedShown = archived;
+    });
 }
 
 registerIdeaLoaders({ loadIdeas, loadScheduler });

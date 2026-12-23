@@ -106,6 +106,7 @@ vanilla-JS ES-module frontend.
 │   ├── frequency.py     # posts a week asked against the caps, slower proposals (M35)
 │   ├── review_steps.py  # review one idea at a time: steps, decide, undo (M36)
 │   ├── campaigns.py     # ideas on one topic: offers to join, members (M38)
+│   ├── library.py       # one change to several ideas (M38S2)
 │   ├── today.py         # what needs the operator, next and last posts (M37S1)
 │   ├── refresh.py       # one refreshed text shortly before an idea returns (M36S3)
 │   └── rail.py, stats.py, alerts.py, timeline.py, forecast.py, review.py,

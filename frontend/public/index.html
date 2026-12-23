@@ -123,8 +123,8 @@
                     <span class="nav-label">Ideas</span>
                     <span class="nav-metric" id="nav-ideas-status"><span class="sr-only">Review </span><span class="status-value" id="status-review" data-tone="muted">—</span></span>
                 </button>
-                <button type="button" class="nav-item" data-page="library" hidden data-view="contents" aria-label="Contents" aria-describedby="nav-contents-status">
-                    <span class="nav-label">Contents</span>
+                <button type="button" class="nav-item" data-page="library" hidden data-view="contents" aria-label="All drafts" aria-describedby="nav-contents-status">
+                    <span class="nav-label">All drafts</span>
                     <span class="nav-metric" id="nav-contents-status"><span class="sr-only">Approved </span><span class="status-value" id="status-approved" data-tone="muted">—</span></span>
                 </button>
                 <button type="button" class="nav-item" data-page="library" hidden data-view="topics" aria-label="Topics">
@@ -183,21 +183,25 @@
             </section>
 
             <section id="view-ideas" class="view" role="region" aria-label="Ideas view" hidden>
+                <div id="campaign-page" role="region" aria-label="Campaign" hidden></div>
+                <div id="ideas-list">
                 <div class="view-head">
                     <h2 class="page-title">Ideas</h2>
                     <button id="open-idea-dialog" class="primary" type="button">New idea</button>
                 </div>
                 <p id="ideas-summary" class="view-summary" role="status" aria-live="polite">Loading counts…</p>
                 <section id="campaign-offers-box" class="card" aria-label="Join ideas" hidden>
-                    <h3>Same topic, several texts</h3>
-                    <p class="muted">Joined, they become one campaign: the texts take turns on each platform. Drafts, approvals and history stay.</p>
-                    <ul id="campaign-offers" class="campaign-offers"></ul>
+                    <details id="campaign-offers-fold">
+                        <summary id="campaign-offers-title">Same topic, several texts</summary>
+                        <p class="muted">Joined, they become one campaign: the texts take turns on each platform. Drafts, approvals and history stay.</p>
+                        <ul id="campaign-offers" class="campaign-offers"></ul>
+                    </details>
                 </section>
                 <div class="card" role="region" aria-label="Ideas list">
                     <div class="filters" role="search" aria-label="Filter ideas">
                         <div class="filter-group">
                             <label for="ideas-search">Search</label>
-                            <input type="text" id="ideas-search" placeholder="topic, content or id">
+                            <input type="text" id="ideas-search" placeholder="topic, text, id or batch">
                         </div>
                         <div class="filter-group">
                             <label for="ideas-status">Status</label>
@@ -219,41 +223,48 @@
                             </select>
                         </div>
                         <div class="filter-group">
-                            <label for="ideas-batch">Batch</label>
-                            <input type="text" id="ideas-batch" placeholder="e.g. example-csv-2026-12-13">
+                            <label for="ideas-category">Category</label>
+                            <select id="ideas-category">
+                                <option value="">All categories</option>
+                            </select>
                         </div>
-                        <button id="ideas-filter-btn" type="button">Apply filters</button>
-                        <button id="refresh-ideas-btn" type="button">Refresh Ideas</button>
                     </div>
                     <ul class="ideas-legend" id="ideas-legend" aria-label="What the platform marks mean"></ul>
-                    <p class="muted keys-hint">Keys: <kbd>n</kbd> new idea · <kbd>/</kbd> search · <kbd>j</kbd>/<kbd>k</kbd> queue · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close details</p>
+                    <p class="muted keys-hint">Keys: <kbd>n</kbd> new idea · <kbd>/</kbd> search · <kbd>j</kbd>/<kbd>k</kbd> next and previous · <kbd>Enter</kbd> open · <kbd>Esc</kbd> back to the list</p>
+                    <div id="ideas-bulk" class="bulk-bar" role="region" aria-label="Selected ideas" hidden>
+                        <span id="ideas-bulk-count" role="status" aria-live="polite"></span>
+                        <button type="button" id="ideas-bulk-change">Change…</button>
+                        <button type="button" id="ideas-bulk-pause">Pause</button>
+                        <button type="button" id="ideas-bulk-resume">Resume</button>
+                        <button type="button" id="ideas-bulk-archive">Archive</button>
+                        <button type="button" id="ideas-bulk-clear" class="link-button">Clear selection</button>
+                    </div>
                     <div class="table-wrap">
                         <table class="ideas-table">
                             <thead>
                                 <tr>
-                                    <th scope="col" class="disclosure-col"><span class="sr-only">Details</span></th>
+                                    <th scope="col"><input type="checkbox" id="ideas-tick-all" aria-label="Select all shown"></th>
                                     <th scope="col">Idea</th>
                                     <th scope="col">Platforms</th>
-                                    <th scope="col" class="num-col">Drafts</th>
+                                    <th scope="col">Next and last post</th>
                                     <th scope="col">State</th>
-                                    <th scope="col">Updated</th>
-                                    <th scope="col">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="ideas-tbody">
-                                <tr><td colspan="7">Loading...</td></tr>
+                                <tr><td colspan="5">Loading...</td></tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
+                </div>
             </section>
 
-            <section id="view-contents" class="view" role="region" aria-label="Contents view" hidden>
+            <section id="view-contents" class="view" role="region" aria-label="All drafts view" hidden>
                 <div class="card">
-                    <h2 class="page-title">Contents</h2>
+                    <h2 class="page-title">All drafts</h2>
                     <p id="contents-summary" class="view-summary" role="status" aria-live="polite">Loading counts…</p>
                     <p class="muted">Latest draft per idea and platform. An edit appends a new spec id; earlier drafts are never overwritten.</p>
-                    <div class="filters" role="search" aria-label="Filter contents">
+                    <div class="filters" role="search" aria-label="Filter drafts">
                         <div class="filter-group checkbox">
                             <input type="checkbox" id="contents-latest-only" checked>
                             <label for="contents-latest-only">Latest only</label>
@@ -284,7 +295,7 @@
                             </select>
                         </div>
                         <button id="contents-filter-btn" type="button">Apply filters</button>
-                        <button id="refresh-contents-btn" type="button">Refresh Contents</button>
+                        <button id="refresh-contents-btn" type="button">Refresh drafts</button>
                     </div>
                     <div class="table-wrap">
                         <table class="contents-table">
@@ -844,6 +855,24 @@
             <div class="dialog-actions">
                 <button id="idea-edit-cancel" type="button">Cancel</button>
                 <button id="idea-edit-save" type="submit" class="primary">Save idea</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="bulk-dialog" class="app-dialog wide" aria-labelledby="bulk-title">
+        <form method="dialog" class="dialog-form" id="bulk-form">
+            <h2 id="bulk-title">Change</h2>
+            <p>Every text of the selection gets this change. Drafts keep their words, and you can undo it.</p>
+            <div id="bulk-frequency"></div>
+            <fieldset class="form-group">
+                <legend>Platforms</legend>
+                <div id="bulk-platforms" class="bulk-platforms"></div>
+                <p class="muted">Removing a platform withdraws its approved drafts.</p>
+            </fieldset>
+            <p id="bulk-status" class="form-error" role="status" aria-live="polite"></p>
+            <div class="dialog-actions">
+                <button id="bulk-cancel" type="button">Cancel</button>
+                <button id="bulk-save" type="submit" class="primary">Change</button>
             </div>
         </form>
     </dialog>

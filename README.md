@@ -130,7 +130,7 @@ In short:
    platforms; then **Generate drafts**. Attach an image and save its alt text
    now if you want one.
 5. **Review:** read one idea's drafts side by side and press `Enter` to approve.
-6. **First post, per platform:** **Publish now** in Contents, open the link,
+6. **First post, per platform:** **Publish now** in All drafts, open the link,
    then **Confirm first post** on the Platforms card. Until then the
    scheduler never posts there.
 7. **Scheduler:** watch `dry` pick drafts, then switch to `live`. Add
@@ -143,10 +143,10 @@ Publishing needs *Publishing enabled* (`PUBLISH_ENABLED`) and the platform in
 
 | View | For |
 |---|---|
-| Ideas | the backlog: create, target platforms, generate drafts, archive |
+| Ideas | the Library: one row per campaign, its page, several changed at once |
 | Review | one idea at a time: approve, drop, edit, undo |
 | Inbox | replies, mentions and quotes from every API platform |
-| Contents | every draft and version: edit, approve, pause, publish now |
+| All drafts | every draft and version: edit, approve, pause, publish now |
 | Brands | the brand ledger and per-platform handles |
 | Platforms | connection state, checks, first-post checklist |
 | Scheduler | queue, next due draft, blocking reasons, halt and resume |
