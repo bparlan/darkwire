@@ -224,7 +224,8 @@ These are requirements, not descriptions; each has a test in
   get their drafts from one stored text (`texts`, `contents.text_id`); a size with one target keeps
   its own rewrite. The model writes brands as `@Name`, storage keeps `{{brand:key}}`, and each
   draft resolves them for its platform. Approval stays per draft row. A text that does not fit
-  every platform it is for is refused, never cut. `POST /api/texts/write` and `PUT /api/texts`
+  every platform it is for is refused, never cut. A model's text, shared or for one platform, may
+  tag only accounts the operator named (`drafts.tag_check`). `POST /api/texts/write` and `PUT /api/texts`
   replace the named drafts and change no other (`tests/unit/test_texts.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local

@@ -104,15 +104,16 @@ def enabled() -> bool
 def _prompt(platform: str, topic: str, content: str, *, hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, avoid: list[str] | None=None) -> str
 def _size_hint(platform: str, limit: int) -> str
 def _shorten_request(length: int, room: int, share: float) -> str
+def _untag_request(tagged: list[str]) -> str
 def _notes_line(platform: str) -> str
 def _avoid_block(avoid: list[str] | None) -> str
 def _unusable(choice: Any, text: str) -> str | None
 async def _complete(client: AsyncOpenAI, *, model: str, messages: list[ChatCompletionMessageParam], limit: int, temperature: float=DEFAULT_TEMPERATURE) -> tuple[str, str]
 async def complete(system: str, user: str, *, max_tokens: int, temperature: float, timeout_seconds: float, max_retries: int) -> str
 async def describe_image(data_url: str, prompt: str, *, max_tokens: int, timeout_seconds: float) -> str
-async def _write(label: str, prompt: str, measure: Measure, limit: int, *, fresh: bool) -> tuple[str, str]
-async def rewrite_for_platform(platform: str, content: str, *, topic: str='', hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, avoid: list[str] | None=None) -> Rewrite
-async def rewrite_shared(size: str, platforms: Sequence[str], content: str, *, measure: Measure, topic: str='', hashtags: list[str] | None=None, disclose: bool=False, avoid: list[str] | None=None) -> Rewrite
+async def _write(label: str, prompt: str, measure: Measure, limit: int, *, fresh: bool, unnamed: Unnamed | None=None) -> tuple[str, str]
+async def rewrite_for_platform(platform: str, content: str, *, topic: str='', hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, avoid: list[str] | None=None, unnamed: Unnamed | None=None) -> Rewrite
+async def rewrite_shared(size: str, platforms: Sequence[str], content: str, *, measure: Measure, topic: str='', hashtags: list[str] | None=None, disclose: bool=False, avoid: list[str] | None=None, unnamed: Unnamed | None=None) -> Rewrite
 ```
 
 ### src/autonomedia/alerts.py
@@ -833,6 +834,7 @@ class VariantRejected(VariantUnavailable)
     def __init__(self, platform: str, checks: list[Check]) -> None
 async def _generate_draft(idea: dict[str, Any], platform: str, *, avoid: list[str] | None=None, new_line: bool=False, earlier: list[str] | None=None, replaces: str | None=None) -> dict[str, Any]
 def source_text(idea: dict[str, Any]) -> str
+def tag_check(idea: dict[str, Any], envelope: dict[str, Any], platforms: Iterable[str], ledger: Ledger) -> Unnamed
 def prepare(idea: dict[str, Any], platform: str, text: str | None=None) -> _Prepared
 def finish(idea: dict[str, Any], platform: str, rewrite: Any, prepared: _Prepared, *, replaces: str | None, new_line: bool=False, earlier: list[str] | None=None, text_id: str | None=None) -> dict[str, Any]
 async def ensure_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]
@@ -863,6 +865,8 @@ def _mention_text(handle: str) -> str
 def ledger_mentions(mentions: list[str], platform: str, ledger: Ledger | None=None) -> tuple[list[str], list[str]]
 def stray_mentions(body: str, platform: str, ledger: Ledger | None=None) -> list[str]
 def guard_mentions(body: str, platform: str, ledger: Ledger | None=None) -> tuple[str, list[dict[str, str]]]
+def _accounts(text: str, ledger: Ledger) -> dict[str, str]
+def unnamed_tags(text: str, named: Iterable[str], ledger: Ledger) -> list[str]
 def stray_drafts() -> list[dict[str, Any]]
 ```
 

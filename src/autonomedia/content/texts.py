@@ -158,6 +158,7 @@ async def _write(
         hashtags=envelope["hashtags"],
         disclose=envelope["disclose"],
         avoid=avoid,
+        unnamed=drafts.tag_check(idea, envelope, platforms, ledger),
     )
     if rewrite.text == shown:  # AI off: the operator's own words
         return Rewrite(source, rewrite.provider, rewrite.model)

@@ -177,6 +177,44 @@ def test_a_brand_written_without_its_at_sign_still_gets_its_handle():
     assert texts.with_tokens("Hi @nobody, a@b.co", ledger) == "Hi @nobody, a@b.co"
 
 
+def test_only_accounts_the_operator_named_may_be_tagged():
+    brand("audius", "Audius", "@audius_x")
+    brand("me", "Me", "@my_handle")
+    row = idea(("x",), "{{brand:audius}} and @stranger")
+    envelope = {"mentions": ["listed"]}
+    registry.save({"rewrite_hints": {"x": "Thank @helper."}})
+    ledger = Ledger()
+    tagged = texts.drafts.tag_check(row, envelope, ["x"], ledger)
+
+    named = "@Audius @audius_x {{brand:audius}} @Stranger @listed @helper a@b.co"
+    assert tagged(named) == []
+    assert tagged("By @my_handle, @me and @nobody") == ["@my_handle", "@nobody"]
+    # A note for another platform names nobody here.
+    elsewhere = texts.drafts.tag_check(row, envelope, ["bluesky"], ledger)
+    assert elsewhere("@helper") == ["@helper"]
+
+
+async def test_a_shared_text_with_a_wrong_tag_is_refused_and_drafts_stay(monkeypatch):
+    brand("me", "Me", "@my_handle")
+    row = idea(("mastodon", "x"), "How I map my work.")
+    old = [
+        save_content(row["id"], name, "Old", provider="freellmapi", model="m")
+        for name in ("mastodon", "x")
+    ]
+    monkeypatch.setattr(freellmapi, "enabled", lambda: True)
+
+    async def complete(_client, **_):
+        return "@me maps work.", "m"
+
+    monkeypatch.setattr(freellmapi, "_complete", complete)
+    result = await texts.write_texts(row, old)
+
+    assert result["changed"] == []
+    assert "tags @me" in str(result["failed"][0]["error"])
+    latest = latest_content(row["id"], "x")
+    assert latest and latest["id"] == old[1]["id"]
+
+
 # --- new texts for drafts that exist ----------------------------------------------
 def test_shared_texts_replace_separate_drafts_and_fill_the_gaps(model):
     row = idea()

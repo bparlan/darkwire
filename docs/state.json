@@ -4,6 +4,6 @@
   "status": "M36S2 implemented 2026-12-23 (v0.37.0): two texts per idea instead of one per platform",
   "last_milestone": "M35",
   "closure_record": "docs/archive/M35-closure.md",
-  "maintenance_tip": "v0.37.0 ships M36S2; evidence in docs/verifications/V-M36S2-01.md, behaviour in docs/CHANGELOG.md [0.37.0]",
+  "maintenance_tip": "v0.37.1 fixes tags in new texts, after M36S2 (v0.37.0); evidence in docs/verifications/V-M36S2-01.md, behaviour in docs/CHANGELOG.md",
   "next_action": "M36S3: one refreshed text shortly before an idea returns (docs/milestones/M36.md)"
 }

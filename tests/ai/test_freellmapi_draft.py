@@ -416,3 +416,46 @@ async def test_a_reply_that_is_the_models_reasoning_is_asked_for_again(
     replies[:] = [leaked] * 3
     with pytest.raises(RewriteError, match="the model's reasoning"):
         await freellmapi.rewrite_for_platform("linkedin", "notes")
+
+
+# --- tagging only accounts the idea names ------------------------------------------
+def _own_brand() -> None:
+    from autonomedia.core.database import create_brand, set_brand_handle
+
+    create_brand("me", "Me")
+    set_brand_handle("me", "x", "@my_handle")
+
+
+async def test_a_reply_tagging_an_account_the_idea_does_not_name_is_corrected(
+    db, gateway, monkeypatch
+):
+    _turn_model_on(monkeypatch)
+    _own_brand()
+    calls = _replies(gateway, monkeypatch, ["My page. @my_handle", "My page."])
+
+    draft = await drafts.rerender_draft(get_idea(_stored_idea()["id"]), "x")
+
+    assert draft["body"].startswith("My page.") and "@" not in draft["body"]
+    assert len(calls) == 2 and "tags @my_handle" in calls[1][-1]["content"]
+
+
+async def test_a_reply_that_keeps_tagging_is_refused_and_nothing_is_stored(
+    db, gateway, monkeypatch
+):
+    _turn_model_on(monkeypatch)
+    _own_brand()
+    row = get_idea(_stored_idea()["id"])
+    calls = _replies(gateway, monkeypatch, ["My page. @my_handle"])
+
+    with pytest.raises(RewriteError, match="tags @my_handle, which the idea does not"):
+        await drafts.rerender_draft(row, "x")
+
+    assert len(calls) == 1 + freellmapi.UNTAG_TRIES
+    assert _draft_count(db, row["id"], "x") == 0
+
+
+async def test_earlier_posts_are_shown_without_their_links():
+    prompt = freellmapi._prompt(
+        "x", "T", "notes", avoid=["Old words https://linktr.ee/me", "https://a.b/c"]
+    )
+    assert "---\nOld words\n---\n" in prompt and "linktr.ee" not in prompt

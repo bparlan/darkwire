@@ -1,5 +1,16 @@
 ## [Unreleased]
 
+## [0.37.1] - 2026-12-23
+
+### Fixed
+- A new text may tag only accounts the operator named: in the idea's text,
+  topic or mentions, or in the rewrite notes for the platform. A text that tags
+  another one is sent back to the model twice, then refused; the old draft
+  stays. Before, the model could sign a post with the operator's own handle,
+  which counts as an official one.
+- Earlier posts are shown to the model without their links: it turned the end
+  of `linktr.ee/name` into `@name`.
+
 ## [0.37.0] - 2026-12-23
 
 Two texts per idea instead of one per platform (M36S2). Schema v20 (`texts`,

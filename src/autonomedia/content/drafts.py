@@ -11,12 +11,18 @@ visible marker and an accompanying warning.
 """
 
 import asyncio
+from collections.abc import Iterable
 from typing import Any
 
-from autonomedia.ai.freellmapi import GATEWAY_PROVIDER, rewrite_for_platform
+from autonomedia.ai.freellmapi import GATEWAY_PROVIDER, Unnamed, rewrite_for_platform
 from autonomedia.content.brands import resolve_brands_with_tags
 from autonomedia.content.checks import Check, check_variant, failed
-from autonomedia.content.mentions import Ledger, guard_mentions, ledger_mentions
+from autonomedia.content.mentions import (
+    Ledger,
+    guard_mentions,
+    ledger_mentions,
+    unnamed_tags,
+)
 from autonomedia.content.render import (
     draft_length,
     draft_limit,
@@ -85,6 +91,7 @@ async def _generate_draft(
         link=envelope["link"],
         disclose=envelope["disclose"],
         avoid=avoid,
+        unnamed=tag_check(idea, envelope, [platform], ledger),
     )
     if new_line and rewrite.provider != GATEWAY_PROVIDER:
         raise VariantUnavailable(
@@ -116,6 +123,26 @@ def source_text(idea: dict[str, Any]) -> str:
         topic = (idea.get("topic") or "").strip()
         text = f"{topic}\n\n{idea['link_url']}".strip()
     return text
+
+
+def tag_check(
+    idea: dict[str, Any],
+    envelope: dict[str, Any],
+    platforms: Iterable[str],
+    ledger: Ledger,
+) -> Unnamed:
+    """Finds the accounts a text tags that the operator did not name.
+
+    Named is what the idea's text, topic or mentions say, or the operator's
+    rewrite notes for one of ``platforms``.
+    """
+    named = [
+        source_text(idea),
+        str(idea.get("topic") or ""),
+        " ".join(f"@{str(name).lstrip('@')}" for name in envelope["mentions"]),
+        *(settings.rewrite_hints.get(platform, "") for platform in platforms),
+    ]
+    return lambda text: unnamed_tags(text, named, ledger)
 
 
 def prepare(idea: dict[str, Any], platform: str, text: str | None = None) -> _Prepared:
@@ -240,4 +267,5 @@ __all__ = [
     "prepare",
     "rerender_draft",
     "source_text",
+    "tag_check",
 ]

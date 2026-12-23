@@ -25,9 +25,11 @@ and the publish preflight refuse a stored draft that still has any.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from autonomedia.content.brand_usage import MENTION, _aliases
+from autonomedia.content.brands import BRAND_TOKEN
 from autonomedia.core.database import list_brands
 
 
@@ -162,6 +164,29 @@ def guard_mentions(
     return result, changes
 
 
+def _accounts(text: str, ledger: Ledger) -> dict[str, str]:
+    """Who ``text`` tags: the brand's key, else the bare name, to how it is typed."""
+    found = {
+        match.group(1).strip().casefold(): match.group(0)
+        for match in BRAND_TOKEN.finditer(text)
+    }
+    for match in MENTION.finditer(text):
+        typed = match.group(0)
+        found.setdefault((ledger.brand_for(typed) or _bare(typed)).casefold(), typed)
+    return found
+
+
+def unnamed_tags(text: str, named: Iterable[str], ledger: Ledger) -> list[str]:
+    """Accounts ``text`` tags that none of the ``named`` texts does.
+
+    A brand counts as named by its token, its name or any of its handles. An
+    official handle is refused too: the model once signed a post with the
+    operator's own.
+    """
+    known = {who for words in named for who in _accounts(words, ledger)}
+    return [typed for who, typed in _accounts(text, ledger).items() if who not in known]
+
+
 # Drafts that went out, or can never go out, are history: not redrafted.
 _SETTLED_STATES = frozenset({"published", "used", "archived"})
 
@@ -196,4 +221,5 @@ __all__ = [
     "ledger_mentions",
     "stray_drafts",
     "stray_mentions",
+    "unnamed_tags",
 ]

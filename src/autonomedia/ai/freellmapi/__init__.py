@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import weakref
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -75,6 +76,8 @@ REPLY_TRIES = 3
 #: Share of the room each corrective retry asks for: models count characters
 #: badly, so each try aims lower than the last.
 SHORTEN_STEPS = (0.85, 0.65)
+#: Corrective retries for a text that tags an account the idea does not name.
+UNTAG_TRIES = 2
 #: Average characters per word, to give a short limit in words too.
 CHARS_PER_WORD = 7
 #: Limits up to this are also given in words.
@@ -86,6 +89,10 @@ _SYSTEM = (
     "You write one social post for one platform at a time. Return only the post "
     "body: no preamble, no explanation, no markdown, no surrounding quotes."
 )
+
+#: Links are left out of the earlier posts a model sees: it turned the end of
+#: ``linktr.ee/name`` into a tag, ``@name``.
+_LINK = re.compile(r"https?://\S+")
 
 _LINKEDIN_RULE = (
     "First line: a title of at most 200 characters, no trailing period. "
@@ -198,6 +205,14 @@ def _shorten_request(length: int, room: int, share: float) -> str:
     )
 
 
+def _untag_request(tagged: list[str]) -> str:
+    return (
+        f"That draft tags {', '.join(tagged)}, which the notes do not name. "
+        "Rewrite it without: tag no account the notes do not tag. Return only "
+        "the post body."
+    )
+
+
 def _notes_line(platform: str) -> str:
     """The operator's rewrite notes for ``platform`` as a prompt line (M29S3)."""
     note = settings.rewrite_hints.get(platform, "")
@@ -208,7 +223,8 @@ def _avoid_block(avoid: list[str] | None) -> str:
     """Earlier posts of this idea on this platform, for a fresh variant (D3)."""
     if not avoid:
         return ""
-    earlier = "\n---\n".join(text.strip() for text in avoid if text.strip())
+    shown = (_LINK.sub("", text).strip() for text in avoid)
+    earlier = "\n---\n".join(text for text in shown if text)
     return (
         "Earlier posts of this idea follow. Write a fresh "
         "variant: a different opening, angle and wording; reuse none of their "
@@ -327,14 +343,25 @@ async def describe_image(
 
 #: Measures a text: ``(its length, the room there is for it)``.
 Measure = Callable[[str], Awaitable[tuple[int, int]]]
+#: The accounts a text tags although the idea does not name them.
+Unnamed = Callable[[str], list[str]]
 
 
 async def _write(
-    label: str, prompt: str, measure: Measure, limit: int, *, fresh: bool
+    label: str,
+    prompt: str,
+    measure: Measure,
+    limit: int,
+    *,
+    fresh: bool,
+    unnamed: Unnamed | None = None,
 ) -> tuple[str, str]:
-    """One text and the model that wrote it, shortened while it does not fit.
+    """One text and the model that wrote it, corrected while it does not do.
 
-    The last one may still be too long; the caller decides what that means.
+    It is asked for again while it tags an account the idea does not name, and
+    shorter while it does not fit. The last one may still be too long; the
+    caller decides what that means. One that still tags such an account is a
+    ``RewriteError``: a wrong tag is never kept.
     """
     model = settings.freellmapi_model
     temperature = FRESH_VARIANT_TEMPERATURE if fresh else DEFAULT_TEMPERATURE
@@ -347,18 +374,28 @@ async def _write(
         text, resolved = await _complete(
             client, model=model, messages=messages, limit=limit, temperature=temperature
         )
-        for share in SHORTEN_STEPS:
-            length, room = await measure(text)
-            if length <= room:
-                break
-            logger.info(
-                f"FreeLLMAPI draft for {label} is {length} long, room for "
-                f"{room}; asking for a shorter one"
-            )
+        shares = iter(SHORTEN_STEPS)
+        untags = UNTAG_TRIES
+        while True:
+            if tagged := unnamed(text) if unnamed else []:
+                names = ", ".join(tagged)
+                if not untags:
+                    raise RewriteError(f"it tags {names}, which the idea does not name")
+                untags -= 1
+                logger.info(f"FreeLLMAPI draft for {label} tags {names}; asking again")
+                request = _untag_request(tagged)
+            else:
+                length, room = await measure(text)
+                share = next(shares, None) if length > room else None
+                if share is None:
+                    break
+                logger.info(
+                    f"FreeLLMAPI draft for {label} is {length} long, room for "
+                    f"{room}; asking for a shorter one"
+                )
+                request = _shorten_request(length, room, share)
             messages.append({"role": "assistant", "content": text})
-            messages.append(
-                {"role": "user", "content": _shorten_request(length, room, share)}
-            )
+            messages.append({"role": "user", "content": request})
             text, resolved = await _complete(
                 client,
                 model=model,
@@ -383,11 +420,13 @@ async def rewrite_for_platform(
     link: str | None = None,
     disclose: bool = False,
     avoid: list[str] | None = None,
+    unnamed: Unnamed | None = None,
 ) -> Rewrite:
     """Return the model's draft, or the idea verbatim when the model is off.
 
     ``avoid`` lists earlier posts of the idea on the platform: the model is
-    asked for a fresh variant, at a higher temperature.
+    asked for a fresh variant, at a higher temperature. ``unnamed`` finds
+    accounts a reply tags on its own; such a reply is never returned.
 
     A reply longer than the room the added link, tags and mentions leave gets
     up to ``len(SHORTEN_STEPS)`` corrective retries, each asking for less. If
@@ -420,7 +459,9 @@ async def rewrite_for_platform(
         )
         return draft_length(platform, text), room
 
-    text, resolved = await _write(platform, prompt, measure, limit, fresh=bool(avoid))
+    text, resolved = await _write(
+        platform, prompt, measure, limit, fresh=bool(avoid), unnamed=unnamed
+    )
 
     if draft_length(platform, text) > limit:
         logger.warning(
@@ -454,6 +495,7 @@ async def rewrite_shared(
     hashtags: list[str] | None = None,
     disclose: bool = False,
     avoid: list[str] | None = None,
+    unnamed: Unnamed | None = None,
 ) -> Rewrite:
     """One text for several platforms, or ``content`` verbatim when AI is off.
 
@@ -462,8 +504,8 @@ async def rewrite_shared(
     platform.
 
     Raises:
-        RewriteError: no usable text, or it still does not fit after the
-            retries. It is never cut.
+        RewriteError: no usable text, or after the retries it still does not
+            fit (it is never cut) or tags an account ``unnamed`` finds.
     """
     if not enabled() or not content.strip():
         return Rewrite(content, TEMPLATE_PROVIDER, TEMPLATE_MODEL)
@@ -498,7 +540,9 @@ async def rewrite_shared(
         "Write the text."
     )
     label = f"{size} text"
-    text, resolved = await _write(label, prompt, measure, limit, fresh=bool(avoid))
+    text, resolved = await _write(
+        label, prompt, measure, limit, fresh=bool(avoid), unnamed=unnamed
+    )
     length, room = await measure(text)
     if length > room:
         raise RewriteError(f"the {label} is still {length} long, room for {room}")
