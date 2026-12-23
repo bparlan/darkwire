@@ -9,6 +9,8 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
+from use_cases.nav import open_view
+
 pytestmark = pytest.mark.e2e
 
 
@@ -39,9 +41,7 @@ def test_an_approved_draft_offers_publish_now_behind_a_confirmation(
         ),
     )
     page.goto(f"{dashboard_base_url}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Contents", exact=True
-    ).click()
+    open_view(page, "Contents")
     view = page.get_by_role("region", name="Contents view")
     view.get_by_role("textbox", name="Search").fill("Publish now e2e")
     view.get_by_role("button", name="Apply filters", exact=True).click()
@@ -99,9 +99,7 @@ def test_a_needs_review_attempt_offers_record_the_real_link(
     page.route("**/api/contents/*/publish", status)
     page.route("**/api/contents/*/attempts/41/link", link)
     page.goto(f"{dashboard_base_url}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Contents", exact=True
-    ).click()
+    open_view(page, "Contents")
     view = page.get_by_role("region", name="Contents view")
     view.get_by_role("textbox", name="Search").fill("Record link e2e")
     view.get_by_role("button", name="Apply filters", exact=True).click()
@@ -155,9 +153,7 @@ def test_an_already_published_draft_offers_no_second_publish(
 
     page.route("**/api/contents?*", published_once)
     page.goto(f"{dashboard_base_url}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Contents", exact=True
-    ).click()
+    open_view(page, "Contents")
     view = page.get_by_role("region", name="Contents view")
     view.get_by_role("textbox", name="Search").fill("Published once e2e")
     view.get_by_role("button", name="Apply filters", exact=True).click()
@@ -199,9 +195,7 @@ def test_a_needs_review_draft_shows_its_state_and_offers_no_publish_now(
 
     page.route("**/api/contents?*", needs_review)
     page.goto(f"{dashboard_base_url}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Contents", exact=True
-    ).click()
+    open_view(page, "Contents")
     view = page.get_by_role("region", name="Contents view")
     view.get_by_role("textbox", name="Search").fill("Needs review e2e")
     view.get_by_role("button", name="Apply filters", exact=True).click()

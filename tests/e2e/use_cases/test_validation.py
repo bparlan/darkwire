@@ -16,7 +16,7 @@ pytestmark = pytest.mark.e2e
 def test_create_idea_requires_topic_and_content(
     page: Page, dashboard_base_url: str
 ) -> None:
-    page.goto(f"{dashboard_base_url}/")
+    page.goto(f"{dashboard_base_url}/#ideas")
     page.get_by_role("button", name="New idea", exact=True).click()
 
     create_requests: list[str] = []

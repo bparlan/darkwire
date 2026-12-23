@@ -49,6 +49,7 @@ from .routers import (
     suggestions,
     texts,
     timeline,
+    today,
 )
 
 logger = logging.getLogger("autonomedia.web")
@@ -181,6 +182,7 @@ app.include_router(reserve.router, prefix="/api")
 app.include_router(review.router, prefix="/api")
 app.include_router(texts.router, prefix="/api")
 app.include_router(timeline.router, prefix="/api")
+app.include_router(today.router, prefix="/api")
 app.include_router(suggestions.router, prefix="/api")
 app.include_router(suggestions.progress_router, prefix="/api")
 app.include_router(chat.router, prefix="/api")

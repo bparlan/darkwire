@@ -175,3 +175,14 @@ export function draftStateAction(draft) {
     if (!draft.approved_at) return 'approve';
     return 'pause';
 }
+
+// The scheduler mode in the operator's words: "dry" posts nothing, it rehearses.
+export function modeWord(mode) {
+    return mode === 'dry' ? 'REHEARSAL' : String(mode || 'off').toUpperCase();
+}
+export const MODE_TONES = { live: 'ok', dry: 'warn', off: 'muted' };
+
+// Open a page from anywhere; app.js listens. `detail` tells it what to show.
+export function openView(view, detail = {}) {
+    document.dispatchEvent(new CustomEvent('darkwire:open', { detail: { ...detail, view } }));
+}

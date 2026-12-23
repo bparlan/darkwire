@@ -1,5 +1,25 @@
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-23
+
+Five pages and Today (M37S1). No schema change.
+
+### Added
+- **Today**, the page the dashboard opens on: what needs you, the next posts,
+  what went out in the last 24 hours. One cause makes one card: 17 alerts about
+  missing texts are now "16 ideas to review".
+- Every tab has an address: Back, Forward, reload and bookmarks work.
+- *New idea* in the left panel, from any page. A platform icon opens its card.
+- `GET /api/today`; `needs`, `next_posts`, `replies` and `quiet_until` in
+  `GET /api/rail`.
+
+### Changed
+- The menu has five entries: Today, Library, Calendar, Inbox, Setup. The old
+  pages are their tabs, under the same names.
+- The left panel shows what needs you, what posts next, the platforms and new
+  replies. The counts are under Stats, events and problems under Timeline.
+- `dry` mode reads *Rehearsal*, in yellow: nothing is posted.
+
 ## [0.38.0] - 2026-12-23
 
 One refreshed text shortly before an idea returns (M36S3), which completes M36.

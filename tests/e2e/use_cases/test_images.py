@@ -27,7 +27,8 @@ def _idea(page: Page, base: str, topic: str) -> str:
 
 
 def _open_detail(page: Page, base: str, topic: str, idea_id: str):
-    page.goto(f"{base}/")
+    page.goto(f"{base}/#ideas")
+    page.reload()  # the same address again does not load the page
     page.locator("#ideas-status").select_option("")
     page.get_by_role("button", name="Apply filters").click()
     page.get_by_role("region", name="Ideas list").get_by_role(

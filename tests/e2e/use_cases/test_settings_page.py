@@ -10,14 +10,14 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
+from use_cases.nav import open_view
+
 pytestmark = pytest.mark.e2e
 
 
 def _open_settings(page: Page, base_url: str):
     page.goto(f"{base_url}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Settings", exact=True
-    ).click()
+    open_view(page, "Settings")
     view = page.get_by_role("region", name="Settings view")
     expect(view).to_be_visible()
     return view

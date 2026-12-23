@@ -14,6 +14,8 @@ from urllib.parse import urlsplit
 import pytest
 from playwright.sync_api import Page, expect
 
+from use_cases.nav import open_view
+
 pytestmark = pytest.mark.e2e
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -54,9 +56,7 @@ def test_use_a_topic_for_a_new_idea(page: Page, dashboard_base_url: str) -> None
     run_id = _seed_run(api)
 
     page.goto(f"{api}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Topics", exact=True
-    ).click()
+    open_view(page, "Topics")
     view = page.get_by_role("region", name="Topics view")
     view.locator(f'.research-run[data-run-id="{run_id}"]').click()
     card = view.locator(".topic-card", has_text=TITLE)
@@ -85,9 +85,7 @@ def test_use_a_topic_for_a_new_idea(page: Page, dashboard_base_url: str) -> None
     ]
     assert ideas[0]["kind"] == "one_shot"
 
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Topics", exact=True
-    ).click()
+    open_view(page, "Topics")
     view.locator(f'.research-run[data-run-id="{run_id}"]').click()
     expect(view.locator(".topic-card", has_text=TITLE)).to_contain_text(
         "used in 1 idea"
@@ -96,9 +94,7 @@ def test_use_a_topic_for_a_new_idea(page: Page, dashboard_base_url: str) -> None
 
 def test_research_now_queues_a_run(page: Page, dashboard_base_url: str) -> None:
     page.goto(f"{dashboard_base_url}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Topics", exact=True
-    ).click()
+    open_view(page, "Topics")
     button = page.get_by_role("button", name="Research now")
     button.click()
     summary = page.locator("#topics-summary")

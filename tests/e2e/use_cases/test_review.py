@@ -46,7 +46,7 @@ def platforms_on(page: Page, dashboard_base_url: str) -> Iterator[None]:
 
 def _open_review(page: Page, base: str, topic: str):
     """Open the Review page on one idea, from its row in the Ideas list."""
-    page.goto(f"{base}/")
+    page.goto(f"{base}/#ideas")
     page.get_by_role("button", name=f"Review the drafts for idea {topic}").click()
     return page.get_by_role("region", name="Review view")
 

@@ -6,15 +6,15 @@
 
 import { getJSON } from './api.js';
 import { platformIcon } from './icons.js';
+import { MODE_TONES, PLATFORM_LABELS, modeWord, openView } from './shared.js';
 
 const POLL_MS = 20000;
-const ALERTS_SHOWN = 4;
-const EVENTS_SHOWN = 3;
+const NEEDS_SHOWN = 3;
+// Said only when the scheduler is not simply running.
 const SCHEDULER_LABELS = {
-    running: ['running', 'ok'],
-    stale: ['stale', 'error'],
-    stopped: ['stopped', 'warn'],
-    never: ['not started', 'muted'],
+    stale: 'The scheduler went silent',
+    stopped: 'The scheduler is stopped',
+    never: 'The scheduler has not started',
 };
 const SIGNAL_WORDS = { green: 'ready', amber: 'check', red: 'blocked', grey: 'off' };
 
@@ -56,27 +56,29 @@ function when(iso, now) {
     return `${formatter({ day: '2-digit', month: 'short' }).format(at)} ${clock(iso)}`;
 }
 
-function ago(seconds) {
-    if (seconds == null) return '';
-    if (seconds < 90) return `${seconds}s ago`;
-    if (seconds < 5400) return `${Math.round(seconds / 60)}m ago`;
-    return `${Math.round(seconds / 3600)}h ago`;
+// One line of the panel that opens a page.
+function lineButton(className, title, open) {
+    const button = el('button', className);
+    button.type = 'button';
+    button.title = title;
+    button.addEventListener('click', open);
+    return button;
 }
 
 function renderMode(data) {
     const node = byId('live-mode');
     node.replaceChildren();
-    const mode = String(data.mode?.value || 'off').toUpperCase();
-    const tone = mode === 'LIVE' ? 'warn' : mode === 'DRY' ? 'ok' : 'muted';
-    const value = el('span', 'status-value', mode);
-    value.dataset.tone = tone;
+    const mode = data.mode?.value || 'off';
+    const value = el('span', 'status-value', modeWord(mode));
+    value.dataset.tone = MODE_TONES[mode] || 'muted';
     node.append(value);
     if (data.safe_mode) {
         const badge = el('span', 'live-badge', 'SAFE MODE');
         badge.title = 'AUTONOMEDIA_SAFE_MODE is set: publishing stays off';
         node.append(' ', badge);
     }
-    node.title = `mode from ${data.mode?.source || 'default'}; v${data.version}`
+    node.title = `${mode === 'dry' ? 'dry mode: nothing is posted; ' : ''}`
+        + `mode from ${data.mode?.source || 'default'}; v${data.version}`
         + (data.launched_by === 'launchd' ? '; started at login' : '; started by hand');
 }
 
@@ -84,34 +86,22 @@ function renderMode(data) {
 function renderWindow(data, now) {
     const node = byId('live-window');
     const window_ = data.window;
-    if (!window_) {
-        node.textContent = '—';
-        node.dataset.tone = 'muted';
+    if (!window_ || window_.always) {
+        node.textContent = '';
         return;
     }
-    if (window_.always) {
-        node.textContent = 'any time';
-        node.dataset.tone = 'muted';
-    } else if (window_.open) {
-        node.textContent = `open until ${clock(window_.closes_at)}`;
-        node.dataset.tone = 'ok';
-    } else {
-        node.textContent = `opens ${when(window_.opens_at, now)}`;
-        node.dataset.tone = 'muted';
-    }
+    node.textContent = window_.open
+        ? `Posting time until ${clock(window_.closes_at)}`
+        : `Next posting time ${when(window_.opens_at, now)}`;
     node.title = `posting windows ${window_.windows} (${window_.timezone})`;
 }
 
 function renderScheduler(data) {
     const scheduler = data.scheduler || {};
-    const [label, tone] = SCHEDULER_LABELS[scheduler.state] || ['unknown', 'muted'];
     const node = byId('live-scheduler');
-    node.textContent = label;
-    node.dataset.tone = tone;
-    const detail = [];
-    if (scheduler.loop && scheduler.state !== 'never') detail.push(`loop ${scheduler.loop}`);
-    if (scheduler.age_seconds != null) detail.push(`beat ${ago(scheduler.age_seconds)}`);
-    byId('live-scheduler-detail').textContent = detail.join(' · ');
+    const problem = SCHEDULER_LABELS[scheduler.state];
+    node.hidden = !problem;
+    node.textContent = problem || '';
 
     const lines = [];
     if (scheduler.halted) lines.push(`Halted: ${scheduler.halted}`);
@@ -123,21 +113,63 @@ function renderScheduler(data) {
     halt.replaceChildren(...lines.map((line) => el('span', 'live-halt-line', line)));
 }
 
-function renderNext(data, now) {
-    const node = byId('live-next');
-    node.replaceChildren();
-    const next = data.next_up;
-    if (!next) {
-        node.textContent = 'nothing approved';
+function renderNeeds(data) {
+    const cards = data.needs || [];
+    const list = byId('live-needs');
+    const metric = byId('status-today');
+    metric.textContent = String(cards.length);
+    metric.dataset.tone = cards.length ? 'warn' : 'ok';
+    if (!cards.length) {
+        list.replaceChildren(el('li', 'live-note', data.quiet_until
+            ? `All set until ${when(data.quiet_until, new Date(data.now))}` : 'All set'));
         return;
     }
-    node.append(el('span', 'live-strong', `${next.platform} · ${when(next.at, now)}`));
-    const topic = el('span', 'live-topic', next.idea_topic || next.idea_id);
-    topic.title = next.idea_topic || '';
-    node.append(topic);
-    if (!next.eligible && next.blocked_reason) {
-        node.append(el('span', 'live-note', next.blocked_reason));
+    list.replaceChildren(...cards.slice(0, NEEDS_SHOWN).map((card) => {
+        const row = el('li', `live-event live-event--${card.level}`);
+        const button = lineButton('live-alert', card.detail, () => openView(card.view || 'today', { card: card.key }));
+        button.textContent = card.title;
+        button.dataset.card = card.key;
+        row.append(button);
+        return row;
+    }));
+    if (cards.length > NEEDS_SHOWN) {
+        const row = el('li', 'live-event');
+        const more = lineButton('live-alert live-more', 'Open Today', () => openView('today'));
+        more.textContent = `+${cards.length - NEEDS_SHOWN} more`;
+        row.append(more);
+        list.append(row);
     }
+}
+
+function renderNext(data, now) {
+    const posts = data.next_posts || [];
+    if (!posts.length) {
+        byId('live-next').replaceChildren(el('li', 'live-note', 'Nothing is due'));
+        return;
+    }
+    byId('live-next').replaceChildren(...posts.map((post) => {
+        const row = el('li', 'live-post');
+        const name = PLATFORM_LABELS[post.platform] || post.platform;
+        const topic = post.idea_topic || post.idea_id;
+        const mark = el('span', 'live-mark');
+        mark.append(platformIcon(post.platform), el('span', 'sr-only', name));
+        row.title = `${name}: ${topic}`;
+        row.append(el('time', 'live-time', when(post.at, now)), mark, el('span', 'live-topic', topic));
+        return row;
+    }));
+}
+
+function renderReplies(data) {
+    const replies = data.replies || [];
+    byId('live-replies-block').hidden = !replies.length;
+    byId('live-replies').replaceChildren(...replies.map((reply) => {
+        const row = el('li', 'live-event');
+        const name = PLATFORM_LABELS[reply.platform] || reply.platform;
+        const button = lineButton('live-alert live-reply', reply.text, () => openView('inbox'));
+        button.append(el('strong', null, reply.author), ` on ${name} “${reply.text}”`);
+        row.append(button);
+        return row;
+    }));
 }
 
 function renderPlatforms(data) {
@@ -149,89 +181,19 @@ function renderPlatforms(data) {
         const row = el('li', 'live-platform');
         row.dataset.signal = item.signal;
         row.dataset.platform = item.platform;
-        row.title = `${item.label}: ${SIGNAL_WORDS[item.signal] || item.signal} (${item.reason})`
-            + ` · ${item.today}/${item.cap ?? '—'} today`;
-        row.addEventListener('click', () => {
-            document.querySelector('.nav-item[data-view="platforms"]')?.click();
-        });
+        const button = lineButton(
+            'live-platform-button',
+            `${item.label}: ${SIGNAL_WORDS[item.signal] || item.signal} (${item.reason})`
+                + ` · ${item.today}/${item.cap ?? '—'} today`,
+            () => openView('platforms', { platform: item.platform }),
+        );
         const name = el('span', 'sr-only', `${item.label}, ${SIGNAL_WORDS[item.signal] || item.signal}, ${item.reason},`);
         const usage = el('span', 'live-usage', `${item.today}/${item.cap ?? '—'}`);
         usage.setAttribute('aria-label', `${item.today} of ${item.cap ?? 'no'} posts today`);
-        row.append(platformIcon(item.platform), name, usage);
+        button.append(platformIcon(item.platform), name, usage);
+        row.append(button);
         list.append(row);
     }
-}
-
-function renderCounts(data) {
-    const counts = data.counts || {};
-    const node = byId('live-counts');
-    node.replaceChildren();
-    const cells = [
-        ['To review', counts.review_ideas, (n) => (n > 0 ? 'warn' : 'ok')],
-        ['Queue', counts.approved_queue, (n) => (n > 0 ? 'neutral' : 'warn')],
-        ['Overdue', counts.recurring_overdue, (n) => (n > 0 ? 'error' : 'ok')],
-        // Variants the rewrite reserve still has to write (P4.1).
-        ['Reserve', counts.reserve_missing, (n) => (n > 0 ? 'warn' : 'ok')],
-        ['Runway', counts.runway_days, (n) => (n < 7 ? 'warn' : 'ok')],
-    ];
-    for (const [label, value, toneOf] of cells) {
-        const cell = el('div', 'live-count');
-        const number = el('span', 'status-value', value == null ? '—' : String(value));
-        number.dataset.tone = value == null ? 'muted' : toneOf(value);
-        cell.append(el('span', 'live-key', label), number);
-        if (value == null) cell.title = 'arrives in a later phase';
-        node.append(cell);
-    }
-}
-
-function eventRow(event, now) {
-    const row = el('li', `live-event live-event--${event.level}`);
-    row.append(el('time', 'live-time', when(event.ts, now)));
-    const text = [event.summary];
-    if (event.platform) text.unshift(event.platform);
-    const reason = event.data?.reason || event.data?.error;
-    if (reason) text.push(`(${reason})`);
-    row.append(el('span', 'live-event-text', text.join(' · ')));
-    // The row is clipped to the panel: the tooltip has the whole text.
-    row.title = `${text.join(' · ')}\n${event.kind} at ${event.ts}`;
-    return row;
-}
-
-// One active alert rule (alerts.py): a button that opens the page that fixes it.
-function alertRow(alert) {
-    const row = el('li', `live-event live-event--${alert.level}`);
-    const button = el('button', 'live-alert', alert.title);
-    button.type = 'button';
-    button.dataset.rule = alert.rule;
-    const shown = alert.items.slice(0, 5).map((item) => `${item.idea_id} ${item.topic}`);
-    if (alert.items.length > 5) shown.push(`+${alert.items.length - 5} more`);
-    button.title = [alert.detail, ...shown].join('\n');
-    button.addEventListener('click', () => {
-        document.querySelector(`.nav-item[data-view="${alert.view}"]`)?.click();
-    });
-    row.append(button);
-    return row;
-}
-
-function renderEvents(data, now) {
-    const alerts = data.alerts || [];
-    byId('live-alerts-block').hidden = alerts.length === 0;
-    byId('live-alerts').replaceChildren(...alerts.slice(0, ALERTS_SHOWN).map(alertRow));
-    if (alerts.length > ALERTS_SHOWN) {
-        byId('live-alerts').append(el('li', 'live-note', `+${alerts.length - ALERTS_SHOWN} more`));
-    }
-    const incidents = data.incidents || [];
-    byId('live-incidents-block').hidden = incidents.length === 0;
-    byId('live-incidents').replaceChildren(...incidents.slice(0, EVENTS_SHOWN).map((e) => eventRow(e, now)));
-    if (incidents.length > EVENTS_SHOWN) {
-        byId('live-incidents').append(el('li', 'live-note', `+${incidents.length - EVENTS_SHOWN} more in 24 h`));
-    }
-    const activity = data.activity || [];
-    byId('live-activity').replaceChildren(
-        ...(activity.length
-            ? activity.slice(0, EVENTS_SHOWN).map((e) => eventRow(e, now))
-            : [el('li', 'live-note', 'no events yet')]),
-    );
 }
 
 // The nav's Review count follows the same poll, so it is right before the
@@ -263,10 +225,10 @@ function render(data) {
     renderMode(data);
     renderWindow(data, now);
     renderScheduler(data);
+    renderNeeds(data);
     renderNext(data, now);
     renderPlatforms(data);
-    renderCounts(data);
-    renderEvents(data, now);
+    renderReplies(data);
     byId('live-updated').textContent = `Updated ${clock(data.now)}`;
     byId('live-updated').dataset.tone = 'muted';
     // The page-wide halt banners follow the same poll (app.js listens).

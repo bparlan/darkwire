@@ -91,9 +91,9 @@ export async function loadChat() {
 async function showWhenEnabled() {
     try {
         const status = await getJSON('/api/chat/status');
-        document.getElementById('nav-chat').hidden = !status.enabled;
+        document.getElementById('nav-chat').toggleAttribute('data-off', !status.enabled);
     } catch {
-        document.getElementById('nav-chat').hidden = true;
+        document.getElementById('nav-chat').setAttribute('data-off', '');
     }
 }
 

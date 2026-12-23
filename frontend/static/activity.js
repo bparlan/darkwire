@@ -7,6 +7,7 @@
 // extra requests): scheduler mode and heartbeat, rewrite jobs running or queued.
 
 import { onRequest } from './api.js';
+import { modeWord } from './shared.js';
 
 const RESULT_MS = 8000;
 const TICK_MS = 1000;
@@ -139,9 +140,8 @@ function renderBackground(data) {
     const node = byId('activity-background');
     if (!node || !data) return;
     const parts = [];
-    const mode = String(data.mode?.value || 'off').toUpperCase();
     const scheduler = data.scheduler || {};
-    parts.push(`${mode} · scheduler ${scheduler.state || '—'}`);
+    parts.push(`${modeWord(data.mode?.value)} · scheduler ${scheduler.state || '—'}`);
     const background = data.background || { running: [], queued: 0 };
     for (const job of background.running) {
         parts.push(`${job.label}${job.platform ? ` for ${job.platform}` : ''}`);

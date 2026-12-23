@@ -34,96 +34,51 @@
                 <span class="rail-brand">Darkwire</span>
             </h1>
 
+            <div class="rail-new">
+                <button type="button" id="rail-new-idea" aria-label="New idea, key n">+ New idea <kbd>n</kbd></button>
+            </div>
             <nav class="rail-nav" aria-label="Main navigation">
-                <button type="button" class="nav-item" data-view="ideas" aria-current="page" aria-label="Ideas" aria-describedby="nav-ideas-status">
-                    <span class="nav-label">Ideas</span>
-                    <span class="nav-metric" id="nav-ideas-status"><span class="sr-only">Review </span><span class="status-value" id="status-review" data-tone="muted">—</span></span>
+                <button type="button" class="nav-item" data-open="today" aria-current="page" aria-label="Today" aria-describedby="nav-today-status">
+                    <span class="nav-label">Today</span>
+                    <span class="nav-metric" id="nav-today-status"><span class="sr-only">Needs you </span><span class="status-value" id="status-today" data-tone="muted">—</span></span>
                 </button>
-                <button type="button" class="nav-item" data-view="topics" aria-label="Topics">
-                    <span class="nav-label">Topics</span>
+                <button type="button" class="nav-item" data-open="library" aria-label="Library">
+                    <span class="nav-label">Library</span>
                 </button>
-                <button type="button" class="nav-item" data-view="contents" aria-label="Contents" aria-describedby="nav-contents-status">
-                    <span class="nav-label">Contents</span>
-                    <span class="nav-metric" id="nav-contents-status"><span class="sr-only">Approved </span><span class="status-value" id="status-approved" data-tone="muted">—</span></span>
+                <button type="button" class="nav-item" data-open="calendar" aria-label="Calendar">
+                    <span class="nav-label">Calendar</span>
                 </button>
-                <button type="button" class="nav-item" data-view="review" aria-label="Review" aria-describedby="nav-review-status">
-                    <span class="nav-label">Review</span>
-                    <span class="nav-metric" id="nav-review-status"><span class="sr-only">Ideas waiting </span><span class="status-value" id="status-reviewq" data-tone="muted">—</span></span>
-                </button>
-                <button type="button" class="nav-item" data-view="inbox" aria-label="Inbox" aria-describedby="nav-inbox-status">
+                <button type="button" class="nav-item" data-open="inbox" aria-label="Inbox" aria-describedby="nav-inbox-status">
                     <span class="nav-label">Inbox</span>
                     <span class="nav-metric" id="nav-inbox-status"><span class="sr-only">Unread </span><span class="status-value" id="status-inbox" data-tone="muted">—</span></span>
                 </button>
-                <button type="button" class="nav-item" data-view="suggestions" aria-label="Suggestions" aria-describedby="nav-suggestions-status">
-                    <span class="nav-label">Suggestions</span>
-                    <span class="nav-metric" id="nav-suggestions-status"><span class="sr-only">Open </span><span class="status-value" id="status-suggestions" data-tone="muted">—</span></span>
-                </button>
-                <button type="button" class="nav-item" data-view="chat" aria-label="Chat" id="nav-chat" hidden>
-                    <span class="nav-label">Chat</span>
-                </button>
-                <button type="button" class="nav-item" data-view="brands" aria-label="Brand Ledger">
-                    <span class="nav-label">Brand Ledger</span>
-                </button>
-                <button type="button" class="nav-item" data-view="platforms" aria-label="Platforms" aria-describedby="nav-platforms-status">
-                    <span class="nav-label">Platforms</span>
-                    <span class="nav-metric" id="nav-platforms-status"><span class="sr-only">Sessions </span><span class="status-value" id="status-sessions" data-tone="muted">—</span></span>
-                </button>
-                <button type="button" class="nav-item" data-view="scheduler" aria-label="Scheduler" aria-describedby="nav-scheduler-status">
-                    <span class="nav-label">Scheduler</span>
-                    <span class="nav-metric" id="nav-scheduler-status">
-                        <span class="sr-only">Mode </span><span class="status-value" id="status-mode" data-tone="muted">—</span>
-                        <span class="sr-only"> Publish </span><span class="sr-only" id="status-publish" data-tone="muted">—</span>
-                    </span>
-                </button>
-                <button type="button" class="nav-item" data-view="timeline" aria-label="Timeline">
-                    <span class="nav-label">Timeline</span>
-                </button>
-                <button type="button" class="nav-item" data-view="stats" aria-label="Stats">
-                    <span class="nav-label">Stats</span>
-                </button>
-                <button type="button" class="nav-item" data-view="settings" aria-label="Settings">
-                    <span class="nav-label">Settings</span>
+                <button type="button" class="nav-item" data-open="setup" aria-label="Setup">
+                    <span class="nav-label">Setup</span>
                 </button>
             </nav>
 
             <section id="rail-live" class="rail-live" aria-label="Live status">
+                <div class="live-box live-box--needs">
+                    <span class="live-key">Needs you</span>
+                    <ul class="live-events live-needs" id="live-needs" aria-label="Needs you"></ul>
+                </div>
                 <div class="live-box live-box--status">
-                <div class="live-status">
-                    <div class="live-cell">
-                        <span class="live-key">Mode</span>
+                    <div class="live-head">
+                        <span class="live-key">Next</span>
                         <span class="live-value" data-testid="live-mode" id="live-mode">—</span>
                     </div>
-                    <div class="live-cell">
-                        <span class="live-key">Window</span>
-                        <span class="status-value" data-testid="live-window" id="live-window" data-tone="muted">—</span>
-                    </div>
-                    <div class="live-cell">
-                        <span class="live-key">Scheduler</span>
-                        <span class="status-value" data-testid="live-scheduler" id="live-scheduler" data-tone="muted">—</span>
-                    </div>
-                </div>
-                <p class="live-note" id="live-scheduler-detail"></p>
-                <p class="live-halt" data-testid="live-halt" id="live-halt" hidden></p>
-                <div class="live-block">
-                    <span class="live-key">Next up</span>
-                    <p class="live-next" id="live-next">—</p>
-                </div>
+                    <p class="live-halt" data-testid="live-halt" id="live-halt" hidden></p>
+                    <p class="live-note" data-testid="live-scheduler" id="live-scheduler" hidden></p>
+                    <ul class="live-events live-next" id="live-next" aria-label="Next posts"></ul>
+                    <p class="live-note" data-testid="live-window" id="live-window"></p>
                 </div>
                 <div class="live-box">
+                    <span class="live-key">Platforms</span>
                     <ul class="live-platforms" id="live-platforms" aria-label="Platform signals"></ul>
-                    <div class="live-counts" id="live-counts" role="group" aria-label="Counts"></div>
                 </div>
-                <div class="live-box live-box--alerts" id="live-alerts-block" hidden>
-                    <span class="live-key">Alerts</span>
-                    <ul class="live-events live-alerts" id="live-alerts" aria-label="Alerts"></ul>
-                </div>
-                <div class="live-box live-box--problems" id="live-incidents-block" hidden>
-                    <span class="live-key">Problems in 24 h</span>
-                    <ul class="live-events" id="live-incidents" aria-label="Problems in the last 24 hours"></ul>
-                </div>
-                <div class="live-box live-box--activity">
-                    <span class="live-key">Last activity</span>
-                    <ol class="live-events" id="live-activity" aria-label="Last activity"></ol>
+                <div class="live-box" id="live-replies-block" hidden>
+                    <span class="live-key">Replies</span>
+                    <ul class="live-events" id="live-replies" aria-label="New replies"></ul>
                 </div>
                 <p class="live-note" data-testid="live-updated" id="live-updated">Loading…</p>
             </section>
@@ -149,113 +104,85 @@
                 <strong>Halted platforms</strong> (the others keep publishing):
                 <ul id="platform-halt-list" class="platform-halt-list"></ul>
             </div>
-            <section id="view-ideas" class="view" role="region" aria-label="Ideas view">
+            <nav id="page-tabs" class="page-tabs" aria-label="Page tabs">
+                <button type="button" class="nav-item" data-page="today" data-view="today" aria-current="page" aria-label="Overview">
+                    <span class="nav-label">Overview</span>
+                </button>
+                <button type="button" class="nav-item" data-page="today" data-view="review" aria-label="Review" aria-describedby="nav-review-status">
+                    <span class="nav-label">Review</span>
+                    <span class="nav-metric" id="nav-review-status"><span class="sr-only">Ideas waiting </span><span class="status-value" id="status-reviewq" data-tone="muted">—</span></span>
+                </button>
+                <button type="button" class="nav-item" data-page="today" data-view="suggestions" aria-label="Suggestions" aria-describedby="nav-suggestions-status">
+                    <span class="nav-label">Suggestions</span>
+                    <span class="nav-metric" id="nav-suggestions-status"><span class="sr-only">Open </span><span class="status-value" id="status-suggestions" data-tone="muted">—</span></span>
+                </button>
+                <button type="button" class="nav-item" data-page="today" data-view="chat" aria-label="Chat" id="nav-chat" data-off>
+                    <span class="nav-label">Chat</span>
+                </button>
+                <button type="button" class="nav-item" data-page="library" hidden data-view="ideas" aria-label="Ideas" aria-describedby="nav-ideas-status">
+                    <span class="nav-label">Ideas</span>
+                    <span class="nav-metric" id="nav-ideas-status"><span class="sr-only">Review </span><span class="status-value" id="status-review" data-tone="muted">—</span></span>
+                </button>
+                <button type="button" class="nav-item" data-page="library" hidden data-view="contents" aria-label="Contents" aria-describedby="nav-contents-status">
+                    <span class="nav-label">Contents</span>
+                    <span class="nav-metric" id="nav-contents-status"><span class="sr-only">Approved </span><span class="status-value" id="status-approved" data-tone="muted">—</span></span>
+                </button>
+                <button type="button" class="nav-item" data-page="library" hidden data-view="topics" aria-label="Topics">
+                    <span class="nav-label">Topics</span>
+                </button>
+                <button type="button" class="nav-item" data-page="library" hidden data-view="brands" aria-label="Brand Ledger">
+                    <span class="nav-label">Brand Ledger</span>
+                </button>
+                <button type="button" class="nav-item" data-page="calendar" hidden data-view="scheduler" aria-label="Scheduler" aria-describedby="nav-scheduler-status">
+                    <span class="nav-label">Scheduler</span>
+                    <span class="nav-metric" id="nav-scheduler-status">
+                        <span class="sr-only">Mode </span><span class="status-value" id="status-mode" data-tone="muted">—</span>
+                        <span class="sr-only"> Publish </span><span class="sr-only" id="status-publish" data-tone="muted">—</span>
+                    </span>
+                </button>
+                <button type="button" class="nav-item" data-page="calendar" hidden data-view="timeline" aria-label="Timeline">
+                    <span class="nav-label">Timeline</span>
+                </button>
+                <button type="button" class="nav-item" data-page="calendar" hidden data-view="stats" aria-label="Stats">
+                    <span class="nav-label">Stats</span>
+                </button>
+                <button type="button" class="nav-item" data-page="setup" hidden data-view="platforms" aria-label="Platforms" aria-describedby="nav-platforms-status">
+                    <span class="nav-label">Platforms</span>
+                    <span class="nav-metric" id="nav-platforms-status"><span class="sr-only">Sessions </span><span class="status-value" id="status-sessions" data-tone="muted">—</span></span>
+                </button>
+                <button type="button" class="nav-item" data-page="setup" hidden data-view="settings" aria-label="Settings">
+                    <span class="nav-label">Settings</span>
+                </button>
+            </nav>
+
+            <section id="view-today" class="view" role="region" aria-label="Today view">
+                <div class="view-head">
+                    <h2 class="page-title">Today</h2>
+                    <p id="today-mode" class="today-mode" data-tone="muted"></p>
+                </div>
+                <section class="card" aria-label="Needs you">
+                    <h3>Needs you</h3>
+                    <ol id="today-needs" class="today-needs"><li class="muted">Loading…</li></ol>
+                </section>
+                <div class="today-grid">
+                    <section class="card" aria-label="Next posts">
+                        <h3>Next posts</h3>
+                        <p id="today-next-note" class="muted" role="status" aria-live="polite">Working out the times…</p>
+                        <ol id="today-next" class="timeline-list"></ol>
+                    </section>
+                    <section class="card" aria-label="Posted in the last 24 hours">
+                        <h3>Posted in the last 24 hours</h3>
+                        <ol id="today-posted" class="timeline-list"></ol>
+                    </section>
+                </div>
+            </section>
+
+            <section id="view-ideas" class="view" role="region" aria-label="Ideas view" hidden>
                 <div class="view-head">
                     <h2 class="page-title">Ideas</h2>
                     <button id="open-idea-dialog" class="primary" type="button">New idea</button>
                 </div>
                 <p id="ideas-summary" class="view-summary" role="status" aria-live="polite">Loading counts…</p>
-                <dialog id="idea-dialog" class="app-dialog wide" aria-labelledby="idea-dialog-title">
-                    <div class="dialog-form">
-                        <div class="dialog-head">
-                            <h2 id="idea-dialog-title">New idea</h2>
-                            <button id="close-idea-dialog" type="button">Close</button>
-                        </div>
-                        <div role="region" aria-label="Create idea form">
-                            <h3 id="create-card-title">Create idea</h3>
-                            <p id="idea-from-topic" class="idea-from-topic" hidden>
-                                From topic: <strong id="idea-from-topic-title"></strong>
-                                <button type="button" id="idea-from-topic-clear" class="link-button">Unlink</button>
-                            </p>
-                            <input type="hidden" id="source-topic-input" value="">
-                            <div class="form-group">
-                                <label for="topic-input">Topic</label>
-                                <input type="text" id="topic-input" maxlength="200" placeholder="e.g. Launch announcement">
-                            </div>
-                            <div class="form-group">
-                                <label for="content-input">Content</label>
-                                <textarea id="content-input" rows="3" placeholder="Base content to render per platform"></textarea>
-                                <div class="brand-insert">
-                                    <label for="create-brand" class="sr-only">Insert brand into content</label>
-                                    <select id="create-brand"><option value="">Insert brand…</option></select>
-                                    <span class="muted brand-summary" id="create-brands" role="status" aria-live="polite"></span>
-                                </div>
-                            </div>
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label for="link-input">Link</label>
-                                    <input type="url" id="link-input" maxlength="2000" placeholder="https://… (optional)">
-                                </div>
-                                <div class="form-group">
-                                    <label for="hashtags-input">Hashtags</label>
-                                    <input type="text" id="hashtags-input" placeholder="#one #two (optional)">
-                                </div>
-                            </div>
-                            <div id="create-frequency"></div>
-                            <fieldset class="form-group">
-                                <legend>Target platforms</legend>
-                                <div class="picker-toolbar">
-                                    <button type="button" data-picker-target="create-platforms" data-picker-action="select">Select all</button>
-                                    <button type="button" data-picker-target="create-platforms" data-picker-action="clear">Clear</button>
-                                    <span class="muted" data-picker-count="create-platforms">0 selected</span>
-                                </div>
-                                <div id="create-platforms" class="platform-picker">
-                                    <span class="muted">If the platform choices do not load, reload the page.</span>
-                                </div>
-                            </fieldset>
-                            <div class="form-group">
-                                <label for="image-input">Image</label>
-                                <input type="file" id="image-input" accept="image/jpeg,image/png,image/webp">
-                                <p class="muted">Optional. Location and camera data are removed.</p>
-                            </div>
-                            <p id="create-status" class="form-error" role="status" aria-live="polite"></p>
-                            <button id="create-btn" class="primary" type="button" aria-label="Create Idea button">Create Idea</button>
-                        </div>
-                    </div>
-                </dialog>
-
-                <dialog id="idea-edit-dialog" class="app-dialog wide" aria-labelledby="idea-edit-title">
-                    <form method="dialog" class="dialog-form" id="idea-edit-form">
-                        <h2 id="idea-edit-title">Edit idea</h2>
-                        <div class="form-group">
-                            <label for="idea-edit-topic">Topic</label>
-                            <input type="text" id="idea-edit-topic" maxlength="200">
-                        </div>
-                        <div class="form-group">
-                            <label for="idea-edit-content">Base content</label>
-                            <textarea id="idea-edit-content" rows="9"></textarea>
-                            <div class="brand-insert">
-                                <label for="idea-edit-brand" class="sr-only">Insert brand into base content</label>
-                                <select id="idea-edit-brand"><option value="">Insert brand…</option></select>
-                                <span class="muted brand-summary" id="idea-edit-brands" role="status" aria-live="polite"></span>
-                            </div>
-                            <p class="muted">A brand token becomes the brand's handle on each platform, or its hashtag where it has none. Saving keeps existing drafts; you are offered a redraft next.</p>
-                        </div>
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label for="idea-edit-link">Link</label>
-                                <input type="url" id="idea-edit-link" maxlength="2000" placeholder="https://… (optional)">
-                            </div>
-                            <div class="form-group">
-                                <label for="idea-edit-hashtags">Hashtags</label>
-                                <input type="text" id="idea-edit-hashtags" placeholder="#one #two (optional)">
-                            </div>
-                        </div>
-                        <div id="idea-edit-frequency"></div>
-                        <fieldset class="form-group">
-                            <legend>Target platforms</legend>
-                            <div id="idea-edit-platforms" class="platform-picker"></div>
-                            <p class="muted">Removing a platform withdraws its approved drafts.</p>
-                        </fieldset>
-                        <div id="idea-edit-image"></div>
-                        <p id="idea-edit-status" class="form-error" role="status" aria-live="polite"></p>
-                        <div class="dialog-actions">
-                            <button id="idea-edit-cancel" type="button">Cancel</button>
-                            <button id="idea-edit-save" type="submit" class="primary">Save idea</button>
-                        </div>
-                    </form>
-                </dialog>
-
                 <div class="card" role="region" aria-label="Ideas list">
                     <div class="filters" role="search" aria-label="Filter ideas">
                         <div class="filter-group">
@@ -779,7 +706,7 @@
                     <div class="runtime-controls">
                         <div class="mode-switch" role="group" aria-label="Scheduler mode">
                             <button type="button" data-scheduler-mode="off" aria-pressed="false">Off</button>
-                            <button type="button" data-scheduler-mode="dry" aria-pressed="false">Dry run</button>
+                            <button type="button" data-scheduler-mode="dry" aria-pressed="false">Rehearsal</button>
                             <button type="button" data-scheduler-mode="live" aria-pressed="false">Live</button>
                         </div>
                         <button id="sched-halt-btn" type="button" class="danger" aria-label="Halt scheduling and publishing now">Halt now</button>
@@ -814,6 +741,107 @@
             </section>
         </main>
     </div>
+
+    <dialog id="idea-dialog" class="app-dialog wide" aria-labelledby="idea-dialog-title">
+        <div class="dialog-form">
+            <div class="dialog-head">
+                <h2 id="idea-dialog-title">New idea</h2>
+                <button id="close-idea-dialog" type="button">Close</button>
+            </div>
+            <div role="region" aria-label="Create idea form">
+                <h3 id="create-card-title">Create idea</h3>
+                <p id="idea-from-topic" class="idea-from-topic" hidden>
+                    From topic: <strong id="idea-from-topic-title"></strong>
+                    <button type="button" id="idea-from-topic-clear" class="link-button">Unlink</button>
+                </p>
+                <input type="hidden" id="source-topic-input" value="">
+                <div class="form-group">
+                    <label for="topic-input">Topic</label>
+                    <input type="text" id="topic-input" maxlength="200" placeholder="e.g. Launch announcement">
+                </div>
+                <div class="form-group">
+                    <label for="content-input">Content</label>
+                    <textarea id="content-input" rows="3" placeholder="Base content to render per platform"></textarea>
+                    <div class="brand-insert">
+                        <label for="create-brand" class="sr-only">Insert brand into content</label>
+                        <select id="create-brand"><option value="">Insert brand…</option></select>
+                        <span class="muted brand-summary" id="create-brands" role="status" aria-live="polite"></span>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="link-input">Link</label>
+                        <input type="url" id="link-input" maxlength="2000" placeholder="https://… (optional)">
+                    </div>
+                    <div class="form-group">
+                        <label for="hashtags-input">Hashtags</label>
+                        <input type="text" id="hashtags-input" placeholder="#one #two (optional)">
+                    </div>
+                </div>
+                <div id="create-frequency"></div>
+                <fieldset class="form-group">
+                    <legend>Target platforms</legend>
+                    <div class="picker-toolbar">
+                        <button type="button" data-picker-target="create-platforms" data-picker-action="select">Select all</button>
+                        <button type="button" data-picker-target="create-platforms" data-picker-action="clear">Clear</button>
+                        <span class="muted" data-picker-count="create-platforms">0 selected</span>
+                    </div>
+                    <div id="create-platforms" class="platform-picker">
+                        <span class="muted">If the platform choices do not load, reload the page.</span>
+                    </div>
+                </fieldset>
+                <div class="form-group">
+                    <label for="image-input">Image</label>
+                    <input type="file" id="image-input" accept="image/jpeg,image/png,image/webp">
+                    <p class="muted">Optional. Location and camera data are removed.</p>
+                </div>
+                <p id="create-status" class="form-error" role="status" aria-live="polite"></p>
+                <button id="create-btn" class="primary" type="button" aria-label="Create Idea button">Create Idea</button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog id="idea-edit-dialog" class="app-dialog wide" aria-labelledby="idea-edit-title">
+        <form method="dialog" class="dialog-form" id="idea-edit-form">
+            <h2 id="idea-edit-title">Edit idea</h2>
+            <div class="form-group">
+                <label for="idea-edit-topic">Topic</label>
+                <input type="text" id="idea-edit-topic" maxlength="200">
+            </div>
+            <div class="form-group">
+                <label for="idea-edit-content">Base content</label>
+                <textarea id="idea-edit-content" rows="9"></textarea>
+                <div class="brand-insert">
+                    <label for="idea-edit-brand" class="sr-only">Insert brand into base content</label>
+                    <select id="idea-edit-brand"><option value="">Insert brand…</option></select>
+                    <span class="muted brand-summary" id="idea-edit-brands" role="status" aria-live="polite"></span>
+                </div>
+                <p class="muted">A brand token becomes the brand's handle on each platform, or its hashtag where it has none. Saving keeps existing drafts; you are offered a redraft next.</p>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="idea-edit-link">Link</label>
+                    <input type="url" id="idea-edit-link" maxlength="2000" placeholder="https://… (optional)">
+                </div>
+                <div class="form-group">
+                    <label for="idea-edit-hashtags">Hashtags</label>
+                    <input type="text" id="idea-edit-hashtags" placeholder="#one #two (optional)">
+                </div>
+            </div>
+            <div id="idea-edit-frequency"></div>
+            <fieldset class="form-group">
+                <legend>Target platforms</legend>
+                <div id="idea-edit-platforms" class="platform-picker"></div>
+                <p class="muted">Removing a platform withdraws its approved drafts.</p>
+            </fieldset>
+            <div id="idea-edit-image"></div>
+            <p id="idea-edit-status" class="form-error" role="status" aria-live="polite"></p>
+            <div class="dialog-actions">
+                <button id="idea-edit-cancel" type="button">Cancel</button>
+                <button id="idea-edit-save" type="submit" class="primary">Save idea</button>
+            </div>
+        </form>
+    </dialog>
 
     <dialog id="draft-dialog" class="app-dialog wide" aria-labelledby="draft-dialog-title">
         <div class="dialog-form">

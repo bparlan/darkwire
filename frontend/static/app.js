@@ -4,7 +4,7 @@
 import { installActivityTracking } from './activity.js';
 import { bindCategories } from './categories.js';
 import { bindBrandInserter, bindIdeaEditor } from './idea_edit.js';
-import { startRail } from './rail.js';
+import { fitWordmark, startRail } from './rail.js';
 import { loadReview, reviewIdeaNext } from './review.js';
 import { reviewKey } from './review_steps.js';
 import { bindTimeline } from './timeline.js';
@@ -19,7 +19,8 @@ import { openConnectDialog } from './connect_dialog.js';
 import { loadIdeas, renderIdeasLegend, toggleIdeaDetail } from './ideas.js';
 import { buildPlatformPicker, closeIdeaDialog, createIdea, openIdeaDialog, setPlatformPicker, setSourceTopic, topicDraft } from './idea_form.js';
 import { closeIdeaDetails, refreshIdeaSurface, takeCreatedIdeaToReveal } from './ideas_state.js';
-import { switchView } from './views.js';
+import { PAGES, startViews, switchView } from './views.js';
+import { bindToday } from './today.js';
 import { isEditing } from './shared.js';
 import { clearSchedulerHalt, closeSchedulerDetails, haltScheduler, loadScheduler, renderHalt, setSchedulerMode, setSchedulerShowPaused } from './scheduler.js';
 import { closeDraftDialog, loadContents, onDraftDialogClosed, saveDraftDialog } from './contents.js';
@@ -43,6 +44,7 @@ document.addEventListener('autonomedia:rail', (event) => {
     renderHalt({ halted: scheduler.halted, platform_halts: scheduler.platform_halts });
 });
 updateHealth();
+bindToday();
 startRail();
 bindStats();
 loadConnections();
@@ -92,6 +94,7 @@ document.addEventListener('autonomedia:review-idea', (event) => {
 document.getElementById('idea-from-topic-clear')?.addEventListener('click', () => setSourceTopic(null));
 
 document.getElementById('open-idea-dialog')?.addEventListener('click', () => openIdeaDialog());
+document.getElementById('rail-new-idea').addEventListener('click', () => openIdeaDialog());
 bindIdeaEditor();
 bindTopics();
 bindInbox();
@@ -104,6 +107,7 @@ document.getElementById('idea-dialog')?.addEventListener('close', () => {
     setSourceTopic(null);
     const ideaId = takeCreatedIdeaToReveal();
     if (!ideaId) return;
+    switchView('ideas');
     const rowButton = [...document.querySelectorAll('[data-idea-role="disclosure"]')]
         .find((button) => button.dataset.ideaToggle === ideaId);
     if (!rowButton) return;
@@ -161,9 +165,25 @@ document.addEventListener('darkwire:connected', () => loadConnections());
 document.querySelectorAll('.nav-item[data-view]').forEach((button) => {
     button.addEventListener('click', () => switchView(button.dataset.view));
 });
+document.querySelectorAll('.nav-item[data-open]').forEach((button) => {
+    button.addEventListener('click', () => switchView(PAGES[button.dataset.open][0]));
+});
+// A card of "Needs you" opens Contents on the drafts it is about.
+const CARD_FILTERS = { unproven: 'needs_review', failed: 'failed' };
+document.addEventListener('darkwire:open', async (event) => {
+    const { view, platform, card } = event.detail;
+    if (CARD_FILTERS[card]) document.getElementById('contents-status').value = CARD_FILTERS[card];
+    await switchView(view);
+    if (platform) {
+        document.querySelector(`.platform-card[data-platform="${platform}"]`)?.scrollIntoView({ block: 'start' });
+    } else if (card === 'fit') {
+        document.getElementById('categories-title').scrollIntoView({ block: 'start' });
+    }
+});
 document.getElementById('nav-toggle').addEventListener('click', () => {
     const open = document.body.classList.toggle('nav-open');
     document.getElementById('nav-toggle').setAttribute('aria-expanded', String(open));
+    fitWordmark(); // hidden until now, so it could not be measured
 });
 document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -228,3 +248,4 @@ for (const button of document.querySelectorAll('[data-scheduler-mode]')) {
 
 document.getElementById('review-refresh-btn')?.addEventListener('click', loadReview);
 bindTimeline();
+startViews();

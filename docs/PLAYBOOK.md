@@ -20,7 +20,7 @@
   defaults to `off`; `dry` logs the selection; `live` may publish only with
   `PUBLISH_ENABLED=true` and a platform listed in `PUBLISH_PLATFORMS`
   (default: `mastodon`). The rail's Scheduler panel can set a persisted
-  operator override (Off / Dry run / Live) without restarting the loop, and
+  operator override (Off / Rehearsal / Live) without restarting the loop, and
   Halt now blocks scheduling until Clear halt.
 - `select_next` applies each content's repeat policy (`cooldown_hours` as a
   pool-stretched floor, `lifetime_days` retirement), daily platform caps,
@@ -118,21 +118,51 @@ just start   # http://127.0.0.1:8000
 just install-agent   # optional: start at login
 ```
 
+## The pages (M37)
+
+| Menu | Tabs |
+|---|---|
+| **Today** | Overview · Review · Suggestions · Chat (when AI is on) |
+| **Library** | Ideas · Contents · Topics · Brand Ledger |
+| **Calendar** | Scheduler · Timeline · Stats |
+| **Inbox** | |
+| **Setup** | Platforms · Settings |
+
+Where this guide names a page, for example *Contents* or *Platforms*, it is one
+of these tabs. Every tab has an address (`http://127.0.0.1:8000/#review`), so
+bookmarks, a reload and the browser's Back button work. `n` or **New idea** in
+the left panel starts an idea from any page.
+
+**Today** is the page to leave open:
+
+- **Needs you:** what to do now, most effective first, one card per cause. Its
+  button opens the page that fixes it. With nothing to do it says until when.
+- **Next posts:** the next ten of the 7-day forecast. In rehearsal these are
+  what would go out.
+- **Posted in the last 24 hours**, with links.
+
+*Rehearsal* is the scheduler's `dry` mode: it picks posts and posts nothing.
+
 ## Reading the left panel
 
-The **Live** block refreshes every 20 s (not while the tab is hidden) from
-`GET /api/rail`, which reads local state only and never opens a browser.
+It refreshes every 20 s (paused while the tab is hidden).
 
-- **Scheduler**: `running`, `stale` (no heartbeat for two ticks plus 3 min: the
-  loop is stuck or the process died), `stopped`, or `not started`.
-- **Platforms**, first rule wins: grey = publishing disabled, turned off or
-  paused; red = halted, the platform refused the session, or not connected;
-  green = verified within the session check interval; amber = stale (checked
-  again before any publish). `n/cap` is posts in the rolling 24 h the daily cap
-  counts.
-- **Alerts**: warning and error events from the last 24 h. **Last activity**: the
-  newest five events. Hover any line for its kind and exact time.
-- Times are shown in the timezone from Settings.
+- **Needs you:** the first three cards of Today; *+n more* opens the rest.
+- **Next:** the mode, the next two posts and the posting time. A halt, or a
+  scheduler that is not running, is named here.
+- **Platforms:** one icon each: green ready, yellow check, red blocked, grey
+  off, with today's posts against the daily limit. A click opens its card.
+- **Replies:** the two newest unread ones.
+
+The numbers that stood here (*Queue*, *Overdue*, *Runway*) are under **Stats**,
+past events and problems under **Timeline**. The **activity bar** at the bottom
+says what the app is doing: on the left the action you started and how it ended,
+on the right the scheduler and background work.
+
+The colour of a platform comes from the first rule that matches: grey when
+publishing is disabled or the platform is off or paused; red when it is halted,
+refused the session or is not connected; green when it was verified within the
+check interval; yellow when that is older (it is checked again before a post).
 
 **Turning a platform off.** Each Platforms card has an on/off switch, the same
 setting as *Platforms allowed to publish*. Off, Darkwire never posts there,
@@ -152,7 +182,7 @@ answers "how is posting going":
 - **Fresh / runway**: approved drafts never published, and how many days of the
   daily cap they cover. A low runway means approve more drafts.
 - **Recurring overdue**: every RefLink or SelfPromotion idea that has not reached
-  a platform it targets in 30 days. The rail's *Overdue* and *Runway* counts are
+  a platform it targets in 30 days. The overdue and runway numbers of `GET /api/rail` are
   the same numbers, limited to publishing platforms.
 
 ## Retention
@@ -294,7 +324,7 @@ uv run autonomedia-ideas reserve          # what is short, hourly use, queued jo
 uv run autonomedia-ideas reserve --run    # write due variants now (calls the model)
 ```
 
-The rail's *Reserve* count is the number of variants still to write. The first
+The `reserve` command names the variants still to write. The first
 fill is large (about two per recurring idea and platform) and takes a day or
 so at the default rate. A rewrite that fails is retried three times, 10, 20
 and 40 minutes apart, then shows as `job.failed` in the event log.
@@ -373,21 +403,6 @@ shows what would go out once it is live. **Refresh forecast** recomputes it
 uv run autonomedia-ideas forecast            # next 7 days
 uv run autonomedia-ideas forecast --days 14
 ```
-
-## The left panel and the activity bar
-
-The left panel is the system monitor: it refreshes every 20 s (paused while
-the tab is hidden) and is laid out to fit a laptop screen without scrolling.
-Its sections are tinted boxes: status and next post, platforms and counts,
-**Alerts** (yellow), **Problems in 24 h** (red), **Last activity** (blue). The
-nav counts (Review, Ideas, Contents) follow the same refresh; Review counts
-ideas, one step each.
-
-The **activity bar** along the bottom of the main panel says what the app is
-doing now. Left: the action you started (*Redrafting bluesky (the model is
-writing)… 4 s*), then how it ended (*✓ … done in 6.2 s* or *✗ … HTTP 502*).
-Right: background work from the same refresh: scheduler mode and state, and
-any rewrite jobs running or queued.
 
 ## Editing an idea
 
@@ -670,7 +685,7 @@ keeps every run; nothing is drafted, approved or posted.
 
 ## Alerts (P5.5)
 
-The left panel's **Alerts** list shows what is wrong *right now*. Each
+The alert rules say what is wrong *right now*; *Needs you* is made from them. Each
 line disappears by itself once you fix the cause; clicking a line opens the
 page that fixes it. Errors come first.
 
@@ -687,9 +702,9 @@ page that fixes it. Errors come first.
 
 Only platforms that publish and are not paused are watched. Before go-live,
 expect `recurring_overdue` (*N never posted*) and `runway_low` on every
-platform: they are true until the first posts go out. The list below it,
-**Problems in 24 h**, is the warning and error events of the last day; those
-are history and do not clear.
+platform: they are true until the first posts go out. On Today these three are
+one card: the ideas to review. Warning and error events of the last day are a
+card of their own (*problems in 24 hours*); those are history.
 
 ```bash
 uv run autonomedia-ideas alerts            # exits 1 when any alert is an error

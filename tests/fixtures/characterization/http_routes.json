@@ -49,6 +49,7 @@
   "GET /api/stats",
   "GET /api/suggestions",
   "GET /api/timeline",
+  "GET /api/today",
   "GET /connect/callback/bluesky",
   "GET /docs",
   "GET /docs/oauth2-redirect",

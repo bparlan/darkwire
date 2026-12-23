@@ -32,9 +32,11 @@ def test_live_panel_shows_the_runtime(page: Page, dashboard_base_url: str) -> No
     expect(panel).to_be_visible()
 
     expect(panel.get_by_test_id("live-mode")).to_have_text(
-        re.compile(r"(OFF|DRY|LIVE)")
+        re.compile(r"(OFF|REHEARSAL|LIVE)")
     )
-    expect(panel.get_by_test_id("live-scheduler")).to_have_text("not started")
+    expect(panel.get_by_test_id("live-scheduler")).to_have_text(
+        "The scheduler has not started"
+    )
 
     signals = panel.get_by_role("list", name="Platform signals")
     expect(signals.get_by_role("listitem")).to_have_count(len(PLATFORMS))
@@ -44,14 +46,12 @@ def test_live_panel_shows_the_runtime(page: Page, dashboard_base_url: str) -> No
         expect(item).to_have_attribute(
             "data-signal", re.compile(r"^(green|amber|red|grey)$")
         )
+        expect(item.get_by_role("button")).to_have_count(1)
         expect(item).to_contain_text(re.compile(r"\d+/\d+|\d+/—"))
 
-    counts = panel.get_by_role("group", name="Counts")
-    expect(counts).to_contain_text(re.compile(r"To review\s*\d+"))
-    expect(counts).to_contain_text(re.compile(r"Queue\s*\d+"))
-
-    activity = panel.get_by_role("list", name="Last activity")
-    expect(activity.get_by_role("listitem").first).to_be_visible()  # schema migrated
+    for name in ("Needs you", "Next posts"):
+        rows = panel.get_by_role("list", name=name).get_by_role("listitem")
+        expect(rows.first).to_be_visible()
     expect(panel.get_by_test_id("live-updated")).to_have_text(
         re.compile(r"^Updated \d{2}:\d{2}")
     )
@@ -112,9 +112,9 @@ def test_live_panel_refreshes_after_a_halt(page: Page, dashboard_base_url: str) 
             re.compile("e2e halt check")
         )
         expect(
-            panel.get_by_role("list", name="Alerts").get_by_role("listitem").first
+            panel.get_by_role("list", name="Needs you").get_by_role("listitem").first
         ).to_contain_text(re.compile("halt", re.I))
-        # P5.5: an alert opens the page that fixes it.
+        # P5.5: a card opens the page that fixes it.
         panel.get_by_role("button", name=re.compile("Publishing halted")).click()
         expect(page.get_by_role("region", name="Scheduler view")).to_be_visible()
     finally:
@@ -151,3 +151,11 @@ def test_a_platform_halt_shows_everywhere_and_clears_alone(
             f"{dashboard_base_url}/api/schedule/clear-halt",
             data={"platform": "bluesky"},
         )
+
+
+def test_a_platform_icon_opens_its_card(page: Page, dashboard_base_url: str) -> None:
+    page.goto(f"{dashboard_base_url}/")
+    signals = page.get_by_role("list", name="Platform signals")
+    signals.get_by_role("button", name=re.compile("Nostr")).click()
+    view = page.get_by_role("region", name="Platforms view")
+    expect(view.locator('.platform-card[data-platform="nostr"]')).to_be_in_viewport()

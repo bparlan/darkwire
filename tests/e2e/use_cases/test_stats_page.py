@@ -7,13 +7,14 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from use_cases.nav import open_view
+
 pytestmark = pytest.mark.e2e
 
 
 def test_stats_page_renders_every_section(page: Page, dashboard_base_url: str) -> None:
     page.goto(f"{dashboard_base_url}/")
-    nav = page.get_by_role("navigation", name="Main navigation")
-    nav.get_by_role("button", name="Stats", exact=True).click()
+    open_view(page, "Stats")
 
     view = page.get_by_role("region", name="Stats view")
     expect(view).to_be_visible()

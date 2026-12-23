@@ -112,6 +112,25 @@
     "source": "default",
     "value": "off"
   },
+  "needs": [
+    {
+      "action": "Connect",
+      "detail": "Mastodon, Bluesky",
+      "key": "session_expired",
+      "level": "error",
+      "title": "2 platforms are signed out",
+      "view": "platforms"
+    },
+    {
+      "action": "Review",
+      "detail": "New texts are waiting",
+      "key": "review",
+      "level": "warning",
+      "title": "1 idea to review",
+      "view": "review"
+    }
+  ],
+  "next_posts": [],
   "next_up": {
     "at": "<ts>",
     "blocked_reason": "session is not connected",
@@ -205,6 +224,8 @@
       "today": 0
     }
   ],
+  "quiet_until": null,
+  "replies": [],
   "safe_mode": false,
   "scheduler": {
     "age_seconds": null,
@@ -216,7 +237,7 @@
     "tick_seconds": 60.0
   },
   "timezone": "UTC",
-  "version": "0.38.0",
+  "version": "0.39.0",
   "window": {
     "always": true,
     "closes_at": null,

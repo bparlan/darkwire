@@ -5,6 +5,8 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
+from use_cases.nav import open_view
+
 pytestmark = pytest.mark.e2e
 
 
@@ -12,9 +14,7 @@ def test_a_platform_is_turned_on_after_a_confirmation_and_off_at_once(
     page: Page, dashboard_base_url: str
 ) -> None:
     page.goto(f"{dashboard_base_url}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Platforms", exact=True
-    ).click()
+    open_view(page, "Platforms")
     lens = page.get_by_role("checkbox", name="Lens on")
     expect(lens).not_to_be_checked()
 
@@ -43,7 +43,7 @@ def _publishable(page: Page, base_url: str) -> list[str]:
 def test_the_ideas_legend_shows_a_real_mark_per_state(
     page: Page, dashboard_base_url: str
 ) -> None:
-    page.goto(f"{dashboard_base_url}/")
+    page.goto(f"{dashboard_base_url}/#ideas")
     legend = page.get_by_role("list", name="What the platform marks mean")
     for text in ("approved draft", "draft to review", "no draft yet", "not targeted"):
         expect(legend).to_contain_text(text)

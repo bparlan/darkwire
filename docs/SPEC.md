@@ -36,7 +36,8 @@ Nothing types or clicks a submit control outside `src/autonomedia/publish/`.
 | Generate missing drafts | `uv run autonomedia-ideas generate [--dry-run]` — writes one row per missing idea/platform with the model or the verbatim template; existing rows are never replaced |
 | Compose a draft into a composer | scheduler compose path, `just compose-one-shot`, or `POST /api/ideas/{id}/compose/{platform}` — types only, never submits |
 | Check a composer without posting | `POST /api/ideas/{id}/compose/{platform}` types the stored draft, reads the box back and screenshots it; `GET /api/ideas/{id}/compose/{platform}/evidence.png` serves that screenshot |
-| Watch the runtime from the left panel | `GET /api/rail` — version, mode, safe mode, scheduler heartbeat (`running`/`stale`/`stopped`/`never`), next up, one signal per platform with today/cap, counts, alerts (warning/error events, 24 h) and the last 5 events; local reads only, never probes |
+| Watch the runtime from the left panel | `GET /api/rail` — version, mode, safe mode, scheduler heartbeat (`running`/`stale`/`stopped`/`never`), next up, one signal per platform with today/cap, counts, alerts, `needs` (the cards of Today), the next posts and newest replies; local reads only, never probes |
+| Open the Today page | `GET /api/today`: the next posts of the forecast and the last 24 hours; `next: null` with a reason when the forecast fails |
 | See how posting went | `GET /api/stats?days=` (1–365), the Stats page, `autonomedia-ideas stats [--days N] [--json]` — posts per platform per local day, publish outcomes (published, failed, signed out, ambiguous), median click-to-proof seconds, probe refusals, queue, fresh runway (approved never-published ÷ daily cap), recurring compliance (ideas of kind `recurring` inside their longest gap, default 30 days, per targeted platform) |
 | Review drafts | the Review page, one idea at a time (`Enter` takes the step, `1`–`9` drop, `e` edit, `r` new version, `z` undo), `GET /api/review/ideas[?idea_id=]`, `POST /api/review/decide`, `POST /api/review/undo`, `POST /api/review/restore`; shared texts `POST /api/texts/write`, `PUT /api/texts`; the flat list `GET /api/review[?idea_id=]`, `POST /api/contents/{id}/reject`, `POST /api/ideas/{id}/approve-passing`, CLI `review [--idea ID] [--json]`, `reject <content_id>`, `approve-passing <idea_id>` |
 | See the rewrite reserve | `GET /api/reserve` (reserve size, hourly use, why it is paused, short pairs, queued jobs), CLI `reserve [--run] [--json]` (`--run` writes due variants now), the rail's *Reserve* count; settings *Rewrite reserve* and *Rewrites per hour* |
@@ -234,6 +235,11 @@ These are requirements, not descriptions; each has a test in
   approvals leave it out. The schedule holds a text identical to an earlier post of the pair for
   `REUSE_AFTER_DAYS` (60), and for good on X; a manual publish obeys the same hold
   (`tests/unit/test_refresh.py`, `tests/simulation/`).
+- **INV-43 — One cause, one card (M37S1).** `today.needs()` is pure: it turns the alerts and counts the
+  panel already read into cards, stops first. Overdue, due-soon and low-runway alerts are never cards of
+  their own; they become the ideas to review, or the ideas that need a text. The Today page and the
+  left panel show the same list. The panel never starts a forecast (`timeline.recent_picks`)
+  (`tests/unit/test_today.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

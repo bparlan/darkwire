@@ -11,6 +11,8 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
+from use_cases.nav import PAGE_OF, menu, open_view
+
 pytestmark = pytest.mark.e2e
 
 
@@ -21,15 +23,9 @@ def test_every_section_opens_without_a_page_error(
     page.on("pageerror", lambda error: errors.append(str(error)))
 
     page.goto(f"{dashboard_base_url}/")
-    nav = page.get_by_role("navigation", name="Main navigation")
-    expect(nav).to_be_visible()
-    buttons = nav.get_by_role("button")
-    count = buttons.count()
-    assert count, "the sidebar lists no sections"
-    for index in range(count):
-        button = buttons.nth(index)
-        if button.is_visible():
-            button.click()
-            page.wait_for_load_state("networkidle")
+    expect(menu(page).get_by_role("button")).to_have_count(5)
+    for name in (*PAGE_OF, "Inbox"):
+        open_view(page, name)
+        page.wait_for_load_state("networkidle")
 
     assert errors == []

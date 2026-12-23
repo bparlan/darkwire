@@ -12,6 +12,8 @@ import base64
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
+from use_cases.nav import open_view
+
 pytestmark = pytest.mark.e2e
 
 PNG = base64.b64decode(
@@ -21,7 +23,8 @@ PNG = base64.b64decode(
 
 
 def _new_idea(page: Page, base_url: str, topic: str) -> Locator:
-    page.goto(f"{base_url}/")
+    page.goto(f"{base_url}/#ideas")
+    page.reload()  # the same address again does not load the page
     page.get_by_role("button", name="New idea", exact=True).click()
     form = page.get_by_role("region", name="Create idea form")
     form.get_by_label("Topic", exact=True).fill(topic)
@@ -41,7 +44,8 @@ def _create(page: Page, form: Locator) -> dict:
 
 
 def _open_edit(page: Page, base_url: str, idea_id: str, topic: str) -> Locator:
-    page.goto(f"{base_url}/")
+    page.goto(f"{base_url}/#ideas")
+    page.reload()  # the same address again does not load the page
     page.get_by_role("region", name="Ideas list").get_by_role(
         "button", name=f"Toggle details for {topic}", exact=True
     ).click()
@@ -180,9 +184,7 @@ def test_a_category_saved_in_settings_reaches_its_ideas(
 ) -> None:
     api = f"{dashboard_base_url}/api"
     page.goto(f"{dashboard_base_url}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Settings", exact=True
-    ).click()
+    open_view(page, "Settings")
     card = page.get_by_role("region", name="Categories")
     card.get_by_label("New category").fill("Events")
     card.get_by_role("button", name="Add", exact=True).click()

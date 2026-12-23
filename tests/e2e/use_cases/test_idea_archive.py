@@ -24,7 +24,7 @@ def test_archive_hides_the_idea_and_the_archived_filter_brings_it_back(
     ideas = page.get_by_role("region", name="Ideas list")
     toggle = ideas.get_by_role("button", name=f"Toggle details for {TOPIC}", exact=True)
 
-    page.goto(f"{dashboard_base_url}/")
+    page.goto(f"{dashboard_base_url}/#ideas")
     page.locator("#ideas-status").select_option("")
     page.get_by_role("button", name="Apply filters").click()
     toggle.click()

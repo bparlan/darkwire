@@ -10,6 +10,8 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
+from use_cases.nav import open_view
+
 pytestmark = pytest.mark.e2e
 
 TOPIC = "E2E typed brand handle"
@@ -33,7 +35,7 @@ def test_brands_page_converts_a_typed_handle(
     ).json()["idea_id"]
 
     page.goto(f"{api}/")
-    page.get_by_role("button", name="Brand Ledger", exact=True).click()
+    open_view(page, "Brand Ledger")
     typed = page.get_by_role("region", name="Typed handles")
     expect(typed).to_contain_text(TOPIC)
     row = page.locator("#brands-tbody tr").filter(has_text="Typed Co")

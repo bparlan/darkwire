@@ -29,7 +29,7 @@ def test_edit_an_idea_insert_a_brand_and_redraft(
     ).json()["idea_id"]
     page.request.post(f"{api}/api/ideas/{idea_id}/preview", data={})  # one draft
 
-    page.goto(f"{api}/")
+    page.goto(f"{api}/#ideas")
     page.locator("#ideas-status").select_option("")
     page.get_by_role("button", name="Apply filters").click()
     page.get_by_role("region", name="Ideas list").get_by_role(

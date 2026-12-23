@@ -62,6 +62,24 @@ async def future(days: int = DEFAULT_DAYS, *, fresh: bool = False) -> dict[str, 
         return result
 
 
+def recent_picks(max_age_seconds: float, now: datetime) -> list[dict[str, Any]] | None:
+    """Posts still ahead in the newest forecast, if it is young enough.
+
+    For the left panel, which polls often and must not start a forecast.
+    """
+    fresh = [
+        (at, result)
+        for at, result in _cache.values()
+        if time.monotonic() - at < max_age_seconds
+    ]
+    if not fresh:
+        return None
+    _, newest = max(fresh, key=lambda entry: entry[0])
+    return [
+        pick for pick in newest["picks"] if datetime.fromisoformat(pick["at"]) >= now
+    ]
+
+
 _fill_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
     weakref.WeakKeyDictionary()
 )
@@ -76,4 +94,4 @@ def _fill_lock() -> asyncio.Lock:
     return lock
 
 
-__all__ = ["PAST_KINDS", "future", "past"]
+__all__ = ["PAST_KINDS", "future", "past", "recent_picks"]

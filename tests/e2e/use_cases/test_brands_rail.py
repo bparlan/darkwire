@@ -15,6 +15,8 @@ from typing import Any
 import pytest
 from playwright.sync_api import APIResponse, Page, expect
 
+from use_cases.nav import open_view
+
 pytestmark = pytest.mark.e2e
 
 # The connectable platforms the rails table must expose, one column each.
@@ -34,10 +36,6 @@ CONNECTABLE_PLATFORMS = (
 def _payload(response: APIResponse) -> Any:
     assert response.ok, f"HTTP {response.status}: {response.text()}"
     return response.json()
-
-
-def _nav(page: Page):
-    return page.get_by_role("navigation", name="Main navigation")
 
 
 def _brands_view(page: Page):
@@ -68,13 +66,10 @@ def test_brands_rail_navigates_to_the_brands_table(
 ) -> None:
     page.goto(f"{dashboard_base_url}/")
 
-    brands_button = _nav(page).get_by_role("button", name="Brand Ledger", exact=True)
-    expect(brands_button).to_be_visible()
-    brands_button.click()
+    open_view(page, "Brand Ledger")
 
     brands_view = _brands_view(page)
     expect(brands_view).to_be_visible()
-    expect(brands_button).to_have_attribute("aria-current", "page")
     expect(brands_view.get_by_role("table")).to_be_visible()
     expect(
         brands_view.get_by_role("columnheader", name="Brand", exact=True)
@@ -93,7 +88,7 @@ def test_brand_table_has_one_column_per_connectable_platform_and_a_stale_chip(
     _payload(page.request.post(f"{dashboard_base_url}/api/brands/{fresh_key}/recheck"))
 
     page.goto(f"{dashboard_base_url}/")
-    _nav(page).get_by_role("button", name="Brand Ledger", exact=True).click()
+    open_view(page, "Brand Ledger")
     brands_view = _brands_view(page)
 
     for column in (
@@ -151,7 +146,7 @@ def test_brand_baseline_hashtag_edits_inline(
     _create_brand(page, dashboard_base_url, key, "E2E Hashtag", "#E2EStored")
 
     page.goto(f"{dashboard_base_url}/")
-    _nav(page).get_by_role("button", name="Brand Ledger", exact=True).click()
+    open_view(page, "Brand Ledger")
     brands_view = _brands_view(page)
     row = _brand_row(brands_view, key)
     hashtag = row.locator("td.hashtag-cell .hashtag-name")
@@ -189,7 +184,7 @@ def test_handle_links_show_the_handle_and_not_the_profile_url(
         )
 
     page.goto(f"{dashboard_base_url}/")
-    _nav(page).get_by_role("button", name="Brand Ledger", exact=True).click()
+    open_view(page, "Brand Ledger")
     row = _brand_row(_brands_view(page), key)
     cells = row.locator("td.handle-cell")
 
@@ -229,7 +224,7 @@ def test_editing_a_legacy_url_handle_keeps_its_profile_link(
         )
 
     page.goto(f"{dashboard_base_url}/")
-    _nav(page).get_by_role("button", name="Brand Ledger", exact=True).click()
+    open_view(page, "Brand Ledger")
     row = _brand_row(_brands_view(page), key)
     cell = row.locator("td.handle-cell").nth(CONNECTABLE_PLATFORMS.index("linkedin"))
     link = cell.get_by_role("link")
@@ -244,7 +239,7 @@ def test_editing_a_legacy_url_handle_keeps_its_profile_link(
     expect(page.locator("#brand-status")).to_contain_text(f"Saved {key}")
 
     page.reload()
-    _nav(page).get_by_role("button", name="Brand Ledger", exact=True).click()
+    open_view(page, "Brand Ledger")
     row = _brand_row(_brands_view(page), key)
     cell = row.locator("td.handle-cell").nth(CONNECTABLE_PLATFORMS.index("linkedin"))
     link = cell.get_by_role("link")
@@ -259,7 +254,7 @@ def test_archiving_removes_a_brand_until_include_archived_is_toggled(
     _create_brand(page, dashboard_base_url, key, "E2E Archived Brand")
 
     page.goto(f"{dashboard_base_url}/")
-    _nav(page).get_by_role("button", name="Brand Ledger", exact=True).click()
+    open_view(page, "Brand Ledger")
     brands_view = _brands_view(page)
 
     row = _brand_row(brands_view, key)
@@ -335,7 +330,7 @@ def test_handle_edit_keeps_stored_draft_text_until_an_explicit_rerender(
     # The Contents surface must still show the text rendered from the old
     # handle; only an explicit re-render appends the new one.
     page.goto(f"{dashboard_base_url}/")
-    _nav(page).get_by_role("button", name="Contents", exact=True).click()
+    open_view(page, "Contents")
     contents_view = page.get_by_role("region", name="Contents view")
     row = contents_view.get_by_role("row").filter(has_text=idea_id)
     expect(row).to_be_visible()

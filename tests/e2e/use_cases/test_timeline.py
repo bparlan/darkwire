@@ -8,14 +8,14 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
+from use_cases.nav import open_view
+
 pytestmark = pytest.mark.e2e
 
 
 def test_the_timeline_shows_past_and_forecast(page: Page, dashboard_base_url: str):
     page.goto(f"{dashboard_base_url}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Timeline", exact=True
-    ).click()
+    open_view(page, "Timeline")
     view = page.get_by_role("region", name="Timeline view")
 
     expect(view.get_by_role("status")).to_contain_text("forecast for the next 7")
@@ -74,9 +74,7 @@ def test_each_platform_row_starts_with_its_icon(page: Page, dashboard_base_url: 
         ),
     )
     page.goto(f"{dashboard_base_url}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Timeline", exact=True
-    ).click()
+    open_view(page, "Timeline")
 
     past = page.get_by_role("region", name="Past events").get_by_role("listitem")
     expect(past.nth(0).locator("svg.platform-icon")).to_have_count(1)

@@ -1,9 +1,9 @@
 {
-  "active_milestone": "M36",
+  "active_milestone": "M37",
   "pipeline_stage": "Implemented",
-  "status": "M36S3 implemented 2026-12-23 (v0.38.0): one refreshed text shortly before an idea returns; M36 is complete",
-  "last_milestone": "M35",
-  "closure_record": "docs/archive/M35-closure.md",
-  "maintenance_tip": "v0.38.0 ships M36S3; evidence in docs/verifications/V-M36S3-01.md, behaviour in docs/CHANGELOG.md [0.38.0]",
-  "next_action": "Close M36, then M37: the five-page menu and Today (plans/2026-12-22_UX_PLAN.md)"
+  "status": "M37S1 implemented 2026-12-23 (v0.39.0): five pages with tabs and addresses, the Today page, the new left panel",
+  "last_milestone": "M36",
+  "closure_record": "docs/archive/M36-closure.md",
+  "maintenance_tip": "v0.39.0 ships M37S1; evidence in docs/verifications/V-M37S1-01.md, behaviour in docs/CHANGELOG.md [0.39.0]",
+  "next_action": "M37S2: one mode switch on Today, undo notes for pause and archive (docs/milestones/M37.md)"
 }

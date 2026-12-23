@@ -327,7 +327,7 @@ export async function loadScheduler() {
         document.getElementById('sched-mode-note').textContent = mode === 'off'
             ? 'Scheduler is off. No loop acts; approved drafts wait for an explicit publish.'
             : mode === 'dry'
-                ? 'Dry mode logs the chosen content every tick and publishes nothing.'
+                ? 'Rehearsal logs the chosen content every tick and publishes nothing.'
                 : 'Live mode publishes at most one eligible content per tick.';
 
         if (!visibleRows.length) {

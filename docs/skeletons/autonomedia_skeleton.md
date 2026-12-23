@@ -2077,6 +2077,8 @@ def _platform_signal(platform: str, *, halt: str | None, platform_halt: str | No
 def _incidents(now: datetime, publishable: set[str]) -> list[dict[str, Any]]
 def _event_view(event: dict[str, Any]) -> dict[str, Any]
 def background() -> dict[str, Any]
+def _next_posts(first: dict[str, Any] | None, now: datetime) -> list[dict[str, Any]]
+def _replies() -> list[dict[str, Any]]
 def rail_payload(now: datetime | None=None) -> dict[str, Any]
 ```
 
@@ -2372,7 +2374,23 @@ _The timeline (plan P5.4): what happened, now, and what would happen next._
 ```python
 def past(days: int, now: datetime | None=None) -> list[dict[str, Any]]
 async def future(days: int=DEFAULT_DAYS, *, fresh: bool=False) -> dict[str, Any]
+def recent_picks(max_age_seconds: float, now: datetime) -> list[dict[str, Any]] | None
 def _fill_lock() -> asyncio.Lock
+```
+
+### src/autonomedia/today.py
+_What needs the operator, what posts next, what went out (M37S1)._
+```python
+class Needs
+def _plural(count: int, word: str) -> str
+def _names(platforms: Iterable[str]) -> str
+def _card(key: str, level: str, title: str, detail: str, view: str | None, action: str) -> Card
+def _stops(active: list[dict[str, Any]]) -> list[Card]
+def _texts(facts: Needs) -> list[Card]
+def _crowded(rows: list[dict[str, Any]]) -> Card
+def needs(facts: Needs) -> list[Card]
+def quiet_until(facts: alerts.Facts) -> str | None
+async def payload(now: datetime | None=None) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/app.py
@@ -2726,6 +2744,12 @@ _The Timeline (P5.4): past events and the 7-day forecast._
 async def _forecast(days: int, *, fresh: bool) -> dict[str, Any]
 async def get_forecast(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS), fresh: bool=False) -> dict[str, Any]
 async def get_timeline(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS), fresh: bool=False) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/today.py
+_The Today page (M37S1): what posts next and what went out._
+```python
+async def get_today() -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/validation.py

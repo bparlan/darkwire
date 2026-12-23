@@ -29,7 +29,7 @@ def test_an_action_shows_while_it_runs_then_how_it_ended(
     now = bar.locator("#activity-now")
     expect(now).to_have_text("Ready")
     expect(bar.locator("#activity-background")).to_contain_text(
-        re.compile(r"(OFF|DRY|LIVE) · scheduler")
+        re.compile(r"(OFF|REHEARSAL|LIVE) · scheduler")
     )
 
     # Every request goes through api.js, whose hook feeds the bar (no

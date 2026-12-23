@@ -27,8 +27,8 @@ The interactive version of the publish path is
 
 1. **Start the app:** `just start` (dashboard and scheduler in one process).
    On start it backs up the database and runs any pending migration.
-2. **Keep the scheduler on `dry` while you set up.** Scheduler view → mode.
-   `dry` shows what it would post and posts nothing; `off` stops selection;
+2. **Keep the scheduler on `dry` while you set up.** Calendar → Scheduler.
+   `dry` (*Rehearsal* on the page) shows what it would post and posts nothing; `off` stops selection;
    `live` posts. Manual **Publish now** works in every mode, as long as
    publishing is enabled.
 3. **Know the two publishing switches** (Settings → Publishing):

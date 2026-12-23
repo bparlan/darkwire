@@ -10,7 +10,9 @@ not, when it closes, when the next opens.
 ``stats.rail_counts`` so the panel and the Stats page never disagree.
 
 ``alerts`` are the rules in ``alerts.py`` that hold right now (P5.5);
-``incidents`` are the warning and error events of the last 24 h.
+``incidents`` are the warning and error events of the last 24 h. ``needs`` are
+the cards made from both and from the counts (``today.needs``, M37S1): what the
+operator should do now.
 """
 
 from __future__ import annotations
@@ -19,11 +21,26 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from autonomedia import __version__, alerts, reserve, review_steps, stats
+from autonomedia import (
+    __version__,
+    alerts,
+    frequency,
+    reserve,
+    review_steps,
+    stats,
+    timeline,
+    today,
+)
 from autonomedia.core import events, first_post, jobs, sessions
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, PLATFORM_META, registry
 from autonomedia.core.config import settings as runtime_settings
-from autonomedia.core.content_state import DRAFT, PAUSED, content_state
+from autonomedia.core.content_state import (
+    DRAFT,
+    FAILED,
+    NEEDS_REVIEW,
+    PAUSED,
+    content_state,
+)
 from autonomedia.core.database import list_contents, runtime_flag, schedule_snapshot
 from autonomedia.core.status import EXPIRED, GREEN, UNINITIALIZED
 from autonomedia.core.timeutil import heartbeat_is_stale, in_rolling_day, parse_utc
@@ -40,6 +57,11 @@ INCIDENT_LIMIT = 10
 INCIDENT_SCAN = 200
 REWRITE_PROBLEMS = frozenset({"rewrite.failed", "rewrite.rejected"})
 ACTIVITY_LIMIT = 5
+#: Posts and replies the panel shows.
+NEXT_POSTS_SHOWN = 2
+REPLIES_SHOWN = 2
+#: The panel shows forecast times only while the forecast is this young.
+NEXT_POSTS_MAX_AGE = timedelta(minutes=30)
 
 
 def scheduler_state(raw: str | None, now: datetime) -> dict[str, Any]:
@@ -106,7 +128,7 @@ def _platform_signal(
         return "red", state["reason"]
     if status == GREEN:
         if not confirmed:  # P2.4: ready, but no supervised first post yet
-            return "amber", "first post not confirmed"
+            return "amber", today.FIRST_POST_REASON
         return "green", state["reason"]
     return "amber", state["reason"]  # stale: checked again before a publish
 
@@ -173,6 +195,29 @@ def background() -> dict[str, Any]:
         if job["status"] == jobs.RUNNING
     ]
     return {"running": running, "queued": len(active) - len(running)}
+
+
+def _next_posts(first: dict[str, Any] | None, now: datetime) -> list[dict[str, Any]]:
+    """The next posts: from a recent forecast, else the scheduler's first row.
+
+    A row that something other than time holds back is no next post.
+    """
+    picks = timeline.recent_picks(NEXT_POSTS_MAX_AGE.total_seconds(), now)
+    if picks is None:
+        waits = first is not None and first["state"] != "blocked"
+        picks = [{**first, "at": first["next_due"]}] if first and waits else []
+    return [
+        {key: row[key] for key in ("at", "platform", "idea_id", "idea_topic")}
+        for row in picks[:NEXT_POSTS_SHOWN]
+    ]
+
+
+def _replies() -> list[dict[str, Any]]:
+    """The newest unread replies, short enough for one line each."""
+    return [
+        {key: row[key] for key in ("id", "platform", "author", "text")}
+        for row in engagement_store.inbox(unread_only=True, limit=REPLIES_SHOWN)
+    ]
 
 
 def rail_payload(now: datetime | None = None) -> dict[str, Any]:
@@ -246,10 +291,32 @@ def rail_payload(now: datetime | None = None) -> dict[str, Any]:
         for row in list_contents(latest_only=True, limit=None)
     ]
     payload = stats.collect(days=1, now=current, view=view)
-    active = alerts.evaluate(
-        alerts.gather(current, view=view, stats_payload=payload, states=states)
-    )
+    facts = alerts.gather(current, view=view, stats_payload=payload, states=states)
+    active = alerts.evaluate(facts)
     incidents = _incidents(current, publishable)
+    review_ideas = review_steps.ideas_waiting(drafts)
+    suggestions_open = observe_store.open_count()
+    veto_waiting = len(delegation.waiting())
+    ready = {platform for _, platform in facts.ready_pairs}
+    states_found = [row["state"] for row in drafts if row["platform"] in publishable]
+    cards = today.needs(
+        today.Needs(
+            alerts=active,
+            review_ideas=review_ideas,
+            empty_platforms=[name for name in facts.watched if name not in ready],
+            unproven=states_found.count(NEEDS_REVIEW),
+            failed=states_found.count(FAILED),
+            veto_waiting=veto_waiting,
+            first_posts=[
+                row["platform"]
+                for row in platforms
+                if row["reason"] == today.FIRST_POST_REASON
+            ],
+            crowded=[row for row in frequency.fit() if row["over"]],
+            suggestions=suggestions_open,
+            incidents=incidents,
+        )
+    )
     mode_value, mode_source = registry.resolve("scheduler_mode")
 
     return {
@@ -270,17 +337,21 @@ def rail_payload(now: datetime | None = None) -> dict[str, Any]:
         },
         "window": view["window"],
         "next_up": next_up,
+        "next_posts": _next_posts(first, current),
+        "needs": cards,
+        "quiet_until": None if cards else today.quiet_until(facts),
+        "replies": _replies(),
         "platforms": platforms,
         "counts": {
             "needs_approval": sum(1 for row in drafts if row["state"] == DRAFT),
-            "review_ideas": review_steps.ideas_waiting(drafts),
+            "review_ideas": review_ideas,
             "approved_queue": sum(
                 1 for row in view["rows"] if row["content_state"] != PAUSED
             ),
             "reserve_missing": sum(row["need"] for row in reserve.needs()),
             "inbox_unread": engagement_store.unread_count(),
-            "suggestions_open": observe_store.open_count(),
-            "veto_waiting": len(delegation.waiting()),
+            "suggestions_open": suggestions_open,
+            "veto_waiting": veto_waiting,
             **stats.rail_counts(payload),
         },
         "alerts": active,

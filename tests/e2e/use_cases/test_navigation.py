@@ -1,44 +1,85 @@
-"""Use-case: left menubar switches between Ideas, Contents, Brands, Platforms,
-and Scheduler.
+"""Use-case: five pages in the menu, their tabs, addresses and the Back button.
 
-Guards the navigation contract: five sidebar sections, Ideas active by
-default, view swapping without a page reload, and the mobile collapse toggle.
+Guards the navigation contract (M37S1): the dashboard opens on Today, a menu
+entry opens the page's first tab, every tab has an address that a reload keeps,
+and the menu collapses on a phone.
 """
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from playwright.sync_api import Page, expect
 
+from use_cases.nav import menu, open_view, tab
+
 pytestmark = pytest.mark.e2e
-
-
-def _nav(page: Page):
-    return page.get_by_role("navigation", name="Main navigation")
 
 
 def _view(page: Page, name: str):
     return page.get_by_role("region", name=name)
 
 
-def test_sidebar_exposes_five_sections_with_ideas_active(
+def test_five_pages_with_today_open(page: Page, dashboard_base_url: str) -> None:
+    page.goto(f"{dashboard_base_url}/")
+
+    buttons = menu(page).get_by_role("button")
+    expect(buttons).to_have_count(5)
+    for name in ("Today", "Library", "Calendar", "Inbox", "Setup"):
+        expect(menu(page).get_by_role("button", name=name, exact=True)).to_be_visible()
+    today = menu(page).get_by_role("button", name="Today", exact=True)
+    expect(today).to_have_attribute("aria-current", "page")
+    expect(_view(page, "Today view")).to_be_visible()
+    expect(_view(page, "Ideas view")).to_be_hidden()
+
+    menu(page).get_by_role("button", name="Library", exact=True).click()
+    expect(_view(page, "Ideas view")).to_be_visible()
+    expect(today).not_to_have_attribute("aria-current", "page")
+    tabs = page.get_by_role("navigation", name="Page tabs").get_by_role("button")
+    expect(tabs).to_have_text(
+        [re.compile(n) for n in ("Ideas", "Cont", "Top", "Brand")]
+    )
+
+    menu(page).get_by_role("button", name="Inbox", exact=True).click()
+    expect(_view(page, "Inbox view")).to_be_visible()
+    expect(page.get_by_role("navigation", name="Page tabs")).to_be_hidden()
+
+
+def test_a_tab_has_an_address_and_back_works(
     page: Page, dashboard_base_url: str
 ) -> None:
     page.goto(f"{dashboard_base_url}/")
+    open_view(page, "Timeline")
+    expect(page).to_have_url(re.compile("#timeline$"))
+    expect(page).to_have_title("Timeline · Darkwire")
+    open_view(page, "Settings")
 
-    nav = _nav(page)
-    expect(nav).to_be_visible()
-    for name in ("Ideas", "Contents", "Brand Ledger", "Platforms", "Scheduler"):
-        expect(nav.get_by_role("button", name=name, exact=True)).to_be_visible()
+    page.go_back()  # Platforms, the first tab of Setup
+    expect(_view(page, "Platforms view")).to_be_visible()
+    page.go_back()
+    expect(_view(page, "Timeline view")).to_be_visible()
+    expect(tab(page, "Timeline")).to_have_attribute("aria-current", "page")
+    page.go_forward()
+    expect(_view(page, "Platforms view")).to_be_visible()
 
-    expect(nav.get_by_role("button", name="Ideas", exact=True)).to_have_attribute(
-        "aria-current", "page"
-    )
-    expect(_view(page, "Ideas view")).to_be_visible()
-    expect(_view(page, "Contents view")).to_be_hidden()
-    expect(_view(page, "Brand Ledger view")).to_be_hidden()
-    expect(_view(page, "Platforms view")).to_be_hidden()
-    expect(_view(page, "Scheduler view")).to_be_hidden()
+    page.reload()
+    expect(_view(page, "Platforms view")).to_be_visible()
+    page.goto(f"{dashboard_base_url}/#nonsense")
+    page.reload()
+    expect(_view(page, "Today view")).to_be_visible()
+
+
+def test_new_idea_opens_from_any_page(page: Page, dashboard_base_url: str) -> None:
+    page.goto(f"{dashboard_base_url}/#timeline")
+    dialog = page.get_by_role("dialog", name="New idea")
+    page.get_by_role("button", name="New idea, key n").click()
+    expect(dialog).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(_view(page, "Timeline view")).to_be_visible()
+    page.keyboard.press("n")
+    expect(dialog).to_be_visible()
 
 
 def test_contents_section_lists_append_only_drafts(
@@ -46,14 +87,12 @@ def test_contents_section_lists_append_only_drafts(
 ) -> None:
     page.goto(f"{dashboard_base_url}/")
 
-    _nav(page).get_by_role("button", name="Contents", exact=True).click()
+    open_view(page, "Contents")
 
     contents_view = _view(page, "Contents view")
     expect(contents_view).to_be_visible()
     expect(_view(page, "Ideas view")).to_be_hidden()
-    expect(
-        _nav(page).get_by_role("button", name="Contents", exact=True)
-    ).to_have_attribute("aria-current", "page")
+    expect(tab(page, "Contents")).to_have_attribute("aria-current", "page")
 
     expect(contents_view).to_contain_text("Latest draft per idea and platform")
     expect(contents_view).to_contain_text("Spec")
@@ -68,16 +107,12 @@ def test_brands_section_exposes_the_add_form(
 ) -> None:
     page.goto(f"{dashboard_base_url}/")
 
-    nav = _nav(page)
-    expect(nav.get_by_role("button", name="Brand Ledger", exact=True)).to_be_visible()
-    nav.get_by_role("button", name="Brand Ledger", exact=True).click()
+    open_view(page, "Brand Ledger")
 
     brands_view = _view(page, "Brand Ledger view")
     expect(brands_view).to_be_visible()
     expect(_view(page, "Ideas view")).to_be_hidden()
-    expect(
-        nav.get_by_role("button", name="Brand Ledger", exact=True)
-    ).to_have_attribute("aria-current", "page")
+    expect(tab(page, "Brand Ledger")).to_have_attribute("aria-current", "page")
 
     add_form = brands_view.get_by_role("group", name="Add brand")
     expect(add_form.get_by_label("Include archived")).to_be_visible()
@@ -121,14 +156,12 @@ def test_platforms_section_lists_supported_platforms(
 ) -> None:
     page.goto(f"{dashboard_base_url}/")
 
-    _nav(page).get_by_role("button", name="Platforms", exact=True).click()
+    open_view(page, "Platforms")
 
     platforms_view = _view(page, "Platforms view")
     expect(platforms_view).to_be_visible()
     expect(_view(page, "Ideas view")).to_be_hidden()
-    expect(
-        _nav(page).get_by_role("button", name="Platforms", exact=True)
-    ).to_have_attribute("aria-current", "page")
+    expect(tab(page, "Platforms")).to_have_attribute("aria-current", "page")
 
     expect(platforms_view).to_contain_text("Mastodon")
     expect(platforms_view).to_contain_text("500")
@@ -169,7 +202,7 @@ def test_scheduler_section_shows_runtime_contract(
 ) -> None:
     page.goto(f"{dashboard_base_url}/")
 
-    _nav(page).get_by_role("button", name="Scheduler", exact=True).click()
+    open_view(page, "Scheduler")
 
     scheduler_view = _view(page, "Scheduler view")
     expect(scheduler_view).to_be_visible()
@@ -188,12 +221,12 @@ def test_sidebar_collapses_on_mobile(page: Page, dashboard_base_url: str) -> Non
     toggle = page.get_by_role("button", name="Toggle navigation menu")
     expect(toggle).to_be_visible()
     expect(toggle).to_have_attribute("aria-expanded", "false")
-    expect(_nav(page)).to_be_hidden()
+    expect(menu(page)).to_be_hidden()
 
     toggle.click()
     expect(toggle).to_have_attribute("aria-expanded", "true")
-    expect(_nav(page)).to_be_visible()
+    expect(menu(page)).to_be_visible()
 
     toggle.click()
     expect(toggle).to_have_attribute("aria-expanded", "false")
-    expect(_nav(page)).to_be_hidden()
+    expect(menu(page)).to_be_hidden()

@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 import pytest
 from playwright.sync_api import Page, expect
 
+from use_cases.nav import open_view
+
 pytestmark = pytest.mark.e2e
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -58,9 +60,7 @@ def test_accept_a_brand_suggestion(page: Page, dashboard_base_url: str) -> None:
     card_id = _seed_card(dashboard_base_url)
 
     page.goto(f"{dashboard_base_url}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Suggestions", exact=True
-    ).click()
+    open_view(page, "Suggestions")
     view = page.get_by_role("region", name="Suggestions view")
     card = view.locator(f'.suggestion[data-card-id="{card_id}"]')
     expect(card).to_contain_text(f"Add {HANDLE} to your brands?")
@@ -84,9 +84,7 @@ def test_the_setup_strip_names_what_each_step_unlocks(
     page: Page, dashboard_base_url: str
 ) -> None:
     page.goto(f"{dashboard_base_url}/")
-    page.get_by_role("navigation", name="Main navigation").get_by_role(
-        "button", name="Suggestions", exact=True
-    ).click()
+    open_view(page, "Suggestions")
     view = page.get_by_role("region", name="Suggestions view")
     line = view.locator('.progress-line[data-platform="mastodon"]')
     expect(line).to_contain_text("Mastodon")

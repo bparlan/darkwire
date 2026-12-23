@@ -2,6 +2,7 @@
 // Header status: health, session, review, approved and schedule indicators.
 
 import { getJSON } from './api.js';
+import { MODE_TONES, modeWord } from './shared.js';
 
 export function indicator(name, status) {
     const row = document.createElement('div');
@@ -59,9 +60,7 @@ export function updateApprovedStatus(count) {
 }
 
 export function updateScheduleStatus(data) {
-    const mode = String(data.mode || 'off').toUpperCase();
-    const modeTone = mode === 'LIVE' ? 'warn' : mode === 'DRY' ? 'ok' : 'muted';
-    setStatusValue('status-mode', mode, modeTone);
+    setStatusValue('status-mode', modeWord(data.mode), MODE_TONES[data.mode] || 'muted');
     setStatusValue(
         'status-publish',
         data.publish_enabled ? 'ON' : 'OFF',
