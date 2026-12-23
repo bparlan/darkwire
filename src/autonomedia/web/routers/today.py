@@ -10,6 +10,6 @@ router = APIRouter()
 
 
 @router.get("/today")
-async def get_today() -> dict[str, Any]:
+async def get_today(fresh: bool = False) -> dict[str, Any]:
     """The next posts and the last day's; the cards come with ``/api/rail``."""
-    return await payload()
+    return await payload(fresh=fresh)

@@ -198,12 +198,17 @@ def test_the_page_read_survives_a_failed_forecast(monkeypatch):
     assert data["next"] is None and "private" not in data["next_error"]
     assert data["posted"][0]["text"] == "A post."
 
-    async def ahead(*_args, **_kw):
+    asked: list[bool] = []
+
+    async def ahead(*_args, fresh=False):
+        asked.append(fresh)
         return {"picks": [{"at": "2027-01-01"}] * 30}
 
     monkeypatch.setattr(timeline, "future", ahead)
     data = TestClient(app).get("/api/today").json()
     assert len(data["next"]) == today.NEXT_LIMIT and data["next_error"] is None
+    TestClient(app).get("/api/today?fresh=true")
+    assert asked == [False, True]
 
 
 def test_problems_and_first_posts_reach_the_cards(monkeypatch):

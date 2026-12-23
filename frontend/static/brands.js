@@ -5,6 +5,7 @@ import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { brandUsageFor, loadBrandUsage, renderBrandUsage } from './brand_usage.js';
 import { promptAction } from './ui.js';
+import { showUndo } from './undo.js';
 import { PLATFORM_ORDER, brandHandleLabel, brandProfileUrl, formatAge, formatWhen } from './shared.js';
 
 // Brands: one handle per platform, resolved into every draft before it ships.
@@ -146,6 +147,13 @@ export async function brandAction(key, action, button) {
         await sendJSON('POST', `/api/brands/${encodeURIComponent(key)}/${action}`);
         const label = action === 'recheck' ? 'Mark checked' : action;
         setBrandStatus(`${label} applied to ${key}.`);
+        if (action === 'archive' || action === 'unarchive') {
+            const opposite = action === 'archive' ? 'unarchive' : 'archive';
+            showUndo(`Brand ${key} ${action}d`, async () => {
+                await sendJSON('POST', `/api/brands/${encodeURIComponent(key)}/${opposite}`);
+                await loadBrands();
+            });
+        }
         await loadBrands();
     } catch (err) {
         setBrandStatus(`${action} failed: ${err.message}`, 'error');

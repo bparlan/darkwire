@@ -240,6 +240,10 @@ These are requirements, not descriptions; each has a test in
   their own; they become the ideas to review, or the ideas that need a text. The Today page and the
   left panel show the same list. The panel never starts a forecast (`timeline.recent_picks`)
   (`tests/unit/test_today.py`).
+- **INV-44 — Reversible actions do not ask, others do (M37S2).** Pause, resume, archive and approve run at
+  once and offer their existing opposite as undo (`frontend/static/undo.js`); undoing an approval goes through
+  `review.undo`, which refuses once a posting attempt exists. Posting, live mode, halting and disconnecting
+  ask first. The dashboard has one mode switch, on Today (`tests/e2e/use_cases/test_undo.py`, `test_today.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

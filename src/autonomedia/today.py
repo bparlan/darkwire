@@ -248,11 +248,14 @@ def quiet_until(facts: alerts.Facts) -> str | None:
     return min(later).isoformat() if later else None
 
 
-async def payload(now: datetime | None = None) -> dict[str, Any]:
+async def payload(
+    now: datetime | None = None, *, fresh: bool = False
+) -> dict[str, Any]:
     """The Today page: the next posts and the last day's, newest first.
 
     ``next`` is ``None`` with ``next_error`` when the forecast failed; what went
-    out is shown all the same.
+    out is shown all the same. ``fresh`` works the forecast out again, after a
+    change the operator just made.
     """
     from autonomedia.engagement import store
 
@@ -260,7 +263,7 @@ async def payload(now: datetime | None = None) -> dict[str, Any]:
     error: str | None = None
     picks: list[dict[str, Any]] | None = None
     try:
-        picks = (await timeline.future())["picks"][:NEXT_LIMIT]
+        picks = (await timeline.future(fresh=fresh))["picks"][:NEXT_LIMIT]
     except (RuntimeError, TimeoutError):
         logger.exception("forecast failed")
         error = FORECAST_FAILED

@@ -7,7 +7,7 @@ import { refreshRail } from './rail.js';
 import { confirmAction, noticeAction } from './ui.js';
 import { updateScheduleStatus } from './status.js';
 import { refreshIdeaSurface } from './ideas_state.js';
-import { PLATFORM_LABELS, formatWhen, formatWhenParts, statusChip } from './shared.js';
+import { PLATFORM_LABELS, formatWhen, formatWhenParts, modeWord, statusChip } from './shared.js';
 import { setContentState } from './contents.js';
 
 export let schedulerRows = [];
@@ -54,13 +54,18 @@ export function renderHalt(data) {
     document.getElementById('sched-halted').textContent = summary.length ? summary.join(', ') : 'no';
 }
 
-export function renderSchedulerControls(data) {
-    const mode = data.mode || 'off';
+// Press the right button of the mode switch on Today.
+export function markMode(mode) {
     for (const button of document.querySelectorAll('[data-scheduler-mode]')) {
         const active = button.dataset.schedulerMode === mode;
         button.setAttribute('aria-pressed', String(active));
         button.classList.toggle('active', active);
     }
+}
+
+export function renderSchedulerControls(data) {
+    const mode = data.mode || 'off';
+    markMode(mode);
     const haltButton = document.getElementById('sched-halt-btn');
     if (haltButton) haltButton.disabled = Boolean(data.halted);
     const clearButton = document.getElementById('sched-clear-halt-btn');
@@ -114,6 +119,7 @@ export function scheduleActionCell(row) {
             action,
             button,
             refreshIdeaSurface,
+            `${row.idea_topic || row.idea_id} on ${PLATFORM_LABELS[row.platform] || row.platform}`,
         ));
         actions.appendChild(button);
     }
@@ -286,7 +292,7 @@ export async function loadScheduler() {
         updateScheduleStatus(data);
         renderHalt(data);
         renderSchedulerControls(data);
-        document.getElementById('sched-mode').textContent = data.mode || 'off';
+        document.getElementById('sched-mode').textContent = modeWord(data.mode);
         const publish = document.getElementById('sched-publish');
         if (publish) {
             const enabled = data.publish_enabled !== false;
@@ -425,10 +431,12 @@ export async function clearSchedulerHalt(button, platform = null) {
     }
 }
 
-export async function setSchedulerMode(mode, button) {
+// `next` says what live mode would do first (today.js knows the forecast).
+export async function setSchedulerMode(mode, button, next = '') {
+    if (button.getAttribute('aria-pressed') === 'true') return;
     if (mode === 'live' && !(await confirmAction({
         title: 'Switch to live?',
-        message: 'Live mode publishes approved drafts when PUBLISH_ENABLED=true. Continue?',
+        message: `Approved texts will be posted for real, by themselves. ${next}`.trim(),
         confirmLabel: 'Switch to live',
         danger: true,
     }))) {
@@ -440,7 +448,7 @@ export async function setSchedulerMode(mode, button) {
         await loadScheduler();
         refreshRail();
     } catch (err) {
-        await noticeAction({ title: 'Scheduler mode change failed', message: err.message });
+        await noticeAction({ title: 'The mode did not change', message: err.message });
     } finally {
         button.disabled = false;
     }

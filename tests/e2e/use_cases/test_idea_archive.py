@@ -1,7 +1,7 @@
 """Use-case: an idea is archived, never deleted (P3.3, plan D9).
 
-Archive asks first, removes the idea from the list, and the Archived filter
-shows it again with Unarchive.
+Archive removes the idea from the list at once and offers Undo; the Archived
+filter shows it again with Unarchive.
 """
 
 from __future__ import annotations
@@ -30,10 +30,9 @@ def test_archive_hides_the_idea_and_the_archived_filter_brings_it_back(
     toggle.click()
     detail = page.locator(f"#idea-detail-{idea_id}")
     detail.get_by_role("button", name=f"Archive idea {TOPIC}").click()
-    dialog = page.get_by_role("dialog")
-    expect(dialog).to_contain_text("drafts and posting history are kept")
-    dialog.get_by_role("button", name="Archive idea").click()
-    expect(toggle).to_have_count(0)
+    expect(toggle).to_have_count(0)  # at once; the note offers the way back
+    note = page.get_by_role("region", name="Undo", exact=True)
+    expect(note).to_contain_text(f"{TOPIC} archived; its drafts and posts are kept")
 
     page.locator("#ideas-status").select_option("archived")
     page.get_by_role("button", name="Apply filters").click()

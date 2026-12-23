@@ -329,6 +329,7 @@ def rail_payload(now: datetime | None = None) -> dict[str, Any]:
             "value": mode_value,
             "source": "operator" if mode_source == "db" else mode_source,
         },
+        "publish_enabled": runtime_settings.publish_enabled,
         "scheduler": {
             **scheduler_state(runtime_flag("heartbeat"), current),
             "tick_seconds": runtime_settings.sched_tick_seconds,

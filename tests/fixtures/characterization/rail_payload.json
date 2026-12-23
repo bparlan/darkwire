@@ -224,6 +224,7 @@
       "today": 0
     }
   ],
+  "publish_enabled": false,
   "quiet_until": null,
   "replies": [],
   "safe_mode": false,
@@ -237,7 +238,7 @@
     "tick_seconds": 60.0
   },
   "timezone": "UTC",
-  "version": "0.39.0",
+  "version": "0.40.0",
   "window": {
     "always": true,
     "closes_at": null,

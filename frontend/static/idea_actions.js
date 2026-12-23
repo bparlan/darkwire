@@ -3,7 +3,8 @@
 // the kind, generate drafts, archive. Each refreshes the Ideas surface.
 
 import { sendJSON } from './api.js';
-import { confirmAction, noticeAction } from './ui.js';
+import { noticeAction } from './ui.js';
+import { showUndo } from './undo.js';
 import { PLATFORM_LABELS } from './shared.js';
 import { approvalNotes, closeIdeaDetails, expandedIdeas, refreshIdeaSurface } from './ideas_state.js';
 
@@ -34,12 +35,22 @@ export function reviewIdea(idea) {
     document.dispatchEvent(new CustomEvent('autonomedia:review-idea', { detail: idea.id }));
 }
 
+// Do `action` on the idea and offer its opposite as the undo.
+async function reversible(idea, action, opposite, done) {
+    const run = async (what) => {
+        await sendJSON('POST', `/api/ideas/${encodeURIComponent(idea.id)}/${what}`);
+        await refreshIdeaSurface();
+    };
+    await run(action);
+    showUndo(`${idea.topic || idea.id} ${done}`, () => run(opposite));
+}
+
 export async function toggleIdeaPause(idea, button) {
     const action = idea.paused_at ? 'resume' : 'pause';
     button.disabled = true;
     try {
-        await sendJSON('POST', `/api/ideas/${encodeURIComponent(idea.id)}/${action}`);
-        await refreshIdeaSurface();
+        if (action === 'pause') await reversible(idea, 'pause', 'resume', 'paused');
+        else await reversible(idea, 'resume', 'pause', 'resumed');
     } catch (err) {
         await noticeAction({ title: `${action} failed`, message: err.message });
         button.disabled = false;
@@ -72,21 +83,12 @@ export async function generateDrafts(idea, button) {
 // Nothing deletes an idea (plan D9): archiving hides it and keeps it whole.
 export async function archiveIdea(idea, button) {
     const action = idea.archived_at ? 'unarchive' : 'archive';
-    if (action === 'archive') {
-        const confirmed = await confirmAction({
-            title: 'Archive idea',
-            message: `Archive ${idea.topic || idea.id}? It leaves the Ideas list and the queue; `
-                + 'its drafts and posting history are kept, and Archived in the filter brings it back.',
-            confirmLabel: 'Archive idea',
-        });
-        if (!confirmed) return;
-    }
     button.disabled = true;
     try {
-        await sendJSON('POST', `/api/ideas/${encodeURIComponent(idea.id)}/${action}`);
         expandedIdeas.delete(idea.id);
         approvalNotes.delete(idea.id);
-        await refreshIdeaSurface();
+        if (action === 'archive') await reversible(idea, 'archive', 'unarchive', 'archived; its drafts and posts are kept');
+        else await reversible(idea, 'unarchive', 'archive', 'is back');
     } catch (err) {
         button.disabled = false;
         await noticeAction({ title: `${action} failed`, message: err.message });

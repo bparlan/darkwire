@@ -117,7 +117,7 @@ just start                # dashboard and scheduler at http://127.0.0.1:8000
 The full walk-through is **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)**.
 In short:
 
-1. **Keep the scheduler on `dry`** (Calendar → Scheduler, *Rehearsal*) while you set up. The
+1. **Keep the scheduler on `dry`** (*Rehearsal*, on Today) while you set up. The
    **Suggestions → Setup** card is your checklist: each platform climbs
    *Connected → Checked → First post confirmed → Reserve full → Runway 14
    days*.

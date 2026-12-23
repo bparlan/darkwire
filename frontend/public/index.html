@@ -158,8 +158,13 @@
             <section id="view-today" class="view" role="region" aria-label="Today view">
                 <div class="view-head">
                     <h2 class="page-title">Today</h2>
-                    <p id="today-mode" class="today-mode" data-tone="muted"></p>
+                    <div class="mode-switch" role="group" aria-label="Scheduler mode">
+                        <button type="button" data-scheduler-mode="off" aria-pressed="false">Off</button>
+                        <button type="button" data-scheduler-mode="dry" aria-pressed="false">Rehearsal</button>
+                        <button type="button" data-scheduler-mode="live" aria-pressed="false">Live</button>
+                    </div>
                 </div>
+                <p id="today-mode" class="today-mode" data-tone="muted" role="status"></p>
                 <section class="card" aria-label="Needs you">
                     <h3>Needs you</h3>
                     <ol id="today-needs" class="today-needs"><li class="muted">Loading…</li></ol>
@@ -687,7 +692,7 @@
                     </div>
                     <dl class="facts">
                         <dt>Mode</dt>
-                        <dd id="sched-mode">-</dd>
+                        <dd><span id="sched-mode">-</span> <button type="button" class="link-button" data-go="today">Change on Today</button></dd>
                         <dt>Publishing</dt>
                         <dd id="sched-publish">-</dd>
                         <dt>Queue</dt>
@@ -704,11 +709,6 @@
                         <dd>Approved, unpaused content; platform caps and gaps block the rest</dd>
                     </dl>
                     <div class="runtime-controls">
-                        <div class="mode-switch" role="group" aria-label="Scheduler mode">
-                            <button type="button" data-scheduler-mode="off" aria-pressed="false">Off</button>
-                            <button type="button" data-scheduler-mode="dry" aria-pressed="false">Rehearsal</button>
-                            <button type="button" data-scheduler-mode="live" aria-pressed="false">Live</button>
-                        </div>
                         <button id="sched-halt-btn" type="button" class="danger" aria-label="Halt scheduling and publishing now">Halt now</button>
                         <button id="sched-clear-halt-btn" type="button" aria-label="Clear scheduler halt">Clear halt</button>
                     </div>
@@ -842,6 +842,12 @@
             </div>
         </form>
     </dialog>
+
+    <div id="undo-note" class="undo-note" role="region" aria-label="Undo" hidden>
+        <span id="undo-text" role="status" aria-live="polite"></span>
+        <button type="button" id="undo-button">Undo <kbd>z</kbd></button>
+        <button type="button" id="undo-close" class="link-button" aria-label="Close the note">✕</button>
+    </div>
 
     <dialog id="draft-dialog" class="app-dialog wide" aria-labelledby="draft-dialog-title">
         <div class="dialog-form">

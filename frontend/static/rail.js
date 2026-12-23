@@ -69,7 +69,8 @@ function renderMode(data) {
     const node = byId('live-mode');
     node.replaceChildren();
     const mode = data.mode?.value || 'off';
-    const value = el('span', 'status-value', modeWord(mode));
+    const value = lineButton('live-mode-button status-value', 'Change the mode on Today', () => openView('today'));
+    value.textContent = modeWord(mode);
     value.dataset.tone = MODE_TONES[mode] || 'muted';
     node.append(value);
     if (data.safe_mode) {

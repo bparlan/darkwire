@@ -7,7 +7,7 @@
 
 import { getJSON } from './api.js';
 import { platformIcon } from './icons.js';
-import { PLATFORM_LABELS } from './shared.js';
+import { PLATFORM_LABELS, modeWord } from './shared.js';
 
 function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -88,7 +88,7 @@ export async function loadTimeline(fresh = false) {
     summary.textContent = `${data.past.length} event(s) in the last ${data.days} day(s); `
         + `${ahead.picks.length} post(s) forecast for the next ${ahead.days}. `
         + (live ? 'The scheduler is live: these will go out.'
-            : `The scheduler is ${ahead.scheduler_mode}${ahead.publish_enabled ? '' : ', publishing off'}: `
+            : `The mode is ${modeWord(ahead.scheduler_mode).toLowerCase()}${ahead.publish_enabled ? '' : ', publishing off'}: `
               + 'these would go out once it is live.');
     document.getElementById('timeline-assumes').textContent =
         `Forecast assumes ${ahead.assumes}. Windows ${ahead.windows} (${ahead.timezone}).`;

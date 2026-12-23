@@ -156,6 +156,7 @@ export function contentCard(idea, draft) {
         action,
         button,
         refreshIdeaSurface,
+        `${idea.topic || idea.id} on ${PLATFORM_LABELS[draft.platform] || draft.platform}`,
     ));
     actions.appendChild(button);
     card.appendChild(actions);

@@ -2390,7 +2390,7 @@ def _texts(facts: Needs) -> list[Card]
 def _crowded(rows: list[dict[str, Any]]) -> Card
 def needs(facts: Needs) -> list[Card]
 def quiet_until(facts: alerts.Facts) -> str | None
-async def payload(now: datetime | None=None) -> dict[str, Any]
+async def payload(now: datetime | None=None, *, fresh: bool=False) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/app.py
@@ -2749,7 +2749,7 @@ async def get_timeline(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS), fresh: 
 ### src/autonomedia/web/routers/today.py
 _The Today page (M37S1): what posts next and what went out._
 ```python
-async def get_today() -> dict[str, Any]
+async def get_today(fresh: bool=False) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/validation.py

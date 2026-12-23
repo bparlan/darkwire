@@ -21,8 +21,9 @@ import { buildPlatformPicker, closeIdeaDialog, createIdea, openIdeaDialog, setPl
 import { closeIdeaDetails, refreshIdeaSurface, takeCreatedIdeaToReveal } from './ideas_state.js';
 import { PAGES, startViews, switchView } from './views.js';
 import { bindToday } from './today.js';
+import { bindUndo, undoLast } from './undo.js';
 import { isEditing } from './shared.js';
-import { clearSchedulerHalt, closeSchedulerDetails, haltScheduler, loadScheduler, renderHalt, setSchedulerMode, setSchedulerShowPaused } from './scheduler.js';
+import { clearSchedulerHalt, closeSchedulerDetails, haltScheduler, loadScheduler, renderHalt, setSchedulerShowPaused } from './scheduler.js';
 import { closeDraftDialog, loadContents, onDraftDialogClosed, saveDraftDialog } from './contents.js';
 import { addBrand, loadBrands, openBrandDialog } from './brands.js';
 
@@ -45,6 +46,10 @@ document.addEventListener('autonomedia:rail', (event) => {
 });
 updateHealth();
 bindToday();
+bindUndo();
+for (const button of document.querySelectorAll('[data-go]')) {
+    button.addEventListener('click', () => switchView(button.dataset.go));
+}
 startRail();
 bindStats();
 loadConnections();
@@ -207,7 +212,9 @@ document.addEventListener('keydown', (event) => {
         event.preventDefault();
         return;
     }
-    if (event.key === 'n') {
+    if (event.key === 'z') {
+        if (!event.repeat && undoLast()) event.preventDefault();
+    } else if (event.key === 'n') {
         event.preventDefault();
         openIdeaDialog();
     } else if (event.key === '/') {
@@ -240,11 +247,6 @@ document.getElementById('sched-clear-halt-btn')?.addEventListener('click', async
 document.getElementById('sched-halt-btn')?.addEventListener('click', async (event) => {
     await haltScheduler(event.currentTarget);
 });
-for (const button of document.querySelectorAll('[data-scheduler-mode]')) {
-    button.addEventListener('click', () => {
-        setSchedulerMode(button.dataset.schedulerMode, button);
-    });
-}
 
 document.getElementById('review-refresh-btn')?.addEventListener('click', loadReview);
 bindTimeline();

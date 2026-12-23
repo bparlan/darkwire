@@ -7,7 +7,10 @@
 
 import { getJSON } from './api.js';
 import { platformIcon } from './icons.js';
-import { MODE_TONES, PLATFORM_LABELS, modeWord, openView } from './shared.js';
+import { MODE_TONES, PLATFORM_LABELS, openView } from './shared.js';
+import { setContentState } from './contents.js';
+import { refreshRail } from './rail.js';
+import { markMode, setSchedulerMode } from './scheduler.js';
 
 const REFRESH_MS = 5 * 60 * 1000;
 const MODE_NOTES = {
@@ -19,6 +22,9 @@ const MODE_NOTES = {
 let rail = null;
 let readAt = 0;
 let loading = false;
+let again = false; // a change asked for a fresh read while one was running
+let ahead = []; // the next posts, as last read
+let timezone;
 
 function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -61,12 +67,36 @@ export function needCard(card) {
     return item;
 }
 
+// The one mode switch of the dashboard; app.js wires the buttons.
+function renderMode() {
+    const mode = rail.mode?.value || 'off';
+    markMode(mode);
+    const note = byId('today-mode');
+    const blocked = whyNothingPosts();
+    note.textContent = mode === 'live' && blocked ? blocked : MODE_NOTES[mode] || '';
+    note.dataset.tone = mode === 'live' && blocked ? 'warn' : MODE_TONES[mode] || 'muted';
+}
+
+// What keeps live mode from posting anything at all, or ''.
+function whyNothingPosts() {
+    if (rail?.safe_mode) return 'Safe mode is on (AUTONOMEDIA_SAFE_MODE): nothing is posted.';
+    if (rail && !rail.publish_enabled) return 'Publishing is switched off in Settings: nothing is posted.';
+    return '';
+}
+
+// What going live would do first, for the question before the switch.
+function whatLiveDoes() {
+    const blocked = whyNothingPosts();
+    if (blocked) return blocked;
+    if (!ahead.length) return 'Nothing is due in the next 7 days.';
+    const [first] = ahead;
+    const name = PLATFORM_LABELS[first.platform] || first.platform;
+    return `First: ${first.idea_topic} on ${name}, ${timeText(first.at, timezone)}.`;
+}
+
 function renderNeeds() {
     if (!rail) return;
-    const mode = rail.mode?.value || 'off';
-    const note = byId('today-mode');
-    note.textContent = `${modeWord(mode)} · ${MODE_NOTES[mode] || ''}`;
-    note.dataset.tone = MODE_TONES[mode] || 'muted';
+    renderMode();
     const list = byId('today-needs');
     if (rail.needs.length) {
         list.replaceChildren(...rail.needs.map(needCard));
@@ -76,7 +106,7 @@ function renderNeeds() {
     list.replaceChildren(el('li', `All set${until}.`, 'today-all-set'));
 }
 
-function row(platform, at, timezone, title, text, url) {
+function row(platform, at, title, text, url) {
     const item = el('li', null, 'timeline-item');
     const when = el('time', timeText(at, timezone), 'timeline-when');
     when.dateTime = at;
@@ -96,39 +126,72 @@ function row(platform, at, timezone, title, text, url) {
     return item;
 }
 
+// Hold one post back; it stays approved. The times after it move up.
+function pauseButton(pick) {
+    const what = `${pick.idea_topic} on ${PLATFORM_LABELS[pick.platform] || pick.platform}`;
+    const button = el('button', 'Pause', 'post-pause');
+    button.type = 'button';
+    button.setAttribute('aria-label', `Pause ${what}`);
+    button.addEventListener('click', () => setContentState(
+        pick.content_id, 'pause', button, () => loadToday(true), what,
+    ));
+    return button;
+}
+
 function renderPosts(data) {
     const note = byId('today-next-note');
     const picks = data.next || [];
+    ahead = picks;
+    timezone = data.timezone;
     const live = data.mode === 'live' && data.publish_enabled;
     if (data.next_error) note.textContent = data.next_error;
     else if (!picks.length) note.textContent = 'Nothing approved is due in the next 7 days.';
     else note.textContent = live ? 'These go out by themselves.' : 'These would go out once the mode is live.';
     byId('today-next').replaceChildren(...picks.map(
-        (pick) => row(pick.platform, pick.at, data.timezone, pick.idea_topic, pick.excerpt),
+        (pick) => {
+            const item = row(pick.platform, pick.at, pick.idea_topic, pick.excerpt);
+            item.querySelector('.timeline-what').after(pauseButton(pick));
+            return item;
+        },
     ));
     const posted = data.posted.map(
-        (post) => row(post.platform, post.posted_at, data.timezone, '', post.text, post.url),
+        (post) => row(post.platform, post.posted_at, '', post.text, post.url),
     );
     byId('today-posted').replaceChildren(
         ...(posted.length ? posted : [el('li', 'Nothing went out.', 'muted')]),
     );
 }
 
-export async function loadToday() {
+export async function loadToday(fresh = false) {
     renderNeeds();
-    if (loading) return;
+    if (loading) {
+        again ||= fresh;
+        return;
+    }
     loading = true;
     try {
-        renderPosts(await getJSON('/api/today'));
+        renderPosts(await getJSON(`/api/today${fresh ? '?fresh=true' : ''}`));
         readAt = Date.now();
     } catch (err) {
         byId('today-next-note').textContent = `Could not load the posts: ${err.message}`;
     } finally {
         loading = false;
     }
+    if (again) {
+        again = false;
+        await loadToday(true);
+    } else if (fresh) {
+        refreshRail(); // the panel shows the same next posts
+    }
 }
 
 export function bindToday() {
+    for (const button of document.querySelectorAll('[data-scheduler-mode]')) {
+        button.addEventListener('click', async () => {
+            await setSchedulerMode(button.dataset.schedulerMode, button, whatLiveDoes());
+            loadToday();
+        });
+    }
     document.addEventListener('autonomedia:rail', (event) => {
         rail = event.detail;
         if (byId('view-today').hidden) return;

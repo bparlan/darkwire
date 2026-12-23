@@ -19,7 +19,7 @@
 - The scheduler **selects** one approved content at a time. `SCHEDULER_MODE`
   defaults to `off`; `dry` logs the selection; `live` may publish only with
   `PUBLISH_ENABLED=true` and a platform listed in `PUBLISH_PLATFORMS`
-  (default: `mastodon`). The rail's Scheduler panel can set a persisted
+  (default: `mastodon`). The switch at the top of Today sets a persisted
   operator override (Off / Rehearsal / Live) without restarting the loop, and
   Halt now blocks scheduling until Clear halt.
 - `select_next` applies each content's repeat policy (`cooldown_hours` as a
@@ -137,11 +137,22 @@ the left panel starts an idea from any page.
 
 - **Needs you:** what to do now, most effective first, one card per cause. Its
   button opens the page that fixes it. With nothing to do it says until when.
+- **Mode:** *Off*, *Rehearsal* or *Live*, at the top. It is the only switch;
+  *Live* asks first and names the first post. Under it stands what keeps live
+  mode from posting, if anything does.
 - **Next posts:** the next ten of the 7-day forecast. In rehearsal these are
-  what would go out.
+  what would go out. **Pause** on a row holds that post back; it stays approved.
 - **Posted in the last 24 hours**, with links.
 
 *Rehearsal* is the scheduler's `dry` mode: it picks posts and posts nothing.
+
+## Undo
+
+Pausing, resuming, archiving and approving happen at once. A note at the bottom
+says what was done; **Undo** or `z` takes it back. It stays 12 seconds and keeps
+the last action only; on Review, `z` undoes the last review step instead. An
+approval can be undone until the draft posts. Posting, going live, halting and
+disconnecting a platform ask first, because they cannot be taken back this way.
 
 ## Reading the left panel
 
@@ -784,7 +795,8 @@ uv run autonomedia-ideas do refresh.status    # what is due, what is queued
 Nothing deletes an idea. **Archive idea** on the idea detail (or
 `uv run autonomedia-ideas archive <idea_id>`) hides it from the Ideas list, the
 queue and the recurring Overdue count, and every draft of it reads *archived*.
-Its drafts and posting history are kept. Choose *Archived* in the Ideas filter
+Its drafts and posting history are kept. It does not ask; the note offers Undo.
+Later, choose *Archived* in the Ideas filter
 and press **Unarchive idea** (or `archive <idea_id> --undo`) to bring it back
 with its approvals.
 

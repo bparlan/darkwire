@@ -5,7 +5,9 @@
 // changed, so an untouched .env or default value never becomes "saved".
 
 import { readJSON, request } from './api.js';
+import { modeWord, openView } from './shared.js';
 
+const MODE_KEY = 'scheduler_mode';
 const SOURCE_LABELS = {
     db: 'saved',
     env: '.env',
@@ -181,7 +183,17 @@ function same(a, b) {
     return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 }
 
+// The mode has one switch, on Today (M37S2); here it is only shown.
+function modeField(row) {
+    const go = el('button', { type: 'button', className: 'link-button', text: 'Change on Today' });
+    go.addEventListener('click', () => openView('today'));
+    return el('div', { className: 'form-group setting', 'data-setting': row.key },
+        el('span', { className: 'setting-label', text: row.label }),
+        el('p', {}, el('span', { text: modeWord(row.value) }), ' ', go));
+}
+
 function renderField(row) {
+    if (row.key === MODE_KEY) return modeField(row);
     const id = fieldId(row.key);
     const field = el('div', { className: 'form-group setting', 'data-setting': row.key });
     const isGroup = ['platforms', 'options', 'platform_ints', 'platform_texts'].includes(row.kind);
@@ -256,7 +268,7 @@ async function saveGroup(form, rows) {
     }
     const values = {};
     for (const row of rows) {
-        if (row.locked) continue;
+        if (row.locked || row.key === MODE_KEY) continue;
         const value = readValue(row, form.querySelector(`[data-setting="${row.key}"]`));
         if (!same(value, row.value)) values[row.key] = value;
     }

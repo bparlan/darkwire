@@ -1,5 +1,22 @@
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-23
+
+One mode switch, and undo instead of asking (M37S2). This completes M37. No
+schema change.
+
+### Added
+- *Off · Rehearsal · Live* at the top of Today. *Live* names the first post
+  before it switches, and says when publishing is off or safe mode is on.
+- Undo notes, by button or `z`, for pausing, resuming, archiving and approving.
+- **Pause** on each of the next posts on Today.
+- `GET /api/today?fresh=true`; `publish_enabled` in `GET /api/rail`.
+
+### Changed
+- Scheduler and Settings show the mode and link to Today; their own switches
+  are gone. A click on the mode in the left panel opens Today.
+- *Archive idea* happens at once, with Undo.
+
 ## [0.39.0] - 2026-12-23
 
 Five pages and Today (M37S1). No schema change.

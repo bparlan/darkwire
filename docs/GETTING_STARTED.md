@@ -27,7 +27,7 @@ The interactive version of the publish path is
 
 1. **Start the app:** `just start` (dashboard and scheduler in one process).
    On start it backs up the database and runs any pending migration.
-2. **Keep the scheduler on `dry` while you set up.** Calendar → Scheduler.
+2. **Keep the scheduler on `dry` while you set up.** The switch is on **Today**.
    `dry` (*Rehearsal* on the page) shows what it would post and posts nothing; `off` stops selection;
    `live` posts. Manual **Publish now** works in every mode, as long as
    publishing is enabled.
@@ -186,7 +186,7 @@ Darkwire never retries an unclear result on its own.
    draft and why each other draft is waiting (a daily cap, a gap, the
    posting window, the link-reuse window, an image or alt text missing). The
    **Timeline** shows what it expects to post.
-2. When the dry picks look right, switch to **live** and confirm the dialog.
+2. When the dry picks look right, switch to **Live** on Today and confirm the dialog.
    From then on the scheduler posts at most one approved draft per tick,
    under your caps and gaps.
 3. **Halt scheduler** stops every publish at once; approved drafts stay
@@ -218,7 +218,7 @@ Darkwire never retries an unclear result on its own.
 
 - every platform's Setup card shows *Connected*, *Checked* and *First post
   confirmed*, and its trust level reads **live**;
-- the Scheduler view is on `live`, with a next due draft and no halts;
+- the mode on Today is *Live*, with a next due draft and no halts;
 - the Setup card shows a full reserve and 14 days of runway, once your
   recurring ideas are in place.
 

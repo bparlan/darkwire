@@ -32,7 +32,7 @@ const PAGE_OF = new Map(Object.entries(PAGES).flatMap(([page, views]) => views.m
 
 // What a view reads when it opens. Ideas load at the start and after changes.
 const LOADERS = {
-    today: loadToday,
+    today: () => loadToday(),
     review: loadReview,
     suggestions: loadSuggestions,
     chat: loadChat,

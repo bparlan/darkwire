@@ -4,6 +4,7 @@
 import { getJSON, sendJSON } from './api.js';
 import { refreshRail } from './rail.js';
 import { confirmAction, noticeAction, promptAction } from './ui.js';
+import { showUndo } from './undo.js';
 import { loadConnections } from './platforms.js';
 import { PLATFORM_LABELS, PUBLISHABLE_STATES, draftStateAction, formatWhen, formatWhenParts, statusChip } from './shared.js';
 import { runComposerCheck } from './composer_check.js';
@@ -23,10 +24,28 @@ export function contentsQuery() {
     return params;
 }
 
-export async function setContentState(contentId, action, button, refresh = loadContents) {
+const STATE_NOTES = { approve: 'approved', pause: 'paused', resume: 'resumed' };
+
+// Take a state change back: the opposite action, or back to review.
+async function revertContentState(contentId, action) {
+    if (action === 'approve') {
+        const result = await sendJSON('POST', '/api/review/undo', { content_ids: [contentId] });
+        if (!result.returned.length) throw new Error('This draft is already posting or posted.');
+        return;
+    }
+    const opposite = action === 'pause' ? 'resume' : 'pause';
+    await sendJSON('POST', `/api/contents/${encodeURIComponent(contentId)}/${opposite}`);
+}
+
+// `what` names the draft in the undo note.
+export async function setContentState(contentId, action, button, refresh = loadContents, what = 'Draft') {
     button.disabled = true;
     try {
         await sendJSON('POST', `/api/contents/${encodeURIComponent(contentId)}/${action}`);
+        showUndo(`${what} ${STATE_NOTES[action] || action}`, async () => {
+            await revertContentState(contentId, action);
+            await refresh();
+        });
         await refresh();
     } catch (err) {
         await noticeAction({ title: `${action} failed`, message: err.message });
@@ -251,7 +270,10 @@ export function contentActionRow(draft, versionsHost) {
         'aria-label',
         `${stateButton.textContent} ${draft.spec_id} for ${draft.idea_id} on ${draft.platform}`,
     );
-    stateButton.addEventListener('click', () => setContentState(draft.id, stateAction, stateButton));
+    stateButton.addEventListener('click', () => setContentState(
+        draft.id, stateAction, stateButton, loadContents,
+        `${draft.idea_topic || draft.idea_id} on ${PLATFORM_LABELS[draft.platform] || draft.platform}`,
+    ));
     actions.appendChild(stateButton);
     if (['published', 'used'].includes(draft.state)) {
         // Posted once already: a repeat is a fresh rewrite, so the page offers
