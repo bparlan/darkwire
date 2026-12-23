@@ -226,8 +226,9 @@ Darkwire never retries an unclear result on its own.
 
 ## Optional extras
 
-- **Chat:** with a language model configured, the Chat view answers from your
-  data and proposes changes as cards you confirm.
+- **Chat:** with a language model configured, **Chat** (key `c`) opens
+  beside any page, answers from your data and proposes changes you confirm.
+- **Find:** `Cmd K` or `Ctrl K` jumps to any page, idea, setting or command.
 - **Agents:** an agent (Claude Code or another MCP client) can work through
   `uv run autonomedia-mcp` or `autonomedia-ideas do <action> --agent`. It may
   read, draft and suggest, never approve or publish. See

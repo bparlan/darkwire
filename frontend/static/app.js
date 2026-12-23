@@ -12,7 +12,8 @@ import { bindTopics } from './topics.js';
 import { bindStats } from './stats.js';
 import { bindInbox } from './inbox.js';
 import { bindSuggestions } from './suggestions.js';
-import { bindChat } from './chat.js';
+import { bindChat, closeChat, openChat } from './chat.js';
+import { bindCommandBox } from './command_box.js';
 import { updateHealth } from './status.js';
 import { connectPlatform, loadConnections, refreshPlatform, removePlatform } from './platforms.js';
 import { openConnectDialog } from './connect_dialog.js';
@@ -108,6 +109,7 @@ bindTopics();
 bindInbox();
 bindSuggestions();
 bindChat();
+bindCommandBox();
 installActivityTracking();
 bindBrandInserter('content-input', 'create-brand', 'create-brands');
 document.getElementById('close-idea-dialog')?.addEventListener('click', closeIdeaDialog);
@@ -166,6 +168,10 @@ document.querySelectorAll('.nav-item[data-open]').forEach((button) => {
 const CARD_FILTERS = { unproven: 'needs_review', failed: 'failed' };
 document.addEventListener('darkwire:open', async (event) => {
     const { view, platform, card, item } = event.detail;
+    if (view === 'chat') {
+        openChat();
+        return;
+    }
     if (CARD_FILTERS[card]) document.getElementById('contents-status').value = CARD_FILTERS[card];
     await switchView(view, item);
     if (platform) {
@@ -194,6 +200,7 @@ document.addEventListener('keydown', (event) => {
             toggle.setAttribute('aria-expanded', 'false');
             toggle.focus();
         }
+        if (closeChat()) return;
         if (location.hash.startsWith('#ideas/')) switchView('ideas');
         closeSchedulerDetails();
         return;
@@ -208,6 +215,10 @@ document.addEventListener('keydown', (event) => {
     } else if (event.key === 'n') {
         event.preventDefault();
         openIdeaDialog();
+    } else if (event.key === 'c') {
+        if (document.getElementById('open-chat').hidden) return;
+        event.preventDefault();
+        openChat();
     } else if (event.key === '/') {
         const filter = document.querySelector('.view:not([hidden]) .filters');
         if (!filter) return;

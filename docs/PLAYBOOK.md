@@ -122,7 +122,7 @@ just install-agent   # optional: start at login
 
 | Menu | Tabs |
 |---|---|
-| **Today** | Overview · Review · Suggestions · Chat (when AI is on) |
+| **Today** | Overview · Review · Suggestions |
 | **Library** | Ideas · All drafts · Topics · Brand Ledger |
 | **Calendar** | Scheduler · Timeline · Stats |
 | **Inbox** | |
@@ -145,6 +145,27 @@ the left panel starts an idea from any page.
 - **Posted in the last 24 hours**, with links.
 
 *Rehearsal* is the scheduler's `dry` mode: it picks posts and posts nothing.
+
+## Find anything (M39)
+
+`Cmd K` (`Ctrl K` on Windows and Linux), or **Find** in the left panel, opens one
+field from any page. Type a few letters, press *Enter*:
+
+| Type | Get |
+|---|---|
+| `review`, `contents`, `ledger` | the page; earlier names work too |
+| `grass` | that idea or campaign |
+| `pause grass`, `change grass`, `archive grass` | the command, with Undo |
+| `linkedin off`, `rehearsal`, `live`, `halt` | the switch; *Live*, halting and turning a platform on still ask |
+| `posting windows`, `daily limit` | that setting |
+
+Approving is not in the box: it opens Review, where you see the text.
+
+## Chat (when AI is on)
+
+**Chat** in the left panel, or `c`, opens a drawer beside the page you are on; it
+stays while you change pages. *Enter* sends. An answer can take a minute. What
+it proposes waits in the drawer until you press *Confirm*. *Esc* closes it.
 
 ## Undo
 
@@ -178,7 +199,7 @@ check interval; yellow when that is older (it is checked again before a post).
 **Turning a platform off.** Each Platforms card has an on/off switch, the same
 setting as *Platforms allowed to publish*. Off, Darkwire never posts there,
 raises no alerts or problems for it and writes no reserve drafts; its sign-in
-and drafts stay. Turning it on asks first, and the scheduler still waits for a
+and drafts stay, and Undo turns it on again. Turning it on asks first, and the scheduler still waits for a
 confirmed first post.
 
 ## Stats

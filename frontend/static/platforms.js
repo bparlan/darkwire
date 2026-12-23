@@ -8,6 +8,7 @@ import { refreshRail } from './rail.js';
 import { confirmAction, noticeAction } from './ui.js';
 import { indicator, updateSessionStatus } from './status.js';
 import { PLATFORM_ORDER } from './shared.js';
+import { showUndo } from './undo.js';
 
 export function actionButton(row, action, text, extraClass) {
     const button = document.createElement('button');
@@ -20,8 +21,25 @@ export function actionButton(row, action, text, extraClass) {
     return button;
 }
 
-// On or off: whether Darkwire may publish there (the same setting as
-// Settings > Publishing). Turning on asks first, since a live scheduler acts.
+// Turn a platform on or off: whether Darkwire may publish there (the same
+// setting as Settings > Publishing). Turning on asks first, since a live
+// scheduler acts; false when the operator said no.
+export async function switchPlatform(platform, name, on) {
+    if (on && !await confirmAction({
+        title: `Turn ${name} on?`,
+        message: `Darkwire may then publish approved drafts to ${name} when the scheduler is live, once its first post is confirmed.`,
+        confirmLabel: 'Turn on',
+    })) return false;
+    const send = async (value) => {
+        await sendJSON('POST', `/api/connections/${platform}/switch`, { on: value });
+        await loadConnections();
+        refreshRail();
+    };
+    await send(on);
+    if (!on) showUndo(`${name} turned off`, () => send(true));
+    return true;
+}
+
 function platformSwitch(row) {
     const name = row.label || row.platform;
     const label = document.createElement('label');
@@ -34,17 +52,7 @@ function platformSwitch(row) {
         const on = box.checked;
         box.disabled = true;
         try {
-            if (on && !await confirmAction({
-                title: `Turn ${name} on?`,
-                message: `Darkwire may then publish approved drafts to ${name} when the scheduler is live, once its first post is confirmed.`,
-                confirmLabel: 'Turn on',
-            })) {
-                box.checked = false;
-                return;
-            }
-            await sendJSON('POST', `/api/connections/${row.platform}/switch`, { on });
-            await loadConnections();
-            refreshRail();
+            if (!await switchPlatform(row.platform, name, on)) box.checked = false;
         } catch (err) {
             box.checked = !on;
             await noticeAction({ title: 'Not changed', message: err.message });

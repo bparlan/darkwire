@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from use_cases.nav import menu, open_view, tab
 
@@ -100,6 +100,32 @@ def test_contents_section_lists_append_only_drafts(
         contents_view.get_by_role("button", name="Apply filters", exact=True)
     ).to_be_visible()
     expect(contents_view.get_by_label("Latest only")).to_be_checked()
+
+
+def test_a_late_answer_does_not_add_to_the_filtered_drafts(
+    page: Page, dashboard_base_url: str
+) -> None:
+    held: list[Route] = []
+
+    def answer(route: Route) -> None:
+        if "q=" not in route.request.url:
+            held.append(route)  # the page's first read, still under way
+            return
+        route.fulfill(json=[])
+
+    page.route(re.compile(r"/api/contents(\?|$)"), answer)
+    page.goto(f"{dashboard_base_url}/#contents")
+    view = _view(page, "All drafts view")
+    view.get_by_role("textbox", name="Search").fill("nothing like this")
+    view.get_by_role("button", name="Apply filters", exact=True).click()
+    empty = view.get_by_text("No drafts match these filters.")
+    expect(empty).to_have_count(1)
+
+    assert held
+    for route in held:
+        route.fulfill(json=[])
+    page.wait_for_load_state("networkidle")
+    expect(empty).to_have_count(1)
 
 
 def test_brands_section_exposes_the_add_form(

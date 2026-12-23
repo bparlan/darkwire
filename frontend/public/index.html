@@ -36,6 +36,8 @@
 
             <div class="rail-new">
                 <button type="button" id="rail-new-idea" aria-label="New idea, key n">+ New idea <kbd>n</kbd></button>
+                <button type="button" id="open-command" aria-label="Find a page, campaign or command">Find <kbd id="open-command-key">⌘K</kbd></button>
+                <button type="button" id="open-chat" aria-label="Chat, key c" aria-expanded="false" aria-controls="chat-drawer" hidden>Chat <kbd>c</kbd></button>
             </div>
             <nav class="rail-nav" aria-label="Main navigation">
                 <button type="button" class="nav-item" data-open="today" aria-current="page" aria-label="Today" aria-describedby="nav-today-status">
@@ -115,9 +117,6 @@
                 <button type="button" class="nav-item" data-page="today" data-view="suggestions" aria-label="Suggestions" aria-describedby="nav-suggestions-status">
                     <span class="nav-label">Suggestions</span>
                     <span class="nav-metric" id="nav-suggestions-status"><span class="sr-only">Open </span><span class="status-value" id="status-suggestions" data-tone="muted">—</span></span>
-                </button>
-                <button type="button" class="nav-item" data-page="today" data-view="chat" aria-label="Chat" id="nav-chat" data-off>
-                    <span class="nav-label">Chat</span>
                 </button>
                 <button type="button" class="nav-item" data-page="library" hidden data-view="ideas" aria-label="Ideas" aria-describedby="nav-ideas-status">
                     <span class="nav-label">Ideas</span>
@@ -538,29 +537,6 @@
                 </div>
             </section>
 
-            <section id="view-chat" class="view" role="region" aria-label="Chat view" hidden>
-                <div class="card">
-                    <div class="view-head">
-                        <h2 class="page-title">Chat</h2>
-                        <div class="stats-controls">
-                            <button id="chat-clear" type="button">New conversation</button>
-                        </div>
-                    </div>
-                    <p class="muted">Ask about your queue, posts and numbers. The model reads Darkwire's data through the same read actions agents use. It can only propose changes; each one runs when you confirm it, and approving drafts or connecting platforms is never proposed.</p>
-                    <ol id="chat-thread" class="chat-thread" aria-label="Conversation" aria-live="polite"></ol>
-                    <form id="chat-form" class="chat-form">
-                        <label for="chat-input" class="sr-only">Your question</label>
-                        <textarea id="chat-input" rows="2" maxlength="4000" placeholder="Why did nothing post yesterday?"></textarea>
-                        <button id="chat-send" class="primary" type="submit">Ask</button>
-                    </form>
-                    <p id="chat-status" class="view-summary" role="status" aria-live="polite"></p>
-                </div>
-                <div class="card">
-                    <h3>Proposals waiting</h3>
-                    <ol id="chat-proposals" class="inbox-list" aria-label="Chat proposals"></ol>
-                </div>
-            </section>
-
             <section id="view-stats" class="view" role="region" aria-label="Stats view" hidden>
                 <div class="card">
                     <div class="view-head">
@@ -756,7 +732,36 @@
                 </div>
             </section>
         </main>
+
+        <aside id="chat-drawer" class="chat-drawer" aria-label="Chat" hidden>
+            <div class="chat-head">
+                <h2>Chat</h2>
+                <button id="chat-clear" type="button">New conversation</button>
+                <button id="chat-close" type="button">Close</button>
+            </div>
+            <div id="chat-scroll" class="chat-scroll">
+                <p id="chat-about" class="muted">Ask about your queue, posts and numbers. The model reads Darkwire's data and can only propose changes; each one runs when you confirm it. It never proposes to approve a draft or connect a platform.</p>
+                <ol id="chat-thread" class="chat-thread" aria-label="Conversation" aria-live="polite"></ol>
+                <section id="chat-waiting" hidden>
+                    <h3>Proposals waiting</h3>
+                    <ol id="chat-proposals" class="inbox-list" aria-label="Chat proposals"></ol>
+                </section>
+            </div>
+            <p id="chat-status" class="chat-status" role="status" aria-live="polite"></p>
+            <form id="chat-form" class="chat-form">
+                <label for="chat-input" class="sr-only">Your question</label>
+                <textarea id="chat-input" rows="2" maxlength="4000" placeholder="Why did nothing post yesterday?"></textarea>
+                <button id="chat-send" class="primary" type="submit">Ask</button>
+            </form>
+        </aside>
     </div>
+
+    <dialog id="command-dialog" class="app-dialog command-dialog" aria-label="Find a page, campaign or command">
+        <input type="text" id="command-input" role="combobox" aria-expanded="false" aria-controls="command-list" aria-autocomplete="list" aria-label="Page, campaign or command" placeholder="Page, campaign or command: grass, linkedin off, review" autocomplete="off" spellcheck="false">
+        <ul id="command-list" class="command-list" role="listbox" aria-label="Results"></ul>
+        <p id="command-empty" class="command-empty muted" hidden>Nothing found.</p>
+        <p class="command-keys muted keys-hint"><kbd>↑</kbd>/<kbd>↓</kbd> choose · <kbd>Enter</kbd> go · <kbd>Esc</kbd> close</p>
+    </dialog>
 
     <dialog id="idea-dialog" class="app-dialog wide" aria-labelledby="idea-dialog-title">
         <div class="dialog-form">

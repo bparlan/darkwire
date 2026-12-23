@@ -154,8 +154,10 @@ Publishing needs *Publishing enabled* (`PUBLISH_ENABLED`) and the platform in
 | Topics | hot-topic research runs and their topics |
 | Stats | output, outcomes, runway, engagement per post and platform |
 | Suggestions | setup checklist, quests, scorecard, weekly recap, suggestion cards |
-| Chat | questions about your data; changes come back as cards you confirm (shown when a model is configured) |
 | Settings | every operator setting, grouped, with its description |
+
+`Cmd K` or `Ctrl K` finds any page, campaign, setting or command. Chat (`c`, when a
+model is configured) opens beside any page; its changes wait for your confirmation.
 
 The same actions are available from the command line
 (`uv run autonomedia-ideas --help`), for example:

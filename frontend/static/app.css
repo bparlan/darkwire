@@ -19,6 +19,7 @@
             --radius: 0;
             --rail: 400px;
             --activity-bar: 1.75rem;
+            --chat: 400px;
             --mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
 
             /* WebTUI tokens, mapped onto the same palette */
@@ -138,12 +139,14 @@
         /* Five entries: three on the first row, two wider ones on the second. */
         .rail-nav .nav-item { grid-column: span 2; }
         .rail-nav .nav-item:nth-child(n + 4) { grid-column: span 3; }
-        .rail-new { margin: 0.2rem 0 0.45rem; }
-        .rail-new button { width: 100%; }
+        .rail-new { display: flex; gap: 0.35rem; margin: 0.2rem 0 0.45rem; }
+        .rail-new button { flex: none; padding-inline: 0.6rem; white-space: nowrap; }
+        .rail-new button:first-child { flex: 1; }
+        .rail-new button[hidden] { display: none; }
         .rail-new kbd { margin-left: 0.4rem; border: 1px solid currentColor; padding: 0 0.3rem; font-size: 0.72rem; }
         /* The tabs of the open page. */
         .page-tabs { display: flex; flex-wrap: wrap; gap: 0.15rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); }
-        .page-tabs[hidden], .page-tabs .nav-item[hidden], .page-tabs .nav-item[data-off] { display: none; }
+        .page-tabs[hidden], .page-tabs .nav-item[hidden] { display: none; }
         .page-tabs .nav-item { width: auto; margin: 0 0 -1px; padding: 0.4rem 0.8rem; border: 0; border-bottom: 2px solid transparent; }
         .page-tabs .nav-item[aria-current="page"] { border-bottom-color: var(--accent); }
         .rail-nav .nav-item { padding: 0.3rem 0.45rem; margin-bottom: 0; font-size: 0.8rem; }
@@ -1397,7 +1400,48 @@
         .chat-turn--user { align-self: flex-end; max-width: 80%; }
         .chat-turn--assistant { align-self: flex-start; max-width: 90%; }
         .chat-form { display: flex; gap: 0.5rem; align-items: flex-end; }
-        .chat-form textarea { flex: 1; }
+        .chat-form textarea { flex: 1; min-width: 0; }
+        /* Chat beside the page: the page makes room when there is enough. */
+        .chat-drawer {
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: var(--activity-bar);
+            z-index: 8;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+            width: min(var(--chat), 100vw);
+            padding: 0.9rem;
+            background-color: var(--surface);
+            border-left: 1px solid var(--border);
+        }
+        .chat-drawer[hidden] { display: none; }
+        .chat-head { display: flex; align-items: center; gap: 0.5rem; }
+        .chat-head h2 { flex: 1; margin: 0; padding: 0; border: 0; }
+        .chat-head button { min-height: 0; padding: 0.25rem 0.6rem; font-size: 0.8rem; }
+        #chat-about { margin-top: 0; font-size: 0.85rem; }
+        .chat-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+        .chat-drawer .chat-turn, .chat-drawer .suggestion-change { overflow-wrap: anywhere; }
+        .chat-status { margin: 0; font-size: 0.78rem; }
+        .chat-status:empty { display: none; }
+        @media (min-width: 1300px) {
+            body.chat-open .layout { grid-template-columns: var(--rail) minmax(0, 1fr) var(--chat); }
+        }
+        @media (max-width: 900px) { .chat-drawer { padding-top: 3.2rem; } }
+        /* The command box. */
+        .app-dialog.command-dialog { position: fixed; inset: 12vh 0 auto; margin: 0 auto; transform: none; translate: none; padding: 0.75rem; width: min(40rem, calc(100vw - 2rem)); }
+        .command-dialog input { width: 100%; }
+        .command-list { list-style: none; margin: 0.5rem 0 0; padding: 0; max-height: 55vh; overflow-y: auto; }
+        .command-option { display: flex; align-items: baseline; gap: 0.75rem; padding: 0.4rem 0.6rem; border-left: 2px solid transparent; color: var(--fg); cursor: pointer; }
+        .command-option::before { content: none; }
+        .command-option:hover { background-color: var(--surface-2); }
+        .command-option[aria-selected="true"] { background-color: var(--surface-2); border-left-color: var(--accent); }
+        .command-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .command-detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font-size: 0.78rem; }
+        .command-kind { color: var(--faint); font-size: 0.72rem; }
+        .command-empty, .command-keys { margin: 0.6rem 0 0; font-size: 0.78rem; }
+        .command-empty[hidden] { display: none; }
         .progress-ladder { list-style: none; margin: 0; padding: 0; }
         .progress-ladder li::before { content: none; }
         .progress-line { padding: 0.5rem 0; border-bottom: 1px solid var(--border, #333); }

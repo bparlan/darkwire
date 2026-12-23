@@ -232,7 +232,19 @@ function renderField(row) {
     return field;
 }
 
+let shownRows = []; // the settings on screen, as last read
+
+// Whether a field holds something that is not saved yet.
+function unsaved() {
+    return shownRows.some((row) => {
+        if (row.locked || row.key === MODE_KEY) return false;
+        const field = document.querySelector(`#settings-groups [data-setting="${row.key}"]`);
+        return field && !same(readValue(row, field), row.value);
+    });
+}
+
 function render(payload) {
+    shownRows = payload.settings;
     document.getElementById('settings-safe-mode').hidden = !payload.safe_mode;
     const root = document.getElementById('settings-groups');
     root.replaceChildren();
@@ -315,6 +327,19 @@ async function resetSetting(row) {
     render(data);
     const fallback = data.settings.find((item) => item.key === row.key);
     setStatus(`${row.label} reset; using ${SOURCE_LABELS[fallback.source]} value.`, 'ok');
+}
+
+// A setting changed elsewhere (chat): show it, unless that would drop an edit.
+export async function refreshSettings() {
+    if (!unsaved()) await loadSettings();
+}
+
+// Bring one setting into view, for an address like #settings/<key>.
+export function showSetting(key) {
+    const field = document.querySelector(`#settings-groups [data-setting="${CSS.escape(key)}"]`);
+    if (!field) return;
+    field.scrollIntoView({ block: 'center' });
+    field.querySelector('input, select, textarea, button')?.focus({ preventScroll: true });
 }
 
 export async function loadSettings() {

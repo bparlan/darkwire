@@ -1,5 +1,26 @@
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-23
+
+The command box and the chat drawer (M39S2). This completes M39. No schema
+change, no new route.
+
+### Added
+- `Cmd K` (macOS) or `Ctrl K`, or *Find* in the left panel, finds pages (their
+  earlier names too), campaigns, platforms, commands and settings. Commands
+  press the existing buttons, so they ask and undo the same way.
+- A setting has an address: `#settings/<key>`.
+- Undo after turning a platform off.
+
+### Changed
+- Chat is a drawer beside any page (*Chat* in the left panel, or `c`) instead of
+  a tab on Today. *Enter* sends. A confirmed proposal refreshes the page beside
+  it. `#chat` still opens it.
+
+### Fixed
+- *All drafts* no longer shows the rows of two lists when a filter is applied while
+  the page is still loading.
+
 ## [0.43.0] - 2026-12-23
 
 The quick box (M39S1). No schema change.

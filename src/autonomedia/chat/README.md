@@ -22,5 +22,5 @@ amendment "Proposals").
   the publish gates and `confidence_*`) are never proposed; `settings.set`
   refuses those keys again when a chat card runs.
 - Off whenever `freellmapi.enabled()` is false: `/api/chat` answers 503 and
-  the Chat nav item stays hidden. The thread lives in the browser.
-- Routes: `web/routers/chat.py`; view: `frontend/static/chat.js`.
+  the Chat button stays hidden. The thread lives in the browser.
+- Routes: `web/routers/chat.py`; drawer: `frontend/static/chat.js`.

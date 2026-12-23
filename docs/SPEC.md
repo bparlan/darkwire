@@ -259,6 +259,9 @@ These are requirements, not descriptions; each has a test in
   no model. A link that looks like a referral gets a category with `#ad` when there is one; a brand's name
   alone never does. Joining a campaign needs `join_ideas`. The `write` job stores unapproved drafts only
   (`tests/unit/test_quick.py`).
+- **INV-48 — The command box has no powers of its own (M39S2).** `commands.js` presses an existing button or
+  calls the function behind it, so asking, undo and server checks stay the same. It never approves a draft,
+  connects an account or edits the Brand Ledger (`tests/e2e/use_cases/test_command_box.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

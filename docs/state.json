@@ -1,9 +1,9 @@
 {
   "active_milestone": "M39",
-  "pipeline_stage": "Implemented",
-  "status": "M39S1 implemented 2026-12-23 (v0.43.0): the quick box reads a pasted text, drafts are written in the background",
-  "last_milestone": "M38",
-  "closure_record": "docs/archive/M38-closure.md",
-  "maintenance_tip": "v0.43.0 ships M39S1; evidence in docs/verifications/V-M39S1-01.md, behaviour in docs/CHANGELOG.md [0.43.0]",
-  "next_action": "M39S2: command box and chat drawer (docs/milestones/M39.md)"
+  "pipeline_stage": "Closed",
+  "status": "M39 closed 2026-12-23 (v0.44.0): quick box, command box, chat drawer",
+  "last_milestone": "M39",
+  "closure_record": "docs/archive/M39-closure.md",
+  "maintenance_tip": "v0.44.0 ships M39S2; evidence in docs/verifications/V-M39S2-01.md, behaviour in docs/CHANGELOG.md [0.44.0]",
+  "next_action": "M40: Calendar, Inbox, Setup (plans/2026-12-22_UX_PLAN.md §4.7)"
 }

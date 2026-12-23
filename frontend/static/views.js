@@ -6,24 +6,24 @@
 // After a slash the address names one item of the view (#ideas/<campaign>).
 
 import { loadReview } from './review.js';
-import { loadSettings } from './settings.js';
+import { loadSettings, refreshSettings, showSetting } from './settings.js';
 import { loadTimeline } from './timeline.js';
 import { loadToday } from './today.js';
 import { loadTopics } from './topics.js';
 import { loadStats } from './stats.js';
 import { loadInbox } from './inbox.js';
 import { loadSuggestions } from './suggestions.js';
-import { loadChat } from './chat.js';
 import { loadConnections } from './platforms.js';
 import { loadScheduler } from './scheduler.js';
 import { loadContents } from './contents.js';
 import { loadBrands } from './brands.js';
 import { loadCategories } from './categories.js';
 import { showIdeas } from './ideas.js';
+import { openView } from './shared.js';
 
 // Menu entry → its tabs, the first one opens. The tabs' names are in index.html.
 export const PAGES = {
-    today: ['today', 'review', 'suggestions', 'chat'],
+    today: ['today', 'review', 'suggestions'],
     library: ['ideas', 'contents', 'topics', 'brands'],
     calendar: ['scheduler', 'timeline', 'stats'],
     inbox: ['inbox'],
@@ -38,7 +38,6 @@ const LOADERS = {
     today: () => loadToday(),
     review: () => loadReview(),
     suggestions: () => loadSuggestions(),
-    chat: () => loadChat(),
     ideas: showIdeas,
     contents: () => loadContents(),
     topics: () => loadTopics(),
@@ -48,8 +47,15 @@ const LOADERS = {
     stats: () => loadStats(),
     inbox: () => loadInbox(),
     platforms: () => loadConnections(),
-    settings: () => Promise.all([loadSettings(), loadCategories()]),
+    settings: async (key) => {
+        await Promise.all([loadSettings(), loadCategories()]);
+        if (key) showSetting(key);
+    },
 };
+
+// Views a change made elsewhere must not read again: a review in progress would
+// lose its place, the ideas refresh by themselves.
+const KEEP_AS_IS = new Set(['review', 'ideas']);
 
 let shown = null; // the address on screen, without its #
 
@@ -91,15 +97,31 @@ export function switchView(view, item = '') {
     return show(address);
 }
 
+// Something changed beside the page (a confirmed chat proposal): read it again.
+export async function refreshView() {
+    const [view] = shown.split('/');
+    if (view === 'settings') await refreshSettings();
+    else if (!KEEP_AS_IS.has(view)) await LOADERS[view]?.('');
+}
+
 function viewInAddress() {
     const address = location.hash.slice(1);
     return PAGE_OF.has(address.split('/')[0]) ? address : null;
 }
 
+// Chat was a page until M39S2; its address now opens the drawer on Today.
+function openOldChat() {
+    if (location.hash !== '#chat') return;
+    history.replaceState(null, '', `#${START}`);
+    openView('chat');
+}
+
 // Open what the address names, and follow Back, Forward and typed addresses.
 export function startViews() {
+    openOldChat();
     show(viewInAddress() || START);
     window.addEventListener('popstate', () => {
+        openOldChat();
         const view = viewInAddress() || (location.hash ? null : START);
         if (view && view !== shown) show(view); // "#main-content" is the skip link
     });

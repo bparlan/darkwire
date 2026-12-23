@@ -107,7 +107,7 @@ stdout is exactly one JSON document; logs go to stderr.
 | `brands` | no | no | yes |
 
 The `chat` origin (M30) runs only proposals the operator confirmed in the
-dashboard's Chat view; its reads run when the model asks for them. Chat may
+dashboard's Chat drawer; its reads run when the model asks for them. Chat may
 not propose `suggestions.*` (confirming one would run another card unseen), and
 `settings.set` refuses the operator-only settings for any origin but the
 operator: the publish gates (`publish_enabled`, `scheduler_mode`,

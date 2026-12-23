@@ -528,7 +528,12 @@ export function buildContentDetailRow(draft, open) {
     return row;
 }
 
+// Filters and page changes can overlap reads; only the newest answer renders,
+// or the rows of both would stand together.
+let contentsTicket = 0;
+
 export async function loadContents() {
+    const ticket = ++contentsTicket;
     const tbody = document.getElementById('contents-tbody');
     tbody.innerHTML = '';
     closeContentDetails();
@@ -536,6 +541,7 @@ export async function loadContents() {
         const params = contentsQuery();
         const suffix = params.toString() ? `?${params}` : '';
         const rows = await getJSON(`/api/contents${suffix}`);
+        if (ticket !== contentsTicket) return;
         if (!rows.length) {
             const row = document.createElement('tr');
             const cell = document.createElement('td');
@@ -635,6 +641,7 @@ export async function loadContents() {
             tbody.appendChild(buildContentDetailRow(draft, false));
         }
     } catch (err) {
+        if (ticket !== contentsTicket) return;
         const row = document.createElement('tr');
         const cell = document.createElement('td');
         cell.colSpan = 7;
