@@ -383,3 +383,13 @@ just verify      # all of the above + skeleton check, simulation, integration, e
 | [docs/DATA.md](docs/DATA.md) | database schema |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | direction |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | version history |
+
+## License
+
+Copyright (C) 2026 Barış Parlan. Licensed under the [GNU Affero General Public License v3.0](LICENSE).
+
+You can use, study, change and share this code, also commercially. If you share a changed version, or let people use one over a network, you must offer them its source code under the same license.
+
+Third-party parts keep their own licenses: WebTUI in `frontend/static/vendor/webtui` and the JetBrains Mono font embedded in some documents.
+
+Contributions are welcome and are accepted under the same license.
