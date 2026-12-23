@@ -116,6 +116,11 @@ written from), `provider`, `model`, `origin`, `created_at`. `contents.text_id`
 names the text a draft was made from; `NULL` means the platform's own wording.
 Rows never change: an edit is a new text. Older drafts have no `text_id`.
 
+`campaigns` (schema v22): `id`, `name`, `created_at`. `ideas.campaign_id` names an
+idea's campaign (M38); `NULL` means it is on its own. Campaign rows are never
+deleted, so an undo can always put an idea back. Hidden offers are the runtime
+flag `campaign_offers_hidden`.
+
 `contents.refreshes` (schema v21) is set on a refreshed text (M36S3): the posted
 draft it follows. A row that replaces a refresh keeps it. `NULL` on every other
 draft.

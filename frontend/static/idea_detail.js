@@ -8,6 +8,7 @@ import { noticeAction } from './ui.js';
 import { PLATFORM_LABELS, draftStateAction, formatWhen, statusChip } from './shared.js';
 import { schedulerRows } from './scheduler.js';
 import { openDraftDialog, setContentState } from './contents.js';
+import { campaignLine, leaveCampaign } from './campaigns.js';
 import { archiveIdea, generateDrafts, reviewIdea, toggleIdeaPause } from './idea_actions.js';
 import { approvalNotes, closeIdeaDetails, expandedIdeas, refreshIdeaSurface } from './ideas_state.js';
 import { imagePreview, imageSection } from './media.js';
@@ -343,6 +344,14 @@ export function buildIdeaDetailRow(idea, expanded) {
     const detailActions = document.createElement('div');
     detailActions.className = 'row-actions';
     detailActions.append(editButton, pauseButton, generateButton, archiveButton);
+    if (campaignLine(idea)) {
+        const leave = document.createElement('button');
+        leave.type = 'button';
+        leave.textContent = 'Leave campaign';
+        leave.setAttribute('aria-label', `Take ${idea.topic || idea.id} (${idea.id}) out of its campaign`);
+        leave.addEventListener('click', () => leaveCampaign(idea, leave));
+        detailActions.append(leave);
+    }
     right.append(controlsTitle, controlsNote, detailActions);
 
     grid.append(left, right);

@@ -1,5 +1,23 @@
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-23
+
+Campaigns: texts on one topic take turns (M38S1). Schema v22 (`campaigns`,
+`ideas.campaign_id`); the database migrates on the next start, after the
+automatic backup. Nothing is joined by itself.
+
+### Added
+- Library → Ideas offers to join ideas that share a topic. The texts of a
+  campaign alternate on each platform. *Join*, *Not now* and *Leave campaign*
+  can be undone.
+- `GET /api/campaigns` and its routes; actions `campaigns.list`, `.join`,
+  `.leave`; a card on Today while topics could be joined.
+
+### Changed
+- A recurring topic waits about a day before it posts on its next platform.
+  Before, one idea could go out on several platforms within the hour. One-shot
+  ideas, posts near their longest gap and *Publish now* are not held.
+
 ## [0.40.0] - 2026-12-23
 
 One mode switch, and undo instead of asking (M37S2). This completes M37. No

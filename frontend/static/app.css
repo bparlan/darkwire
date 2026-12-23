@@ -445,6 +445,14 @@
             padding: 1.25rem 1.5rem 2rem;
             min-width: 0;
         }
+        .campaign-offers, .campaign-offers ul { list-style: none; margin: 0; padding: 0; }
+        .campaign-offers li::before { content: none; display: none; }
+        .campaign-offer { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--border); }
+        .campaign-offer-text { min-width: 0; font-size: 0.85rem; }
+        .campaign-offer-text li { margin-top: 0.35rem; font-size: 0.8rem; }
+        .campaign-offer-text .chip { font-size: 0.65rem; }
+        .campaign-offer .row-actions { flex: none; }
+        @media (max-width: 900px) { .campaign-offer { flex-direction: column; gap: 0.5rem; } }
         /* The last action, and the way back; above the activity bar. */
         .undo-note { position: fixed; left: calc(var(--rail) + 1.5rem); bottom: calc(var(--activity-bar) + 0.75rem); z-index: 20; display: flex; align-items: center; gap: 0.75rem; max-width: min(40rem, calc(100vw - 2rem)); padding: 0.5rem 0.75rem; background-color: var(--surface-2); border: 1px solid var(--fg); }
         .undo-note[hidden] { display: none; }

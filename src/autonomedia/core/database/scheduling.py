@@ -37,7 +37,7 @@ def schedule_snapshot(now: datetime | None = None) -> dict[str, Any]:
                        c.media_id, c.media_alt,
                        i.topic AS idea_topic,
                        i.link_url, i.cooldown_hours, i.lifetime_days,
-                       i.kind AS idea_kind, i.max_gap_days,
+                       i.kind AS idea_kind, i.max_gap_days, i.campaign_id,
                        i.paused_at AS idea_paused_at,
                        conn.paused_at AS platform_paused_at,
                        fp.first_published_at AS idea_first_published_at,
@@ -66,7 +66,25 @@ def schedule_snapshot(now: datetime | None = None) -> dict[str, Any]:
                         JOIN contents o ON o.id = p.content_id
                         WHERE p.idea_id = c.idea_id AND p.platform = c.platform
                           AND p.status = 'published' AND o.id != c.id
-                          AND o.body = c.body) AS same_text_posted_at
+                          AND o.body = c.body) AS same_text_posted_at,
+                       -- M38: the idea's campaign (itself, when it has none).
+                       (SELECT COUNT(*) FROM ideas j
+                        WHERE (j.id = i.id OR j.campaign_id = i.campaign_id)
+                          AND j.kind = 'recurring' AND j.paused_at IS NULL
+                          AND j.archived_at IS NULL AND EXISTS (
+                              SELECT 1 FROM json_each(j.platforms) t
+                              WHERE t.value = c.platform)) AS campaign_texts,
+                       json_array_length(i.platforms) AS campaign_platforms,
+                       (SELECT MAX(p.last_posted_at) FROM ideas j
+                        JOIN post_history p ON p.idea_id = j.id
+                        WHERE j.campaign_id = i.campaign_id AND j.id != i.id
+                          AND p.platform = c.platform
+                          AND p.status = 'published') AS turn_posted_at,
+                       (SELECT MAX(p.last_posted_at) FROM ideas j
+                        JOIN post_history p ON p.idea_id = j.id
+                        WHERE (j.id = i.id OR j.campaign_id = i.campaign_id)
+                          AND p.platform != c.platform
+                          AND p.status = 'published') AS spread_posted_at
                 FROM contents c
                 JOIN ideas i ON i.id = c.idea_id
                 LEFT JOIN connections conn ON conn.platform = c.platform

@@ -790,6 +790,29 @@ weeks share it.
 uv run autonomedia-ideas do refresh.status    # what is due, what is queued
 ```
 
+## Campaigns (M38)
+
+Ideas on one topic can be one **campaign**. Its texts then take turns:
+
+- **On one platform** they alternate. Two texts that each repeat every 28 days
+  post 14 days apart, and none posts twice while the other has an approved text
+  waiting.
+- **Across platforms** a topic posts about once a day, not everywhere at once.
+  This holds for every recurring idea, also one without a campaign. A one-shot
+  idea still goes out everywhere together.
+- A text close to its longest gap goes anyway, and **Publish now** ignores both
+  rules.
+
+**Library → Ideas** lists topics that several ideas share. **Join** makes them a
+campaign, **Not now** hides the offer; both can be undone. An idea leaves again
+with **Leave campaign** in its details. Drafts, approvals and history never
+change. Darkwire only offers, it never joins by itself.
+
+```bash
+uv run autonomedia-ideas do campaigns.list
+uv run autonomedia-ideas do campaigns.join -p 'idea_ids=["006","015"]'
+```
+
 ## Archiving an idea (P3.3)
 
 Nothing deletes an idea. **Archive idea** on the idea detail (or

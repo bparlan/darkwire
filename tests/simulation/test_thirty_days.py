@@ -40,6 +40,7 @@ from autonomedia.core.database import (
     close_connection,
     get_pool,
     init_db,
+    join_campaign,
     save_content,
     store_idea,
 )
@@ -228,14 +229,54 @@ def simulate(*, keep_up: bool, spares: bool = True) -> Run:
 
 
 # --- the assertions ---------------------------------------------------------------
-@pytest.mark.parametrize("spares", [True, False], ids=["reserve", "refresh"])
-def test_thirty_days_with_approvals_keeping_up(world, spares):
+def _campaigns_of_two() -> dict[str, str]:
+    """Join the own-work ideas in pairs; returns idea → campaign."""
+    ids = [
+        row["id"]
+        for row in get_pool().execute(
+            "SELECT id FROM ideas WHERE type = 'SelfPromotion' ORDER BY topic"
+        )
+    ]
+    found = {}
+    for pair in zip(ids[::2], ids[1::2], strict=True):
+        campaign = join_campaign(list(pair))["id"]
+        found |= dict.fromkeys(pair, campaign)
+    return found
+
+
+def _check_turns(run: Run, campaigns: dict[str, str]) -> None:
+    """Texts of a campaign alternate per platform; a topic never posts in a row."""
+    last: dict[tuple[str, str], str] = {}
+    repeats = 0
+    turns = 0
+    for post in run.posts:
+        campaign = campaigns.get(post["idea_id"])
+        if campaign is None:
+            continue
+        key = (campaign, post["platform"])
+        if key in last:
+            turns += 1
+            repeats += last[key] == post["idea_id"]
+        last[key] = post["idea_id"]
+    assert turns, "no campaign had a second turn"
+    assert repeats == 0, f"{repeats} of {turns} turns went to the same text"
+    topics = [campaigns.get(post["idea_id"], post["idea_id"]) for post in run.posts]
+    in_a_row = sum(a == b for a, b in zip(topics, topics[1:], strict=False))
+    assert in_a_row == 0, f"{in_a_row} times one topic posted twice in a row"
+
+
+@pytest.mark.parametrize("world_of", ["reserve", "refresh", "campaigns"])
+def test_thirty_days_with_approvals_keeping_up(world, world_of):
+    spares = world_of != "refresh"
     if not spares:
         registry.save({"variant_reserve": 0})
+    campaigns = _campaigns_of_two() if world_of == "campaigns" else {}
     run = simulate(keep_up=True, spares=spares)
     caps = settings.sched_platform_caps
 
     assert run.posts, "the scheduler never published"
+    if campaigns:
+        _check_turns(run, campaigns)
     assert run.wakes >= DAYS  # every night, the afternoons, the day away
 
     # Caps: no rolling 24 hours ever holds more than the platform's cap.

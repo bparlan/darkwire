@@ -76,6 +76,15 @@ def set_runtime_flag(name: str, value: str) -> None:
         conn.commit()
 
 
+def runtime_json(name: str) -> dict[str, Any]:
+    """One JSON-object flag, ``{}`` when it is missing or unreadable."""
+    try:
+        value = json.loads(runtime_flag(name) or "{}")
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
 def update_runtime_json(
     name: str, change: Callable[[dict[str, Any]], dict[str, Any]]
 ) -> dict[str, Any]:

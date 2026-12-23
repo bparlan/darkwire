@@ -23,6 +23,7 @@ from autonomedia.publish.errors import (
     PublishRateLimited,
 )
 from autonomedia.scheduler import (
+    CAMPAIGN_REASONS,
     NEEDS_REVIEW_REASON,
     PASSED_OVER_REASON,
     SPENT_REASON,
@@ -68,6 +69,7 @@ def _ignore_manual_blocks(block: str, *, retry_review: bool = False) -> bool:
             "first post not confirmed",  # a manual publish is how the first one happens
             SPENT_REASON,  # the already-published check below names the CLI override
             WINDOW_REASON,  # windows pace the loop; an operator posts when they choose
+            *CAMPAIGN_REASONS.values(),  # turns pace the loop too (M38)
         )
         or block.startswith(PASSED_OVER_REASON)
     )  # the loop's own step-aside

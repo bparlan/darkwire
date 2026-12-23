@@ -27,6 +27,7 @@
       "blocked_reason": null,
       "blocks": [],
       "body": "Recurring draft.",
+      "campaign_id": null,
       "content_id": "content:overdue",
       "content_paused": false,
       "content_state": "eligible",
@@ -61,6 +62,7 @@
       "blocked_reason": null,
       "blocks": [],
       "body": "A plain draft.",
+      "campaign_id": null,
       "content_id": "content:plain",
       "content_paused": false,
       "content_state": "eligible",
@@ -97,6 +99,7 @@
         "bluesky draft still contains an unresolved brand token \u27e8unresolved:acme\u27e9; fix the handle and re-render"
       ],
       "body": "Hello \u27e8unresolved:acme\u27e9 there.",
+      "campaign_id": null,
       "content_id": "content:marker",
       "content_paused": false,
       "content_state": "approved",
@@ -133,6 +136,7 @@
         "content paused"
       ],
       "body": "Paused draft.",
+      "campaign_id": null,
       "content_id": "content:paused",
       "content_paused": true,
       "content_state": "paused",

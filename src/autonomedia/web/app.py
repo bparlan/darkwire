@@ -26,6 +26,7 @@ from .guard import RequestGuard
 from .routers import (
     alerts,
     brands,
+    campaigns,
     categories,
     chat,
     compose,
@@ -165,6 +166,7 @@ app.include_router(health.router, prefix="/api")
 app.include_router(ideas.router, prefix="/api")
 app.include_router(media.router, prefix="/api")
 app.include_router(categories.router, prefix="/api")
+app.include_router(campaigns.router, prefix="/api")
 app.include_router(preview.router, prefix="/api")
 app.include_router(connections.router, prefix="/api")
 app.include_router(connect.router, prefix="/api")

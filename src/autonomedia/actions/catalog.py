@@ -128,6 +128,34 @@ def _ideas_create(
     return {"idea": get_idea(idea_id)}
 
 
+# --- campaigns (M38) -------------------------------------------------------------
+def _campaigns_list() -> dict[str, Any]:
+    from autonomedia.campaigns import overview
+
+    return overview()
+
+
+def _campaigns_join(idea_ids: list[str], name: str | None = None) -> dict[str, Any]:
+    from autonomedia.core.database import UnknownIdea, join_campaign
+
+    try:
+        return join_campaign(idea_ids, name)
+    except UnknownIdea as exc:
+        raise ActionError("not_found", str(exc)) from None
+    except ValueError as exc:
+        raise ActionError("invalid", str(exc)) from None
+
+
+def _campaigns_leave(idea_ids: list[str]) -> dict[str, Any]:
+    from autonomedia.campaigns import leave
+    from autonomedia.core.database import UnknownIdea
+
+    try:
+        return leave(idea_ids)
+    except UnknownIdea as exc:
+        raise ActionError("not_found", str(exc)) from None
+
+
 # --- categories (M35) ------------------------------------------------------------
 def _categories_list() -> dict[str, Any]:
     from autonomedia import frequency
@@ -890,6 +918,29 @@ for _action in (
                 "a categories.list key; the idea follows it unless a rhythm is given",
             ),
         ),
+    ),
+    Action(
+        "campaigns.list",
+        "Campaigns with their ideas, and topics that could become one",
+        Permission.READ,
+        _campaigns_list,
+    ),
+    Action(
+        "campaigns.join",
+        "Make one campaign of ideas, so their texts take turns",
+        Permission.SETTINGS,
+        _campaigns_join,
+        (
+            Param("idea_ids", "list[str]", "two or more ideas", required=True),
+            Param("name", "str", "the campaign's name; default the first topic"),
+        ),
+    ),
+    Action(
+        "campaigns.leave",
+        "Take ideas out of their campaign",
+        Permission.SETTINGS,
+        _campaigns_leave,
+        (Param("idea_ids", "list[str]", "the ideas", required=True),),
     ),
     Action(
         "categories.list",

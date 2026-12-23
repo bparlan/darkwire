@@ -63,6 +63,7 @@ from autonomedia.scheduler.tick import (
 from autonomedia.scheduler.view import (
     _REASON_ACTIONS,
     _TIMING_REASON_PREFIXES,
+    CAMPAIGN_REASONS,
     NEEDS_REVIEW_REASON,
     PASS_OVER_HOLD,
     PASSED_OVER_REASON,
@@ -76,6 +77,7 @@ from autonomedia.scheduler.view import (
 )
 
 __all__ = [
+    "CAMPAIGN_REASONS",
     "DEFAULT_COOLDOWN_HOURS",
     "HANDLERS",
     "HandlerType",

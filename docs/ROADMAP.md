@@ -50,7 +50,8 @@ Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
 - **M34** images through Blossom: Nostr, Farcaster, Threads, and X, LinkedIn and Facebook through Buffer (closed 2026-12-20; v0.31.0 M34S1; v0.32.0 M34S2; closes the images plan).
 - **M35** frequency by category, set in New idea and Edit idea (closed 2026-12-22; v0.35.0; first phase of `plans/2026-12-22_UX_PLAN.md`, next M36 review one idea at a time).
 - **M36** review one idea at a time, fewer drafts, refresh just in time (closed 2026-12-23; v0.36.0 M36S1 the review screen with undo; v0.37.0 M36S2 two texts per idea; v0.38.0 M36S3 the refresh).
-- **M37** five pages and Today (open; v0.39.0 M37S1 the menu, addresses, Today and the left panel; v0.40.0 M37S2 one mode switch, undo notes).
+- **M37** five pages and Today (closed 2026-12-23; v0.39.0 M37S1 the menu, addresses, Today and the left panel; v0.40.0 M37S2 one mode switch, undo notes).
+- **M38** campaigns and Library (open; v0.41.0 M38S1 campaigns, turns and spread; next M38S2 the Library page and bulk edit).
 - **Roadmap:** HTTP API with scoped tokens, then an optional UTCP manual.
 
 ## Long-Term Backlog

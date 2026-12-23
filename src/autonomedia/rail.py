@@ -24,6 +24,7 @@ from typing import Any
 from autonomedia import (
     __version__,
     alerts,
+    campaigns,
     frequency,
     reserve,
     review_steps,
@@ -313,6 +314,7 @@ def rail_payload(now: datetime | None = None) -> dict[str, Any]:
                 if row["reason"] == today.FIRST_POST_REASON
             ],
             crowded=[row for row in frequency.fit() if row["over"]],
+            offers=campaigns.offers(),
             suggestions=suggestions_open,
             incidents=incidents,
         )

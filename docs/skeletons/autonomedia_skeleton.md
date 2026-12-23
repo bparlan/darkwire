@@ -16,6 +16,9 @@ def _platforms(names: list[str]) -> list[str]
 def _ideas_list(status: str | None=None, q: str | None=None, platform: str | None=None, archived: bool=False, limit: int=LIST_DEFAULT_LIMIT, offset: int=0) -> dict[str, Any]
 def _ideas_get(idea_id: str) -> dict[str, Any]
 def _ideas_create(topic: str, content: str, platforms: list[str], kind: str=ONE_SHOT, cooldown_hours: float=DEFAULT_COOLDOWN_HOURS, lifetime_days: float | None=None, category: str | None=None) -> dict[str, Any]
+def _campaigns_list() -> dict[str, Any]
+def _campaigns_join(idea_ids: list[str], name: str | None=None) -> dict[str, Any]
+def _campaigns_leave(idea_ids: list[str]) -> dict[str, Any]
 def _categories_list() -> dict[str, Any]
 def _categories_set(key: str, every_days: float | None=None, kind: str | None=None, platforms: list[str] | None=None, disclose: bool | None=None) -> dict[str, Any]
 def _drafts_list(idea_id: str | None=None, platform: str | None=None, state: str | None=None, latest_only: bool=True, limit: int=LIST_DEFAULT_LIMIT, offset: int=0) -> dict[str, Any]
@@ -560,6 +563,17 @@ def write_session(profile_dir: str | Path, handle: str, *, now: datetime | None=
 def delete_session(profile_dir: str | Path) -> bool
 def _verified_at(session: dict[str, Any]) -> datetime | None
 def connection_status(profile_dir: str | Path, *, now: datetime | None=None, ttl: timedelta=SESSION_TTL) -> str
+```
+
+### src/autonomedia/campaigns.py
+_Campaigns as the dashboard reads them, and offers to join ideas (M38)._
+```python
+def _topic_key(topic: str) -> str
+def _idea(row: dict[str, Any]) -> dict[str, Any]
+def offers(rows: list[dict[str, Any]] | None=None) -> list[dict[str, Any]]
+def hide_offer(topic: str, hidden: bool=True) -> None
+def leave(idea_ids: list[str]) -> dict[str, Any]
+def overview() -> dict[str, Any]
 ```
 
 ### src/autonomedia/chat/__init__.py
@@ -1131,6 +1145,18 @@ def brand_index() -> dict[str, dict[str, Any]]
 def brand_coverage() -> list[dict[str, Any]]
 ```
 
+### src/autonomedia/core/database/campaigns.py
+_Campaigns: ideas on one topic whose texts take turns (M38)._
+```python
+class UnknownIdea(ValueError)
+def _members(conn: Any, idea_ids: list[str]) -> Membership
+def _place(conn: Any, wanted: Mapping[str, str | None]) -> None
+def join_campaign(idea_ids: list[str], name: str | None=None) -> dict[str, Any]
+def leave_campaign(idea_ids: list[str]) -> dict[str, Any]
+def restore_campaigns(before: Membership) -> None
+def campaign_ideas() -> list[dict[str, Any]]
+```
+
 ### src/autonomedia/core/database/categories.py
 _Categories: the rhythm, platforms and ``#ad`` rule ideas share (M35)._
 ```python
@@ -1299,6 +1325,7 @@ def pause_platform(platform: str) -> dict[str, Any] | None
 def resume_platform(platform: str) -> dict[str, Any] | None
 def runtime_flag(name: str) -> str | None
 def set_runtime_flag(name: str, value: str) -> None
+def runtime_json(name: str) -> dict[str, Any]
 def update_runtime_json(name: str, change: Callable[[dict[str, Any]], dict[str, Any]]) -> dict[str, Any]
 def delete_runtime_flag(name: str) -> bool
 def halt_flag(platform: str) -> str
@@ -1453,6 +1480,7 @@ def _v18_idea_origin(conn: sqlite3.Connection) -> None
 def _v19_categories(conn: sqlite3.Connection) -> None
 def _v20_shared_texts(conn: sqlite3.Connection) -> None
 def _v21_refreshes(conn: sqlite3.Connection) -> None
+def _v22_campaigns(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -2302,6 +2330,7 @@ _Pacing rules per draft: repeat intervals, due times, lifetimes, gaps._
 def _parse_timestamp(value: str | None) -> datetime | None
 def _jitter_seconds(content_id: str) -> int
 def reuse_from(platform: str, posted_at: str | None) -> datetime | None
+def campaign_waits(content: dict[str, Any], interval_days: float, now: datetime) -> dict[str, datetime]
 def pool_sizes(contents: list[dict[str, Any]]) -> dict[str, int]
 def repeat_interval_days(content: dict[str, Any], pool_size: int) -> float
 def next_due(content: dict[str, Any], now: datetime) -> datetime
@@ -2335,6 +2364,7 @@ def _apply_failure_policy(selected: dict[str, Any], outcome: Any, current: datet
 _The schedule view: every approved draft with its gates, state and rank._
 ```python
 def _next_action(reasons: list[str]) -> str | None
+def _only_time(reasons: list[str]) -> bool
 def _gate_state(reasons: list[str], *, paused: bool, mode: str, publish_enabled: bool) -> tuple[str, str | None]
 def schedule_view(now: datetime | None=None, *, health: dict[str, bool] | None=None, check_session: bool=True, mode: str | None=None) -> dict[str, Any]
 class ViewFacts
@@ -2346,6 +2376,7 @@ def _claims_link(facts: ViewFacts, publish: dict[str, Any], content: dict[str, A
 def _held_for(facts: ViewFacts, content: dict[str, Any]) -> str | None
 def _parse_time(value: Any) -> datetime | None
 def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict
+def _yield_turns(judged: list[tuple[dict[str, Any], RowVerdict]], now: datetime) -> None
 def _present_row(facts: ViewFacts, content: dict[str, Any], verdict: RowVerdict) -> dict[str, Any]
 def _summarize(facts: ViewFacts, rows: list[dict[str, Any]]) -> dict[str, Any]
 def _schedule_view(now: datetime | None=None, *, health: dict[str, bool] | None=None, check_session: bool=True, mode: str | None=None) -> dict[str, Any]
@@ -2444,6 +2475,21 @@ async def put_handle(key: str, platform: str, payload: HandleWrite) -> dict[str,
 async def recheck_brand(key: str) -> dict[str, Any]
 async def archive_brand(key: str) -> dict[str, Any]
 async def unarchive_brand(key: str) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/campaigns.py
+_``/api/campaigns``: ideas on one topic that take turns (M38)._
+```python
+class Join(BaseModel)
+class Leave(BaseModel)
+class Restore(BaseModel)
+class Offer(BaseModel)
+def _run(change: Callable[[], Any]) -> Any
+def read_campaigns() -> dict[str, Any]
+def join(payload: Join) -> Any
+def leave(payload: Leave) -> Any
+def restore(payload: Restore) -> dict[str, bool]
+def answer_offer(payload: Offer) -> dict[str, bool]
 ```
 
 ### src/autonomedia/web/routers/categories.py

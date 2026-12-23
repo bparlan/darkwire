@@ -95,6 +95,16 @@ from autonomedia.core.database.brands import (
     touch_brand,
     update_brand,
 )
+from autonomedia.core.database.campaigns import (
+    NAME_MAX_CHARS as CAMPAIGN_NAME_MAX_CHARS,
+)
+from autonomedia.core.database.campaigns import (
+    UnknownIdea,
+    campaign_ideas,
+    join_campaign,
+    leave_campaign,
+    restore_campaigns,
+)
 from autonomedia.core.database.categories import (
     BUILT_IN as BUILT_IN_CATEGORIES,
 )
@@ -239,6 +249,7 @@ from autonomedia.core.database.runtime_flags import (
     resume_idea,
     resume_platform,
     runtime_flag,
+    runtime_json,
     set_runtime_flag,
     update_runtime_json,
 )
@@ -300,6 +311,13 @@ __all__ = [
     "delete_category",
     "follow_category_rhythm",
     "get_category",
+    "CAMPAIGN_NAME_MAX_CHARS",
+    "UnknownIdea",
+    "campaign_ideas",
+    "join_campaign",
+    "leave_campaign",
+    "restore_campaigns",
+    "runtime_json",
     "list_categories",
     "update_category",
     "OPERATOR_PROVIDER",

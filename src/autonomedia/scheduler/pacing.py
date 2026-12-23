@@ -5,7 +5,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from autonomedia.core.config import settings
-from autonomedia.core.idea_kind import LIFETIME_DAYS_LIMIT, effective_max_gap_days
+from autonomedia.core.idea_kind import (
+    LIFETIME_DAYS_LIMIT,
+    RECURRING,
+    effective_max_gap_days,
+)
 
 # Stable jitter keeps a large queue from firing at the same midnight instant.
 JITTER_MAX_SECONDS = 900
@@ -47,6 +51,41 @@ def reuse_from(platform: str, posted_at: str | None) -> datetime | None:
     if platform in NO_REUSE_PLATFORMS or last is None:
         return None
     return last + timedelta(days=REUSE_AFTER_DAYS)
+
+
+# M38: after a campaign posted, its next post on another platform waits this
+# long: one posting day, with room for the windows to move.
+SPREAD_HOURS = 20.0
+
+
+def campaign_waits(
+    content: dict[str, Any], interval_days: float, now: datetime
+) -> dict[str, datetime]:
+    """Until when a campaign holds a recurring row back: ``turn``, ``spread``.
+
+    *Turn*: after another text of the campaign posted on this platform, this one
+    waits its share of the interval. *Spread*: after a post on any other
+    platform it waits ``SPREAD_HOURS``, or half the time a fast rhythm leaves
+    per post. A pair close to its longest gap waits for neither: the promise
+    comes first. Only waits still running are returned.
+    """
+    if content.get("idea_kind") != RECURRING:
+        return {}
+    slack = slack_days(content, now)
+    if slack is not None and slack <= RECURRING_LEAD_DAYS:
+        return {}
+    share = interval_days / max(1, int(content.get("campaign_texts") or 1))
+    platforms = max(1, int(content.get("campaign_platforms") or 1))
+    spread = min(SPREAD_HOURS / 24, share / platforms / 2)
+    waits = {}
+    for name, column, days in (
+        ("turn", "turn_posted_at", share),
+        ("spread", "spread_posted_at", spread),
+    ):
+        last = _parse_timestamp(content.get(column))
+        if last is not None and now < last + timedelta(days=days):
+            waits[name] = last + timedelta(days=days)
+    return waits
 
 
 def pool_sizes(contents: list[dict[str, Any]]) -> dict[str, int]:

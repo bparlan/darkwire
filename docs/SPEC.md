@@ -244,6 +244,12 @@ These are requirements, not descriptions; each has a test in
   once and offer their existing opposite as undo (`frontend/static/undo.js`); undoing an approval goes through
   `review.undo`, which refuses once a posting attempt exists. Posting, live mode, halting and disconnecting
   ask first. The dashboard has one mode switch, on Today (`tests/e2e/use_cases/test_undo.py`, `test_today.py`).
+- **INV-45 — A campaign's texts take turns (M38S1).** `ideas.campaign_id` (schema v22) groups ideas; joining
+  changes nothing else and is undone exactly (`campaigns.restore`). For recurring ideas the schedule holds a
+  row while another text of its campaign has its turn on that platform (its share of the interval, or a
+  sibling that waited longer and only needs time), and for `SPREAD_HOURS` after the topic posted on another
+  platform. Neither holds a pair near its longest gap, a one-shot idea or a manual publish
+  (`tests/unit/test_campaigns.py`; the 30-day simulation asserts that no text and no topic posts twice in a row).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

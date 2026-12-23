@@ -6,6 +6,7 @@
 import { getJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { APPROVED_STATES, PLATFORM_LABELS, PLATFORM_ORDER, STATUS_LABELS, formatWhen, formatWhenParts, statusChip } from './shared.js';
+import { campaignLine, loadCampaigns, onCampaignChange } from './campaigns.js';
 import { loadScheduler } from './scheduler.js';
 import { openIdeaDialog } from './idea_form.js';
 import { buildIdeaDetailRow } from './idea_detail.js';
@@ -260,7 +261,7 @@ export async function loadIdeas() {
     try {
         const params = ideaQuery();
         const suffix = params.toString() ? `?${params}` : '';
-        const ideas = await getJSON(`/api/ideas${suffix}`);
+        const [ideas] = await Promise.all([getJSON(`/api/ideas${suffix}`), loadCampaigns()]);
         if (ticket !== ideasTicket) return;
         // Ideas that share a topic (imported twins) get a line of their text.
         const topicCount = new Map();
@@ -317,6 +318,8 @@ export async function loadIdeas() {
                 excerpt.title = `${topicCount.get(idea.topic)} ideas share this topic; this one starts: ${text.slice(0, 200)}`;
                 ideaCell.append(excerpt);
             }
+            const campaign = campaignLine(idea);
+            if (campaign) ideaCell.append(campaign);
 
             const statusCell = document.createElement('td');
             statusCell.appendChild(statusChip(idea.status));
@@ -363,3 +366,4 @@ export async function loadIdeas() {
 }
 
 registerIdeaLoaders({ loadIdeas, loadScheduler });
+onCampaignChange(loadIdeas);

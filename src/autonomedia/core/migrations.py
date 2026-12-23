@@ -482,6 +482,22 @@ def _v21_refreshes(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE contents ADD COLUMN refreshes TEXT")
 
 
+def _v22_campaigns(conn: sqlite3.Connection) -> None:
+    """Campaigns (M38): ideas on one topic whose texts take turns.
+
+    Nothing is joined here: every idea stays a campaign of its own.
+    """
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS campaigns ("
+        "id TEXT PRIMARY KEY, name TEXT NOT NULL, "
+        "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+    )
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(ideas)")}
+    if "campaign_id" not in existing:
+        conn.execute("ALTER TABLE ideas ADD COLUMN campaign_id TEXT")
+    conn.execute("CREATE INDEX IF NOT EXISTS ideas_campaign ON ideas (campaign_id)")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -506,6 +522,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(19, "categories with a shared rhythm", _v19_categories),
     Migration(20, "one text for several platforms: texts", _v20_shared_texts),
     Migration(21, "refreshed texts: contents.refreshes", _v21_refreshes),
+    Migration(22, "campaigns: ideas whose texts take turns", _v22_campaigns),
 )
 LATEST = MIGRATIONS[-1].version
 

@@ -155,6 +155,9 @@ _KINDS: tuple[EventKind, ...] = (
         INFO,
         "the operator changed an idea; drafts keep their text",
     ),
+    EventKind("campaign.joined", INFO, "the operator made one campaign of ideas"),
+    EventKind("campaign.left", INFO, "the operator took ideas out of a campaign"),
+    EventKind("campaign.restored", INFO, "a campaign change was undone"),
     EventKind("category.saved", INFO, "the operator saved a category's rhythm"),
     EventKind("idea.unarchived", INFO, "an archived idea was brought back"),
     EventKind(

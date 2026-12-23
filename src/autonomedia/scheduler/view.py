@@ -14,6 +14,7 @@ from autonomedia.core.database import (
     runtime_flag,
     schedule_snapshot,
 )
+from autonomedia.core.idea_kind import RECURRING
 from autonomedia.core.status import (
     EXPIRED,
     NEEDS_REVIEW,
@@ -26,10 +27,12 @@ from autonomedia.scheduler.pacing import (
     _in_window,
     _json_days,
     _parse_timestamp,
+    campaign_waits,
     lifetime_expires_at,
     next_due,
     overdue_days,
     pool_sizes,
+    repeat_interval_days,
     reuse_from,
     slack_days,
 )
@@ -42,6 +45,13 @@ SPENT_REASON = "variant spent; a repeat needs a fresh rewrite"
 #: M36S3: the same words went out on this platform before.
 REUSE_REASON = f"same text posted within {REUSE_AFTER_DAYS} days"
 NO_REUSE_REASON = "platform does not allow the same text twice"
+
+
+#: M38: a campaign's texts take turns, and one topic spreads over the days.
+CAMPAIGN_REASONS = {
+    "turn": "another text of this campaign has its turn",
+    "spread": "this topic posted elsewhere recently",
+}
 
 
 # D5 (P5.1): outside every posting window nothing is due; it is not made up.
@@ -90,6 +100,8 @@ _REASON_ACTIONS: tuple[tuple[str, str], ...] = (
     ("repeat not due", "Wait for the next due time."),
     (NO_REUSE_REASON, "Approve a text with new words for this platform."),
     (REUSE_REASON, "Wait, or approve a text with new words."),
+    (CAMPAIGN_REASONS["turn"], "Wait; the texts of a campaign alternate."),
+    (CAMPAIGN_REASONS["spread"], "Wait; a topic posts about once a day."),
     ("variant spent", "Write and approve a fresh rewrite for the next repeat."),
     (
         NEEDS_REVIEW_REASON,
@@ -122,7 +134,16 @@ _TIMING_REASON_PREFIXES: tuple[str, ...] = (
     "link used within the window",
     PASSED_OVER_REASON,
     REUSE_REASON,
+    *CAMPAIGN_REASONS.values(),
 )
+
+
+def _only_time(reasons: list[str]) -> bool:
+    """Whether waiting is all it takes (also true with no reason at all)."""
+    return all(
+        any(prefix in reason for prefix in _TIMING_REASON_PREFIXES)
+        for reason in reasons
+    )
 
 
 def _gate_state(
@@ -141,11 +162,7 @@ def _gate_state(
     if paused:
         return "paused", None
     if reasons:
-        timing_only = all(
-            any(prefix in reason for prefix in _TIMING_REASON_PREFIXES)
-            for reason in reasons
-        )
-        return ("waiting" if timing_only else "blocked"), None
+        return ("waiting" if _only_time(reasons) else "blocked"), None
     if mode != "live":
         return "waiting", f"scheduler mode is {mode}"
     if not publish_enabled:
@@ -472,6 +489,10 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
     if reuse is not None:
         reasons.append(reuse[0])
         next_eligible = max(next_eligible, reuse[1] or next_eligible)
+    interval = repeat_interval_days(enriched, int(enriched["pool_size"]))
+    for name, until in campaign_waits(content, interval, current).items():
+        reasons.append(CAMPAIGN_REASONS[name])
+        next_eligible = max(next_eligible, until)
     held_until = facts.stepping_aside.get(content["id"])
     if held_until is not None:
         reasons.append(f"{PASSED_OVER_REASON} until {held_until.isoformat()}")
@@ -488,6 +509,41 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
             link_until = max(link_times) + timedelta(hours=facts.link_hours)
             next_eligible = max(next_eligible, link_until)
     return RowVerdict(reasons, due, next_eligible, expires, retired)
+
+
+def _yield_turns(
+    judged: list[tuple[dict[str, Any], RowVerdict]], now: datetime
+) -> None:
+    """Hold a campaign's text back while another one, longer unseen, has its turn.
+
+    Without this a text whose sibling is held for a few hours (its link, a gap)
+    would post twice in a row (M38). Only a sibling that time alone holds back
+    counts, and a pair close to its longest gap never waits.
+    """
+    groups: dict[tuple[str, str], list[tuple[dict[str, Any], RowVerdict]]] = {}
+    for content, verdict in judged:
+        if content.get("campaign_id") and content.get("idea_kind") == RECURRING:
+            key = (content["campaign_id"], content["platform"])
+            groups.setdefault(key, []).append((content, verdict))
+    never = datetime.min.replace(tzinfo=UTC)
+
+    def seen(content: dict[str, Any]) -> datetime:
+        return _parse_timestamp(content["pair_last_published_at"]) or never
+
+    for group in groups.values():
+        ready = [
+            (seen(content), verdict.next_eligible)
+            for content, verdict in group
+            if _only_time(verdict.reasons) and content["paused_at"] is None
+        ]
+        for content, verdict in group:
+            slack = slack_days(content, now)
+            earlier = [until for at, until in ready if at < seen(content)]
+            if not earlier or (slack is not None and slack <= RECURRING_LEAD_DAYS):
+                continue
+            if CAMPAIGN_REASONS["turn"] not in verdict.reasons:
+                verdict.reasons.append(CAMPAIGN_REASONS["turn"])
+            verdict.next_eligible = max(verdict.next_eligible, min(earlier))
 
 
 def _present_row(
@@ -529,6 +585,7 @@ def _present_row(
         "last_published_at": content["last_published_at"],
         "last_published_url": content["last_published_url"],
         "idea_kind": content.get("idea_kind"),
+        "campaign_id": content.get("campaign_id"),
         "overdue_days": _json_days(overdue_days(content, facts.current)),
         "slack_days": slack_days(content, facts.current),
         "rank": None,
@@ -602,10 +659,9 @@ def _schedule_view(
     facts = _gather_facts(
         current, health=health, check_session=check_session, mode=mode
     )
-    rows = [
-        _present_row(facts, content, _evaluate_row(facts, content))
-        for content in facts.contents
-    ]
+    judged = [(content, _evaluate_row(facts, content)) for content in facts.contents]
+    _yield_turns(judged, current)
+    rows = [_present_row(facts, content, verdict) for content, verdict in judged]
     return _summarize(facts, rows)
 
 

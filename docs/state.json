@@ -1,9 +1,9 @@
 {
-  "active_milestone": "M37",
+  "active_milestone": "M38",
   "pipeline_stage": "Implemented",
-  "status": "M37S2 implemented 2026-12-23 (v0.40.0): one mode switch on Today, undo notes; M37 is complete",
-  "last_milestone": "M36",
-  "closure_record": "docs/archive/M36-closure.md",
-  "maintenance_tip": "v0.40.0 ships M37S2; evidence in docs/verifications/V-M37S2-01.md, behaviour in docs/CHANGELOG.md [0.40.0]",
-  "next_action": "Close M37, then M38: campaigns and Library (plans/2026-12-22_UX_PLAN.md)"
+  "status": "M38S1 implemented 2026-12-23 (v0.41.0): campaigns whose texts take turns, topics spread over days",
+  "last_milestone": "M37",
+  "closure_record": "docs/archive/M37-closure.md",
+  "maintenance_tip": "v0.41.0 ships M38S1; evidence in docs/verifications/V-M38S1-01.md, behaviour in docs/CHANGELOG.md [0.41.0]",
+  "next_action": "M38S2: Library with one row per campaign, its own page, bulk edit (docs/milestones/M38.md)"
 }

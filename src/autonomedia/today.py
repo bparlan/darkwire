@@ -49,6 +49,8 @@ class Needs:
     #: ``frequency.fit`` rows of platforms asked for more than they can post.
     crowded: list[dict[str, Any]] = field(default_factory=list)
     suggestions: int = 0
+    #: Topics whose ideas could become one campaign (``campaigns.offers``).
+    offers: list[dict[str, Any]] = field(default_factory=list)
     incidents: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -208,6 +210,20 @@ def needs(facts: Needs) -> list[Card]:
         )
     if facts.crowded:
         found.append(_crowded(facts.crowded))
+    if facts.offers:
+        one = len(facts.offers) == 1
+        found.append(
+            _card(
+                "campaigns",
+                "info",
+                f"{_plural(len(facts.offers), 'topic')} "
+                f"{'has' if one else 'have'} several texts",
+                "Join them and they take turns: "
+                + ", ".join(str(offer["topic"]) for offer in facts.offers),
+                "ideas",
+                "Look",
+            )
+        )
     if facts.suggestions:
         found.append(
             _card(
