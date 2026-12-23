@@ -12,7 +12,8 @@ The dashboard: `public/index.html` plus ES modules in `static/` (no bundler).
   filters, ticked rows), `library_rows.js` (what a row says),
   `campaign_page.js` (a campaign's page), `bulk.js` (change several ideas),
   `forecast.js` (next posts), `campaigns.js` (join and leave),
-  `idea_form.js` (new-idea dialog, platform picker, policy form),
+  `idea_form.js` (new-idea dialog, platform picker), `quick_box.js` (its quick
+  box: what was read from the text), `writing.js` (drafts being written),
   `idea_detail.js` (one idea on its page: text, controls, draft cards), `idea_actions.js`
   (what an idea's buttons do), `ideas_state.js` (state they share and the
   refresh they call), `contents.js`, `scheduler.js`, `platforms.js`,

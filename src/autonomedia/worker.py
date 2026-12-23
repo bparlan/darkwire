@@ -15,7 +15,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
-from autonomedia import refresh, reserve
+from autonomedia import refresh, reserve, writing
 from autonomedia.core import jobs
 from autonomedia.engagement import collect as engagement
 from autonomedia.observe import job as observe
@@ -41,6 +41,8 @@ class JobKind:
 
 
 KINDS: dict[str, JobKind] = {
+    # First: the operator is waiting for these drafts.
+    writing.JOB_KIND: JobKind(writing.plan, writing.ready, writing.handle),
     refresh.JOB_KIND: JobKind(refresh.plan, refresh.ready, refresh.handle),
     reserve.JOB_KIND: JobKind(reserve.plan, reserve.ready, reserve.handle),
     research.JOB_KIND: JobKind(research.plan, research.ready, research.handle),
@@ -79,6 +81,39 @@ def running() -> bool:
     return _wake is not None
 
 
+async def _run(name: str, kind: JobKind, job: dict[str, Any]) -> None:
+    """Run one claimed job and record how it ended."""
+    try:
+        result = await kind.handle(job)
+    except Exception as exc:  # noqa: BLE001 - recorded and retried
+        try:
+            status = await asyncio.to_thread(
+                jobs.fail, job["id"], f"{type(exc).__name__}: {exc}"
+            )
+        except Exception:  # noqa: BLE001 - the next cycle re-queues it
+            logger.exception("could not record a job failure")
+            return
+        logger.warning(
+            "job failed", extra={"job": name, "key": job["key"], "now": status}
+        )
+        return
+    try:
+        await asyncio.to_thread(jobs.finish, job["id"])
+    except Exception:  # noqa: BLE001 - the next cycle re-queues it
+        logger.exception("could not record a finished job")
+        return
+    logger.info("job done", extra={"job": name, "key": job["key"], **result})
+
+
+async def run_one(name: str) -> bool:
+    """Run one due job of a kind here: for a process without the worker."""
+    job = await asyncio.to_thread(jobs.claim_next, name)
+    if job is None:
+        return False
+    await _run(name, KINDS[name], job)
+    return True
+
+
 async def run_cycle() -> int:
     """Plan every kind, then run due jobs; return how many ran.
 
@@ -97,26 +132,7 @@ async def run_cycle() -> int:
             if job is None:
                 break
             ran += 1
-            try:
-                result = await kind.handle(job)
-            except Exception as exc:  # noqa: BLE001 - recorded and retried
-                try:
-                    status = await asyncio.to_thread(
-                        jobs.fail, job["id"], f"{type(exc).__name__}: {exc}"
-                    )
-                except Exception:  # noqa: BLE001 - the next cycle re-queues it
-                    logger.exception("could not record a job failure")
-                    continue
-                logger.warning(
-                    "job failed", extra={"job": name, "key": job["key"], "now": status}
-                )
-                continue
-            try:
-                await asyncio.to_thread(jobs.finish, job["id"])
-            except Exception:  # noqa: BLE001 - the next cycle re-queues it
-                logger.exception("could not record a finished job")
-                continue
-            logger.info("job done", extra={"job": name, "key": job["key"], **result})
+            await _run(name, kind, job)
     return ran
 
 
@@ -162,6 +178,7 @@ __all__ = [
     "PER_CYCLE",
     "JobKind",
     "run_cycle",
+    "run_one",
     "run_worker",
     "running",
     "wake",

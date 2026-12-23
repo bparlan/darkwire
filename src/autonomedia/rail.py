@@ -31,6 +31,7 @@ from autonomedia import (
     stats,
     timeline,
     today,
+    writing,
 )
 from autonomedia.core import events, first_post, jobs, sessions
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, PLATFORM_META, registry
@@ -175,6 +176,7 @@ def _event_view(event: dict[str, Any]) -> dict[str, Any]:
 
 # What a background job is doing, in the activity bar's words.
 JOB_LABELS = {
+    "write": "writing a new idea's drafts",
     "refresh": "writing a refreshed text",
     "rewrite": "writing a fresh variant",
     "research": "researching hot topics",
@@ -195,7 +197,12 @@ def background() -> dict[str, Any]:
         for job in active
         if job["status"] == jobs.RUNNING
     ]
-    return {"running": running, "queued": len(active) - len(running)}
+    return {
+        "running": running,
+        "queued": len(active) - len(running),
+        # Ideas whose first drafts are on their way (M39S1).
+        "writing": [job["key"] for job in active if job["kind"] == writing.JOB_KIND],
+    }
 
 
 def _next_posts(first: dict[str, Any] | None, now: datetime) -> list[dict[str, Any]]:
@@ -314,6 +321,7 @@ def rail_payload(now: datetime | None = None) -> dict[str, Any]:
                 if row["reason"] == today.FIRST_POST_REASON
             ],
             crowded=[row for row in frequency.fit() if row["over"]],
+            unwritten=len(writing.stuck(current)),
             offers=campaigns.offers(),
             suggestions=suggestions_open,
             incidents=incidents,

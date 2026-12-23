@@ -52,6 +52,7 @@ Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
 - **M36** review one idea at a time, fewer drafts, refresh just in time (closed 2026-12-23; v0.36.0 M36S1 the review screen with undo; v0.37.0 M36S2 two texts per idea; v0.38.0 M36S3 the refresh).
 - **M37** five pages and Today (closed 2026-12-23; v0.39.0 M37S1 the menu, addresses, Today and the left panel; v0.40.0 M37S2 one mode switch, undo notes).
 - **M38** campaigns and Library (closed 2026-12-23; v0.41.0 M38S1 campaigns, turns and spread; v0.42.0 M38S2 the Library, campaign pages, bulk change).
+- **M39** quick box, command box, chat drawer (open; v0.43.0 M39S1 the quick box, drafts in the background; next M39S2 command box and chat drawer).
 - **Roadmap:** HTTP API with scoped tokens, then an optional UTCP manual.
 
 ## Long-Term Backlog

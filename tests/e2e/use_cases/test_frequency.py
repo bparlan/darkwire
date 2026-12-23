@@ -27,6 +27,7 @@ def _new_idea(page: Page, base_url: str, topic: str) -> Locator:
     page.reload()  # the same address again does not load the page
     page.get_by_role("button", name="New idea", exact=True).click()
     form = page.get_by_role("region", name="Create idea form")
+    form.get_by_role("button", name="More…").click()
     form.get_by_label("Topic", exact=True).fill(topic)
     form.get_by_label("Content", exact=True).fill("A body.")
     # The categories are loaded when the dialog opens.
@@ -90,6 +91,7 @@ def test_a_new_idea_follows_its_category(page: Page, dashboard_base_url: str) ->
 
     # The next idea starts from an empty form.
     page.keyboard.press("n")
+    form.get_by_role("button", name="More…").click()
     expect(form.get_by_label("Topic", exact=True)).to_have_value("")
     expect(form.get_by_label("Category")).to_have_value("idea")
 

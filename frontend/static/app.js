@@ -17,11 +17,12 @@ import { updateHealth } from './status.js';
 import { connectPlatform, loadConnections, refreshPlatform, removePlatform } from './platforms.js';
 import { openConnectDialog } from './connect_dialog.js';
 import { bindIdeas, renderIdeasLegend } from './ideas.js';
-import { buildPlatformPicker, closeIdeaDialog, createIdea, openIdeaDialog, setPlatformPicker, setSourceTopic, topicDraft } from './idea_form.js';
+import { bindIdeaForm, buildPlatformPicker, closeIdeaDialog, openIdeaDialog, setPlatformPicker, setSourceTopic, topicDraft } from './idea_form.js';
 import { refreshIdeaSurface, takeCreatedIdeaToReveal } from './ideas_state.js';
 import { PAGES, startViews, switchView } from './views.js';
 import { bindToday } from './today.js';
 import { bindUndo, undoLast } from './undo.js';
+import { bindWriting } from './writing.js';
 import { isEditing } from './shared.js';
 import { clearSchedulerHalt, closeSchedulerDetails, haltScheduler, loadScheduler, renderHalt, setSchedulerShowPaused } from './scheduler.js';
 import { closeDraftDialog, loadContents, onDraftDialogClosed, saveDraftDialog } from './contents.js';
@@ -72,7 +73,8 @@ document.addEventListener('visibilitychange', () => {
     refreshIdeaSurface();
 });
 
-document.getElementById('create-btn').addEventListener('click', createIdea);
+bindIdeaForm();
+bindWriting();
 document.getElementById('draft-dialog-save')?.addEventListener('click', saveDraftDialog);
 document.getElementById('draft-dialog-cancel')?.addEventListener('click', closeDraftDialog);
 document.getElementById('draft-dialog')?.addEventListener('close', onDraftDialogClosed);
@@ -87,7 +89,7 @@ document.addEventListener('autonomedia:use-topic', (event) => {
     content.value = topicDraft(topic);
     document.getElementById('create-status').textContent = '';
     setSourceTopic(topic);
-    openIdeaDialog();
+    openIdeaDialog({ full: true });
     content.focus();
     content.setSelectionRange('Your take: '.length, 'Your take: '.length);
     content.scrollTop = 0;

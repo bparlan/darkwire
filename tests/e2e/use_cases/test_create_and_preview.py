@@ -1,9 +1,8 @@
-"""Use-case: create idea, then generate its first stored drafts.
+"""Use-case: create an idea in the full form; its first drafts write themselves.
 
-The cross-feature journey: form -> POST /api/ideas -> dialog closes and the new
-idea's page opens -> Generate drafts -> POST /api/ideas/{id}/preview ->
-per-platform rewrite generation. A break in any link (JS wiring, API shape, DB
-round-trip, rewrite generation) fails here.
+The cross-feature journey: New idea -> More -> POST /api/ideas -> the idea's page
+opens -> POST /api/ideas/{id}/write -> the background job stores one draft per
+platform -> the page shows them. A break in any link fails here.
 """
 
 from __future__ import annotations
@@ -20,6 +19,7 @@ def test_create_idea_then_preview_rewrites(page: Page, dashboard_base_url: str) 
 
     create_region = page.get_by_role("region", name="Create idea form")
     expect(create_region).to_be_visible()
+    create_region.get_by_role("button", name="More…").click()
     create_region.get_by_label("Topic", exact=True).fill("E2E Launch Topic")
     create_region.get_by_label("Content", exact=True).fill(
         "Shipping a new dashboard for creators."
@@ -37,18 +37,9 @@ def test_create_idea_then_preview_rewrites(page: Page, dashboard_base_url: str) 
     expect(page.get_by_role("heading", name="Base content")).to_be_visible()
     expect(page.get_by_text("E2E Launch Topic", exact=True).first).to_be_visible()
 
-    with page.expect_response("**/api/ideas/*/preview") as post_response_info:
-        page.get_by_role(
-            "button", name="Generate drafts for idea E2E Launch Topic"
-        ).click()
-    assert post_response_info.value.ok
-    assert "mastodon" in post_response_info.value.json()["results"]
-
     detail = page.locator(f"#idea-detail-{idea_id}")
     expect(detail).to_be_visible()
-    expect(
-        detail.get_by_text("1 draft(s) ready, 0 failed. Nothing posted.")
-    ).to_be_visible()
+    page.get_by_role("button", name="Drafts of E2E Launch Topic").click()
     expect(detail.get_by_role("heading", name="Drafts (1)")).to_be_visible()
     expect(detail.locator(".content-card h5")).to_contain_text("Mastodon")
     expect(page.get_by_role("log", name="Preview Output")).to_have_count(0)

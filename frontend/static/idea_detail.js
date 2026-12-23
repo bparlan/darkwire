@@ -11,6 +11,7 @@ import { openDraftDialog, setContentState } from './contents.js';
 import { inCampaign, leaveCampaign } from './campaigns.js';
 import { archiveIdea, generateDrafts, reviewIdea, toggleIdeaPause } from './idea_actions.js';
 import { approvalNotes, refreshIdeaSurface } from './ideas_state.js';
+import { isWriting } from './writing.js';
 import { imagePreview, imageSection } from './media.js';
 
 export function metaEntry(list, label, value) {
@@ -196,7 +197,7 @@ export function buildIdeaContentCards(idea) {
     if (!contents.length) {
         const empty = document.createElement('p');
         empty.className = 'muted';
-        empty.textContent = 'No drafts yet. Generate drafts, on the Text tab, writes one per targeted platform.';
+        empty.textContent = isWriting(idea.id) ? 'The drafts are being written…' : 'No drafts yet. Generate drafts, on the Text tab, writes one per targeted platform.';
         section.appendChild(empty);
         return section;
     }

@@ -111,7 +111,9 @@ publishing until you add it, so Darkwire never guesses a handle.
 
 ## 3. Write the first idea
 
-**Ideas → New idea:**
+Press `n`, paste your text and press `Enter`: Darkwire reads link, hashtags,
+category and platforms from it and shows them first. For the first round, press
+**More…** to see and choose everything:
 
 - **Topic:** a short name (only you see it).
 - **Content:** what you want to say, with the link, using **Insert brand**
@@ -122,13 +124,13 @@ publishing until you add it, so Darkwire never guesses a handle.
 - **Target platforms:** **Select all** for the first round, since each
   platform needs its own confirmed first post.
 
-Press **Create Idea**, open it, and press **Generate drafts**. A language
+Press **Create Idea**. The drafts are written in the background. A language
 model rewrites the idea for each platform when one is configured (`FREELLMAPI_*`
 in `.env`); otherwise a deterministic template renders it. Either way, each
 draft stays within its platform's limits.
 
-**Optional: an image.** In the idea's **Image** section, **Attach an image
-(JPEG, PNG or WebP)**. Darkwire strips its metadata and fits it to each
+**Optional: an image.** Choose it under **Image** in the full form, so the
+drafts carry it (JPEG, PNG or WebP). Darkwire strips its metadata and fits it to each
 platform. Write the alt text, or press **Draft alt text with AI** and edit
 it, then **Save alt text**. Save it before you approve: a draft carries the
 alt text that was saved when it was approved, and a draft without one is

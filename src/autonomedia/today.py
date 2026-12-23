@@ -48,6 +48,8 @@ class Needs:
     first_posts: list[str] = field(default_factory=list)
     #: ``frequency.fit`` rows of platforms asked for more than they can post.
     crowded: list[dict[str, Any]] = field(default_factory=list)
+    #: New ideas whose drafts could not be written (``writing.stuck``).
+    unwritten: int = 0
     suggestions: int = 0
     #: Topics whose ideas could become one campaign (``campaigns.offers``).
     offers: list[dict[str, Any]] = field(default_factory=list)
@@ -181,6 +183,17 @@ def needs(facts: Needs) -> list[Card]:
                 f"{_plural(facts.failed, 'post')} failed",
                 "Retry, or edit the text",
                 "contents",
+                "Open",
+            )
+        )
+    if facts.unwritten:
+        found.append(
+            _card(
+                "unwritten",
+                alerts.WARNING,
+                f"{_plural(facts.unwritten, 'new idea')} without drafts",
+                "Writing them failed; press Generate drafts to try again",
+                "ideas",
                 "Open",
             )
         )

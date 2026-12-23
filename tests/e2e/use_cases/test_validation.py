@@ -29,8 +29,10 @@ def test_create_idea_requires_topic_and_content(
         ),
     )
     create_region = page.get_by_role("region", name="Create idea form")
-    # Topic left empty; content filled.
+    # Content filled; the topic read from it is taken out again.
     create_region.get_by_label("Content", exact=True).fill("Some content")
+    create_region.get_by_role("button", name="More…").click()
+    create_region.get_by_label("Topic", exact=True).fill("")
     create_region.get_by_role("button", name="Create Idea button").click()
 
     expect(page.locator("#create-status")).to_have_text(

@@ -6,7 +6,7 @@ import logging
 import re
 from typing import Annotated, Any, Literal, Self
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -15,7 +15,7 @@ from pydantic import (
     model_validator,
 )
 
-from autonomedia import frequency, library
+from autonomedia import frequency, library, quick, worker, writing
 from autonomedia.content import brand_usage
 from autonomedia.content.brands import unknown_brand_keys
 from autonomedia.content.drafts import ensure_draft
@@ -48,6 +48,7 @@ from autonomedia.core.database import (
     follow_category_rhythm,
     get_category,
     get_idea,
+    join_campaign,
     list_categories,
     remove_idea_platform,
     set_idea_kind,
@@ -82,6 +83,7 @@ IDEAS_LIST_MAX_LIMIT = MAX_PAGE_SIZE
 
 
 LINK_MAX_CHARS = 2000
+JOIN_LIMIT = 100
 
 
 def _connectable_only(value: list[str] | None) -> list[str] | None:
@@ -150,11 +152,21 @@ class IdeaCreate(BaseModel):
     hashtags: Hashtags = None
     # The hot topic this idea was started from (plan Phase 7 lineage).
     source_topic_id: int | None = Field(default=None, gt=0)
+    # Ideas it forms one campaign with, from here on (M39S1).
+    join_ideas: list[Annotated[str, Field(max_length=100)]] = Field(
+        default=[], max_length=JOIN_LIMIT
+    )
 
     @field_validator("platforms")
     @classmethod
     def _connectable(cls, value: list[str] | None) -> list[str] | None:
         return _connectable_only(value)
+
+
+class QuickText(BaseModel):
+    """What was typed into the quick box."""
+
+    text: str = Field(max_length=IDEA_CONTENT_MAX_CHARS)
 
 
 class IdeaEdit(BaseModel):
@@ -317,6 +329,10 @@ async def create_idea(payload: IdeaCreate) -> dict[str, Any]:
     ):
         raise HTTPException(422, f"No topic {payload.source_topic_id}.")
 
+    for other in payload.join_ideas:
+        if await async_get_idea(other) is None:
+            raise HTTPException(422, f"No idea {other} to join.")
+
     category = await _category(payload.category)
     rhythm: dict[str, Any] = {
         "kind": payload.kind,
@@ -346,6 +362,10 @@ async def create_idea(payload: IdeaCreate) -> dict[str, Any]:
         link_url=payload.link_url or None,
         hashtags=hashtags,
     )
+    if payload.join_ideas:
+        await asyncio.to_thread(
+            join_campaign, [*payload.join_ideas, idea_id], payload.topic
+        )
     stored = await async_get_idea(idea_id)
     assert stored is not None
 
@@ -432,6 +452,25 @@ async def list_ideas(
 async def summary() -> dict[str, int]:
     """Header counts for the Ideas and Contents surfaces."""
     return await async_idea_summary()
+
+
+@router.post("/read")
+def read_text(payload: QuickText) -> dict[str, Any]:
+    """What a new idea from this text would be; stores nothing (no model)."""
+    return quick.read(payload.text)
+
+
+@router.post("/{idea_id}/write", status_code=202)
+async def write_drafts(idea_id: str, tasks: BackgroundTasks) -> dict[str, bool]:
+    """Write the idea's missing drafts in the background; nothing is approved."""
+    if await async_get_idea(idea_id) is None:
+        raise HTTPException(status_code=404, detail="Idea not found")
+    queued = await asyncio.to_thread(writing.queue, idea_id)
+    if worker.running():
+        worker.wake()
+    else:
+        tasks.add_task(worker.run_one, writing.JOB_KIND)
+    return {"queued": queued}
 
 
 @router.post("/bulk")

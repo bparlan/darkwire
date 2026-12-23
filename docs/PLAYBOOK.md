@@ -814,6 +814,26 @@ uv run autonomedia-ideas do campaigns.list
 uv run autonomedia-ideas do campaigns.join -p 'idea_ids=["006","015"]'
 ```
 
+## A new idea (M39)
+
+Press `n` on any page, paste a text, press `Enter`. Darkwire reads it in code, no
+model, and shows on one line what it found:
+
+- a **link** and **#tags** go to their own fields. They leave the text when they
+  stand apart from it, not when they are part of a sentence;
+- a **brand's handle** becomes its token. A handle no brand has is pointed out and
+  goes out as typed;
+- with the **same link** as an earlier idea, it takes that idea's topic and
+  category. An unknown link with a referral code goes to the category with `#ad`;
+- **Add to campaign …** is offered when it fits, and is off until you tick it.
+
+Press any part of the line, or **More…**, for the full form with everything filled
+in, and to attach an image. `Shift Enter` makes a new line in the box.
+
+The drafts are written in the background and wait under *Needs you* for review;
+nothing is approved. If writing fails three times, *Needs you* says so: open the
+idea and press **Generate drafts**. Undo (`z`) archives the new idea.
+
 ## The Library (M38)
 
 **Library → Ideas** has one row per campaign; an idea on its own is a campaign

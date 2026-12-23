@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-23
+
+The quick box (M39S1). No schema change.
+
+### Added
+- *New idea* opens as one text field. Link, hashtags, brands, category and
+  platforms are read from the text, in code, and shown before you add it. It
+  offers to join a campaign on the same thing. *More* unfolds the full form.
+- A new idea's drafts are written in the background, unapproved. *Needs you* says
+  when that failed for good.
+- `POST /api/ideas/read`, `POST /api/ideas/{id}/write`, `join_ideas` in
+  `POST /api/ideas`; `background.writing` in `GET /api/rail`.
+
+### Changed
+- The quick box adds an idea and leaves you on the page you are on, with Undo.
+
 ## [0.42.0] - 2026-12-23
 
 The Library: one row per campaign (M38S2). This completes M38. No schema change.

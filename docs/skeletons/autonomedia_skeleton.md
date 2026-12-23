@@ -2118,6 +2118,25 @@ def _claimed_image(content_id: str) -> tuple[apis.Image | None, str | None]
 async def _claim_and_publish(content: dict[str, Any], trigger: str, profile_dir: str, *, repost: bool, retry_review: bool, lock_held: bool=False) -> dict[str, Any]
 ```
 
+### src/autonomedia/quick.py
+_Read a pasted text into a new idea, in code (M39S1)._
+```python
+def _first_link(text: str) -> str | None
+def _without_link(text: str, link: str) -> str
+def _hashtags(text: str) -> list[str]
+def _without_tag_row(text: str) -> str
+def _same_link(link: str | None) -> str
+def looks_like_referral(link: str | None) -> bool
+def _brand_keys(text: str, brands: list[dict[str, Any]]) -> list[str]
+def _topic_key(topic: Any) -> str
+def _match(link: str | None, keys: list[str], brands: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], bool]
+def _first_words(text: str) -> str
+def _category(match: list[dict[str, Any]], link: str | None, categories: list[dict[str, Any]]) -> dict[str, Any] | None
+def _platforms(names: Iterable[str]) -> list[str]
+def _offer(match: list[dict[str, Any]], category: dict[str, Any] | None) -> dict[str, Any]
+def read(text: str) -> dict[str, Any]
+```
+
 ### src/autonomedia/rail.py
 _One payload for the left panel: ``GET /api/rail``._
 ```python
@@ -2638,6 +2657,7 @@ class Rhythm(BaseModel)
     def _complete(self) -> Self
 class IdeaCreate(BaseModel)
     def _connectable(cls, value: list[str] | None) -> list[str] | None
+class QuickText(BaseModel)
 class IdeaEdit(BaseModel)
     def _connectable(cls, value: list[str] | None) -> list[str] | None
 class IdeasChange(BaseModel)
@@ -2657,6 +2677,8 @@ def _own_rhythm(rhythm: Rhythm) -> dict[str, Any]
 async def create_idea(payload: IdeaCreate) -> dict[str, Any]
 async def list_ideas(status: str | None=None, q: str | None=None, platform: str | None=None, batch_id: str | None=None, limit: int=100, offset: int=0, archived: bool=False) -> list[dict[str, Any]]
 async def summary() -> dict[str, int]
+def read_text(payload: QuickText) -> dict[str, Any]
+async def write_drafts(idea_id: str, tasks: BackgroundTasks) -> dict[str, bool]
 def change_several(payload: IdeasChange) -> dict[str, Any]
 def undo_several(payload: ChangeUndo) -> dict[str, Any]
 async def list_post_history(idea_id: str) -> dict[str, Any]
@@ -2838,6 +2860,20 @@ _The one background worker that drains the ``jobs`` table (plan §4)._
 class JobKind
 def wake() -> None
 def running() -> bool
+async def _run(name: str, kind: JobKind, job: dict[str, Any]) -> None
+async def run_one(name: str) -> bool
 async def run_cycle() -> int
 async def run_worker(stop: asyncio.Event, *, interval: float=60) -> None
+```
+
+### src/autonomedia/writing.py
+_Write a new idea's drafts in the background (M39S1)._
+```python
+class DraftsMissing(RuntimeError)
+def plan() -> dict[str, Any]
+def ready() -> bool
+def queue(idea_id: str) -> bool
+async def handle(job: dict[str, Any]) -> dict[str, Any]
+def writing_now() -> list[str]
+def stuck(now: datetime | None=None) -> list[str]
 ```

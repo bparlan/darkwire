@@ -155,6 +155,20 @@ export function frequencyField(container, prefix, { platforms, onCategory, keep 
             sync();
         },
         refresh: sync,
+        // Pick a category from code, as if the operator had: it is followed.
+        choose(key) {
+            if (!categories.some((row) => row.key === key)) return;
+            category.value = key;
+            fillRepeats('follow');
+            onCategory?.(chosen());
+            sync();
+        },
+        // "Referral links · every 4 weeks"
+        describe() {
+            const row = chosen();
+            const rhythm = repeats.value === 'follow' && row ? rhythmText(row) : repeats.selectedOptions[0]?.textContent.toLowerCase();
+            return [row?.label, rhythm].filter(Boolean).join(' · ');
+        },
         // What the API takes, or an error text. An idea's untouched frequency
         // is left out, so saving another field never rewrites it.
         read() {

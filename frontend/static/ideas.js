@@ -19,6 +19,7 @@ import {
 } from './library_rows.js';
 import { loadScheduler } from './scheduler.js';
 import { PLATFORM_LABELS, openView, parseWhen, statusChip } from './shared.js';
+import { isWriting } from './writing.js';
 
 // One platform for the whole campaign: pressing it adds the platform to every
 // text, or removes it from every text. It never generates or approves.
@@ -234,6 +235,7 @@ function todoButton(group) {
     if (what === 'review') {
         return textButton('Review', `Review the drafts for idea ${topic}`, () => reviewIdea(idea));
     }
+    if (what === 'generate' && isWriting(idea.id)) return el('span', 'writing drafts…', 'muted');
     if (what === 'generate') {
         return textButton('Generate drafts', `Generate drafts for idea ${topic}`, (node) => generateDrafts(idea, node), 'primary');
     }

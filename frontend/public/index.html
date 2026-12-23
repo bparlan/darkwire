@@ -765,24 +765,29 @@
                 <button id="close-idea-dialog" type="button">Close</button>
             </div>
             <div role="region" aria-label="Create idea form">
-                <h3 id="create-card-title">Create idea</h3>
                 <p id="idea-from-topic" class="idea-from-topic" hidden>
                     From topic: <strong id="idea-from-topic-title"></strong>
                     <button type="button" id="idea-from-topic-clear" class="link-button">Unlink</button>
                 </p>
                 <input type="hidden" id="source-topic-input" value="">
                 <div class="form-group">
-                    <label for="topic-input">Topic</label>
-                    <input type="text" id="topic-input" maxlength="200" placeholder="e.g. Launch announcement">
-                </div>
-                <div class="form-group">
                     <label for="content-input">Content</label>
-                    <textarea id="content-input" rows="3" placeholder="Base content to render per platform"></textarea>
+                    <textarea id="content-input" rows="3" placeholder="Paste text or a link. #tags, links and brand handles are found for you."></textarea>
                     <div class="brand-insert">
                         <label for="create-brand" class="sr-only">Insert brand into content</label>
                         <select id="create-brand"><option value="">Insert brand…</option></select>
                         <span class="muted brand-summary" id="create-brands" role="status" aria-live="polite"></span>
                     </div>
+                </div>
+                <div id="quick-line" class="quick-line" role="group" aria-label="What was read from the text"></div>
+                <p id="quick-note" class="muted" role="status" aria-live="polite"></p>
+                <label id="quick-campaign" class="quick-campaign" hidden>
+                    <input type="checkbox" id="quick-join"> <span id="quick-join-text"></span>
+                </label>
+                <div id="idea-more">
+                <div class="form-group">
+                    <label for="topic-input">Topic</label>
+                    <input type="text" id="topic-input" maxlength="200" placeholder="e.g. Launch announcement">
                 </div>
                 <div class="form-row">
                     <div class="form-group">
@@ -811,8 +816,11 @@
                     <input type="file" id="image-input" accept="image/jpeg,image/png,image/webp">
                     <p class="muted">Optional. Location and camera data are removed.</p>
                 </div>
+                </div>
                 <p id="create-status" class="form-error" role="status" aria-live="polite"></p>
                 <button id="create-btn" class="primary" type="button" aria-label="Create Idea button">Create Idea</button>
+                <button id="quick-more" type="button">More…</button>
+                <span class="muted quick-hint"><kbd>Enter</kbd> adds · <kbd>Shift Enter</kbd> new line</span>
             </div>
         </div>
     </dialog>

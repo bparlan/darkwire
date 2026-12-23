@@ -737,6 +737,14 @@
         .state-cell > .muted { font-size: 0.75rem; }
         .state-cell > button { margin-top: 0.25rem; }
         #campaign-offers-title { cursor: pointer; }
+        .quick-line { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; min-height: 1.9rem; }
+        .quick-line button { min-height: 0; padding: 0.2rem 0.6rem; font-size: 0.8rem; font-weight: normal; }
+        .quick-campaign { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; text-transform: none; letter-spacing: 0; color: var(--fg); }
+        .quick-campaign[hidden] { display: none; }
+        #idea-dialog.quick .brand-insert { display: none; }
+        #idea-dialog:not(.quick) :is(.quick-line, .quick-hint) { display: none; }
+        #quick-note:empty { display: none; }
+        .quick-hint { margin-left: 0.5rem; font-size: 0.75rem; }
         .bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; margin-bottom: 0.5rem; background: var(--bg); border: 1px solid var(--accent); border-radius: var(--radius); position: sticky; top: 0; z-index: 2; }
         .bulk-bar button { min-height: 0; padding: 0.3rem 0.7rem; }
         .bulk-platforms { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.4rem 1rem; }

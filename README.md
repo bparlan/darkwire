@@ -126,8 +126,8 @@ In short:
    official API* and *Platforms allowed to publish*, then press **Check**: it
    should turn green with your handle.
 3. **Brands:** add the accounts you mention, with a handle per platform.
-4. **Ideas → New idea:** topic, content, link, category, target
-   platforms; then **Generate drafts**. Attach an image and save its alt text
+4. **New idea** (`n`): paste a text and press `Enter`, or **More…** for every
+   field; the drafts are written in the background. Attach an image and save its alt text
    now if you want one.
 5. **Review:** read one idea's drafts side by side and press `Enter` to approve.
 6. **First post, per platform:** **Publish now** in All drafts, open the link,
