@@ -262,6 +262,9 @@ These are requirements, not descriptions; each has a test in
 - **INV-48 — The command box has no powers of its own (M39S2).** `commands.js` presses an existing button or
   calls the function behind it, so asking, undo and server checks stay the same. It never approves a draft,
   connects an account or edits the Brand Ledger (`tests/e2e/use_cases/test_command_box.py`).
+- **INV-49 — A proposal card says all of the change, in code's words (v0.44.1).** `chat/wording.py` names the
+  ideas and settings and lists every input; one it has no words for is listed by its own name
+  (`tests/unit/test_chat_wording.py`). The model's reason is shown apart and marked.
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

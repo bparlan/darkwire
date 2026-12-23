@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+## [0.44.1] - 2026-12-23
+
+### Changed
+- Chat's proposal cards say in plain words what would change, with the names of
+  the ideas, campaign, category or setting and, for a setting, its value now.
+  Code writes these words (`chat/wording.py`); the model's reason is marked as
+  *Chat's reason*. The action and its input are folded under *Technical details*.
+- `GET /api/chat/proposals` and `POST /api/chat` carry `says` on each proposal.
+
 ## [0.44.0] - 2026-12-23
 
 The command box and the chat drawer (M39S2). This completes M39. No schema

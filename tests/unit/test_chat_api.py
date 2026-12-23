@@ -58,7 +58,12 @@ def test_ask_confirm_and_dismiss(client, monkeypatch):
         "/api/chat", json={"messages": [{"role": "user", "content": "set my window"}]}
     ).json()
     (card,) = reply["proposals"]
-    assert client.get("/api/chat/proposals").json()["count"] == 1
+    waiting = client.get("/api/chat/proposals").json()
+    assert waiting["count"] == 1
+    assert waiting["proposals"][0]["says"] == card["says"]
+    assert (
+        card["says"]["title"] == card["title"] == "Change the setting Posting windows"
+    )
 
     confirmed = client.post(f"/api/chat/proposals/{card['id']}/confirm")
     assert confirmed.status_code == 200

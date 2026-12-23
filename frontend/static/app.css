@@ -1423,6 +1423,11 @@
         #chat-about { margin-top: 0; font-size: 0.85rem; }
         .chat-scroll { flex: 1; min-height: 0; overflow-y: auto; }
         .chat-drawer .chat-turn, .chat-drawer .suggestion-change { overflow-wrap: anywhere; }
+        .proposal-lines, .proposal-ideas { list-style: none; margin: 0.3rem 0; padding: 0; display: grid; gap: 0.3rem; font-size: 0.9rem; overflow-wrap: anywhere; }
+        .proposal-lines { white-space: pre-line; color: var(--fg); }
+        .proposal-ideas li { padding-left: 0.6rem; border-left: 2px solid var(--accent); }
+        .proposal-ideas .muted { display: block; font-size: 0.8rem; }
+        .proposal-technical { margin-top: 0.5rem; font-size: 0.8rem; }
         .chat-status { margin: 0; font-size: 0.78rem; }
         .chat-status:empty { display: none; }
         @media (min-width: 1300px) {

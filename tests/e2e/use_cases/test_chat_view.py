@@ -59,7 +59,12 @@ def test_chat_stays_beside_the_page_and_a_confirmation_shows_there(
         data={"topic": topic, "content": "Some words.", "platforms": ["mastodon"]},
     ).json()["idea_id"]
     change = {"idea_ids": [idea_id], "paused": True}
-    card = {"id": 7, "title": "Pause Quokka", "action": "ideas.change", "input": change}
+    says = {
+        "title": f"Pause: {topic}",
+        "lines": [],
+        "ideas": [{"name": topic, "words": "Some words."}],
+    }
+    card = {"id": 7, "action": "ideas.change", "input": change, "says": says}
     sent = _model(page, card, base)
     page.set_viewport_size({"width": 1500, "height": 900})
     page.goto(f"{base}/#ideas")
@@ -74,7 +79,15 @@ def test_chat_stays_beside_the_page_and_a_confirmation_shows_there(
     field.press("Enter")
     expect(drawer.get_by_label("Conversation")).to_contain_text("Pause it.")
     assert sent == [[{"role": "user", "content": "What about it?"}]]
+    proposal = drawer.get_by_label("Chat proposals").get_by_role("listitem").first
+    expect(proposal.get_by_role("heading")).to_have_text(f"Pause: {topic}")
+    expect(proposal.get_by_text("Some words.")).to_be_visible()
+    raw = proposal.get_by_text(idea_id)  # there, but folded away
+    expect(raw).to_be_hidden()
+    proposal.get_by_text("Technical details").click()
+    expect(raw).to_be_visible()
     drawer.get_by_role("button", name="Confirm").click()
+    expect(drawer.get_by_role("status")).to_have_text(f"Done. Pause: {topic}.")
     expect(row.get_by_text("paused", exact=True)).to_be_visible()
     expect(drawer.get_by_text("Proposals waiting")).to_be_hidden()
 

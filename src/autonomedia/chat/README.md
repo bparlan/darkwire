@@ -23,4 +23,6 @@ amendment "Proposals").
   refuses those keys again when a chat card runs.
 - Off whenever `freellmapi.enabled()` is false: `/api/chat` answers 503 and
   the Chat button stays hidden. The thread lives in the browser.
+- `wording.py` says what each card changes, by name, from the input alone;
+  the model's words appear only as its reason.
 - Routes: `web/routers/chat.py`; drawer: `frontend/static/chat.js`.

@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from autonomedia.actions import ActionError
-from autonomedia.chat import converse
+from autonomedia.chat import converse, wording
 from autonomedia.observe import cards, store
 
 router = APIRouter(prefix="/chat", tags=["chat"])
@@ -61,8 +61,8 @@ def ask(thread: Thread) -> dict[str, Any]:
 
 @router.get("/proposals")
 def proposals() -> dict[str, Any]:
-    """Open chat proposals, newest first."""
-    found = store.list_cards(chat=True)
+    """Open chat proposals, newest first, each with ``says``: it in plain words."""
+    found = [wording.with_words(card) for card in store.list_cards(chat=True)]
     return {"proposals": found, "count": len(found)}
 
 

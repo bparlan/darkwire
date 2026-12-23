@@ -211,6 +211,7 @@ def check_proposal(entry: dict[str, Any]) -> tuple[str, dict[str, Any]]:
 def _proposals(
     entries: list[dict[str, Any]], question: str
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    from autonomedia.chat import wording
     from autonomedia.observe import store
 
     cards: list[dict[str, Any]] = []
@@ -222,12 +223,11 @@ def _proposals(
             dropped.append({"action": entry.get("action"), "reason": exc.message})
             continue
         why = " ".join(str(entry.get("why") or "").split())[:300]
-        description = registry.ACTIONS[name].summary
-        cards.append(
-            store.add_chat_proposal(
-                name, payload, title=f"{description}?", why=why, question=question
-            )
+        title = wording.describe(name, payload)["title"]
+        card = store.add_chat_proposal(
+            name, payload, title=title, why=why, question=question
         )
+        cards.append(wording.with_words(card))
     for entry in entries[MAX_PROPOSALS:]:
         dropped.append({"action": entry.get("action"), "reason": "too many proposals"})
     return cards, dropped

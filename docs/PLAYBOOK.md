@@ -167,6 +167,11 @@ Approving is not in the box: it opens Review, where you see the text.
 stays while you change pages. *Enter* sends. An answer can take a minute. What
 it proposes waits in the drawer until you press *Confirm*. *Esc* closes it.
 
+A proposal's title and lines are written by Darkwire from the change itself, and
+every part of the change is listed; *Chat's reason* is the model's own text. Two
+ideas with the same name are told apart by their first words. "An idea that no
+longer exists" means the model named an idea Darkwire does not have: dismiss it.
+
 ## Undo
 
 Pausing, resuming, archiving and approving happen at once. A note at the bottom

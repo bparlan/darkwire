@@ -63,12 +63,28 @@ async function refreshPage() {
     await Promise.all([refreshIdeaSurface(), loadConnections(), refreshView()]);
 }
 
+// The card says what changes in the server's words (`says`), never the model's;
+// the model's reason is marked as such.
 function proposalItem(card) {
+    const says = card.says;
     const item = el('li', null, 'suggestion');
     item.dataset.cardId = String(card.id);
-    item.append(el('h3', card.title, 'suggestion-title'));
-    if (card.detail) item.append(el('p', card.detail, 'muted'));
-    item.append(el('p', `${card.action} ${JSON.stringify(card.input)}`, 'suggestion-change'));
+    item.append(el('h3', says.title, 'suggestion-title'));
+    if (says.lines.length) {
+        const lines = el('ul', null, 'proposal-lines');
+        lines.append(...says.lines.map((line) => el('li', line)));
+        item.append(lines);
+    }
+    if (says.ideas.length) {
+        const ideas = el('ul', null, 'proposal-ideas');
+        ideas.append(...says.ideas.map((idea) => {
+            const row = el('li');
+            row.append(el('strong', idea.name), el('span', idea.words, 'muted'));
+            return row;
+        }));
+        item.append(ideas);
+    }
+    if (card.detail) item.append(el('p', `Chat's reason: ${card.detail}`, 'muted'));
     const actions = el('div', null, 'inbox-actions');
     for (const [label, verb, primary] of [['Confirm', 'confirm', true], ['Dismiss', 'dismiss', false]]) {
         const button = el('button', label, primary ? 'primary' : '');
@@ -77,7 +93,7 @@ function proposalItem(card) {
             button.disabled = true;
             try {
                 await sendJSON('POST', `/api/chat/proposals/${card.id}/${verb}`, {});
-                say(verb === 'confirm' ? `Done: ${card.action}.` : 'Dismissed.', 'ok');
+                say(verb === 'confirm' ? `Done. ${says.title}.` : 'Dismissed.', 'ok');
                 await loadProposals();
                 if (verb === 'confirm') await refreshPage();
             } catch (err) {
@@ -87,7 +103,9 @@ function proposalItem(card) {
         });
         actions.append(button);
     }
-    item.append(actions);
+    const technical = el('details', null, 'proposal-technical');
+    technical.append(el('summary', 'Technical details'), el('p', `${card.action} ${JSON.stringify(card.input)}`, 'suggestion-change'));
+    item.append(actions, technical);
     return item;
 }
 

@@ -598,6 +598,37 @@ def _proposals(entries: list[dict[str, Any]], question: str) -> tuple[list[dict[
 async def reply(messages: list[dict[str, Any]]) -> dict[str, Any]
 ```
 
+### src/autonomedia/chat/wording.py
+_What a chat proposal changes, in plain words (code writes them, not the model)._
+```python
+def _platform(name: str) -> str
+def _platform_list(names: list[str]) -> str
+def _days(days: float) -> str
+def _rhythm(kind: str | None, days: float | None) -> str
+def _used(kind: str, days: float) -> float | None
+def _category(key: str) -> str
+def _ideas(idea_ids: list[str]) -> list[dict[str, str]]
+def _whose(ideas: list[dict[str, str]]) -> str
+def _change(left: Payload, ideas: list[dict[str, str]]) -> Words
+def _create(left: Payload, _: list[dict[str, str]]) -> Words
+def _defaults(name: str) -> Payload
+def _generate(_: Payload, ideas: list[dict[str, str]]) -> Words
+def _campaigns(ids: list[str]) -> dict[str, str]
+def _join(left: Payload, ideas: list[dict[str, str]]) -> Words
+def _leave(left: Payload, ideas: list[dict[str, str]]) -> Words
+def _set_category(left: Payload, _: list[dict[str, str]]) -> Words
+def _attach(left: Payload, ideas: list[dict[str, str]]) -> Words
+def _detach(_: Payload, ideas: list[dict[str, str]]) -> Words
+def _set_alt(left: Payload, _: list[dict[str, str]]) -> Words
+def _observe(left: Payload, _: list[dict[str, str]]) -> Words
+def _value(spec: settings_registry.SettingSpec, value: Any) -> str
+def _set_setting(left: Payload, _: list[dict[str, str]]) -> Words
+def _shown(value: Any) -> str
+def _set_hint(left: Payload, _: list[dict[str, str]]) -> Words
+def describe(action: str, payload: Mapping[str, Any]) -> dict[str, Any]
+def with_words(card: dict[str, Any]) -> dict[str, Any]
+```
+
 ### src/autonomedia/checks/healthcheck.py
 _One health read for the rail and ``/api/health``._
 ```python
