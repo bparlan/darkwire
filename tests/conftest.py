@@ -21,7 +21,9 @@ def _clean_operator_environment(monkeypatch):
     # documents starts unset; fixtures and tests below set what they need.
     from autonomedia.core.config.settings import documented_names
 
-    for name in documented_names():
+    # The gateway also reads the OpenAI pair, which .env.example does not list.
+    # Left set, a test that needs a key passes here and fails in CI.
+    for name in (*documented_names(), "OPENAI_API_KEY", "OPENAI_BASE_URL"):
         monkeypatch.delenv(name, raising=False)
 
 

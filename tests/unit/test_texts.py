@@ -202,6 +202,7 @@ async def test_a_shared_text_with_a_wrong_tag_is_refused_and_drafts_stay(monkeyp
         for name in ("mastodon", "x")
     ]
     monkeypatch.setattr(freellmapi, "enabled", lambda: True)
+    monkeypatch.setenv("FREELLMAPI_API_KEY", "test-key")
 
     async def complete(_client, **_):
         return "@me maps work.", "m"

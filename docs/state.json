@@ -1,9 +1,9 @@
 {
-  "active_milestone": "M40",
-  "pipeline_stage": "Closed",
-  "status": "M40 closed 2026-12-24 (v0.47.0): Calendar, Inbox, Setup; the UX plan is done",
+  "active_milestone": "M41",
+  "pipeline_stage": "Specified",
+  "status": "M41S1 (Notes) specified 2026-12-24, awaiting the operator; nothing implemented",
   "last_milestone": "M40",
   "closure_record": "docs/archive/M40-closure.md",
   "maintenance_tip": "v0.47.0 ships M40S3; evidence in docs/verifications/V-M40S3-01.md, behaviour in docs/CHANGELOG.md [0.47.0]",
-  "next_action": "No milestone planned; the operator chooses the next one"
+  "next_action": "Operator confirms docs/specs/M41S1.md; a green CI run comes first"
 }
