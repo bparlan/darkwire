@@ -211,6 +211,21 @@ export function buildIdeaContentCards(idea) {
     return section;
 }
 
+// The words the idea was made from, as they were typed (M41S1).
+function noteSection(noteId) {
+    const box = document.createElement('div');
+    const title = document.createElement('h4');
+    title.textContent = 'From your note';
+    const text = document.createElement('div');
+    text.className = 'draft-body';
+    text.textContent = 'Loading…';
+    box.append(title, text);
+    getJSON(`/api/notes/${encodeURIComponent(noteId)}`)
+        .then((note) => { text.textContent = note.text; })
+        .catch((err) => { text.textContent = `Could not read the note: ${err.message}`; });
+    return box;
+}
+
 export function ideaTextPanel(idea) {
     const grid = document.createElement('div');
     grid.className = 'detail-grid';
@@ -254,6 +269,7 @@ export function ideaTextPanel(idea) {
     if (mentionText) metaEntry(meta, 'Mentions', mentionText);
     metaEntry(meta, 'Created', formatWhen(idea.created_at));
     left.append(bodyTitle, body);
+    if (idea.source_note_id) left.append(noteSection(idea.source_note_id));
     // Handles typed by hand go out verbatim on every platform; a token posts
     // each platform's own handle (or the brand hashtag where it has none).
     const typed = Array.isArray(idea.typed_brands) ? idea.typed_brands : [];

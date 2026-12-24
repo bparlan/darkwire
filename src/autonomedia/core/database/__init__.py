@@ -9,7 +9,7 @@ cooldown is measured from the latest success, not from row creation.
 Submodules: ``connection`` (connection and lock), ``schema``, ``ideas``,
 ``contents`` (drafts), ``post_history``, ``publish_attempts``,
 ``runtime_flags`` (pauses and halts), ``settings_store``, ``connections``,
-``scheduling``, ``brands``, ``categories``, ``media``, ``observations``
+``scheduling``, ``brands``, ``categories``, ``media``, ``notes``, ``observations``
 (observed posts and suggestion cards) and ``async_api``. This package re-exports
 every name, so ``from autonomedia.core.database import X`` keeps working.
 """
@@ -199,6 +199,20 @@ from autonomedia.core.database.media import (
     unapprove_media_drafts,
     unreferenced_media,
 )
+from autonomedia.core.database.notes import (
+    NOTE_MAX_CHARS,
+    NOTE_STATES,
+    BadNote,
+    NoteRefused,
+    UnknownNote,
+    add_note,
+    delete_note,
+    drop_note,
+    edit_note,
+    get_note,
+    list_notes,
+    restore_note,
+)
 from autonomedia.core.database.observations import (
     add_chat_suggestion,
     decide_suggestion,
@@ -315,6 +329,18 @@ __all__ = [
     "get_category",
     "CAMPAIGN_NAME_MAX_CHARS",
     "UnknownIdea",
+    "NOTE_MAX_CHARS",
+    "NOTE_STATES",
+    "BadNote",
+    "NoteRefused",
+    "UnknownNote",
+    "add_note",
+    "delete_note",
+    "drop_note",
+    "edit_note",
+    "get_note",
+    "list_notes",
+    "restore_note",
     "campaign_ideas",
     "UndoGone",
     "change_ideas",

@@ -53,6 +53,7 @@ const ROUTES = [
     [/\/api\/first-post\/([^/]+)\/(confirm|unconfirm)$/, (m) => `First post on ${m[1]}: ${m[2]}`],
     [/\/api\/research\/runs$/, () => 'Queuing hot-topic research'],
     [/\/api\/engagement\/refresh$/, () => 'Queuing an engagement read'],
+    [/\/api\/notes/, () => 'Saving a note'],
     [/\/api\/inbox\/(read|senders)$/, () => 'Updating the inbox'],
     [/\/api\/chat\/proposals\/[^/]+\/(confirm|dismiss)$/, (m) => `Proposal: ${m[1]}`],
     [/\/api\/chat$/, () => 'Asking the model'],

@@ -166,6 +166,10 @@ _KINDS: tuple[EventKind, ...] = (
     ),
     EventKind("content.pinned", INFO, "the operator set the time of a post"),
     EventKind("content.unpinned", INFO, "a post goes by its rhythm again"),
+    EventKind("note.added", INFO, "the operator kept a note; data holds no text"),
+    EventKind("note.dropped", INFO, "the operator put a note away"),
+    EventKind("note.restored", INFO, "a dropped note is open again"),
+    EventKind("note.deleted", INFO, "the operator deleted a dropped note for good"),
     EventKind("inbox.sender_hidden", INFO, "the operator hid a sender in the inbox"),
     EventKind("inbox.sender_shown", INFO, "a hidden sender is shown again"),
     EventKind(

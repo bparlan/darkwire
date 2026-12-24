@@ -31,6 +31,9 @@ class Permission(StrEnum):
     #: The Brand Ledger: a handle there widens the mention fence auto-approve
     #: trusts, so it is the operator's alone (audit v3.0 C3).
     BRANDS = "brands"
+    #: Notes: what the operator wrote for nobody else (M41). Reading them is
+    #: not ``read``, which agents have.
+    PRIVATE = "private"
 
 
 #: Who may run what. ``agent`` covers any AI caller: it may read, draft and

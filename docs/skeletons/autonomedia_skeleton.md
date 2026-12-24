@@ -29,6 +29,12 @@ def _drafts_reject(content_id: str) -> dict[str, Any]
 def _drafts_set_time(content_id: str, at: str) -> dict[str, Any]
 def _drafts_clear_time(content_id: str) -> dict[str, Any]
 def _timed(content_id: str, at: str | None) -> dict[str, Any]
+def _notes(call: Callable[[], Any]) -> Any
+def _notes_list(state: str='open') -> dict[str, Any]
+def _notes_add(text: str) -> dict[str, Any]
+def _notes_edit(note_id: str, text: str) -> dict[str, Any]
+def _notes_drop(note_id: str) -> dict[str, Any]
+def _notes_restore(note_id: str) -> dict[str, Any]
 def _media_row(media_id: str) -> dict[str, Any]
 def _media_public(row: dict[str, Any]) -> dict[str, Any]
 def _operator_only(what: str) -> None
@@ -1300,7 +1306,7 @@ def last_posts(idea_ids: Collection[str]) -> dict[tuple[str, str], dict[str, Any
 _Ideas: create, edit, target platforms, approve, archive, status._
 ```python
 def _verified_platforms(raw: str | None) -> set[str]
-def store_idea(topic: str, base_content: str, platforms: list[str], cooldown_hours: float=168.0, lifetime_days: float | None=None, kind: str=ONE_SHOT, max_gap_days: float | None=None, source_topic_id: int | None=None, *, category: str=DEFAULT_CATEGORY, follow: bool=False, link_url: str | None=None, hashtags: list[str] | None=None) -> str
+def store_idea(topic: str, base_content: str, platforms: list[str], cooldown_hours: float=168.0, lifetime_days: float | None=None, kind: str=ONE_SHOT, max_gap_days: float | None=None, source_topic_id: int | None=None, *, category: str=DEFAULT_CATEGORY, follow: bool=False, link_url: str | None=None, hashtags: list[str] | None=None, source_note_id: str | None=None) -> str
 def set_idea_policy(idea_id: str, cooldown_hours: float, lifetime_days: float | None) -> dict[str, Any] | None
 def follow_category_rhythm(idea_id: str) -> dict[str, Any] | None
 def set_idea_kind(idea_id: str, kind: str, max_gap_days: float | None=_UNCHANGED) -> dict[str, Any] | None
@@ -1335,6 +1341,25 @@ def idea_draft_images(idea_id: str) -> list[dict[str, Any]]
 def unreferenced_media(created_before: str) -> list[dict[str, Any]]
 def delete_unreferenced_media(media_ids: list[str], created_before: str) -> list[dict[str, Any]]
 def media_paths() -> set[str]
+```
+
+### src/autonomedia/core/database/notes.py
+_Notes: thoughts kept as typed until they become an idea (M41S1)._
+```python
+class BadNote(ValueError)
+class NoteRefused(ValueError)
+class UnknownNote(LookupError)
+def _checked(text: str) -> str
+def _public(row: sqlite3.Row) -> dict[str, Any]
+def _find(conn: sqlite3.Connection, note_id: str) -> dict[str, Any]
+def require_open(conn: sqlite3.Connection, note_id: str) -> None
+def add_note(text: str, source: str='dashboard') -> dict[str, Any]
+def get_note(note_id: str) -> dict[str, Any]
+def list_notes(state: str=OPEN, limit: int=MAX_PAGE_SIZE) -> dict[str, Any]
+def edit_note(note_id: str, text: str) -> dict[str, Any]
+def drop_note(note_id: str) -> dict[str, Any]
+def restore_note(note_id: str) -> dict[str, Any]
+def delete_note(note_id: str) -> None
 ```
 
 ### src/autonomedia/core/database/observations.py
@@ -1557,6 +1582,7 @@ def _v21_refreshes(conn: sqlite3.Connection) -> None
 def _v22_campaigns(conn: sqlite3.Connection) -> None
 def _v23_pins(conn: sqlite3.Connection) -> None
 def _v24_muted_senders(conn: sqlite3.Connection) -> None
+def _v25_notes(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -2821,6 +2847,20 @@ def show_media(media_id: str) -> Any
 def media_file(media_id: str) -> FileResponse
 def set_alt(media_id: str, body: AltText) -> Any
 def draft_alt(media_id: str) -> Any
+```
+
+### src/autonomedia/web/routers/notes.py
+_Notes: private thoughts that can become ideas (M41S1)._
+```python
+class NoteText(BaseModel)
+def note_errors(unknown: int=404) -> Iterator[None]
+def notes(show: Literal['open', 'used', 'dropped']='open') -> dict[str, Any]
+def note(note_id: str) -> dict[str, Any]
+def keep(payload: NoteText) -> dict[str, Any]
+def edit(note_id: str, payload: NoteText) -> dict[str, Any]
+def drop(note_id: str) -> dict[str, Any]
+def restore(note_id: str) -> dict[str, Any]
+def delete(note_id: str) -> None
 ```
 
 ### src/autonomedia/web/routers/preview.py

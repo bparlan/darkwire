@@ -280,6 +280,10 @@ These are requirements, not descriptions; each has a test in
   setting among the everyday ones (at most 12), on the platform cards or behind Advanced (the default).
   `registry.set_platform` changes one platform's part of the per-platform maps under a lock, all or nothing
   (`tests/unit/test_settings_api.py`).
+- **INV-54 — A note is private until the operator makes it an idea (M41S1).** Note actions have the class
+  `private`, which only the operator origin holds; `ideas.create` cannot name a note. No model is asked, and
+  no event or log holds its text. A note's state follows from its ideas; the check and the idea's insert are
+  one step, so one note never makes two ideas at once (`tests/unit/test_notes.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

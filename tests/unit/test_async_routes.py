@@ -28,6 +28,7 @@ CHEAP = {
     "apply_states": "content_state() over rows, given already-read eligible ids",
     "filter_state": "keeps the rows in one state from an in-memory list",
     "require_platform": "a membership test against an in-memory set of names",
+    "note_errors": "turns a refused note into an HTTP answer; no I/O",
     "idea_targets": "json.loads of an idea's in-memory platforms column",
 }
 

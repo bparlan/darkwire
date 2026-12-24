@@ -1,5 +1,24 @@
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-24
+
+Notes (M41S1). Schema v25 (`notes`, `ideas.source_note_id`); the database migrates
+on the next start, after the automatic backup.
+
+### Added
+- *Library → Notes*: a thought, kept exactly as typed, that can become an idea later
+  with *Make an idea*. Edit, drop and restore it, or delete a dropped one for good.
+- *Keep as note* in the quick box, *New note* in the command box.
+- An idea's page shows the note it came from. Undoing the idea opens the note again.
+- `/api/notes` and its routes, `source_note_id` in `POST /api/ideas`; actions
+  `notes.list`, `.add`, `.edit`, `.drop`, `.restore`.
+- Permission class `private`, for the operator only: no agent, MCP client or Chat may
+  run a note action. No model is asked and no event or log holds a note's text.
+
+### Fixed
+- Tests no longer see the shell's OpenAI key, which hid a failing test from everyone
+  but CI.
+
 ## [0.47.0] - 2026-12-24
 
 Setup in one place (M40S3), which closes M40 and the UX plan.

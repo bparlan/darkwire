@@ -42,6 +42,8 @@ Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
 - **Publish with proof, or stop.** Every post is proven by the platform's own
   link and kept with evidence. Anything unclear parks the draft and halts that
   platform until you look; nothing is retried behind your back.
+- **Notes.** Keep a thought as you typed it and make it an idea later. No model or
+  agent reads a note.
 - **Hot topics.** On request, Darkwire reads public feeds (news, trends,
   Hacker News, Reddit, Mastodon and Bluesky trends) for your watch terms and
   brands, and groups them into topics that cite their sources. **Use topic**
@@ -144,6 +146,7 @@ Publishing needs *Publishing enabled* (`PUBLISH_ENABLED`) and the platform in
 | View | For |
 |---|---|
 | Ideas | the Library: one row per campaign, its page, several changed at once |
+| Notes | private thoughts that can become ideas |
 | Review | one idea at a time: approve, drop, edit, undo |
 | Inbox | replies, mentions and quotes from every API platform; hide a sender |
 | All drafts | every draft and version: edit, approve, pause, publish now |

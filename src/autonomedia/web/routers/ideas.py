@@ -71,6 +71,7 @@ from autonomedia.core.status import PENDING_REWRITE
 from autonomedia.core.targets import idea_targets
 from autonomedia.lifecycle import apply_states, eligible_ids, with_states
 from autonomedia.research.store import get_topic
+from autonomedia.web.routers.notes import note_errors
 from autonomedia.web.validation import require_platform
 
 logger = logging.getLogger("api_ideas")
@@ -152,6 +153,8 @@ class IdeaCreate(BaseModel):
     hashtags: Hashtags = None
     # The hot topic this idea was started from (plan Phase 7 lineage).
     source_topic_id: int | None = Field(default=None, gt=0)
+    # The open note it is made from (M41S1).
+    source_note_id: str | None = Field(default=None, max_length=100)
     # Ideas it forms one campaign with, from here on (M39S1).
     join_ideas: list[Annotated[str, Field(max_length=100)]] = Field(
         default=[], max_length=JOIN_LIMIT
@@ -351,17 +354,19 @@ async def create_idea(payload: IdeaCreate) -> dict[str, Any]:
     if hashtags is None and category is not None:
         hashtags = category["hashtags"]
 
-    idea_id = await async_store_idea(
-        topic=payload.topic,
-        base_content=payload.content,
-        platforms=target_platforms,
-        **rhythm,
-        source_topic_id=payload.source_topic_id,
-        category=category["key"] if category else DEFAULT_CATEGORY,
-        follow=follow,
-        link_url=payload.link_url or None,
-        hashtags=hashtags,
-    )
+    with note_errors(unknown=422):
+        idea_id = await async_store_idea(
+            topic=payload.topic,
+            base_content=payload.content,
+            platforms=target_platforms,
+            **rhythm,
+            source_topic_id=payload.source_topic_id,
+            category=category["key"] if category else DEFAULT_CATEGORY,
+            follow=follow,
+            link_url=payload.link_url or None,
+            hashtags=hashtags,
+            source_note_id=payload.source_note_id,
+        )
     if payload.join_ideas:
         await asyncio.to_thread(
             join_campaign, [*payload.join_ideas, idea_id], payload.topic

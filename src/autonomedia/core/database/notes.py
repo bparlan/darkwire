@@ -1,0 +1,197 @@
+"""Notes: thoughts kept as typed until they become an idea (M41S1).
+
+A note is private: nothing here logs its text or puts it in an event. Its
+state is worked out from its ideas, never stored, so undoing a new idea (which
+archives it) opens its note again by itself.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import uuid
+from typing import Any
+
+from autonomedia.core.database.connection import _db_lock, get_pool
+from autonomedia.core.database.schema import MAX_PAGE_SIZE, _page_clause, _sqlite_now
+from autonomedia.core.events import insert as _event
+from autonomedia.core.status import ATTEMPTING, NEEDS_REVIEW, POSTED, PUBLISHED
+
+NOTE_MAX_CHARS = 10_000
+#: Where a note was written.
+NOTE_SOURCES = ("dashboard", "cli")
+OPEN, USED, DROPPED = "open", "used", "dropped"
+NOTE_STATES = (OPEN, USED, DROPPED)
+
+#: Attempts whose text went out, or may have: that note's words are public.
+_OUT = f"'{POSTED}', '{PUBLISHED}', '{ATTEMPTING}', '{NEEDS_REVIEW}'"
+#: The newest idea that uses the note ``n``: a live one, or one that went out.
+_IDEA = f"""
+    (SELECT i.id FROM ideas i WHERE i.source_note_id = n.id
+     AND (i.archived_at IS NULL OR EXISTS (
+         SELECT 1 FROM post_history p
+         WHERE p.idea_id = i.id AND p.status IN ({_OUT})))
+     ORDER BY i.archived_at IS NULL DESC, i.created_at DESC, i.rowid DESC LIMIT 1)
+"""
+_NOTES = f"""
+    SELECT x.*, (SELECT topic FROM ideas WHERE id = x.idea_id) AS idea_topic,
+           CASE WHEN x.idea_id IS NOT NULL THEN '{USED}'
+                WHEN x.dropped_at IS NOT NULL THEN '{DROPPED}'
+                ELSE '{OPEN}' END AS state
+    FROM (SELECT n.rowid AS position, n.*, {_IDEA} AS idea_id FROM notes n) x
+"""
+
+
+class BadNote(ValueError):
+    """The text is empty or too long."""
+
+
+class NoteRefused(ValueError):
+    """The note's state does not allow this."""
+
+
+class UnknownNote(LookupError):
+    """There is no such note."""
+
+
+def _checked(text: str) -> str:
+    if not text.strip():
+        raise BadNote("the note is empty")
+    if len(text) > NOTE_MAX_CHARS:
+        raise BadNote(f"a note has at most {NOTE_MAX_CHARS:,} characters")
+    return text
+
+
+def _public(row: sqlite3.Row) -> dict[str, Any]:
+    return {key: row[key] for key in row.keys() if key != "position"}  # noqa: SIM118
+
+
+def _find(conn: sqlite3.Connection, note_id: str) -> dict[str, Any]:
+    row = conn.execute(f"SELECT * FROM ({_NOTES}) WHERE id = ?", (note_id,)).fetchone()
+    if row is None:
+        raise UnknownNote(f"no note {note_id}")
+    return _public(row)
+
+
+def require_open(conn: sqlite3.Connection, note_id: str) -> None:
+    """Refuse a note that cannot become an idea or change; the caller holds the lock.
+
+    Raises:
+        UnknownNote: there is no such note.
+        NoteRefused: it is used or dropped.
+    """
+    note = _find(conn, note_id)
+    if note["state"] == USED:
+        raise NoteRefused(f"this note is already the idea {note['idea_topic']!r}")
+    if note["state"] == DROPPED:
+        raise NoteRefused("this note was dropped; restore it first")
+
+
+def add_note(text: str, source: str = "dashboard") -> dict[str, Any]:
+    """Keep a note exactly as typed."""
+    if source not in NOTE_SOURCES:
+        raise ValueError(f"unknown note source {source!r}")
+    note_id = str(uuid.uuid4())
+    with _db_lock:
+        conn = get_pool()
+        conn.execute(
+            "INSERT INTO notes (id, text, source, created_at) VALUES (?, ?, ?, ?)",
+            (note_id, _checked(text), source, _sqlite_now()),
+        )
+        _event(conn, "note.added", note_id=note_id, source=source)
+        conn.commit()
+        return _find(conn, note_id)
+
+
+def get_note(note_id: str) -> dict[str, Any]:
+    """One note with its state and the idea that uses it; raises ``UnknownNote``."""
+    with _db_lock:
+        return _find(get_pool(), note_id)
+
+
+def list_notes(state: str = OPEN, limit: int = MAX_PAGE_SIZE) -> dict[str, Any]:
+    """The notes in one state, newest first, and how many each state has."""
+    if state not in NOTE_STATES:
+        raise ValueError(f"unknown note state {state!r}")
+    params: list[object] = [state]
+    page = _page_clause(limit, 0, params)
+    with _db_lock:
+        conn = get_pool()
+        rows = conn.execute(
+            f"SELECT * FROM ({_NOTES}) WHERE state = ? "
+            f"ORDER BY created_at DESC, position DESC{page}",
+            params,
+        ).fetchall()
+        found = conn.execute(
+            f"SELECT state, COUNT(*) FROM ({_NOTES}) GROUP BY state"
+        ).fetchall()
+    counts = dict.fromkeys(NOTE_STATES, 0) | {row[0]: row[1] for row in found}
+    return {"notes": [_public(row) for row in rows], "counts": counts}
+
+
+def edit_note(note_id: str, text: str) -> dict[str, Any]:
+    """Change an open note; the words of a used one stay as they were."""
+    with _db_lock:
+        conn = get_pool()
+        require_open(conn, note_id)
+        conn.execute(
+            "UPDATE notes SET text = ?, edited_at = ? WHERE id = ?",
+            (_checked(text), _sqlite_now(), note_id),
+        )
+        conn.commit()
+        return _find(conn, note_id)
+
+
+def drop_note(note_id: str) -> dict[str, Any]:
+    """Put an open note away; :func:`restore_note` takes that back."""
+    with _db_lock:
+        conn = get_pool()
+        require_open(conn, note_id)
+        conn.execute(
+            "UPDATE notes SET dropped_at = ? WHERE id = ?", (_sqlite_now(), note_id)
+        )
+        _event(conn, "note.dropped", note_id=note_id)
+        conn.commit()
+        return _find(conn, note_id)
+
+
+def restore_note(note_id: str) -> dict[str, Any]:
+    """Open a dropped note again; any other note stays as it is."""
+    with _db_lock:
+        conn = get_pool()
+        if _find(conn, note_id)["dropped_at"] is not None:
+            conn.execute("UPDATE notes SET dropped_at = NULL WHERE id = ?", (note_id,))
+            _event(conn, "note.restored", note_id=note_id)
+            conn.commit()
+        return _find(conn, note_id)
+
+
+def delete_note(note_id: str) -> None:
+    """Delete a dropped note for good; older backups keep it until they expire."""
+    with _db_lock:
+        conn = get_pool()
+        if _find(conn, note_id)["state"] != DROPPED:
+            raise NoteRefused("only a dropped note can be deleted")
+        conn.execute(
+            "UPDATE ideas SET source_note_id = NULL WHERE source_note_id = ?",
+            (note_id,),
+        )
+        conn.execute("DELETE FROM notes WHERE id = ?", (note_id,))
+        _event(conn, "note.deleted", note_id=note_id)
+        conn.commit()
+
+
+__all__ = [
+    "NOTE_MAX_CHARS",
+    "NOTE_STATES",
+    "BadNote",
+    "NoteRefused",
+    "UnknownNote",
+    "add_note",
+    "delete_note",
+    "drop_note",
+    "edit_note",
+    "get_note",
+    "list_notes",
+    "require_open",
+    "restore_note",
+]

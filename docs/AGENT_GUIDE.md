@@ -105,6 +105,7 @@ stdout is exactly one JSON document; logs go to stderr.
 | `approve` | no | no | yes |
 | `settings` | no | yes | yes |
 | `brands` | no | no | yes |
+| `private` | no | no | yes |
 
 The `chat` origin (M30) runs only proposals the operator confirmed in the
 dashboard's Chat drawer; its reads run when the model asks for them. Chat may
@@ -147,6 +148,11 @@ parameter names.
 | `media.set_alt` | draft | Save an image's alt text (never empty); a draft with an image needs it before approval. `drafted_by_ai` is operator only |
 | `media.draft_alt` | draft | Propose alt text with the vision model (operator only: agents and chat are refused); nothing is saved |
 | `ideas.change` | settings | Change several ideas at once: category, rhythm, platforms, pause, archive; only the operator may change whether they carry `#ad` |
+| `notes.list` | private | The operator's private notes in one state (operator only) |
+| `notes.add` | private | Keep a private note as typed (operator only) |
+| `notes.edit` | private | Change an open note's text (operator only) |
+| `notes.drop` | private | Put an open note away (operator only) |
+| `notes.restore` | private | Open a dropped note again (operator only) |
 | `campaigns.list` | read | Campaigns with their ideas, and topics that could become one |
 | `campaigns.join` | settings | Make one campaign of ideas, so their texts take turns |
 | `campaigns.leave` | settings | Take ideas out of their campaign |

@@ -30,6 +30,7 @@ const PAGE_WORDS = {
     review: 'approve reject decide queue waiting drafts',
     suggestions: 'progress quests recap streak trust cards',
     ideas: 'library campaigns list',
+    notes: 'thoughts inbox private write down',
     contents: 'contents drafts versions',
     topics: 'hot topics research news',
     brands: 'brand ledger mentions handles hashtags',
@@ -84,6 +85,10 @@ function commandEntries() {
     const command = (title, words, run) => ({ kind: 'Command', title, words, run });
     return [
         command('New idea', 'add create write text post', () => openIdeaDialog()),
+        command('New note', 'add write keep thought', async () => {
+            await switchView('notes');
+            document.getElementById('note-input').focus();
+        }),
         ...(chatEnabled() ? [command('Open Chat', 'ask question ai', () => openChat())] : []),
         ...modeEntries(),
         halted

@@ -39,7 +39,7 @@ def test_pages_open_by_their_new_and_old_names(
     box = page.get_by_role("dialog", name="Find a page, campaign or command")
 
     page.get_by_role("button", name="Find a page, campaign or command").click()
-    expect(box.get_by_role("option")).to_have_count(15)  # every page, nothing typed
+    expect(box.get_by_role("option")).to_have_count(16)  # every page, nothing typed
     page.keyboard.press("Escape")
     expect(box).to_be_hidden()
 

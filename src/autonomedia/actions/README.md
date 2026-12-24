@@ -9,7 +9,7 @@ Typed actions every front end goes through (M26; plan
 | `catalog.py` | the registered actions; each wraps existing code |
 
 - **Permission classes:** `read`, `draft`, `suggest`, `connect`, `approve`,
-  `settings`, `brands`. The `agent` origin may use `read`, `draft` and
+  `settings`, `brands`, `private` (notes, M41). The `agent` origin may use `read`, `draft` and
   `suggest`; `chat` also `settings` (not the operator-only settings); the
   `operator` origin may use all.
 - **`run(name, params, origin=...)`** checks the class, validates and coerces

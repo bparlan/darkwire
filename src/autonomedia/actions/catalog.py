@@ -8,6 +8,7 @@ rejecting and settings are operator-only (see ``registry.ORIGINS``).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from autonomedia.actions.registry import (
@@ -341,6 +342,57 @@ def _timed(content_id: str, at: str | None) -> dict[str, Any]:
     if result is None:
         raise ActionError("not_found", f"no draft {content_id}")
     return {key: result[key] for key in ("content_id", "pinned_at")}
+
+
+# --- notes (M41S1) ------------------------------------------------------------------
+def _notes(call: Callable[[], Any]) -> Any:
+    """Run a notes call; its refusals become action errors."""
+    from autonomedia.core.database import BadNote, NoteRefused, UnknownNote
+
+    try:
+        return call()
+    except BadNote as exc:
+        raise ActionError("invalid", str(exc)) from None
+    except NoteRefused as exc:
+        raise ActionError("conflict", str(exc)) from None
+    except UnknownNote as exc:
+        raise ActionError("not_found", str(exc)) from None
+
+
+def _notes_list(state: str = "open") -> dict[str, Any]:
+    from autonomedia.core.database import NOTE_STATES, list_notes
+
+    if state not in NOTE_STATES:
+        raise ActionError(
+            "invalid",
+            f"unknown state {state!r}",
+            f"use any of {', '.join(NOTE_STATES)}",
+        )
+    return list_notes(state)
+
+
+def _notes_add(text: str) -> dict[str, Any]:
+    from autonomedia.core.database import add_note
+
+    return {"note": _notes(lambda: add_note(text, "cli"))}
+
+
+def _notes_edit(note_id: str, text: str) -> dict[str, Any]:
+    from autonomedia.core.database import edit_note
+
+    return {"note": _notes(lambda: edit_note(note_id, text))}
+
+
+def _notes_drop(note_id: str) -> dict[str, Any]:
+    from autonomedia.core.database import drop_note
+
+    return {"note": _notes(lambda: drop_note(note_id))}
+
+
+def _notes_restore(note_id: str) -> dict[str, Any]:
+    from autonomedia.core.database import restore_note
+
+    return {"note": _notes(lambda: restore_note(note_id))}
 
 
 # --- media (M32S1) ------------------------------------------------------------------
@@ -1125,6 +1177,44 @@ for _action in (
         Permission.SETTINGS,
         _drafts_clear_time,
         (Param("content_id", "str", "the draft's id", required=True),),
+    ),
+    Action(
+        "notes.list",
+        "The operator's private notes in one state, newest first (operator only)",
+        Permission.PRIVATE,
+        _notes_list,
+        (Param("state", "str", "open, used or dropped", default="open"),),
+    ),
+    Action(
+        "notes.add",
+        "Keep a private note as typed (operator only)",
+        Permission.PRIVATE,
+        _notes_add,
+        (Param("text", "str", "the note", required=True),),
+    ),
+    Action(
+        "notes.edit",
+        "Change an open note's text (operator only)",
+        Permission.PRIVATE,
+        _notes_edit,
+        (
+            Param("note_id", "str", "the note", required=True),
+            Param("text", "str", "the new text", required=True),
+        ),
+    ),
+    Action(
+        "notes.drop",
+        "Put an open note away; notes.restore takes that back (operator only)",
+        Permission.PRIVATE,
+        _notes_drop,
+        (Param("note_id", "str", "the note", required=True),),
+    ),
+    Action(
+        "notes.restore",
+        "Open a dropped note again (operator only)",
+        Permission.PRIVATE,
+        _notes_restore,
+        (Param("note_id", "str", "the note", required=True),),
     ),
     Action(
         "queue.show",

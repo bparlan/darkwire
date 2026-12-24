@@ -10,6 +10,7 @@ PAGE_OF = {
     "Review": "Today",
     "Suggestions": "Today",
     "Ideas": "Library",
+    "Notes": "Library",
     "All drafts": "Library",
     "Topics": "Library",
     "Brand Ledger": "Library",

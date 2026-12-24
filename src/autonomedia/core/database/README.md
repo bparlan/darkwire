@@ -27,6 +27,7 @@ Timestamps the code writes use `schema._sqlite_now()` (SQLite's
 | `scheduling.py` | `schedule_snapshot`, the read the scheduler view is built from |
 | `brands.py` | the Brand Ledger |
 | `media.py` | `media`: stored images, alt text, an idea's image (M32) |
+| `notes.py` | `notes`: private thoughts and their state, worked out from the ideas made of them (M41) |
 | `observations.py` | `observed_posts` and `suggestions` (cards): observe reads, card sync, claims (M29) |
 | `async_api.py` | `async_*` wrappers (they run the sync function in a worker thread) |
 

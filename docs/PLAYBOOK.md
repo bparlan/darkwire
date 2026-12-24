@@ -123,7 +123,7 @@ just install-agent   # optional: start at login
 | Menu | Tabs |
 |---|---|
 | **Today** | Overview · Review · Suggestions |
-| **Library** | Ideas · All drafts · Topics · Brand Ledger |
+| **Library** | Ideas · Notes · All drafts · Topics · Brand Ledger |
 | **Calendar** | Week · Scheduler · History · Results |
 | **Inbox** | |
 | **Setup** | Platforms · Categories · Settings |
@@ -910,6 +910,25 @@ in, and to attach an image. `Shift Enter` makes a new line in the box.
 The drafts are written in the background and wait under *Needs you* for review;
 nothing is approved. If writing fails three times, *Needs you* says so: open the
 idea and press **Generate drafts**. Undo (`z`) archives the new idea.
+
+### Not an idea yet: a note (M41)
+
+**Library → Notes** keeps a thought exactly as you type it (`Ctrl/Cmd Enter` saves).
+In *New idea*, **Keep as note** does the same with what you have written so far.
+
+- **Make an idea** puts the note in the *New idea* box; add it as usual. The idea's
+  page shows your original words under *From your note*.
+- A used note cannot be changed. Undo or archive an idea that was never posted, and
+  its note is open again.
+- **Drop** puts a note away and can be undone. Under *Dropped* you can delete it for
+  good; database backups keep it until they expire.
+- Notes are private: no model, agent or Chat reads them. The idea made from one is
+  like any other: AI writing gets its text, and agents may read it.
+
+```bash
+uv run autonomedia-ideas do notes.add -p 'text=A client asked why vesting takes so long'
+uv run autonomedia-ideas do notes.list
+```
 
 ## The Library (M38)
 

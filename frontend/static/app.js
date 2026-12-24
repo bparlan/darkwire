@@ -9,6 +9,7 @@ import { loadReview, reviewIdeaNext } from './review.js';
 import { reviewKey } from './review_steps.js';
 import { bindCalendar } from './calendar.js';
 import { bindHistory } from './history.js';
+import { bindNotes } from './notes.js';
 import { bindTopics } from './topics.js';
 import { bindResults } from './results.js';
 import { bindSettings } from './settings.js';
@@ -20,7 +21,7 @@ import { updateHealth } from './status.js';
 import { connectPlatform, loadConnections, refreshPlatform, removePlatform } from './platforms.js';
 import { openConnectDialog } from './connect_dialog.js';
 import { bindIdeas, renderIdeasLegend } from './ideas.js';
-import { bindIdeaForm, buildPlatformPicker, closeIdeaDialog, openIdeaDialog, setPlatformPicker, setSourceTopic, topicDraft } from './idea_form.js';
+import { bindIdeaForm, buildPlatformPicker, closeIdeaDialog, openIdeaDialog, setPlatformPicker, setSourceNote, setSourceTopic, topicDraft, useNote } from './idea_form.js';
 import { refreshIdeaSurface, takeCreatedIdeaToReveal } from './ideas_state.js';
 import { PAGES, startViews, switchView } from './views.js';
 import { bindToday } from './today.js';
@@ -93,11 +94,13 @@ document.addEventListener('autonomedia:use-topic', (event) => {
     content.value = topicDraft(topic);
     document.getElementById('create-status').textContent = '';
     setSourceTopic(topic);
+    setSourceNote(null);
     openIdeaDialog({ full: true });
     content.focus();
     content.setSelectionRange('Your take: '.length, 'Your take: '.length);
     content.scrollTop = 0;
 });
+document.addEventListener('autonomedia:use-note', (event) => useNote(event.detail));
 // "Review" on an idea: the Review page opens on that idea.
 document.addEventListener('autonomedia:review-idea', (event) => {
     reviewIdeaNext(event.detail);
@@ -109,6 +112,7 @@ document.getElementById('open-idea-dialog')?.addEventListener('click', () => ope
 document.getElementById('rail-new-idea').addEventListener('click', () => openIdeaDialog());
 bindIdeaEditor();
 bindTopics();
+bindNotes();
 bindInbox();
 bindSuggestions();
 bindChat();

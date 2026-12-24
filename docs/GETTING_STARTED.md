@@ -213,6 +213,7 @@ Darkwire never retries an unclear result on its own.
 - **Inbox:** replies, mentions and quotes from the API platforms. Open one
   to read it, then answer it where it lives; Darkwire never replies for you.
   *Not interested* hides a sender.
+- **Notes:** keep a thought before it is an idea; no model or agent reads it.
 - **Topics:** on request, Darkwire reads public feeds for your watch terms;
   **Use topic** starts an idea from one.
 

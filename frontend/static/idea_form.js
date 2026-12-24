@@ -6,12 +6,13 @@ import { sendJSON } from './api.js';
 import { frequencyField, parseHashtags } from './frequency_field.js';
 import { platformIcon } from './icons.js';
 import { updateHealth } from './status.js';
-import { PLATFORM_LABELS, PLATFORM_ORDER } from './shared.js';
+import { PLATFORM_LABELS, PLATFORM_ORDER, formatAge } from './shared.js';
 import { loadContents } from './contents.js';
 import { attachImage } from './media.js';
 import { refreshRail } from './rail.js';
 import { quickBox } from './quick_box.js';
-import { noticeAction } from './ui.js';
+import { changed as notesChanged, keepNote } from './notes.js';
+import { confirmAction, noticeAction } from './ui.js';
 import { showUndo } from './undo.js';
 import { clearIdeaFilters, refreshIdeaSurface, reloadIdeas, revealCreatedIdea } from './ideas_state.js';
 import { writeDrafts } from './writing.js';
@@ -57,6 +58,8 @@ export async function createIdea() {
     const payload = { topic, content, platforms, join_ideas: box.joined() };
     const sourceTopic = document.getElementById('source-topic-input').value;
     if (sourceTopic) payload.source_topic_id = Number(sourceTopic);
+    const fromNote = sourceNote;
+    if (fromNote) payload.source_note_id = fromNote.id;
     const rhythm = createFrequency().read();
     if (rhythm.error) {
         status.textContent = rhythm.error;
@@ -90,6 +93,7 @@ export async function createIdea() {
         await Promise.all([reloadIdeas(), loadContents()]);
         closeIdeaDialog();
         clearIdeaForm();
+        if (fromNote) notesChanged();
         if (quick) sayAdded(topic, result.idea_id);
     } catch (err) {
         status.textContent = err.message;
@@ -102,6 +106,7 @@ function sayAdded(topic, ideaId) {
     showUndo(`${topic} added; its drafts are being written`, async () => {
         await sendJSON('POST', `/api/ideas/${encodeURIComponent(ideaId)}/archive`);
         await refreshIdeaSurface();
+        notesChanged(); // the note it came from is open again
         refreshRail();
     });
 }
@@ -214,6 +219,8 @@ export function bindIdeaForm() {
         await box.read().catch(() => {}); // unread, the form opens with the text alone
         unfold('topic-input');
     });
+    document.getElementById('quick-keep').addEventListener('click', keepAsNote);
+    document.getElementById('idea-from-note-clear').addEventListener('click', () => setSourceNote(null));
     document.getElementById('content-input').addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' || event.isComposing) return;
         if (event.metaKey || event.ctrlKey || (box.quick && !event.shiftKey)) {
@@ -231,6 +238,7 @@ function clearIdeaForm() {
     }
     tagsFromCategory = '';
     setPlatforms('create-platforms', []);
+    setSourceNote(null);
     formReady = null;
     box.clear();
 }
@@ -254,6 +262,62 @@ export function openIdeaDialog({ full = false } = {}) {
 
 export function closeIdeaDialog() {
     document.getElementById('idea-dialog')?.close();
+}
+
+// The note the text comes from (M41S1). It stays while the text does, so closing
+// the dialog and coming back still makes the idea of that note.
+let sourceNote = null;
+
+export function setSourceNote(note) {
+    sourceNote = note;
+    document.getElementById('idea-from-note').hidden = !note;
+    document.getElementById('idea-from-note-when').textContent = note ? formatAge(note.created_at) : '';
+    document.getElementById('quick-keep').hidden = Boolean(note);
+}
+
+// "Make an idea": the note's text goes through the box like any typed text.
+export async function useNote(note) {
+    const input = document.getElementById('content-input');
+    if (sourceNote?.id !== note.id) {
+        if (input.value.trim() && !(await confirmAction({
+            title: 'Replace what you wrote?',
+            message: 'New idea still holds a text you have not added.',
+            confirmLabel: 'Use the note',
+            cancelLabel: 'Keep my text',
+        }))) {
+            openIdeaDialog();
+            return;
+        }
+        clearIdeaForm();
+        document.getElementById('create-status').textContent = '';
+        setSourceTopic(null);
+        input.value = note.text;
+        setSourceNote(note);
+    }
+    openIdeaDialog();
+}
+
+// Written first, decided later: the text as typed becomes a note.
+async function keepAsNote() {
+    const input = document.getElementById('content-input');
+    const status = document.getElementById('create-status');
+    const keep = document.getElementById('quick-keep');
+    if (!input.value.trim()) {
+        status.textContent = 'Write a few words first.';
+        input.focus();
+        return;
+    }
+    keep.disabled = true;
+    try {
+        await keepNote(input.value);
+        status.textContent = '';
+        closeIdeaDialog();
+        clearIdeaForm();
+    } catch (err) {
+        status.textContent = err.message;
+    } finally {
+        keep.disabled = false;
+    }
 }
 
 // Phase 7 lineage: an idea started from a hot topic remembers it.

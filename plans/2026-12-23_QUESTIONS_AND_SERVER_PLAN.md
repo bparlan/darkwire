@@ -1,10 +1,9 @@
 # Plan — Questions, notes, and a home on a server
 
 Date: 2026-12-23
-Status: **phase A agreed 2026-12-24 as the next milestone (M41); nothing built.**
+Status: **phase A agreed 2026-12-24 as the next milestone (M41); A1 shipped as v0.48.0.**
 Checked against v0.47.0 (M40 closed, schema v24). Each slice starts on operator
-confirmation. A1 is specified in `docs/specs/M41S1.md`. Before A1 is built: the CI gate must be green
-again (§7).
+confirmation. A1 is described in `docs/specs/M41S1.md`.
 
 This repository is public: no server address, hostname or security detail here.
 
@@ -219,7 +218,7 @@ operator says the only obstacle is having to open the dashboard, go to C.
 | Two copies post the same text | first start never Live; Mac stopped before the switch |
 | A stolen phone controls the bot | no approval before C3; then one draft at a time, with undo; never settings or Live |
 | Two sessions edit the same files | one session per slice; `git status` clean first |
-| CI was red from 2026-12-16 on, so a new failure would go unseen | the last failing test is fixed; confirm a green run before A1 |
+| CI was red from 2026-12-16 on, so a new failure would go unseen | the last failing test is fixed; green again on 2026-12-24, before A1 |
 
 ## 8. Parked
 

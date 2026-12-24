@@ -8,6 +8,7 @@ from typing import Any
 from autonomedia.core import origin as work_origin
 from autonomedia.core.database.categories import follow_category
 from autonomedia.core.database.connection import _db_lock, get_pool
+from autonomedia.core.database.notes import require_open
 from autonomedia.core.database.schema import (
     COLUMNS_STR,
     CONTENT_FACT_COLUMNS,
@@ -58,6 +59,7 @@ def store_idea(
     follow: bool = False,
     link_url: str | None = None,
     hashtags: list[str] | None = None,
+    source_note_id: str | None = None,
 ) -> str:
     """Store a new idea and return its ID.
 
@@ -68,18 +70,22 @@ def store_idea(
     published appearance; ``None`` means evergreen. ``kind`` and
     ``max_gap_days`` are described in :mod:`autonomedia.core.idea_kind`.
     The idea records who wrote it (``origin.current()``, audit v3.0 A1).
+    ``source_note_id`` names the open note it is made from (M41); any other
+    note raises ``NoteRefused`` or ``UnknownNote`` and stores nothing.
     """
     idea_id = str(uuid.uuid4())
     with _db_lock:
         conn = get_pool()
+        if source_note_id is not None:
+            require_open(conn, source_note_id)
         conn.execute(
             f"""
             INSERT INTO ideas (
                 id, topic, base_content, platforms, cooldown_hours,
                 lifetime_days, kind, max_gap_days, source_topic_id, type, status,
-                origin, link_url, hashtags
+                origin, link_url, hashtags, source_note_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, {PENDING_REWRITE!r}, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, {PENDING_REWRITE!r}, ?, ?, ?, ?)
             """,
             (
                 idea_id,
@@ -95,6 +101,7 @@ def store_idea(
                 work_origin.current(),
                 link_url,
                 json.dumps(hashtags or []),
+                source_note_id,
             ),
         )
         if follow:

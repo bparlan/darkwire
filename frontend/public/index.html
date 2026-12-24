@@ -122,6 +122,9 @@
                     <span class="nav-label">Ideas</span>
                     <span class="nav-metric" id="nav-ideas-status"><span class="sr-only">Review </span><span class="status-value" id="status-review" data-tone="muted">—</span></span>
                 </button>
+                <button type="button" class="nav-item" data-page="library" hidden data-view="notes" aria-label="Notes">
+                    <span class="nav-label">Notes</span>
+                </button>
                 <button type="button" class="nav-item" data-page="library" hidden data-view="contents" aria-label="All drafts" aria-describedby="nav-contents-status">
                     <span class="nav-label">All drafts</span>
                     <span class="nav-metric" id="nav-contents-status"><span class="sr-only">Approved </span><span class="status-value" id="status-approved" data-tone="muted">—</span></span>
@@ -261,6 +264,20 @@
                         </table>
                     </div>
                 </div>
+                </div>
+            </section>
+
+            <section id="view-notes" class="view" role="region" aria-label="Notes view" hidden>
+                <div class="card">
+                    <h2 class="page-title">Notes</h2>
+                    <div class="note-write">
+                        <label for="note-input" class="sr-only">New note</label>
+                        <textarea id="note-input" rows="3" maxlength="10000" placeholder="A thought, a question someone asked, half a sentence…"></textarea>
+                        <button id="note-keep" class="primary" type="button">Keep note</button>
+                    </div>
+                    <div id="notes-filters" class="inbox-filters" role="group" aria-label="Show"></div>
+                    <p id="notes-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
+                    <ol id="notes-list" class="notes-list" aria-label="Notes"></ol>
                 </div>
             </section>
 
@@ -880,6 +897,10 @@
                     <button type="button" id="idea-from-topic-clear" class="link-button">Unlink</button>
                 </p>
                 <input type="hidden" id="source-topic-input" value="">
+                <p id="idea-from-note" class="idea-from-note" hidden>
+                    From your note, <span id="idea-from-note-when"></span>
+                    <button type="button" id="idea-from-note-clear" class="link-button">Unlink</button>
+                </p>
                 <div class="form-group">
                     <label for="content-input">Content</label>
                     <textarea id="content-input" rows="3" placeholder="Paste text or a link. #tags, links and brand handles are found for you."></textarea>
@@ -929,6 +950,7 @@
                 </div>
                 <p id="create-status" class="form-error" role="status" aria-live="polite"></p>
                 <button id="create-btn" class="primary" type="button" aria-label="Create Idea button">Create Idea</button>
+                <button id="quick-keep" type="button">Keep as note</button>
                 <button id="quick-more" type="button">More…</button>
                 <span class="muted quick-hint"><kbd>Enter</kbd> adds · <kbd>Shift Enter</kbd> new line</span>
             </div>

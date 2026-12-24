@@ -514,6 +514,25 @@ def _v24_muted_senders(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v25_notes(conn: sqlite3.Connection) -> None:
+    """Notes (M41): private thoughts, and the note an idea was made from."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS notes ("
+        "id TEXT PRIMARY KEY, text TEXT NOT NULL, source TEXT NOT NULL, "
+        "created_at TIMESTAMP NOT NULL, edited_at TIMESTAMP, dropped_at TIMESTAMP)"
+    )
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(ideas)")}
+    if "source_note_id" not in existing:
+        conn.execute(
+            "ALTER TABLE ideas ADD COLUMN source_note_id TEXT "
+            "REFERENCES notes(id) ON DELETE SET NULL"
+        )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS ideas_source_note ON ideas (source_note_id) "
+        "WHERE source_note_id IS NOT NULL"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -541,6 +560,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(22, "campaigns: ideas whose texts take turns", _v22_campaigns),
     Migration(23, "posts at a set time: contents.pinned_at", _v23_pins),
     Migration(24, "inbox senders the operator hid", _v24_muted_senders),
+    Migration(25, "private notes; ideas.source_note_id", _v25_notes),
 )
 LATEST = MIGRATIONS[-1].version
 
