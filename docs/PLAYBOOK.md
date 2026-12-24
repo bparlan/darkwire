@@ -124,7 +124,7 @@ just install-agent   # optional: start at login
 |---|---|
 | **Today** | Overview · Review · Suggestions |
 | **Library** | Ideas · All drafts · Topics · Brand Ledger |
-| **Calendar** | Week · Scheduler · Timeline · Stats |
+| **Calendar** | Week · Scheduler · History · Results |
 | **Inbox** | |
 | **Setup** | Platforms · Settings |
 
@@ -189,10 +189,10 @@ It refreshes every 20 s (paused while the tab is hidden).
   scheduler that is not running, is named here.
 - **Platforms:** one icon each: green ready, yellow check, red blocked, grey
   off, with today's posts against the daily limit. A click opens its card.
-- **Replies:** the two newest unread ones.
+- **Replies:** the two newest new ones; a click opens that one in the Inbox.
 
-The numbers that stood here (*Queue*, *Overdue*, *Runway*) are under **Stats**,
-past events and problems under **Timeline**. The **activity bar** at the bottom
+The numbers that stood here (*Queue*, *Overdue*, *Runway*) are under **Results**
+(Details), past events and problems under **History**. The **activity bar** at the bottom
 says what the app is doing: on the left the action you started and how it ended,
 on the right the scheduler and background work.
 
@@ -207,9 +207,15 @@ raises no alerts or problems for it and writes no reserve drafts; its sign-in
 and drafts stay, and Undo turns it on again. Turning it on asks first, and the scheduler still waits for a
 confirmed first post.
 
-## Stats
+## Results
 
-The Stats page (or `uv run autonomedia-ideas stats`, `--json` for everything)
+*Calendar → Results* starts with **what worked**: the five best posts of the
+period, then every platform and idea with its reactions (likes, reposts, replies
+and quotes together) per post. Only posts whose numbers could be read count
+toward a rate; a dash means no number, not zero. Darkwire reads numbers for
+posts of the last `engagement_window_days`, so older posts keep their last ones.
+
+**Details** (or `uv run autonomedia-ideas stats`, `--json` for everything)
 answers "how is posting going":
 
 - **Posts** come from the full post history, on local dates (Settings timezone).
@@ -443,19 +449,21 @@ the arrow turns to the seven after.
   hours. After that it follows its rhythm again; the Calendar notes the miss.
 
 A set time belongs to one text on one platform. The idea's other texts for that
-platform wait until it is out.
+platform wait until it is out. Its other platforms may also wait longer, because
+its link has just been used; do not keep moving the same idea.
 
-## Timeline and forecast (P5.4)
+## History and the forecast
 
-The **Timeline** page shows the last seven days of the event log (posts and
-their outcomes, halts, wakes, rejections, new rewrites) next to a forecast
-of the next seven: what the scheduler would post, when, and why (*owes first
-post*, *overdue N d*). The forecast runs the real scheduler on a simulated
-clock over a throwaway copy of the database, so nothing is posted and the
-live data is not changed. It assumes the app runs throughout, sessions stay
-as they are, and nothing new is approved; while the scheduler is `dry` it
-shows what would go out once it is live. **Refresh forecast** recomputes it
-(it is otherwise reused for two minutes).
+*Calendar → History* lists what happened, day by day: posts and what went wrong,
+halts, and what was decided about ideas and drafts. Many of a kind on one day are
+one line. **Technical events** adds the rest: backups, restarts, the laptop
+asleep, checks, new rewrites. Errors show either way.
+
+What comes next is in *Calendar → Week* and on Today: the forecast. It runs the
+real scheduler on a simulated clock over a throwaway copy of the database, so
+nothing is posted and the live data is not changed. It assumes the app runs
+throughout, sessions stay as they are, and nothing new is approved; in Rehearsal
+it shows what would go out once Darkwire is live. It is reused for two minutes.
 
 ```bash
 uv run autonomedia-ideas forecast            # next 7 days
@@ -679,16 +687,26 @@ reading is harmless. Every `engagement_interval_minutes` (Settings →
 Engagement, default 120; 0 stops it) the worker reads:
 
 - **numbers** — likes, reposts, replies, quotes and views of posts published
-  within `engagement_window_days` (default 14), shown under Stats →
-  Engagement per post and per platform;
+  within `engagement_window_days` (default 14), shown under
+  *Calendar → Results*;
 - **the inbox** — replies, mentions and quotes, shown on the **Inbox** page
-  with an unread count in the nav. A platform's first read stores what it
-  finds as already read (you saw that backlog on the platform); only items
-  arriving after it count as unread. Open an item to answer it on its platform;
-  Darkwire never replies, likes or posts from here. *Mark read* clears it.
+  with the number of new ones in the menu. A platform's first read stores what it
+  finds as already read (you saw that backlog on the platform).
+
+In the Inbox:
+
+- Click a line to read it. That marks it read; *Mark as new* takes it back.
+  *Answer on …* opens it on its platform: Darkwire never replies, likes or
+  posts from here.
+- **Replies to my posts** (quotes too), **Mentions** and **Everything** say how
+  many are new. *Mark all read* covers what is shown, and can be undone.
+- Unread items older than 14 days stay in the list but no longer count as new.
+- **Not interested** hides that sender on that platform, now and later. Nothing
+  happens on the platform. *Hidden senders*, below the list, brings them back
+  with everything they wrote.
 
 **Check now** on either page reads at once (the worker runs under
-`just start`). Under each page, each platform shows when it was last read and
+`just start`). *Last read* below the Inbox shows when each platform was read and
 why a read was incomplete. A failed read never changes a session or halts
 publishing.
 
@@ -703,8 +721,8 @@ publishing.
 | X, LinkedIn, Facebook Page | as Buffer reports them | comments and mentions | `BUFFER_API_KEY` |
 
 Buffer's engagement inbox is marked experimental in its API and may not cover
-every network or plan; when it refuses, the reason shows under the Inbox
-page. Each Buffer read uses about five of the free plan's 600 daily requests
+every network or plan; when it refuses, the reason shows under *Last read*
+in the Inbox. Each Buffer read uses about five of the free plan's 600 daily requests
 per channel. Posts published before schema v10 are matched by their link on
 Mastodon and Bluesky only.
 
@@ -754,7 +772,7 @@ page that fixes it. Errors come first.
 | `scheduler_stale` | error | the scheduler loop has not beaten for over two ticks + 3 min | restart the app |
 | `backup_failed` | error | the newest backup attempt failed and none succeeded since | Settings; check disk space |
 | `safe_mode` | warning | `AUTONOMEDIA_SAFE_MODE` is set, so nothing publishes | unset it and restart |
-| `recurring_overdue` | warning | recurring ideas are past their maximum gap (one line per platform) | Stats |
+| `recurring_overdue` | warning | recurring ideas are past their maximum gap (one line per platform) | Results |
 | `recurring_due_unready` | warning | a recurring idea is due within 3 days with no approved fresh variant | Review (approve one) |
 | `runway_low` | warning | under 7 days of fresh approved posts at the daily cap | All drafts / Review |
 
@@ -1001,7 +1019,7 @@ uv run autonomedia-ideas kind <idea_id> one_shot
 ```
 
 The dashboard sets this with *Repeats* in Edit idea (*Once* is one-shot).
-Stats and the rail's *Overdue* count measure recurring ideas against their own
+Results (Details) and the overdue alert measure recurring ideas against their own
 gap. The scheduler does not prioritise overdue recurring ideas yet (plan P5.2).
 
 ## Backups and restore

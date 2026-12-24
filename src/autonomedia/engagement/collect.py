@@ -10,7 +10,7 @@ recorded and the other step still runs; a refusal here never changes the
 platform's session or halts publishing.
 
 The worker plans one ``engagement`` job per platform every
-``engagement_interval_minutes``; Refresh on the Stats or Inbox page queues them
+``engagement_interval_minutes``; *Check now* in Results or the Inbox queues them
 at once.
 """
 

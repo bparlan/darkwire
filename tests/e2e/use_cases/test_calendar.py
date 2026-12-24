@@ -190,6 +190,21 @@ def test_an_empty_window_offers_what_waits_and_a_stopped_post_says_why(
     assert datetime.fromisoformat(server.sent[0]["at"]) == _at(4, 9)
 
 
+def test_a_second_press_while_loading_stays_in_range(
+    page: Page, dashboard_base_url: str
+) -> None:
+    Server(page)
+    page.goto(f"{dashboard_base_url}/#week")
+    view = page.get_by_role("region", name="Week view")
+    later = view.get_by_role("button", name="The days after")
+    expect(view.locator("button.calendar-post").first).to_be_visible()
+    page.route("**/api/calendar?week=1*", lambda route: None)  # never answers
+
+    later.click()
+    expect(later).to_be_disabled()
+    expect(view.get_by_role("button", name="The days before")).to_be_enabled()
+
+
 def test_the_real_calendar_answers_with_nothing_signed_in(
     page: Page, dashboard_base_url: str
 ) -> None:

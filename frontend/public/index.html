@@ -142,11 +142,11 @@
                         <span class="sr-only"> Publish </span><span class="sr-only" id="status-publish" data-tone="muted">—</span>
                     </span>
                 </button>
-                <button type="button" class="nav-item" data-page="calendar" hidden data-view="timeline" aria-label="Timeline">
-                    <span class="nav-label">Timeline</span>
+                <button type="button" class="nav-item" data-page="calendar" hidden data-view="history" aria-label="History">
+                    <span class="nav-label">History</span>
                 </button>
-                <button type="button" class="nav-item" data-page="calendar" hidden data-view="stats" aria-label="Stats">
-                    <span class="nav-label">Stats</span>
+                <button type="button" class="nav-item" data-page="calendar" hidden data-view="results" aria-label="Results">
+                    <span class="nav-label">Results</span>
                 </button>
                 <button type="button" class="nav-item" data-page="setup" hidden data-view="platforms" aria-label="Platforms" aria-describedby="nav-platforms-status">
                     <span class="nav-label">Platforms</span>
@@ -409,31 +409,22 @@
                 </section>
             </section>
 
-            <section id="view-timeline" class="view" role="region" aria-label="Timeline view" hidden>
+            <section id="view-history" class="view" role="region" aria-label="History view" hidden>
                 <div class="card">
                     <div class="view-head">
-                        <h2 class="page-title">Timeline</h2>
+                        <h2 class="page-title">History</h2>
                         <div class="stats-controls">
-                            <label for="timeline-days">Span</label>
-                            <select id="timeline-days">
-                                <option value="7" selected>7 days each way</option>
-                                <option value="14">14 days each way</option>
+                            <label for="history-days">Period</label>
+                            <select id="history-days">
+                                <option value="7" selected>7 days</option>
+                                <option value="30">30 days</option>
+                                <option value="90">90 days</option>
                             </select>
-                            <button id="timeline-refresh-btn" type="button">Refresh forecast</button>
+                            <label class="inline-check"><input type="checkbox" id="history-technical"> Technical events</label>
                         </div>
                     </div>
-                    <p id="timeline-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
-                    <p id="timeline-assumes" class="muted"></p>
-                </div>
-                <div class="timeline-grid">
-                    <section class="card" aria-label="Past events">
-                        <h3>Past</h3>
-                        <ol id="timeline-past" class="timeline-list"></ol>
-                    </section>
-                    <section class="card" aria-label="Forecast">
-                        <h3 id="timeline-now">Now</h3>
-                        <ol id="timeline-future" class="timeline-list"></ol>
-                    </section>
+                    <p id="history-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
+                    <div id="history-lines" class="history-lines"></div>
                 </div>
             </section>
 
@@ -511,19 +502,29 @@
                     <div class="view-head">
                         <h2 class="page-title">Inbox</h2>
                         <div class="stats-controls">
-                            <label for="inbox-platform">Platform</label>
-                            <select id="inbox-platform"><option value="">All</option></select>
-                            <label class="inline-check"><input type="checkbox" id="inbox-unread"> Unread only</label>
                             <button id="inbox-mark-all" type="button">Mark all read</button>
-                            <button id="inbox-refresh" class="primary" type="button">Check now</button>
+                            <button id="inbox-refresh" type="button">Check now</button>
                         </div>
                     </div>
                     <p id="inbox-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
-                    <p class="muted">Replies, mentions and quotes read through each platform's official API (platforms with credentials in <code>.env</code>). Open an item to answer it on the platform; Darkwire never replies for you.</p>
-                    <ul id="engagement-sources" class="engagement-sources"></ul>
-                </div>
-                <div class="card">
+                    <div class="inbox-controls">
+                        <div id="inbox-filters" class="inbox-filters" role="group" aria-label="Show"></div>
+                        <div class="stats-controls">
+                            <label for="inbox-platform">Platform</label>
+                            <select id="inbox-platform"><option value="">All</option></select>
+                            <label class="inline-check"><input type="checkbox" id="inbox-unread"> Only new</label>
+                        </div>
+                    </div>
                     <ol id="inbox-list" class="inbox-list" aria-label="Inbox items"></ol>
+                    <details id="inbox-hidden" class="inbox-fold" hidden>
+                        <summary id="inbox-hidden-title">Hidden senders</summary>
+                        <ul id="inbox-hidden-list" class="engagement-sources"></ul>
+                    </details>
+                    <details class="inbox-fold">
+                        <summary id="inbox-sources-title">Last read</summary>
+                        <p class="muted">Read through each connected platform's official API. Darkwire never replies for you.</p>
+                        <ul id="inbox-sources" class="engagement-sources"></ul>
+                    </details>
                 </div>
             </section>
 
@@ -569,113 +570,138 @@
                 </div>
             </section>
 
-            <section id="view-stats" class="view" role="region" aria-label="Stats view" hidden>
+            <section id="view-results" class="view" role="region" aria-label="Results view" hidden>
                 <div class="card">
                     <div class="view-head">
-                        <h2 class="page-title">Stats</h2>
+                        <h2 class="page-title">Results</h2>
                         <div class="stats-controls">
-                            <label for="stats-days">Window</label>
-                            <select id="stats-days">
+                            <label for="results-days">Period</label>
+                            <select id="results-days">
                                 <option value="7">7 days</option>
                                 <option value="30" selected>30 days</option>
                                 <option value="90">90 days</option>
                             </select>
-                            <button id="stats-refresh-btn" type="button">Refresh</button>
+                            <button id="results-refresh" type="button">Check now</button>
                         </div>
                     </div>
-                    <p id="stats-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
-                </div>
-                <div class="card">
-                    <h3>Platforms</h3>
-                    <p class="muted">Outcomes and click-to-proof time come from the event log, so they start at the events upgrade; posts come from the full post history. Fresh = approved and never published; runway = fresh ÷ daily cap.</p>
-                    <div class="table-wrap">
-                        <table class="stats-table" aria-label="Platform statistics">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Platform</th>
-                                    <th scope="col">Posts</th>
-                                    <th scope="col">Published / attempts</th>
-                                    <th scope="col">Failed</th>
-                                    <th scope="col">Ambiguous</th>
-                                    <th scope="col">Signed out</th>
-                                    <th scope="col">Proof (median s)</th>
-                                    <th scope="col">Probe refusals</th>
-                                    <th scope="col">Queue</th>
-                                    <th scope="col">Fresh</th>
-                                    <th scope="col">Runway (days)</th>
-                                    <th scope="col">Recurring in 30 d</th>
-                                </tr>
-                            </thead>
-                            <tbody id="stats-platforms"></tbody>
-                        </table>
+                    <p id="results-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
+                    <p id="results-note" class="muted" role="status"></p>
+                    <h3>What worked</h3>
+                    <ol id="results-best" class="inbox-list" aria-label="Best posts"></ol>
+                    <div class="results-grid">
+                        <section>
+                            <h3>By platform</h3>
+                            <div class="table-wrap">
+                                <table class="stats-table results-table" aria-label="Results by platform">
+                                    <thead><tr><th scope="col">Platform</th><th scope="col">Posts</th><th scope="col">Reactions</th><th scope="col">Per post</th><th scope="col">Views</th></tr></thead>
+                                    <tbody id="results-platforms"></tbody>
+                                </table>
+                            </div>
+                        </section>
+                        <section>
+                            <h3>By idea</h3>
+                            <div class="table-wrap">
+                                <table class="stats-table results-table" aria-label="Results by idea">
+                                    <thead><tr><th scope="col">Idea</th><th scope="col">Posts</th><th scope="col">Reactions</th><th scope="col">Per post</th><th scope="col">Views</th></tr></thead>
+                                    <tbody id="results-ideas"></tbody>
+                                </table>
+                            </div>
+                        </section>
                     </div>
+                    <p class="muted">Reactions are likes, reposts, replies and quotes together. <em>Per post</em> counts only posts whose numbers could be read.</p>
                 </div>
-                <div class="card">
-                    <div class="view-head">
+                <details id="results-details" class="card">
+                    <summary>Details: publishing, runway, numbers per post, overdue ideas, posts per day</summary>
+                    <p id="stats-summary" class="view-summary">Loading…</p>
+                    <div>
+                        <h3>Platforms</h3>
+                        <p class="muted">Outcomes and click-to-proof time come from the event log, so they start at the events upgrade; posts come from the full post history. Fresh = approved and never published; runway = fresh ÷ daily cap.</p>
+                        <div class="table-wrap">
+                            <table class="stats-table" aria-label="Platform statistics">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Platform</th>
+                                        <th scope="col">Posts</th>
+                                        <th scope="col">Published / attempts</th>
+                                        <th scope="col">Failed</th>
+                                        <th scope="col">Ambiguous</th>
+                                        <th scope="col">Signed out</th>
+                                        <th scope="col">Proof (median s)</th>
+                                        <th scope="col">Probe refusals</th>
+                                        <th scope="col">Queue</th>
+                                        <th scope="col">Fresh</th>
+                                        <th scope="col">Runway (days)</th>
+                                        <th scope="col">Recurring in 30 d</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="stats-platforms"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div>
                         <h3>Engagement</h3>
-                        <button id="engagement-refresh" type="button">Check now</button>
+                        <p id="engagement-note" class="muted">Likes, reposts, replies, quotes and views of published posts, read through the official APIs. Posts published through the browser are included where the platform's API can find them.</p>
+                        <div class="table-wrap">
+                            <table class="stats-table" aria-label="Engagement per platform">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Platform</th>
+                                        <th scope="col">Posts</th>
+                                        <th scope="col">Likes</th>
+                                        <th scope="col">Reposts</th>
+                                        <th scope="col">Replies</th>
+                                        <th scope="col">Quotes</th>
+                                        <th scope="col">Views</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="engagement-totals"></tbody>
+                            </table>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="stats-table" aria-label="Engagement per post">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Posted</th>
+                                        <th scope="col">Platform</th>
+                                        <th scope="col">Post</th>
+                                        <th scope="col">Likes</th>
+                                        <th scope="col">Reposts</th>
+                                        <th scope="col">Replies</th>
+                                        <th scope="col">Quotes</th>
+                                        <th scope="col">Views</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="engagement-posts"></tbody>
+                            </table>
+                        </div>
                     </div>
-                    <p id="engagement-note" class="muted">Likes, reposts, replies, quotes and views of published posts, read through the official APIs. Posts published through the browser are included where the platform's API can find them.</p>
-                    <div class="table-wrap">
-                        <table class="stats-table" aria-label="Engagement per platform">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Platform</th>
-                                    <th scope="col">Posts</th>
-                                    <th scope="col">Likes</th>
-                                    <th scope="col">Reposts</th>
-                                    <th scope="col">Replies</th>
-                                    <th scope="col">Quotes</th>
-                                    <th scope="col">Views</th>
-                                </tr>
-                            </thead>
-                            <tbody id="engagement-totals"></tbody>
-                        </table>
+                    <div>
+                        <h3>Recurring overdue</h3>
+                        <p id="stats-recurring-note" class="muted"></p>
+                        <div class="table-wrap">
+                            <table class="stats-table" aria-label="Recurring overdue">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Idea</th>
+                                        <th scope="col">Type</th>
+                                        <th scope="col">Platform</th>
+                                        <th scope="col">Last posted</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="stats-overdue"></tbody>
+                            </table>
+                        </div>
                     </div>
-                    <div class="table-wrap">
-                        <table class="stats-table" aria-label="Engagement per post">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Posted</th>
-                                    <th scope="col">Platform</th>
-                                    <th scope="col">Post</th>
-                                    <th scope="col">Likes</th>
-                                    <th scope="col">Reposts</th>
-                                    <th scope="col">Replies</th>
-                                    <th scope="col">Quotes</th>
-                                    <th scope="col">Views</th>
-                                </tr>
-                            </thead>
-                            <tbody id="engagement-posts"></tbody>
-                        </table>
+                    <div>
+                        <h3>Posts per day</h3>
+                        <div class="table-wrap">
+                            <table class="stats-table stats-daily" aria-label="Posts per day">
+                                <thead id="stats-daily-head"></thead>
+                                <tbody id="stats-daily"></tbody>
+                            </table>
+                        </div>
                     </div>
-                </div>
-                <div class="card">
-                    <h3>Recurring overdue</h3>
-                    <p id="stats-recurring-note" class="muted"></p>
-                    <div class="table-wrap">
-                        <table class="stats-table" aria-label="Recurring overdue">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Idea</th>
-                                    <th scope="col">Type</th>
-                                    <th scope="col">Platform</th>
-                                    <th scope="col">Last posted</th>
-                                </tr>
-                            </thead>
-                            <tbody id="stats-overdue"></tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="card">
-                    <h3>Posts per day</h3>
-                    <div class="table-wrap">
-                        <table class="stats-table stats-daily" aria-label="Posts per day">
-                            <thead id="stats-daily-head"></thead>
-                            <tbody id="stats-daily"></tbody>
-                        </table>
-                    </div>
-                </div>
+                </details>
             </section>
 
             <section id="view-settings" class="view" role="region" aria-label="Settings view" hidden>

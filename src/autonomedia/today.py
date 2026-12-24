@@ -257,7 +257,7 @@ def needs(facts: Needs) -> list[Card]:
                 "info",
                 f"{_plural(len(facts.incidents), 'problem')} in 24 hours",
                 f"Latest: {where}{latest['summary']}",
-                "timeline",
+                "history",
                 "Open",
             )
         )

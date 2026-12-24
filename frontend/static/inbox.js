@@ -1,25 +1,28 @@
 // frontend/static/inbox.js
 //
-// The Inbox view and the Stats page's Engagement card. Both show what the
-// `engagement` job read through the official APIs; "Check now" queues a fresh
-// read. Items open on their platform: Darkwire never replies for you.
+// The Inbox (M40S2): one line per reply, mention or quote; opening one marks it
+// read and shows the whole text. "New" is the server's word (engagement/store.py):
+// unread, not older than two weeks, sender not hidden. Items open on their
+// platform: Darkwire never replies for you.
 
 import { getJSON, sendJSON } from './api.js';
+import { platformIcon } from './icons.js';
+import { refreshRail } from './rail.js';
+import { PLATFORM_LABELS, formatAge, parseWhen } from './shared.js';
+import { showUndo } from './undo.js';
 
-const PLATFORM_LABELS = {
-    mastodon: 'Mastodon',
-    bluesky: 'Bluesky',
-    threads: 'Threads',
-    x: 'X',
-    linkedin: 'LinkedIn',
-    facebook_pages: 'Facebook Page',
-    farcaster: 'Farcaster',
-    nostr: 'Nostr',
-    lens: 'Lens',
-};
 const KIND_LABELS = { reply: 'replied', mention: 'mentioned you', quote: 'quoted you' };
-const METRICS = ['likes', 'reposts', 'replies', 'quotes', 'views'];
+const FILTERS = { all: 'Everything', replies: 'Replies to my posts', mentions: 'Mentions' };
 const RECHECK_MS = 4000;
+const DAY_MS = 86400000;
+
+let show = 'all'; // the filter in use
+let newDays = 14;
+let ticket = 0; // only the newest answer is shown
+
+function byId(id) {
+    return document.getElementById(id);
+}
 
 function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -28,24 +31,27 @@ function el(tag, text, className) {
     return node;
 }
 
+function button(text, run) {
+    const node = el('button', text);
+    node.type = 'button';
+    node.addEventListener('click', async () => {
+        node.disabled = true;
+        try {
+            await run();
+        } catch (err) {
+            say(err.message, 'error');
+        }
+        node.disabled = false;
+    });
+    return node;
+}
+
 function label(platform) {
     return PLATFORM_LABELS[platform] || platform;
 }
 
-function when(iso) {
-    if (!iso) return '';
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return '';
-    const minutes = Math.round((Date.now() - date.getTime()) / 60000);
-    if (minutes < 1) return 'just now';
-    if (minutes < 60) return `${minutes} min ago`;
-    const hours = Math.round(minutes / 60);
-    if (hours < 48) return `${hours} h ago`;
-    return date.toLocaleDateString();
-}
-
 function safeLink(url, text) {
-    if (!/^https?:\/\//i.test(url || '')) return el('span', text);
+    if (!/^https?:\/\//i.test(url || '')) return null;
     const link = el('a', text);
     link.href = url;
     link.target = '_blank';
@@ -53,112 +59,189 @@ function safeLink(url, text) {
     return link;
 }
 
-function postJson(url, payload) {
-    return sendJSON('POST', url, payload ?? {});
+function say(text, tone = 'muted') {
+    byId('inbox-summary').textContent = text;
+    byId('inbox-summary').dataset.tone = tone;
 }
 
 function renderSources(sources) {
-    const list = document.getElementById('engagement-sources');
-    if (!list) return;
+    const failed = sources.filter((source) => source.errors?.length).length;
+    byId('inbox-sources-title').textContent = failed
+        ? `Last read: ${failed} of ${sources.length} platforms incomplete` : 'Last read';
     if (!sources.length) {
-        list.replaceChildren(el('li', 'No platform has API credentials in .env yet.', 'muted'));
+        byId('inbox-sources').replaceChildren(el('li', 'No platform has API credentials yet.', 'muted'));
         return;
     }
-    list.replaceChildren(...sources.map((source) => {
+    byId('inbox-sources').replaceChildren(...sources.map((source) => {
         const item = el('li');
         item.append(el('strong', label(source.platform)), ' ');
-        if (!source.at) {
-            item.append(el('span', 'not read yet', 'muted'));
-            return item;
-        }
-        item.append(el('span', `read ${when(source.at)}`, 'muted'));
-        for (const error of source.errors || []) {
-            item.append(el('span', error, 'engagement-error'));
-        }
+        item.append(el('span', source.at ? formatAge(source.at) : 'not read yet', 'muted'));
+        for (const error of source.errors || []) item.append(el('span', error, 'engagement-error'));
         return item;
     }));
 }
 
 function setNavCount(unread) {
-    const metric = document.getElementById('status-inbox');
-    if (!metric || unread == null) return;
+    const metric = byId('status-inbox');
     metric.textContent = String(unread);
     metric.dataset.tone = unread ? 'warn' : 'muted';
 }
 
-function inboxItem(item) {
-    const row = el('li', null, `inbox-item${item.read_at ? '' : ' inbox-item--unread'}`);
-    const head = el('div', null, 'inbox-head');
-    const who = el('strong', item.author_name || item.author);
-    head.append(
-        el('span', label(item.platform), 'inbox-platform'),
-        who,
-        el('span', item.author_name ? item.author : '', 'muted'),
-        el('span', KIND_LABELS[item.kind] || item.kind),
-        el('span', when(item.published_at || item.fetched_at), 'muted'),
-    );
-    const text = el('p', item.text || '(no text)', 'inbox-text');
-    const actions = el('div', null, 'inbox-actions');
-    actions.append(safeLink(item.url, 'Open'));
-    if (item.post_url) actions.append(safeLink(item.post_url, 'Your post'));
-    const toggle = el('button', item.read_at ? 'Mark unread' : 'Mark read');
-    toggle.type = 'button';
-    toggle.addEventListener('click', async () => {
-        toggle.disabled = true;
-        try {
-            const result = await postJson('/api/inbox/read', {
-                ids: [item.id], unread: Boolean(item.read_at),
-            });
-            setNavCount(result.unread);
+function renderFilters(counts) {
+    byId('inbox-filters').replaceChildren(...Object.entries(FILTERS).map(([name, text]) => {
+        const node = button(counts[name] ? `${text} · ${counts[name]} new` : text, async () => {
+            show = name;
             await loadInbox();
-        } catch (err) {
-            toggle.disabled = false;
-            document.getElementById('inbox-summary').textContent = err.message;
-        }
-    });
-    actions.append(toggle);
-    row.append(head, text, actions);
-    return row;
+            byId('inbox-filters').querySelector('[aria-pressed="true"]').focus();
+        });
+        node.setAttribute('aria-pressed', String(name === show));
+        return node;
+    }));
 }
 
-export async function loadInbox() {
-    const summary = document.getElementById('inbox-summary');
-    const platform = document.getElementById('inbox-platform');
-    const unreadOnly = document.getElementById('inbox-unread').checked;
-    const params = new URLSearchParams();
-    if (platform.value) params.set('platform', platform.value);
-    if (unreadOnly) params.set('unread', 'true');
+function renderCounts(counts) {
+    renderFilters(counts);
+    const waiting = counts[show];
+    say(waiting ? `${waiting} new. Opening one marks it read.` : 'Nothing new.', waiting ? 'warn' : 'muted');
+}
+
+// Mark items read or new again; the panel and the counts follow.
+async function mark(body) {
+    const result = await sendJSON('POST', '/api/inbox/read', body);
+    setNavCount(result.unread);
+    refreshRail();
+    return result;
+}
+
+async function hide(item, hidden) {
+    const { platform, author } = item;
+    await sendJSON('POST', '/api/inbox/senders', { platform, author, hidden });
+    refreshRail();
+    await loadInbox();
+}
+
+async function notInterested(item) {
+    await hide(item, true);
+    showUndo(`${item.author} hidden on ${label(item.platform)}`, () => hide(item, false));
+}
+
+// Opening marks it read. The line stays where it is until the next reading.
+async function opened(item, row) {
+    if (item.read_at) return;
+    item.read_at = new Date().toISOString();
+    row.classList.remove('reply-item--new');
     try {
-        const data = await getJSON(`/api/inbox?${params}`);
-        renderSources(data.sources || []);
-        const chosen = platform.value;
-        platform.replaceChildren(
-            el('option', 'All'),
-            ...(data.sources || []).map((s) => {
-                const option = el('option', label(s.platform));
-                option.value = s.platform;
-                return option;
-            }),
-        );
-        platform.firstChild.value = '';
-        platform.value = chosen;
-        setNavCount(data.unread);
-        const items = data.items || [];
-        summary.textContent = items.length
-            ? `${data.unread} unread · ${items.length} shown`
-            : (unreadOnly ? 'Nothing unread.' : 'No replies, mentions or quotes yet.');
-        summary.dataset.tone = data.unread ? 'warn' : 'muted';
-        document.getElementById('inbox-list').replaceChildren(...items.map(inboxItem));
+        await mark({ ids: [item.id] });
+        renderCounts((await getJSON(`/api/inbox?${query()}&limit=1`)).counts);
     } catch (err) {
-        summary.textContent = `Inbox failed to load: ${err.message}`;
-        summary.dataset.tone = 'error';
+        item.read_at = null;
+        say(err.message, 'error');
     }
 }
 
-async function checkNow(button, reload) {
+function inboxItem(item) {
+    const row = el('li', null, `reply-item${item.is_new ? ' reply-item--new' : ''}`);
+    row.dataset.id = item.id;
+    const fold = el('details');
+    fold.name = 'inbox-item'; // one open at a time
+    const line = el('summary', null, 'inbox-line');
+    const mark_ = el('span', null, 'timeline-platform');
+    mark_.title = label(item.platform);
+    mark_.append(platformIcon(item.platform), el('span', label(item.platform), 'sr-only'));
+    if (item.is_new) mark_.append(el('span', 'new', 'sr-only'));
+    const written = item.published_at || item.fetched_at;
+    line.append(
+        mark_,
+        el('strong', item.author_name || item.author, 'inbox-who'),
+        el('span', KIND_LABELS[item.kind] || item.kind, 'inbox-kind'),
+        el('span', item.text || '(no text)', 'inbox-excerpt'),
+        el('time', formatAge(written), 'inbox-when'),
+    );
+    const actions = el('div', null, 'reply-actions');
+    const links = [safeLink(item.url, `Answer on ${label(item.platform)}`), safeLink(item.post_url, 'Your post')];
+    actions.append(...links.filter(Boolean));
+    if (Date.now() - parseWhen(written).getTime() < newDays * DAY_MS) {
+        actions.append(button('Mark as new', async () => {
+            await mark({ ids: [item.id], unread: true });
+            await loadInbox();
+        }));
+    }
+    if (item.can_hide) actions.append(button('Not interested', () => notInterested(item)));
+    fold.append(line);
+    if (item.author_name) fold.append(el('p', item.author, 'muted inbox-from'));
+    fold.append(el('p', item.text || '(no text)', 'reply-text'), actions);
+    fold.addEventListener('toggle', () => {
+        if (fold.open) opened(item, row);
+    });
+    row.append(fold);
+    return row;
+}
+
+function renderHidden(senders) {
+    byId('inbox-hidden').hidden = !senders.length;
+    byId('inbox-hidden-title').textContent = `Hidden senders (${senders.length})`;
+    byId('inbox-hidden-list').replaceChildren(...senders.map((sender) => {
+        const row = el('li');
+        const show_ = button('Show again', () => hide(sender, false));
+        show_.setAttribute('aria-label', `Show ${sender.author} again`);
+        row.append(el('strong', sender.author), el('span', `${label(sender.platform)} · ${sender.items} hidden`, 'muted'), show_);
+        return row;
+    }));
+}
+
+function renderPlatforms(sources, chosen) {
+    const all = el('option', 'All');
+    all.value = '';
+    byId('inbox-platform').replaceChildren(all, ...sources.map((source) => {
+        const option = el('option', label(source.platform));
+        option.value = source.platform;
+        return option;
+    }));
+    byId('inbox-platform').value = chosen;
+}
+
+function query() {
+    const params = new URLSearchParams({ show });
+    if (byId('inbox-platform').value) params.set('platform', byId('inbox-platform').value);
+    if (byId('inbox-unread').checked) params.set('unread', 'true');
+    return params;
+}
+
+// Read the list; with `id` (from the left panel) show everything and open it.
+export async function loadInbox(id = '') {
+    const mine = ++ticket;
+    if (id) {
+        show = 'all';
+        byId('inbox-platform').value = '';
+        byId('inbox-unread').checked = false;
+    }
+    let data;
+    try {
+        data = await getJSON(`/api/inbox?${query()}`);
+    } catch (err) {
+        if (mine === ticket) say(`Inbox failed to load: ${err.message}`, 'error');
+        return;
+    }
+    if (mine !== ticket) return;
+    newDays = data.new_days;
+    renderSources(data.sources);
+    renderPlatforms(data.sources, byId('inbox-platform').value);
+    renderCounts(data.counts);
+    renderHidden(data.hidden);
+    setNavCount(data.unread);
+    if (!data.items.length && !byId('inbox-unread').checked) say('Nothing here yet.');
+    byId('inbox-list').replaceChildren(...data.items.map(inboxItem));
+    const row = id && byId('inbox-list').querySelector(`[data-id="${CSS.escape(id)}"]`);
+    if (row) {
+        row.querySelector('details').open = true;
+        row.scrollIntoView({ block: 'center' });
+    }
+}
+
+export async function checkNow(button, reload) {
     button.disabled = true;
     try {
-        const result = await postJson('/api/engagement/refresh');
+        const result = await sendJSON('POST', '/api/engagement/refresh', {});
         if (!result.queued.length) {
             return 'No platform has API credentials in .env yet.';
         }
@@ -174,69 +257,21 @@ async function checkNow(button, reload) {
 }
 
 export function bindInbox() {
-    document.getElementById('inbox-platform')?.addEventListener('change', loadInbox);
-    document.getElementById('inbox-unread')?.addEventListener('change', loadInbox);
-    document.getElementById('inbox-mark-all')?.addEventListener('click', async () => {
-        const result = await postJson('/api/inbox/read', {});
-        setNavCount(result.unread);
-        await loadInbox();
-    });
-    const refresh = document.getElementById('inbox-refresh');
-    refresh?.addEventListener('click', async () => {
-        document.getElementById('inbox-summary').textContent = await checkNow(refresh, loadInbox);
-    });
-}
-
-// --- Stats: Engagement card ---------------------------------------------------
-function numberCell(value) {
-    return el('td', value == null ? '·' : value, value ? 'stats-hit' : 'muted');
-}
-
-export async function loadEngagement(days) {
-    const note = document.getElementById('engagement-note');
-    try {
-        const data = await getJSON(`/api/engagement?days=${encodeURIComponent(days || 30)}`);
-        const totals = Object.entries(data.totals || {});
-        document.getElementById('engagement-totals').replaceChildren(
-            ...totals.map(([platform, sums]) => {
-                const row = el('tr');
-                const head = el('th', label(platform));
-                head.scope = 'row';
-                row.append(head, el('td', sums.posts), ...METRICS.map((m) => numberCell(sums[m])));
-                return row;
-            }),
-        );
-        document.getElementById('engagement-posts').replaceChildren(
-            ...(data.posts || []).map((post) => {
-                const row = el('tr');
-                const text = (post.text || '').replace(/\s+/g, ' ').slice(0, 80);
-                const cell = el('td');
-                cell.append(safeLink(post.url, text || post.url || '(post)'));
-                row.append(
-                    el('td', when(post.posted_at), 'muted'),
-                    el('td', label(post.platform)),
-                    cell,
-                    ...METRICS.map((m) => numberCell(post[m])),
-                );
-                return row;
-            }),
-        );
-        const sources = data.sources || [];
-        const errors = sources.flatMap((s) => (s.errors || []).map((e) => `${label(s.platform)}: ${e}`));
-        if (!sources.length) {
-            note.textContent = 'No platform has API credentials in .env yet, so no numbers are read.';
-        } else if (errors.length) {
-            note.textContent = `Last read incomplete — ${errors.join(' · ')}`;
+    byId('inbox-platform').addEventListener('change', () => loadInbox());
+    byId('inbox-unread').addEventListener('change', () => loadInbox());
+    byId('inbox-mark-all').addEventListener('click', async () => {
+        try {
+            const { ids } = await mark({ show, platform: byId('inbox-platform').value || null });
+            await loadInbox();
+            if (!ids.length) return;
+            showUndo(`${ids.length} marked read`, async () => {
+                await mark({ ids, unread: true });
+                await loadInbox();
+            });
+        } catch (err) {
+            say(err.message, 'error');
         }
-    } catch (err) {
-        note.textContent = `Engagement failed to load: ${err.message}`;
-    }
-}
-
-export async function refreshEngagement(event) {
-    const button = event.currentTarget;
-    const days = document.getElementById('stats-days').value || '30';
-    document.getElementById('engagement-note').textContent = await checkNow(
-        button, () => loadEngagement(days),
-    );
+    });
+    const refresh = byId('inbox-refresh');
+    refresh.addEventListener('click', async () => say(await checkNow(refresh, loadInbox)));
 }

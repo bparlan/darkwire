@@ -330,12 +330,16 @@ post is one of Darkwire's, `published_at`, `fetched_at` and `read_at`
 (`NULL` while unread). The last read per platform is the runtime flag
 `engagement_sync:<platform>`.
 
+`muted_senders` (schema v24): `platform`, `author` (compared without case) and
+`muted_at`: senders the operator hid in the Inbox. Their items stay in
+`inbox_items` and are still collected; they are left out when reading.
+
 ---
 
 ## events
 
 The event log (schema v2; it replaced the never-written `posting_logs`). One
-append-only row per thing the runtime did or decided; the timeline, left panel,
+append-only row per thing the runtime did or decided; the History page, left panel,
 alerts and stats read it. Owned by `core/events.py`.
 
 - `kind` comes from the closed registry `events.KINDS`; recording an unregistered

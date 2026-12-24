@@ -1,9 +1,13 @@
-import { getJSON } from './api.js';
-import { loadEngagement, refreshEngagement } from './inbox.js';
-// frontend/static/stats.js
+// frontend/static/stats_details.js
 //
-// The Stats view, rendered from GET /api/stats?days=N. Read-only: the server
-// computes every number (the same ones the CLI and the rail show).
+// Calendar → Results → Details: outcomes, runway, numbers per platform and post,
+// overdue ideas and posts per day (GET /api/stats and /api/engagement).
+// Read-only: the server computes every number, the same ones the CLI shows.
+
+import { getJSON } from './api.js';
+import { PLATFORM_LABELS, formatAge } from './shared.js';
+
+const METRICS = ['likes', 'reposts', 'replies', 'quotes', 'views'];
 
 function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -118,26 +122,64 @@ function renderDaily(data) {
     );
 }
 
-export async function loadStats() {
-    const days = document.getElementById('stats-days').value || '30';
-    const summary = document.getElementById('stats-summary');
-    summary.textContent = 'Loading…';
-    summary.dataset.tone = 'muted';
-    try {
-        const data = await getJSON(`/api/stats?days=${encodeURIComponent(days)}`);
-        renderSummary(data);
-        renderPlatforms(data);
-        renderOverdue(data);
-        renderDaily(data);
-        loadEngagement(days);
-    } catch (err) {
-        summary.textContent = `Stats failed to load: ${err.message}`;
-        summary.dataset.tone = 'error';
-    }
+function numberCell(value) {
+    return el('td', value == null ? '·' : value, value ? 'stats-hit' : 'muted');
 }
 
-export function bindStats() {
-    document.getElementById('stats-days')?.addEventListener('change', loadStats);
-    document.getElementById('stats-refresh-btn')?.addEventListener('click', loadStats);
-    document.getElementById('engagement-refresh')?.addEventListener('click', refreshEngagement);
+function postCell(post) {
+    const cell = el('td');
+    const text = (post.text || '').replace(/\s+/g, ' ').slice(0, 80) || post.url || '(post)';
+    if (!/^https?:\/\//i.test(post.url || '')) {
+        cell.textContent = text;
+        return cell;
+    }
+    const link = el('a', text);
+    link.href = post.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    cell.append(link);
+    return cell;
+}
+
+function renderEngagement(data) {
+    const label = (platform) => PLATFORM_LABELS[platform] || platform;
+    document.getElementById('engagement-totals').replaceChildren(
+        ...Object.entries(data.totals).map(([platform, sums]) => (
+            row([header(label(platform)), sums.posts, ...METRICS.map((m) => numberCell(sums[m]))])
+        )),
+    );
+    document.getElementById('engagement-posts').replaceChildren(
+        ...data.posts.map((post) => row([
+            el('td', formatAge(post.posted_at), 'muted'),
+            label(post.platform),
+            postCell(post),
+            ...METRICS.map((m) => numberCell(post[m])),
+        ])),
+    );
+    const errors = data.sources.flatMap((s) => (s.errors || []).map((e) => `${label(s.platform)}: ${e}`));
+    const note = document.getElementById('engagement-note');
+    if (!data.sources.length) note.textContent = 'No platform has API credentials yet, so no numbers are read.';
+    else if (errors.length) note.textContent = `The last read was incomplete. ${errors.join(' · ')}`;
+    else note.textContent = 'Read through the official APIs, also for posts published through the browser where the API can find them.';
+}
+
+let ticket = 0; // only the newest answer is shown
+
+export async function loadStatsDetails(days) {
+    const mine = ++ticket;
+    const summary = document.getElementById('stats-summary');
+    try {
+        const [stats, engagement] = await Promise.all([
+            getJSON(`/api/stats?days=${days}`),
+            getJSON(`/api/engagement?days=${days}`),
+        ]);
+        if (mine !== ticket) return;
+        renderSummary(stats);
+        renderPlatforms(stats);
+        renderOverdue(stats);
+        renderDaily(stats);
+        renderEngagement(engagement);
+    } catch (err) {
+        if (mine === ticket) summary.textContent = `Details failed to load: ${err.message}`;
+    }
 }

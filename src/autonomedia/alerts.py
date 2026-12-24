@@ -324,7 +324,7 @@ RULES: tuple[AlertRule, ...] = (
         "recurring_overdue",
         WARNING,
         "recurring ideas past their maximum gap on this platform",
-        "stats",
+        "results",
         _check_overdue,
     ),
     AlertRule(

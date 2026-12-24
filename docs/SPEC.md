@@ -38,7 +38,7 @@ Nothing types or clicks a submit control outside `src/autonomedia/publish/`.
 | Check a composer without posting | `POST /api/ideas/{id}/compose/{platform}` types the stored draft, reads the box back and screenshots it; `GET /api/ideas/{id}/compose/{platform}/evidence.png` serves that screenshot |
 | Watch the runtime from the left panel | `GET /api/rail` — version, mode, safe mode, scheduler heartbeat (`running`/`stale`/`stopped`/`never`), next up, one signal per platform with today/cap, counts, alerts, `needs` (the cards of Today), the next posts and newest replies; local reads only, never probes |
 | Open the Today page | `GET /api/today`: the next posts of the forecast and the last 24 hours; `next: null` with a reason when the forecast fails |
-| See how posting went | `GET /api/stats?days=` (1–365), the Stats page, `autonomedia-ideas stats [--days N] [--json]` — posts per platform per local day, publish outcomes (published, failed, signed out, ambiguous), median click-to-proof seconds, probe refusals, queue, fresh runway (approved never-published ÷ daily cap), recurring compliance (ideas of kind `recurring` inside their longest gap, default 30 days, per targeted platform) |
+| See how posting went | `GET /api/stats?days=` (1–365), the Results page (Details), `autonomedia-ideas stats [--days N] [--json]` — posts per platform per local day, publish outcomes (published, failed, signed out, ambiguous), median click-to-proof seconds, probe refusals, queue, fresh runway (approved never-published ÷ daily cap), recurring compliance (ideas of kind `recurring` inside their longest gap, default 30 days, per targeted platform) |
 | Review drafts | the Review page, one idea at a time (`Enter` takes the step, `1`–`9` drop, `e` edit, `r` new version, `z` undo), `GET /api/review/ideas[?idea_id=]`, `POST /api/review/decide`, `POST /api/review/undo`, `POST /api/review/restore`; shared texts `POST /api/texts/write`, `PUT /api/texts`; the flat list `GET /api/review[?idea_id=]`, `POST /api/contents/{id}/reject`, `POST /api/ideas/{id}/approve-passing`, CLI `review [--idea ID] [--json]`, `reject <content_id>`, `approve-passing <idea_id>` |
 | See the rewrite reserve | `GET /api/reserve` (reserve size, hourly use, why it is paused, short pairs, queued jobs), CLI `reserve [--run] [--json]` (`--run` writes due variants now), the rail's *Reserve* count; settings *Rewrite reserve* and *Rewrites per hour* |
 | Archive or bring back an idea | `POST /api/ideas/{id}/archive` and `/unarchive`, `GET /api/ideas?archived=true`, CLI `archive <idea_id> [--undo]`, **Archive idea** / **Unarchive idea** on the idea detail and *Archived* in the Ideas filter; drafts and posting history are always kept |
@@ -269,6 +269,13 @@ These are requirements, not descriptions; each has a test in
   `contents.pinned_at` waits for its time, then ranks first and skips the repeat interval, campaign waits, the
   link window and the posting windows. Caps, gaps, halts, sessions and content checks hold it; other rows wait
   where they would take its room; it lapses after `PIN_GRACE` (`tests/unit/test_calendar.py`, simulation `times`).
+- **INV-51 — "New" in the Inbox means one thing (M40S2).** Unread, at most `NEW_DAYS` old, sender not in
+  `muted_senders` (schema v24): the badge, the left panel, the quests and *Only new* read the same condition in
+  `engagement/store.py`. Hiding a sender deletes nothing, does nothing on the platform and is undone whole; an
+  unnamed sender cannot be hidden (`tests/unit/test_inbox.py`).
+- **INV-52 — History shows by exception (M40S2).** `history.WORDS` lists the event kinds worth an operator's
+  time; errors always show, and any other kind, a new one too, is technical until it gets words there
+  (`tests/unit/test_history_results.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight
@@ -305,9 +312,8 @@ These are requirements, not descriptions; each has a test in
   `schedule_view` and `select_next`, recording each pick in the copy so caps, gaps, windows,
   spending and ranking advance; closed windows are skipped. It reports the scheduler mode,
   publishing switch, windows, timezone and its assumptions (the app runs throughout, sessions stay
-  as now, no new approvals). `GET /api/timeline` pairs it with the last days of the event log;
-  the forecast is cached for two minutes (`?fresh=true` recomputes). CLI `forecast [--days N]
-  [--json]`; the Timeline page shows past ← now → forecast (`tests/unit/test_forecast.py`).
+  as now, no new approvals). The forecast is cached for two minutes (`?fresh=true` recomputes). CLI `forecast [--days N]
+  [--json]`; the Calendar's week shows it (`tests/unit/test_forecast.py`).
 - **INV-34 — Alerts are rules over current state (P5.5).** `alerts.RULES` is a closed registry
   (key, level, one-line summary, the page that fixes it, a pure `check(facts)`); `gather()` reads
   the schedule view, stats, session states, heartbeat and last backup events once, `evaluate()`
@@ -430,7 +436,7 @@ These are requirements, not descriptions; each has a test in
   a brand is marked fresh: the ledger is operator-maintained.
 - Analytics beyond reading back each published post's own numbers. `engagement/` reads the
   numbers per post (likes, replies, reposts and the like) and a replies inbox through the
-  official APIs of platforms whose credentials are set, on a worker job; the Stats and Inbox
+  official APIs of platforms whose credentials are set, on a worker job; the Results and Inbox
   pages show them. There is no cross-post modelling, attribution or audience analytics, and
   nothing reads engagement through a browser.
 

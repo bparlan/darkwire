@@ -1,7 +1,7 @@
 """Operating statistics: what was posted, how publishing went, what is left.
 
 One read-only function, :func:`collect`, feeds ``autonomedia stats``,
-``GET /api/stats``, the Stats page and two of the rail's counts, so every
+``GET /api/stats``, the Results page (Details) and two of the rail's counts, so every
 surface shows the same numbers.
 
 Sources:

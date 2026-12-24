@@ -505,6 +505,15 @@ def _v23_pins(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE contents ADD COLUMN pinned_at TEXT")
 
 
+def _v24_muted_senders(conn: sqlite3.Connection) -> None:
+    """Senders whose replies the operator does not want to see (M40)."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS muted_senders ("
+        "platform TEXT NOT NULL, author TEXT NOT NULL COLLATE NOCASE, "
+        "muted_at TEXT NOT NULL, PRIMARY KEY (platform, author))"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -531,6 +540,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(21, "refreshed texts: contents.refreshes", _v21_refreshes),
     Migration(22, "campaigns: ideas whose texts take turns", _v22_campaigns),
     Migration(23, "posts at a set time: contents.pinned_at", _v23_pins),
+    Migration(24, "inbox senders the operator hid", _v24_muted_senders),
 )
 LATEST = MIGRATIONS[-1].version
 

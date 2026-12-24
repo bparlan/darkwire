@@ -1554,6 +1554,7 @@ def _v20_shared_texts(conn: sqlite3.Connection) -> None
 def _v21_refreshes(conn: sqlite3.Connection) -> None
 def _v22_campaigns(conn: sqlite3.Connection) -> None
 def _v23_pins(conn: sqlite3.Connection) -> None
+def _v24_muted_senders(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -1712,6 +1713,7 @@ def status() -> list[dict[str, Any]]
 ### src/autonomedia/engagement/store.py
 _Engagement storage: the latest numbers per published post, and the inbox._
 ```python
+class UnnamedSender(ValueError)
 def _now() -> str
 def _db() -> tuple[Any, Any]
 def recent_posts(platform: str, days: int) -> list[dict[str, Any]]
@@ -1723,11 +1725,14 @@ def inbox_read_before(platform: str) -> bool
 def mark_inbox_read(platform: str) -> None
 def posts_with_metrics(days: int, platform: str | None=None) -> list[dict[str, Any]]
 def totals(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]
-def inbox(*, unread_only: bool=False, platform: str | None=None, limit: int=100) -> list[dict[str, Any]]
-def unread_count() -> int
+def _filter(platform: str | None, show: Show) -> tuple[str, list[Any]]
+def inbox(*, unread_only: bool=False, platform: str | None=None, show: Show='all', limit: int=100) -> list[dict[str, Any]]
+def unread_count(platform: str | None=None, show: Show='all') -> int
 def unread_by_platform() -> dict[str, int]
+def hide_sender(platform: str, author: str, *, hidden: bool=True) -> bool | None
+def hidden_senders() -> list[dict[str, Any]]
 def read_between(start: datetime, end: datetime) -> int
-def mark_read(item_ids: list[int] | None=None, *, unread: bool=False) -> int
+def mark_read(item_ids: list[int] | None=None, *, unread: bool=False, platform: str | None=None, show: Show='all') -> list[int]
 ```
 
 ### src/autonomedia/forecast.py
@@ -1751,6 +1756,18 @@ def _per_week(cooldown_hours: float | None) -> float
 def _rows(ideas: list[dict[str, Any]], every: dict[str, float] | None=None) -> list[dict[str, Any]]
 def fit(platforms: list[str] | None=None, days: float | None=None, exclude: str | None=None) -> list[dict[str, Any]]
 def propose() -> list[dict[str, Any]]
+```
+
+### src/autonomedia/history.py
+_What happened, in plain words: the Calendar's History page (M40S2)._
+```python
+def _shown_kinds() -> list[str]
+def _words(kind: str, count: int) -> str
+def _topics(idea_ids: Iterable[str]) -> dict[str, str]
+def _detail(event: dict[str, Any]) -> str
+def _group_key(event: dict[str, Any]) -> tuple[Any, ...]
+def payload(days: int, *, technical: bool=False, now: datetime | None=None) -> dict[str, Any]
+def _line(group: list[dict[str, Any]], topics: dict[str, str]) -> dict[str, Any]
 ```
 
 ### src/autonomedia/ingestion/csv_import.py
@@ -2348,6 +2365,16 @@ def _image_check(media_id: str) -> Check
 def status(now: datetime | None=None) -> dict[str, Any]
 ```
 
+### src/autonomedia/results.py
+_What worked: the Calendar's Results page (M40S2)._
+```python
+def _measured(row: Row) -> bool
+def _reactions(row: Row) -> int
+def _views(rows: list[Row]) -> int | None
+def _grouped(rows: list[Row], key: Callable[[Row], str | None], label: Callable[[Row], Row]) -> list[Row]
+def collect(days: int) -> dict[str, Any]
+```
+
 ### src/autonomedia/review.py
 _The review queue (plan P4.3): drafts waiting for the operator, with checks._
 ```python
@@ -2511,9 +2538,8 @@ def rail_counts(payload: dict[str, Any]) -> dict[str, Any]
 ```
 
 ### src/autonomedia/timeline.py
-_The timeline (plan P5.4): what happened, now, and what would happen next._
+_The forecast, kept briefly: what the scheduler would post next (plan P5.4)._
 ```python
-def past(days: int, now: datetime | None=None) -> list[dict[str, Any]]
 async def future(days: int=DEFAULT_DAYS, *, fresh: bool=False) -> dict[str, Any]
 def forget() -> None
 def recent_picks(max_age_seconds: float, now: datetime) -> list[dict[str, Any]] | None
@@ -2699,9 +2725,12 @@ _Engagement numbers and the replies inbox, read through the official APIs._
 ```python
 def get_engagement(days: int=Query(14, ge=1, le=365), platform: str | None=None) -> dict[str, Any]
 def refresh() -> dict[str, Any]
-def get_inbox(unread: bool=False, platform: str | None=None, limit: int=Query(100, ge=1, le=500)) -> dict[str, Any]
+def get_results(days: int=Query(30, ge=1, le=365)) -> dict[str, Any]
+def get_inbox(unread: bool=False, platform: str | None=None, show: store.Show='all', limit: int=Query(100, ge=1, le=500)) -> dict[str, Any]
 class MarkRead(BaseModel)
 def mark_read(body: MarkRead) -> dict[str, Any]
+class Sender(BaseModel)
+def hide_sender(body: Sender) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/first_post.py
@@ -2878,7 +2907,7 @@ def reset_setting(key: str) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/stats.py
-_``GET /api/stats``: posting and publishing statistics for the Stats page._
+_``GET /api/stats``: posting and publishing statistics for Results._
 ```python
 def get_stats(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS, description='Window in days')) -> dict[str, Any]
 ```
@@ -2907,12 +2936,12 @@ async def edit(body: EditText) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/timeline.py
-_The Calendar (M40S1) and the Timeline (P5.4): the forecast and past events._
+_The Calendar (M40S1), its forecast (P5.4) and its history (M40S2)._
 ```python
 async def _forecast(days: int, *, fresh: bool) -> dict[str, Any]
 async def get_forecast(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS), fresh: bool=False) -> dict[str, Any]
 async def get_calendar(week: int=Query(0, ge=0, lt=calendar.WEEKS), fresh: bool=False) -> dict[str, Any]
-async def get_timeline(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS), fresh: bool=False) -> dict[str, Any]
+def get_history(days: int=Query(DEFAULT_DAYS, ge=1, le=history.MAX_DAYS), technical: bool=False) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/today.py

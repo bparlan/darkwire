@@ -128,10 +128,19 @@ def _approved(topic: str = "Ref", platform: str = "mastodon") -> str:
 def test_the_panel_carries_cards_posts_and_replies():
     _approved()
     save_content(store_idea("New", "Body.", ["x"]), "x", "To read.")
+    now = datetime.now(UTC)
     get_pool().executemany(
         "INSERT INTO inbox_items (platform, external_id, kind, author, text, "
         "published_at, fetched_at) VALUES ('x', ?, 'reply', '@who', ?, ?, ?)",
-        [(str(n), f"text {n}", f"2026-12-2{n}", "2026-12-23") for n in range(4)],
+        [
+            (
+                str(n),
+                f"text {n}",
+                (now - timedelta(days=4 - n)).isoformat(),
+                now.isoformat(),
+            )
+            for n in range(4)
+        ],
     )
     get_pool().commit()
 
@@ -214,4 +223,4 @@ def test_the_page_read_survives_a_failed_forecast(monkeypatch):
 def test_problems_and_first_posts_reach_the_cards(monkeypatch):
     events.record("publish.failed", platform="x", idea_id="i")
     found = {card["key"]: card for card in rail_payload()["needs"]}
-    assert found["problems"]["view"] == "timeline"
+    assert found["problems"]["view"] == "history"

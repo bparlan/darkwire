@@ -1,5 +1,37 @@
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-24
+
+The Inbox empties itself; History and Results replace Timeline and Stats
+(M40S2). Schema v24 (`muted_senders`).
+
+### Added
+- Inbox: opening a line marks it read; filters *Everything*, *Replies to my
+  posts*, *Mentions*, each with its count; *Not interested* hides a sender on
+  that platform, with undo and a list to bring them back.
+- A reply in the left panel opens at that item.
+- *Results*: the best posts, then reactions per post by platform and by idea.
+- `GET /api/history`, `GET /api/results`, `POST /api/inbox/senders`;
+  `GET /api/inbox?show=`. Events `inbox.sender_hidden`, `inbox.sender_shown`.
+
+### Changed
+- Unread items older than 14 days no longer count as new: in the badge, the left
+  panel and the quests.
+- *Mark all read* covers what the filters show, and can be undone.
+- *Timeline* is *History*: plain words, a day at a time, many of a kind on one
+  line, technical events only on request. The forecast is in *Week* and on Today.
+- *Stats* is under *Results → Details*. The old addresses still open the pages.
+- `POST /api/inbox/read` also answers the `ids` it changed.
+
+### Fixed
+- A set time could slip by a minute when a post had gone out exactly 24 hours
+  before it on a platform at its daily limit.
+- The Calendar's arrows no longer ask for a week outside the range when pressed
+  again while it is loading.
+
+### Removed
+- `GET /api/timeline`: use `/api/history` and `/api/forecast`.
+
 ## [0.45.0] - 2026-12-23
 
 The Calendar's week, with movable posts (M40S1). Schema v23 (`contents.pinned_at`).

@@ -24,7 +24,7 @@ flowchart LR
     subgraph Domain
         CONTENT["Drafts and brands<br/>content/, ai/freellmapi"]
         PUBLISH["Publish path<br/>publish/"]
-        READ["Read models<br/>rail, stats, alerts,<br/>timeline, forecast, review"]
+        READ["Read models<br/>rail, stats, alerts,<br/>history, results, forecast, review"]
         RESEARCH["Hot topics<br/>research/"]
         ENGAGE["Engagement + inbox<br/>engagement/"]
     end
@@ -122,7 +122,7 @@ sequenceDiagram
    posts through the platform's route. It counts the post as published only
    with the platform's own link.
 6. **Afterwards.** The engagement job reads numbers and replies through the
-   APIs. The rail, stats, alerts and timeline read the database and the event
+   APIs. The rail, stats, alerts and history read the database and the event
    log.
 
 ## Key decisions and why

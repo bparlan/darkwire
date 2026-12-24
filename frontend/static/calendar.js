@@ -248,8 +248,7 @@ function render() {
     byId('calendar-summary').textContent = live
         ? 'These go out by themselves. Drag a post to another time, or open it.'
         : `The mode is ${modeWord(data.mode).toLowerCase()}: nothing is posted. Drag a post to another time, or open it.`;
-    byId('calendar-earlier').disabled = week === 0;
-    byId('calendar-later').disabled = week >= data.weeks - 1;
+    renderArrows();
     renderGrid();
     byId('calendar-stuck').hidden = !data.stuck.length;
     byId('calendar-stuck-list').replaceChildren(...data.stuck.map(stuckItem));
@@ -328,8 +327,15 @@ function openPicker(cell, when) {
     dialog.showModal();
 }
 
+// At once, not when the answer comes: a second press must not leave the range.
+function renderArrows() {
+    byId('calendar-earlier').disabled = week === 0;
+    byId('calendar-later').disabled = !data || week >= data.weeks - 1;
+}
+
 function turn(by) {
     week += by;
+    renderArrows();
     loadCalendar();
 }
 

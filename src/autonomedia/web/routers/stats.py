@@ -1,4 +1,4 @@
-"""``GET /api/stats``: posting and publishing statistics for the Stats page."""
+"""``GET /api/stats``: posting and publishing statistics for Results."""
 
 from typing import Any
 

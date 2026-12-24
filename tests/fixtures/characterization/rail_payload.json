@@ -68,7 +68,7 @@
       "platform": "mastodon",
       "rule": "recurring_overdue",
       "title": "mastodon: 1 recurring overdue",
-      "view": "stats"
+      "view": "results"
     },
     {
       "detail": "fewer than 7 days of fresh approved posts",
@@ -239,7 +239,7 @@
     "tick_seconds": 60.0
   },
   "timezone": "UTC",
-  "version": "0.45.0",
+  "version": "0.46.0",
   "window": {
     "always": true,
     "closes_at": null,

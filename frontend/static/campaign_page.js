@@ -99,7 +99,7 @@ function schedulePanel(group) {
             'Nothing of it posts in the next 7 days.',
         ));
     } else {
-        panel.append(el('p', forecastFailed() ? 'The forecast failed; Calendar → Timeline can try again.' : 'Working out the forecast…', 'muted'));
+        panel.append(el('p', forecastFailed() ? 'The forecast failed; Calendar → Week can try again.' : 'Working out the forecast…', 'muted'));
     }
     panel.append(el('h3', 'Approved drafts'));
     const rows = schedulerRows.filter((row) => ids.includes(row.idea_id));

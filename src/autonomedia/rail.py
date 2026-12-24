@@ -7,7 +7,7 @@ session state comes from ``core/sessions.py``, the one session truth.
 ``window`` is the posting-window state the scheduler uses (P5.1): open or
 not, when it closes, when the next opens.
 ``recurring_overdue`` and ``runway_days`` come from
-``stats.rail_counts`` so the panel and the Stats page never disagree.
+``stats.rail_counts`` so the panel and the Results page never disagree.
 
 ``alerts`` are the rules in ``alerts.py`` that hold right now (P5.5);
 ``incidents`` are the warning and error events of the last 24 h. ``needs`` are

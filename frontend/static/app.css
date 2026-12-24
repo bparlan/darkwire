@@ -663,7 +663,7 @@
         .facts dd { margin: 0; }
         .table-wrap { overflow: auto; margin-top: 1rem; }
         .stats-controls { display: flex; align-items: center; gap: 0.5rem; }
-        .stats-controls label { margin: 0; }
+        .stats-controls label, .stats-controls button { margin: 0; white-space: nowrap; }
         .stats-table { min-width: 40rem; }
         .stats-table th, .stats-table td { padding: 0.3rem 0.55rem; text-align: right; white-space: nowrap; }
         .stats-table th[scope="row"], .stats-table thead th:first-child { text-align: left; }
@@ -1377,8 +1377,6 @@
         .alt-editor textarea { width: 100%; resize: vertical; }
         .alt-count { font-size: 0.8rem; }
 
-        /* Timeline (P5.4) */
-        .timeline-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
         /* Topics (Phase 7): run archive on the left, topic cards on the right. */
         .topics-grid { display: grid; grid-template-columns: minmax(12rem, 16rem) 1fr; gap: 1rem; align-items: start; }
         @media (max-width: 900px) { .topics-grid { grid-template-columns: 1fr; } }
@@ -1387,11 +1385,45 @@
         .engagement-sources li { display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.8rem; }
         .engagement-error { color: var(--warning); }
         .inbox-item { padding: 0.6rem 0; border-bottom: 1px solid var(--border, #333); }
-        .inbox-item--unread { border-left: 2px solid var(--warning); padding-left: 0.6rem; }
         .inbox-head { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; font-size: 0.85rem; }
         .inbox-platform { text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.05em; }
         .inbox-text { margin: 0.35rem 0; color: var(--fg); white-space: pre-wrap; }
         .inbox-actions { display: flex; gap: 0.75rem; align-items: center; font-size: 0.8rem; }
+        .inbox-controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+        .inbox-filters { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+        .inbox-filters [aria-pressed="true"] { border-color: var(--fg); }
+        .reply-item { display: block; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; }
+        .reply-item--new { border-left-color: var(--warning); }
+        .inbox-line { display: flex; gap: 0.6rem; align-items: center; padding: 0.45rem 0.6rem; cursor: pointer; list-style: none; font-size: 0.85rem; color: var(--muted); }
+        .inbox-line::-webkit-details-marker { display: none; }
+        .inbox-line:hover { background-color: var(--surface-2); }
+        .inbox-who { flex: none; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-weight: 400; }
+        .reply-item--new .inbox-who, .reply-item--new .inbox-excerpt { color: var(--fg); }
+        .reply-item--new .inbox-who { font-weight: 700; }
+        .inbox-kind { flex: none; }
+        .inbox-excerpt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .inbox-when { flex: none; font-variant-numeric: tabular-nums; }
+        details[open] > .inbox-line .inbox-excerpt { visibility: hidden; }
+        .inbox-from { margin: 0; padding: 0 0.6rem 0 2.3rem; font-size: 0.8rem; }
+        .reply-text { margin: 0.35rem 0; padding: 0 0.6rem 0 2.3rem; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+        .reply-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; padding: 0 0.6rem 0.75rem 2.3rem; font-size: 0.8rem; }
+        .inbox-fold { margin-top: 1rem; font-size: 0.85rem; }
+        .inbox-fold summary, #results-details > summary { cursor: pointer; }
+        .inbox-fold li { align-items: center; padding: 0.2rem 0; }
+        @media (max-width: 600px) {
+            .inbox-line { flex-wrap: wrap; }
+            .inbox-excerpt { flex-basis: 100%; order: 1; }
+            details[open] > .inbox-line .inbox-excerpt { display: none; }
+        }
+        /* Calendar: History and Results (M40S2) */
+        .history-day h3 { margin: 1.25rem 0 0.5rem; font-size: 0.95rem; }
+        .history-day .timeline-when { min-width: 6ch; }
+        .result-post { display: block; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+        .result-head { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; font-size: 0.85rem; }
+        .result-text { margin: 0.3rem 0 0; color: var(--fg); overflow-wrap: anywhere; }
+        .results-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 0 2rem; margin-top: 1.25rem; }
+        .stats-table.results-table { min-width: 0; }
+        .results-table th[scope="row"] { white-space: normal; }
         .review-confidence { margin-top: 0.75rem; }
         .review-facts { margin: 0.3rem 0; padding-left: 1.2rem; font-size: 0.85rem; }
         .chat-thread { list-style: none; margin: 0 0 0.75rem; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
@@ -1514,7 +1546,6 @@
         .topic-actions { display: flex; align-items: center; gap: 0.75rem; }
         .idea-from-topic { margin: 0 0 0.5rem; color: var(--muted); }
         .idea-from-topic strong { color: var(--fg); }
-        @media (max-width: 900px) { .timeline-grid { grid-template-columns: 1fr; } }
         .timeline-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
         .timeline-item { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; border-left: 3px solid var(--border, #444); padding-left: 0.5rem; }
         .timeline-when { font-variant-numeric: tabular-nums; min-width: 11ch; color: var(--muted); }
@@ -1525,7 +1556,6 @@
         .timeline-item.tone-published { border-left-color: var(--success); }
         .timeline-item.tone-failed, .timeline-item.tone-halted, .timeline-item.tone-interrupted { border-left-color: var(--error); }
         .timeline-item.tone-needs_review, .timeline-item.tone-needs_auth { border-left-color: var(--warning); }
-        .timeline-item.tone-forecast { border-left-style: dashed; border-left-color: var(--accent, #4af); }
 
 /* Connect dialog (M28): the text to sign and the Farcaster QR code. */
 .connect-sign-text {

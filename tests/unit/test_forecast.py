@@ -3,7 +3,7 @@
 The forecast runs the real selector on a simulated clock in a child process
 over a copy of the database: it must never change the live database, it
 must obey windows, caps and spending exactly as the scheduler would, and the
-Timeline pairs it with the past from the event log.
+Calendar shows it a week at a time.
 """
 
 from __future__ import annotations
@@ -17,20 +17,17 @@ from fastapi.testclient import TestClient
 from autonomedia import forecast as forecast_module
 from autonomedia import timeline
 from autonomedia.browser.session import write_session
-from autonomedia.core import events, windows
+from autonomedia.core import windows
 from autonomedia.core.config import registry, settings
 from autonomedia.core.database import (
     approve_content,
-    claim_content_for_publish,
     close_connection,
-    finish_publish_attempt,
     get_pool,
     init_db,
     save_content,
     set_runtime_flag,
     store_idea,
 )
-from autonomedia.core.status import PUBLISHED
 from autonomedia.web.main import app
 
 START = datetime(2027, 1, 4, 6, 0, tzinfo=UTC)  # 08:00 in Athens, a Monday
@@ -110,20 +107,14 @@ def test_the_child_refuses_anything_but_a_forecast_copy(db, monkeypatch):
         forecast_module.main(["--start", START.isoformat()])
 
 
-def test_the_timeline_pairs_the_past_with_the_forecast(db):
-    content_id = approved(1)
-    attempt = claim_content_for_publish(content_id)
-    assert attempt is not None
-    finish_publish_attempt(attempt, content_id, PUBLISHED, url="https://m/@o/1")
-    approved(2)
+def test_the_forecast_answers_for_the_days_asked(db):
+    approved(1)
     client = TestClient(app)
 
-    data = client.get("/api/timeline?days=3").json()
+    data = client.get("/api/forecast?days=3").json()
 
-    assert [e["kind"] for e in data["past"]] == ["publish.published"]
-    assert data["past"][0]["summary"] == events.KINDS["publish.published"].summary
-    assert data["forecast"]["days"] == 3
-    assert "assumes" in data["forecast"]
+    assert data["days"] == 3
+    assert "assumes" in data
     assert client.get("/api/forecast?days=0").status_code == 422
     assert client.get("/api/forecast?days=2").json()["days"] == 2
 

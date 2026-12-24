@@ -15,8 +15,8 @@ PAGE_OF = {
     "Brand Ledger": "Library",
     "Week": "Calendar",
     "Scheduler": "Calendar",
-    "Timeline": "Calendar",
-    "Stats": "Calendar",
+    "History": "Calendar",
+    "Results": "Calendar",
     "Platforms": "Setup",
     "Settings": "Setup",
 }

@@ -115,6 +115,17 @@ def test_a_set_time_stands_above_the_rhythm_and_the_windows(db):
     assert next_pick(noon) == second
 
 
+def test_a_post_exactly_a_day_before_counts_when_room_is_kept(db):
+    """The daily limit counts it at the set time, so keeping room must too."""
+    settings_registry.save({"sched_platform_caps": {"mastodon": 2}})
+    asked, other, before = approved("Asked"), approved("Other"), approved("Before")
+    at = NINE + 24 * HOUR
+    set_pinned_at(asked, at)
+    posted(before, NINE)
+    assert pins.KEPT_FREE_REASON in row(other, NINE + 2 * HOUR)["blocks"]
+    assert row(asked, at)["eligible"]
+
+
 def test_caps_gaps_and_pauses_still_hold_a_set_time(db, monkeypatch):
     asked = approved("Asked")
     posted(approved("Earlier"), NINE - timedelta(minutes=30))

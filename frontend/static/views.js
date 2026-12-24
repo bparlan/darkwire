@@ -8,10 +8,10 @@
 import { loadReview } from './review.js';
 import { loadSettings, refreshSettings, showSetting } from './settings.js';
 import { loadCalendar } from './calendar.js';
-import { loadTimeline } from './timeline.js';
+import { loadHistory } from './history.js';
 import { loadToday } from './today.js';
 import { loadTopics } from './topics.js';
-import { loadStats } from './stats.js';
+import { loadResults } from './results.js';
 import { loadInbox } from './inbox.js';
 import { loadSuggestions } from './suggestions.js';
 import { loadConnections } from './platforms.js';
@@ -26,11 +26,13 @@ import { openView } from './shared.js';
 export const PAGES = {
     today: ['today', 'review', 'suggestions'],
     library: ['ideas', 'contents', 'topics', 'brands'],
-    calendar: ['week', 'scheduler', 'timeline', 'stats'],
+    calendar: ['week', 'scheduler', 'history', 'results'],
     inbox: ['inbox'],
     setup: ['platforms', 'settings'],
 };
 const START = 'today';
+// Pages that got another name; bookmarks still open them (M40S2).
+const RENAMED = { timeline: 'history', stats: 'results' };
 const PAGE_OF = new Map(Object.entries(PAGES).flatMap(([page, views]) => views.map((view) => [view, page])));
 
 // What a view reads when it opens. The ideas themselves load at the start and
@@ -45,9 +47,9 @@ const LOADERS = {
     brands: () => loadBrands(),
     week: () => loadCalendar(),
     scheduler: () => loadScheduler(),
-    timeline: () => loadTimeline(),
-    stats: () => loadStats(),
-    inbox: () => loadInbox(),
+    history: () => loadHistory(),
+    results: () => loadResults(),
+    inbox: (id) => loadInbox(id),
     platforms: () => loadConnections(),
     settings: async (key) => {
         await Promise.all([loadSettings(), loadCategories()]);
@@ -118,12 +120,19 @@ function openOldChat() {
     openView('chat');
 }
 
+function followRenamed() {
+    const name = RENAMED[location.hash.slice(1)];
+    if (name) history.replaceState(null, '', `#${name}`);
+}
+
 // Open what the address names, and follow Back, Forward and typed addresses.
 export function startViews() {
     openOldChat();
+    followRenamed();
     show(viewInAddress() || START);
     window.addEventListener('popstate', () => {
         openOldChat();
+        followRenamed();
         const view = viewInAddress() || (location.hash ? null : START);
         if (view && view !== shown) show(view); // "#main-content" is the skip link
     });

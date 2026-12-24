@@ -2,17 +2,21 @@
 
 ``post_metrics`` keeps one row per published attempt (the newest reading
 replaces the last); ``inbox_items`` keeps every reply, mention and quote once
-per platform and id. Reading an item marks it read; nothing is ever posted
-from here.
+per platform and id. ``muted_senders`` (schema v24) names senders the operator
+does not want to see. Nothing is ever posted from here.
+
+An item is *new* when it is unread, at most ``NEW_DAYS`` old and its sender is
+not hidden. Every count and every "unread" list means new in this sense (M40S2).
 """
 
 from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from autonomedia.apis import METRIC_NAMES, InboxItem, Metrics
+from autonomedia.core.events import insert as _event
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS post_metrics (
@@ -47,6 +51,32 @@ CREATE INDEX IF NOT EXISTS ix_inbox_unread ON inbox_items(read_at, published_at)
 SYNC_FLAG = "engagement_sync:{platform}"
 # Set once a platform's inbox has been read and stored successfully.
 INBOX_OK_FLAG = "engagement_inbox_ok:{platform}"
+
+#: Unread items older than this no longer count as new.
+NEW_DAYS = 14
+#: What the Inbox can be narrowed to; a quote answers a post like a reply does.
+Show = Literal["all", "replies", "mentions"]
+_KINDS_SHOWN: dict[Show, tuple[str, ...]] = {
+    "all": ("reply", "mention", "quote"),
+    "replies": ("reply", "quote"),
+    "mentions": ("mention",),
+}
+#: What the API clients write when a platform does not name the author.
+UNNAMED = frozenset({"", "@", "unknown", "@unknown"})
+_NOT_HIDDEN = (
+    "NOT EXISTS (SELECT 1 FROM muted_senders m "
+    "WHERE m.platform = i.platform AND m.author = i.author COLLATE NOCASE)"
+)
+# julianday: the platforms write their times in different ISO forms.
+_IS_NEW = (
+    "(i.read_at IS NULL AND "
+    "COALESCE(julianday(i.published_at), julianday(i.fetched_at)) "
+    f">= julianday('now', '-{NEW_DAYS} days') AND {_NOT_HIDDEN})"
+)
+
+
+class UnnamedSender(ValueError):
+    """The platform gave no name, so hiding it would hide every such sender."""
 
 
 def _now() -> str:
@@ -183,7 +213,7 @@ def posts_with_metrics(days: int, platform: str | None = None) -> list[dict[str,
         "SELECT h.id AS history_id, h.platform, h.published_url AS url, "
         "h.last_posted_at AS posted_at, h.idea_id, "
         "COALESCE(c.body, h.observed_text, '') AS text, c.origin, "
-        "i.kind AS idea_kind, "
+        "i.kind AS idea_kind, i.topic AS idea_topic, "
         "m.likes, m.reposts, m.replies, m.quotes, m.views, m.fetched_at "
         "FROM post_history h LEFT JOIN post_metrics m ON m.history_id = h.id "
         "LEFT JOIN contents c ON c.id = h.content_id "
@@ -213,56 +243,131 @@ def totals(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
     return found
 
 
+def _filter(platform: str | None, show: Show) -> tuple[str, list[Any]]:
+    """The SQL condition and arguments for what the Inbox shows."""
+    kinds = _KINDS_SHOWN[show]
+    where = f"{_NOT_HIDDEN} AND i.kind IN ({','.join('?' * len(kinds))})"
+    args: list[Any] = [*kinds]
+    if platform:
+        where += " AND i.platform = ?"
+        args.append(platform)
+    return where, args
+
+
 def inbox(
-    *, unread_only: bool = False, platform: str | None = None, limit: int = 100
+    *,
+    unread_only: bool = False,
+    platform: str | None = None,
+    show: Show = "all",
+    limit: int = 100,
 ) -> list[dict[str, Any]]:
     """Inbox items newest first, each with the URL of the post it answers.
 
+    Hidden senders are left out.
+
     Args:
-        unread_only: only items not yet marked read.
+        unread_only: only new items.
         platform: only this platform's items, when given.
+        show: replies (and quotes), mentions, or all.
         limit: the most rows to return.
 
     Returns:
-        One dict per row: the ``inbox_items`` columns plus ``post_url``.
+        One dict per row: the ``inbox_items`` columns, ``is_new``, ``can_hide``
+        and ``post_url``.
     """
     lock, conn = _db()
-    query = (
-        "SELECT i.*, h.published_url AS post_url FROM inbox_items i "
-        "LEFT JOIN post_history h ON h.id = i.history_id WHERE 1 = 1"
-    )
-    args: list[Any] = []
+    where, args = _filter(platform, show)
     if unread_only:
-        query += " AND i.read_at IS NULL"
-    if platform:
-        query += " AND i.platform = ?"
-        args.append(platform)
-    query += " ORDER BY COALESCE(i.published_at, i.fetched_at) DESC LIMIT ?"
-    args.append(limit)
+        where += f" AND {_IS_NEW}"
     with lock:
-        rows = conn.execute(query, args).fetchall()
-    return [dict(row) for row in rows]
+        rows = conn.execute(
+            f"SELECT i.*, {_IS_NEW} AS is_new, h.published_url AS post_url "
+            "FROM inbox_items i LEFT JOIN post_history h ON h.id = i.history_id "
+            f"WHERE {where} ORDER BY COALESCE(julianday(i.published_at), "
+            "julianday(i.fetched_at)) DESC, i.id DESC LIMIT ?",
+            (*args, limit),
+        ).fetchall()
+    return [
+        {
+            **dict(row),
+            "is_new": bool(row["is_new"]),
+            "can_hide": row["author"].lower() not in UNNAMED,
+        }
+        for row in rows
+    ]
 
 
-def unread_count() -> int:
-    """How many inbox items are not yet marked read."""
+def unread_count(platform: str | None = None, show: Show = "all") -> int:
+    """How many inbox items are new."""
     lock, conn = _db()
+    where, args = _filter(platform, show)
     with lock:
         row = conn.execute(
-            "SELECT COUNT(*) FROM inbox_items WHERE read_at IS NULL"
+            f"SELECT COUNT(*) FROM inbox_items i WHERE {where} AND {_IS_NEW}", args
         ).fetchone()
     return int(row[0])
 
 
 def unread_by_platform() -> dict[str, int]:
-    """Unread inbox items per platform (M29S2 quests)."""
+    """New inbox items per platform (M29S2 quests)."""
     lock, conn = _db()
     with lock:
         rows = conn.execute(
-            "SELECT platform, COUNT(*) AS n FROM inbox_items WHERE read_at IS NULL "
-            "GROUP BY platform"
+            f"SELECT i.platform, COUNT(*) AS n FROM inbox_items i WHERE {_IS_NEW} "
+            "GROUP BY i.platform"
         ).fetchall()
     return {row["platform"]: int(row["n"]) for row in rows}
+
+
+def hide_sender(platform: str, author: str, *, hidden: bool = True) -> bool | None:
+    """Hide a sender on one platform, or show them again.
+
+    Returns:
+        Whether that changed anything; ``None`` when nobody of that name wrote.
+
+    Raises:
+        UnnamedSender: the platform did not name the author.
+    """
+    if hidden and author.lower() in UNNAMED:
+        raise UnnamedSender("the platform did not name this sender")
+    lock, conn = _db()
+    with lock:
+        if not conn.execute(
+            "SELECT 1 FROM inbox_items WHERE platform = ? "
+            "AND author = ? COLLATE NOCASE LIMIT 1",
+            (platform, author),
+        ).fetchone():
+            return None
+        if hidden:
+            cursor = conn.execute(
+                "INSERT OR IGNORE INTO muted_senders (platform, author, muted_at) "
+                "VALUES (?, ?, ?)",
+                (platform, author, _now()),
+            )
+        else:
+            cursor = conn.execute(
+                "DELETE FROM muted_senders WHERE platform = ? AND author = ?",
+                (platform, author),
+            )
+        changed = bool(cursor.rowcount > 0)
+        if changed:
+            kind = "inbox.sender_hidden" if hidden else "inbox.sender_shown"
+            _event(conn, kind, platform=platform, author=author)
+        conn.commit()
+    return changed
+
+
+def hidden_senders() -> list[dict[str, Any]]:
+    """Senders the operator hid, the latest first, with how much they wrote."""
+    lock, conn = _db()
+    with lock:
+        rows = conn.execute(
+            "SELECT m.platform, m.author, m.muted_at, COUNT(i.id) AS items "
+            "FROM muted_senders m LEFT JOIN inbox_items i "
+            "ON i.platform = m.platform AND i.author = m.author COLLATE NOCASE "
+            "GROUP BY m.platform, m.author ORDER BY m.muted_at DESC"
+        ).fetchall()
+    return [dict(row) for row in rows]
 
 
 def read_between(start: datetime, end: datetime) -> int:
@@ -276,27 +381,48 @@ def read_between(start: datetime, end: datetime) -> int:
     return int(row[0])
 
 
-def mark_read(item_ids: list[int] | None = None, *, unread: bool = False) -> int:
-    """Mark items read (all unread ones when ``item_ids`` is ``None``)."""
+def mark_read(
+    item_ids: list[int] | None = None,
+    *,
+    unread: bool = False,
+    platform: str | None = None,
+    show: Show = "all",
+) -> list[int]:
+    """Mark items read, or unread again; return the ids that changed.
+
+    Without ``item_ids`` every unread item the filters show is marked read, old
+    ones included, so the ids returned are enough to undo it.
+    """
     lock, conn = _db()
-    value = None if unread else _now()
+    if item_ids is None:
+        where, args = _filter(platform, show)
+    else:
+        where = f"i.id IN ({','.join('?' * len(item_ids)) or 'NULL'})"
+        args = [*item_ids]
+    undo = unread and item_ids is not None
+    where += f" AND i.read_at IS {'NOT ' if undo else ''}NULL"
     with lock:
-        if item_ids is None:
-            cursor = conn.execute(
-                "UPDATE inbox_items SET read_at = ? WHERE read_at IS NULL", (value,)
-            )
-        else:
-            marks = ",".join("?" * len(item_ids)) or "NULL"
-            cursor = conn.execute(
-                f"UPDATE inbox_items SET read_at = ? WHERE id IN ({marks})",
-                (value, *item_ids),
-            )
+        ids = [
+            int(row["id"])
+            for row in conn.execute(
+                f"SELECT i.id FROM inbox_items i WHERE {where}", args
+            ).fetchall()
+        ]
+        conn.executemany(
+            "UPDATE inbox_items SET read_at = ? WHERE id = ?",
+            [(None if undo else _now(), item_id) for item_id in ids],
+        )
         conn.commit()
-    return int(cursor.rowcount)
+    return ids
 
 
 __all__ = [
+    "NEW_DAYS",
     "SCHEMA",
+    "Show",
+    "UnnamedSender",
+    "hidden_senders",
+    "hide_sender",
     "inbox",
     "last_sync",
     "mark_read",

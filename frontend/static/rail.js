@@ -166,7 +166,7 @@ function renderReplies(data) {
     byId('live-replies').replaceChildren(...replies.map((reply) => {
         const row = el('li', 'live-event');
         const name = PLATFORM_LABELS[reply.platform] || reply.platform;
-        const button = lineButton('live-alert live-reply', reply.text, () => openView('inbox'));
+        const button = lineButton('live-alert live-reply', reply.text, () => openView('inbox', { item: reply.id }));
         button.append(el('strong', null, reply.author), ` on ${name} “${reply.text}”`);
         row.append(button);
         return row;

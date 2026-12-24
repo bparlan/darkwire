@@ -7,6 +7,7 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
+from autonomedia import calendar
 from autonomedia.core.database import init_db, store_idea
 from autonomedia.web.main import app
 from autonomedia.web.routers import preview, timeline
@@ -20,12 +21,13 @@ def client():
     return TestClient(app)
 
 
-@pytest.mark.parametrize("path", ["/api/forecast", "/api/timeline"])
+@pytest.mark.parametrize("path", ["/api/forecast", "/api/calendar"])
 def test_a_failed_forecast_answers_a_generic_detail(client, monkeypatch, caplog, path):
     async def broken(days, *, fresh=False):
         raise RuntimeError(f"forecast failed: {SECRET_TRACE}")
 
     monkeypatch.setattr(timeline, "future", broken)
+    monkeypatch.setattr(calendar.timeline, "future", broken)
     with caplog.at_level(logging.ERROR):
         response = client.get(path)
 

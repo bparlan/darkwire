@@ -72,7 +72,8 @@ def in_the_way(
     day = timedelta(hours=24)
     if cap is None or ahead >= day:
         return False
-    still_counted = sum(1 for post in posted if post > at - day)
+    # A post exactly a day before counts too, as it does for the daily limit.
+    still_counted = sum(1 for post in posted if post >= at - day)
     return still_counted + 1 >= cap
 
 

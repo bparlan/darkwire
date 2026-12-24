@@ -212,7 +212,8 @@ Darkwire never retries an unclear result on its own.
   image draft, and each automatically approved draft waits out a veto window
   before it can post.
 - **Inbox:** replies, mentions and quotes from the API platforms. Open one
-  to answer it where it lives; Darkwire never replies for you.
+  to read it, then answer it where it lives; Darkwire never replies for you.
+  *Not interested* hides a sender.
 - **Topics:** on request, Darkwire reads public feeds for your watch terms;
   **Use topic** starts an idea from one.
 

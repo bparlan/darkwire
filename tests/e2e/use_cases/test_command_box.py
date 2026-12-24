@@ -75,7 +75,7 @@ def test_a_campaign_opens_and_its_commands_need_their_verb(
 ) -> None:
     base, topic = dashboard_base_url, "Zebrafish notes"
     idea_id = _idea(page, base, topic)
-    page.goto(f"{base}/#stats")
+    page.goto(f"{base}/#results")
 
     options = _find(page, "zebraf")
     expect(options).to_have_count(1)

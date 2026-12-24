@@ -37,8 +37,8 @@ Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
   platform has no recorded handle. Unknown brands block publishing.
 - **A scheduler that explains itself.** Approved drafts are picked one at a
   time, most overdue first, under daily caps, per-platform and global gaps, a
-  link-reuse window and growing repeat intervals. The Scheduler and Timeline
-  views show what is next, what was posted and why anything is blocked.
+  link-reuse window and growing repeat intervals. The Calendar and
+  Scheduler show what is next, what was posted and why anything is blocked.
 - **Publish with proof, or stop.** Every post is proven by the platform's own
   link and kept with evidence. Anything unclear parks the draft and halts that
   platform until you look; nothing is retried behind your back.
@@ -49,8 +49,9 @@ Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
 - **Engagement and inbox.** Likes, reposts, replies, quotes and views of your
   recent posts, and one inbox of replies, mentions and quotes across
   platforms, read through the official APIs. Open an item to answer it where
-  it lives; Darkwire never replies for you.
-- **Stats.** Posts per day, outcomes, queue runway and recurring coverage.
+  it lives; Darkwire never replies for you. Hide senders you do not care about.
+- **Results.** Which posts, ideas and platforms got a reaction; posts per day,
+  outcomes, queue runway and recurring coverage under Details.
 - **Connect without pasting keys.** OAuth for Mastodon, Bluesky and Threads,
   a wallet signature for Lens and Farcaster, a signer app for Nostr. The
   credential is stored for you only, and `.env` still wins.
@@ -145,15 +146,15 @@ Publishing needs *Publishing enabled* (`PUBLISH_ENABLED`) and the platform in
 |---|---|
 | Ideas | the Library: one row per campaign, its page, several changed at once |
 | Review | one idea at a time: approve, drop, edit, undo |
-| Inbox | replies, mentions and quotes from every API platform |
+| Inbox | replies, mentions and quotes from every API platform; hide a sender |
 | All drafts | every draft and version: edit, approve, pause, publish now |
 | Brands | the brand ledger and per-platform handles |
 | Platforms | connection state, checks, first-post checklist |
 | Scheduler | queue, next due draft, blocking reasons, halt and resume |
 | Calendar (Week) | what posts when; drag a post to another time |
-| Timeline | what was posted and what the scheduler expects to post next |
+| History | what was posted, went wrong or was decided, day by day |
 | Topics | hot-topic research runs and their topics |
-| Stats | output, outcomes, runway, engagement per post and platform |
+| Results | the best posts, reactions per platform and idea; statistics under Details |
 | Suggestions | setup checklist, quests, scorecard, weekly recap, suggestion cards |
 | Settings | every operator setting, grouped, with its description |
 

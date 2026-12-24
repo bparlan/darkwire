@@ -1,14 +1,13 @@
-"""The Calendar (M40S1) and the Timeline (P5.4): the forecast and past events."""
+"""The Calendar (M40S1), its forecast (P5.4) and its history (M40S2)."""
 
-import asyncio
 import logging
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 
-from autonomedia import calendar
+from autonomedia import calendar, history
 from autonomedia.forecast import DEFAULT_DAYS, MAX_DAYS
-from autonomedia.timeline import future, past
+from autonomedia.timeline import future
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -48,15 +47,10 @@ async def get_calendar(
         raise HTTPException(status_code=500, detail=FORECAST_FAILED_DETAIL) from exc
 
 
-@router.get("/timeline")
-async def get_timeline(
-    days: int = Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS),
-    fresh: bool = False,
+@router.get("/history")
+def get_history(
+    days: int = Query(DEFAULT_DAYS, ge=1, le=history.MAX_DAYS),
+    technical: bool = False,
 ) -> dict[str, Any]:
-    """The last ``days`` of events, and the forecast for the next ``days``."""
-    ahead = await _forecast(days, fresh=fresh)
-    return {
-        "days": days,
-        "past": await asyncio.to_thread(past, days),
-        "forecast": ahead,
-    }
+    """What happened in the last ``days``, newest first; all of it if technical."""
+    return history.payload(days, technical=technical)

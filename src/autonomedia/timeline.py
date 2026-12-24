@@ -1,9 +1,7 @@
-"""The timeline (plan P5.4): what happened, now, and what would happen next.
+"""The forecast, kept briefly: what the scheduler would post next (plan P5.4).
 
-The past side reads the event log: posts and their outcomes, halts, wakes and
-review decisions. The future side is the forecast (``forecast.py``): the real
-selector on a simulated clock over a copy of the database. Both are plain
-reads; the forecast is cached briefly because it copies the database.
+It is the real selector on a simulated clock over a copy of the database
+(``forecast.py``), so it is reused for a while. What happened is ``history.py``.
 """
 
 from __future__ import annotations
@@ -11,44 +9,16 @@ from __future__ import annotations
 import asyncio
 import time
 import weakref
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Any
 
-from autonomedia.core import events
 from autonomedia.forecast import DEFAULT_DAYS, forecast
 
-PAST_KINDS = (
-    "publish.published",
-    "publish.failed",
-    "publish.needs_review",
-    "publish.needs_auth",
-    "publish.interrupted",
-    "publish.link_recorded",
-    "scheduler.halted",
-    "scheduler.resumed",
-    "scheduler.woke",
-    "content.rejected",
-    "rewrite.generated",
-    "idea.archived",
-    "idea.edited",
-)
-PAST_LIMIT = 300
 CACHE_SECONDS = 120.0
 
 _cache: dict[int, tuple[float, dict[str, Any]]] = {}
 #: Counts ``forget`` calls, so a forecast begun before one is not stored.
 _changes = 0
-
-
-def past(days: int, now: datetime | None = None) -> list[dict[str, Any]]:
-    """Timeline events of the last ``days``, newest first, with a summary."""
-    current = now or datetime.now(UTC)
-    found = events.recent(
-        PAST_LIMIT, kinds=PAST_KINDS, since=current - timedelta(days=days)
-    )
-    return [
-        {**event, "summary": events.KINDS[event["kind"]].summary} for event in found
-    ]
 
 
 async def future(days: int = DEFAULT_DAYS, *, fresh: bool = False) -> dict[str, Any]:
@@ -105,4 +75,4 @@ def _fill_lock() -> asyncio.Lock:
     return lock
 
 
-__all__ = ["PAST_KINDS", "forget", "future", "past", "recent_picks"]
+__all__ = ["forget", "future", "recent_picks"]

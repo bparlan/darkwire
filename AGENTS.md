@@ -112,6 +112,8 @@ vanilla-JS ES-module frontend.
 │   ├── today.py         # what needs the operator, next and last posts (M37S1)
 │   ├── refresh.py       # one refreshed text shortly before an idea returns (M36S3)
 │   ├── calendar.py      # the week by posting window, posts at a set time (M40S1)
+│   ├── history.py       # what happened, in plain words (M40S2)
+│   ├── results.py       # which posts, ideas and platforms worked (M40S2)
 │   └── rail.py, stats.py, alerts.py, timeline.py, forecast.py, review.py,
 │       reserve.py, worker.py   # read models, queues, the job worker
 ├── tests/               # unit, ai, simulation, integration, e2e (see tests/README.md)

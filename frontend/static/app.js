@@ -8,9 +8,9 @@ import { fitWordmark, startRail } from './rail.js';
 import { loadReview, reviewIdeaNext } from './review.js';
 import { reviewKey } from './review_steps.js';
 import { bindCalendar } from './calendar.js';
-import { bindTimeline } from './timeline.js';
+import { bindHistory } from './history.js';
 import { bindTopics } from './topics.js';
-import { bindStats } from './stats.js';
+import { bindResults } from './results.js';
 import { bindInbox } from './inbox.js';
 import { bindSuggestions } from './suggestions.js';
 import { bindChat, closeChat, openChat } from './chat.js';
@@ -55,7 +55,7 @@ for (const button of document.querySelectorAll('[data-go]')) {
     button.addEventListener('click', () => switchView(button.dataset.go));
 }
 startRail();
-bindStats();
+bindResults();
 loadConnections();
 refreshIdeaSurface();
 function refreshHealthSurface() {
@@ -253,5 +253,5 @@ document.getElementById('sched-halt-btn')?.addEventListener('click', async (even
 
 document.getElementById('review-refresh-btn')?.addEventListener('click', loadReview);
 bindCalendar();
-bindTimeline();
+bindHistory();
 startViews();

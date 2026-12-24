@@ -28,7 +28,7 @@ def test_paste_enter_done(page: Page, dashboard_base_url: str) -> None:
             "category": "RefLink",
         },
     ).json()["idea_id"]
-    page.goto(f"{base}/#timeline")
+    page.goto(f"{base}/#history")
     page.keyboard.press("n")
     box = page.get_by_role("dialog", name="New idea")
     text = box.get_by_label("Content", exact=True)
@@ -52,7 +52,7 @@ def test_paste_enter_done(page: Page, dashboard_base_url: str) -> None:
 
     # It is added where you are; the drafts follow by themselves.
     expect(box).to_be_hidden()
-    expect(page.get_by_role("region", name="Timeline view")).to_be_visible()
+    expect(page.get_by_role("region", name="History view")).to_be_visible()
     note = page.get_by_role("region", name="Undo", exact=True)
     expect(note).to_contain_text("E2E Quick Ref added")
     [idea] = _ideas(page, base, "A new angle on it")

@@ -22,8 +22,8 @@ The dashboard: `public/index.html` plus ES modules in `static/` (no bundler).
   `command_box.js` (the `Cmd K` field), `commands.js` (what it finds and runs),
   `chat.js` (the chat drawer), `status.js`
   (header indicators), `shared.js` (formatting and labels).
-- Page modules: `rail.js`, `review.js`, `inbox.js`, `topics.js`, `timeline.js`,
-  `stats.js`, `settings.js`, `first_post.js`, `brand_usage.js`, `idea_edit.js`,
+- Page modules: `rail.js`, `review.js`, `inbox.js`, `topics.js`, `history.js`,
+  `results.js`, `stats_details.js` (its Details), `settings.js`, `first_post.js`, `brand_usage.js`, `idea_edit.js`,
   `activity.js`, `ui.js`, `icons.js`.
 - `static/vendor/webtui/`: vendored CSS (see its `PROVENANCE.md`).
 

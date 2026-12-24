@@ -93,6 +93,10 @@ def _metrics(history_id: int) -> dict[str, Any] | None:
     return dict(row) if row else None
 
 
+# Fixed dates would stop counting as new after store.NEW_DAYS.
+RECENT = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+
+
 # --- Mastodon --------------------------------------------------------------------
 MASTODON_STATUS = {
     "id": "111",
@@ -108,7 +112,7 @@ MASTODON_NOTES = [
             "in_reply_to_id": "111",
             "content": "<p>Nice post!</p>",
             "url": "https://social.example/@ann/900",
-            "created_at": "2026-12-18T09:00:00Z",
+            "created_at": RECENT,
             "account": {"acct": "ann@else.social", "display_name": "Ann"},
         },
     },
@@ -200,7 +204,7 @@ def test_a_later_read_adds_only_new_items_unread(monkeypatch):
     _read_before("mastodon")
     transport, _ = _transport(_mastodon_routes())
     asyncio.run(collect.sync("mastodon", transport_override=transport))
-    assert store.mark_read() == 2
+    assert len(store.mark_read()) == 2
 
     again = asyncio.run(collect.sync("mastodon", transport_override=transport))
 
@@ -519,7 +523,7 @@ def test_api_endpoints(monkeypatch):
     assert inbox["unread"] == 2 and len(inbox["items"]) == 2
     first = inbox["items"][0]["id"]
     marked = client.post("/api/inbox/read", json={"ids": [first]}).json()
-    assert marked == {"changed": 1, "unread": 1}
+    assert marked == {"changed": 1, "ids": [first], "unread": 1}
     assert client.post("/api/inbox/read", json={}).json()["unread"] == 0
     again = client.post("/api/inbox/read", json={"ids": [first], "unread": True})
     assert again.json()["unread"] == 1

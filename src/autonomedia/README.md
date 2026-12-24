@@ -17,7 +17,7 @@ them, and the scheduler publishes at most one approved draft per tick.
 | `engagement/` | numbers per published post and the replies inbox |
 | `web/` | FastAPI app, request guard and routers (`/api/...`) |
 | `cli/` | `autonomedia-ideas` commands |
-| `rail.py`, `stats.py`, `alerts.py`, `timeline.py`, `forecast.py`, `review.py`, `review_steps.py`, `reserve.py` | read models and queues the dashboard shows |
+| `rail.py`, `stats.py`, `alerts.py`, `timeline.py`, `history.py`, `results.py`, `forecast.py`, `review.py`, `review_steps.py`, `reserve.py` | read models and queues the dashboard shows |
 | `worker.py` | the one background worker that drains the `jobs` table |
 
 Entry points (`pyproject.toml`): `autonomedia` (web + scheduler, one process),

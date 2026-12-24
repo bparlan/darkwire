@@ -50,16 +50,16 @@ def test_a_tab_has_an_address_and_back_works(
     page: Page, dashboard_base_url: str
 ) -> None:
     page.goto(f"{dashboard_base_url}/")
-    open_view(page, "Timeline")
-    expect(page).to_have_url(re.compile("#timeline$"))
-    expect(page).to_have_title("Timeline · Darkwire")
+    open_view(page, "History")
+    expect(page).to_have_url(re.compile("#history$"))
+    expect(page).to_have_title("History · Darkwire")
     open_view(page, "Settings")
 
     page.go_back()  # Platforms, the first tab of Setup
     expect(_view(page, "Platforms view")).to_be_visible()
     page.go_back()
-    expect(_view(page, "Timeline view")).to_be_visible()
-    expect(tab(page, "Timeline")).to_have_attribute("aria-current", "page")
+    expect(_view(page, "History view")).to_be_visible()
+    expect(tab(page, "History")).to_have_attribute("aria-current", "page")
     page.go_forward()
     expect(_view(page, "Platforms view")).to_be_visible()
 
@@ -71,13 +71,13 @@ def test_a_tab_has_an_address_and_back_works(
 
 
 def test_new_idea_opens_from_any_page(page: Page, dashboard_base_url: str) -> None:
-    page.goto(f"{dashboard_base_url}/#timeline")
+    page.goto(f"{dashboard_base_url}/#history")
     dialog = page.get_by_role("dialog", name="New idea")
     page.get_by_role("button", name="New idea, key n").click()
     expect(dialog).to_be_visible()
     page.keyboard.press("Escape")
     expect(dialog).to_be_hidden()
-    expect(_view(page, "Timeline view")).to_be_visible()
+    expect(_view(page, "History view")).to_be_visible()
     page.keyboard.press("n")
     expect(dialog).to_be_visible()
 

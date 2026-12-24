@@ -166,6 +166,8 @@ _KINDS: tuple[EventKind, ...] = (
     ),
     EventKind("content.pinned", INFO, "the operator set the time of a post"),
     EventKind("content.unpinned", INFO, "a post goes by its rhythm again"),
+    EventKind("inbox.sender_hidden", INFO, "the operator hid a sender in the inbox"),
+    EventKind("inbox.sender_shown", INFO, "a hidden sender is shown again"),
     EventKind(
         "content.returned", INFO, "a review decision was undone; the draft waits again"
     ),
