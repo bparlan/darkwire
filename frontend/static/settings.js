@@ -21,6 +21,7 @@ export const SETTING_WORDS = {
     sched_global_gap_minutes: 'pause between posts',
     engagement_interval_minutes: 'engagement likes inbox',
     recurring_max_gap_days: 'repeat overdue',
+    site_url: 'blog website address posts',
     questions_enabled: 'daily question ask off',
 };
 const SOURCE_LABELS = {

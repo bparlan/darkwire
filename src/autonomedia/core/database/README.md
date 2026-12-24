@@ -29,6 +29,7 @@ Timestamps the code writes use `schema._sqlite_now()` (SQLite's
 | `media.py` | `media`: stored images, alt text, an idea's image (M32) |
 | `notes.py` | `notes`: private thoughts and their state, worked out from the ideas made of them (M41) |
 | `questions.py` | `questions`: asked, answered (as a note), skipped, put off; one open at most (M41S2) |
+| `site_posts.py` | `site_posts`: the website's posts, synced from its list; never deleted (M42) |
 | `observations.py` | `observed_posts` and `suggestions` (cards): observe reads, card sync, claims (M29) |
 | `async_api.py` | `async_*` wrappers (they run the sync function in a worker thread) |
 

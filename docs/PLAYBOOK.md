@@ -123,7 +123,7 @@ just install-agent   # optional: start at login
 | Menu | Tabs |
 |---|---|
 | **Today** | Overview · Review · Suggestions |
-| **Library** | Ideas · Notes · All drafts · Topics · Brand Ledger |
+| **Library** | Ideas · Notes · Site posts · All drafts · Topics · Brand Ledger |
 | **Calendar** | Week · Scheduler · History · Results |
 | **Inbox** | |
 | **Setup** | Platforms · Categories · Settings |
@@ -962,6 +962,27 @@ your view on something.
 - **Setup → Settings → Advanced → Questions**: switch it off, change the hour or the
   language (`en`, `tr`), or write your own questions, one per line. Yours replace
   Darkwire's list.
+
+## Your website's posts (M42)
+
+**Library → Site posts** lists what is on your website, posts you never shared first.
+Set the address once under *Setup → Settings → Advanced → General → Your website*. The site
+must offer its list at `/blog.json` (version 1).
+
+- It opens on English posts that can be shared. Change *Language*, *Section* and *Show*, or
+  search in titles, texts and tags.
+- **Shared as …** opens the idea that has the post's link. **Not for sharing** is what the
+  site says about it.
+- Darkwire reads the list once a day, and when you press **Refresh**. When a read fails, the
+  posts stay as they were and the page says why; it tries again after 6 hours.
+- A list that lacks more than half of the known posts is taken for a mistake. If you did
+  remove them, press **Use the new list**.
+- Only the list is read, not the posts themselves, and no model sees it.
+
+```bash
+uv run autonomedia-ideas do posts.refresh
+uv run autonomedia-ideas do posts.list -p lang=en -p q=games
+```
 
 ## The Library (M38)
 

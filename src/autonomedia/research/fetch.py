@@ -114,8 +114,17 @@ async def _read_capped(response: httpx.Response) -> bytes:
     return b"".join(chunks)
 
 
+def reader_client() -> httpx.AsyncClient:
+    """The client for public reads: no cookies kept, no redirects by itself."""
+    return httpx.AsyncClient(
+        headers={"User-Agent": USER_AGENT},
+        timeout=httpx.Timeout(SOURCE_TIMEOUT / 2),
+        follow_redirects=False,  # http_getter follows and vets them
+    )
+
+
 def http_getter(
-    client: httpx.AsyncClient, *, resolve: Resolver | None = None
+    client: httpx.AsyncClient, *, resolve: Resolver | None = None, cached: bool = True
 ) -> Getter:
     """Build a ``Getter`` that fetches through ``client`` with a disk cache.
 
@@ -128,6 +137,7 @@ def http_getter(
         client: The HTTP client the getter sends its requests with.
         resolve: Host-to-addresses lookup (default ``resolve_addresses``);
             tests pass a fake one.
+        cached: Use and fill the disk cache; off for a list the operator refreshes.
 
     Returns:
         An async function from URL to response bytes. It raises
@@ -139,9 +149,9 @@ def http_getter(
     lookup = resolve or resolve_addresses
 
     async def get(url: str) -> bytes:
-        cached = _cached(url)
-        if cached is not None:
-            return cached
+        kept = _cached(url) if cached else None
+        if kept is not None:
+            return kept
         target = url
         for _ in range(MAX_REDIRECTS + 1):
             await _vet(target, lookup)
@@ -154,7 +164,8 @@ def http_getter(
                     continue
                 response.raise_for_status()
                 data = await _read_capped(response)
-            _store(url, data)
+            if cached:
+                _store(url, data)
             return data
         raise ValueError(f"more than {MAX_REDIRECTS} redirects")
 
@@ -203,11 +214,7 @@ async def fetch_all(
         return gathered
 
     if get is None:
-        async with httpx.AsyncClient(
-            headers={"User-Agent": USER_AGENT},
-            timeout=httpx.Timeout(SOURCE_TIMEOUT / 2),
-            follow_redirects=False,  # http_getter follows and vets them
-        ) as client:
+        async with reader_client() as client:
             results = await run(http_getter(client))
     else:
         results = await run(get)
@@ -237,5 +244,6 @@ __all__ = [
     "fetch_all",
     "http_getter",
     "prune_cache",
+    "reader_client",
     "resolve_addresses",
 ]

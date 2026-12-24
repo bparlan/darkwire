@@ -125,6 +125,9 @@
                 <button type="button" class="nav-item" data-page="library" hidden data-view="notes" aria-label="Notes">
                     <span class="nav-label">Notes</span>
                 </button>
+                <button type="button" class="nav-item" data-page="library" hidden data-view="site" aria-label="Site posts">
+                    <span class="nav-label">Site posts</span>
+                </button>
                 <button type="button" class="nav-item" data-page="library" hidden data-view="contents" aria-label="All drafts" aria-describedby="nav-contents-status">
                     <span class="nav-label">All drafts</span>
                     <span class="nav-metric" id="nav-contents-status"><span class="sr-only">Approved </span><span class="status-value" id="status-approved" data-tone="muted">—</span></span>
@@ -279,6 +282,45 @@
                     <div id="notes-filters" class="inbox-filters" role="group" aria-label="Show"></div>
                     <p id="notes-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
                     <ol id="notes-list" class="notes-list" aria-label="Notes"></ol>
+                </div>
+            </section>
+
+            <section id="view-site" class="view" role="region" aria-label="Site posts view" hidden>
+                <div class="card">
+                    <div class="view-head">
+                        <h2 class="page-title">Site posts</h2>
+                        <button id="site-refresh" type="button" hidden>Refresh</button>
+                    </div>
+                    <div id="site-none" hidden>
+                        <p>The posts of your own website, to share them again. Darkwire needs its address once.</p>
+                        <button id="site-set" class="primary" type="button">Set the address</button>
+                    </div>
+                    <div id="site-posts" hidden>
+                        <p id="site-read" class="muted" role="status" aria-live="polite">Loading…</p>
+                        <div class="filters" role="search" aria-label="Filter posts">
+                            <div class="filter-group">
+                                <label for="site-search">Search</label>
+                                <input type="text" id="site-search" placeholder="title, text or tag">
+                            </div>
+                            <div class="filter-group">
+                                <label for="site-lang">Language</label>
+                                <select id="site-lang"></select>
+                            </div>
+                            <div class="filter-group">
+                                <label for="site-section">Section</label>
+                                <select id="site-section"></select>
+                            </div>
+                            <div class="filter-group">
+                                <label for="site-show">Show</label>
+                                <select id="site-show">
+                                    <option value="shareable">Can be shared</option>
+                                    <option value="all">All</option>
+                                </select>
+                            </div>
+                        </div>
+                        <p id="site-summary" class="view-summary" role="status" aria-live="polite"></p>
+                        <ol id="site-list" class="site-list" aria-label="Site posts"></ol>
+                    </div>
                 </div>
             </section>
 

@@ -31,6 +31,7 @@ const PAGE_WORDS = {
     suggestions: 'progress quests recap streak trust cards',
     ideas: 'library campaigns list',
     notes: 'thoughts inbox private write down',
+    site: 'website blog articles essays my posts',
     contents: 'contents drafts versions',
     topics: 'hot topics research news',
     brands: 'brand ledger mentions handles hashtags',

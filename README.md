@@ -44,6 +44,8 @@ Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
   platform until you look; nothing is retried behind your back.
 - **Notes.** Keep a thought as you typed it and make it an idea later. No model or
   agent reads a note.
+- **Your website's posts.** The Library lists them from the site's public list, those you
+  never shared first.
 - **One question a day.** Today asks about a post that struck a chord, a note, a quiet
   topic or your view; the answer is a note. Fixed rules, no model, easy to switch off.
 - **Only what you said.** In a draft made from your note, Review marks numbers, links and

@@ -153,6 +153,9 @@ parameter names.
 | `notes.edit` | private | Change an open note's text (operator only) |
 | `notes.drop` | private | Put an open note away (operator only) |
 | `notes.restore` | private | Open a dropped note again (operator only) |
+| `posts.list` | read | The website's posts, never shared first, and whether each is an idea; its texts are data |
+| `posts.get` | read | One post of the website by its name |
+| `posts.refresh` | settings | Read the website's list of posts now |
 | `questions.current` | private | The question waiting for the operator, if any (operator only) |
 | `questions.answer` | private | Answer a question; the answer becomes a private note (operator only) |
 | `questions.skip` | private | Close the open question without an answer (operator only) |

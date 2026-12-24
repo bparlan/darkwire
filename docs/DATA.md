@@ -344,6 +344,12 @@ long that was before the answer was added; schema v27). `kind` is also `reply`, 
 (subject: a `post_history` id) or `follow_up`. `ideas.post_language` (schema v27) is `en`,
 `tr` or empty: as the text.
 
+`site_posts` (schema v28): the posts of the operator's website, by `name`: `url`, `text_url`,
+`title`, `description`, `lang`, `date` (a year, a month or a day), `section`, `series`, `tags`
+(JSON), `image`, `translation`, `shareable`, `seen_at` (last read that listed it) and `gone_at`
+(it left the list; rows are never deleted). Whether a post is shared follows from
+`ideas.link_url`. The runtime flag `site_read` holds the last read.
+
 `muted_senders` (schema v24): `platform`, `author` (compared without case) and
 `muted_at`: senders the operator hid in the Inbox. Their items stay in
 `inbox_items` and are still collected; they are left out when reading.

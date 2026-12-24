@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-25
+
+The website's posts in the Library (M42S1). Schema v28 (`site_posts`); the database
+migrates on the next start, after the automatic backup.
+
+### Added
+- *Library → Site posts*: the posts of your own website, never shared first, with search and
+  filters for language and section. It opens on English posts that can be shared.
+- Setting *Your website* (`SITE_URL`). Darkwire reads its public list, `/blog.json`, once a
+  day and on *Refresh*. Only the operator may change it.
+- A list that cannot be right (another version, empty, most posts missing) changes nothing;
+  the page says why.
+- `/api/site/posts`, `/api/site/refresh`; actions `posts.list`, `posts.get`, `posts.refresh`.
+
+Nothing is shared from there yet; that is M42S2.
+
 ## [0.51.0] - 2026-12-24
 
 Follow-ups, questions from reactions, and only what you said (M41S3; M41 is complete).

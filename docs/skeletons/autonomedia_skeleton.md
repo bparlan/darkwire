@@ -41,6 +41,9 @@ def _questions_answer(question_id: str, text: str) -> dict[str, Any]
 def _questions_skip(question_id: str) -> dict[str, Any]
 def _questions_later(question_id: str) -> dict[str, Any]
 def _questions_reopen(question_id: str) -> dict[str, Any]
+def _posts_list(q: str='', lang: str='', shareable: bool=True, limit: int=50) -> dict[str, Any]
+def _posts_get(name: str) -> dict[str, Any]
+async def _posts_refresh(accept_fewer: bool=False) -> dict[str, Any]
 def _media_row(media_id: str) -> dict[str, Any]
 def _media_public(row: dict[str, Any]) -> dict[str, Any]
 def _operator_only(what: str) -> None
@@ -665,6 +668,7 @@ def _value(spec: settings_registry.SettingSpec, value: Any) -> str
 def _set_setting(left: Payload, _: list[dict[str, str]]) -> Words
 def _shown(value: Any) -> str
 def _set_hint(left: Payload, _: list[dict[str, str]]) -> Words
+def _read_site(left: Payload, _ideas: list[dict[str, str]]) -> Words
 def describe(action: str, payload: Mapping[str, Any]) -> dict[str, Any]
 def with_words(card: dict[str, Any]) -> dict[str, Any]
 ```
@@ -1145,6 +1149,7 @@ class Settings
     def rewrite_hints(self) -> dict[str, str]
     def show_progress(self) -> bool
     def publish_enabled(self) -> bool
+    def site_url(self) -> str
     def questions_enabled(self) -> bool
     def question_hour(self) -> int
     def question_language(self) -> str
@@ -1541,6 +1546,17 @@ def write_settings(values: dict[str, str], *, changes: list[dict[str, Any]] | No
 def delete_setting(key: str) -> None
 ```
 
+### src/autonomedia/core/database/site_posts.py
+_``site_posts``: the posts of the operator's website (M42S1)._
+```python
+class FewerPosts(ValueError)
+def _host(url: str) -> str
+def _stored(post: dict[str, Any]) -> list[Any]
+def sync_site_posts(posts: Sequence[dict[str, Any]], host: str, *, accept_fewer: bool=False) -> dict[str, int]
+def list_site_posts() -> list[dict[str, Any]]
+def ideas_by_link() -> list[tuple[str, dict[str, str]]]
+```
+
 ### src/autonomedia/core/database/texts.py
 _Shared texts (``texts`` rows, schema v20): one wording for several platforms._
 ```python
@@ -1657,6 +1673,7 @@ def _v24_muted_senders(conn: sqlite3.Connection) -> None
 def _v25_notes(conn: sqlite3.Connection) -> None
 def _v26_questions(conn: sqlite3.Connection) -> None
 def _v27_post_language(conn: sqlite3.Connection) -> None
+def _v28_site_posts(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -2423,7 +2440,8 @@ def prune_cache() -> int
 async def resolve_addresses(host: str) -> list[str]
 async def _vet(url: str, resolve: Resolver) -> None
 async def _read_capped(response: httpx.Response) -> bytes
-def http_getter(client: httpx.AsyncClient, *, resolve: Resolver | None=None) -> Getter
+def reader_client() -> httpx.AsyncClient
+def http_getter(client: httpx.AsyncClient, *, resolve: Resolver | None=None, cached: bool=True) -> Getter
 async def _one(key: str, params: Params, get: Getter, limit: int) -> tuple[list[Item], dict[str, Any]]
 async def fetch_all(keys: Iterable[str], params: Params, *, get: Getter | None=None, limit: int=30) -> tuple[list[Item], dict[str, dict[str, Any]]]
 ```
@@ -2673,6 +2691,38 @@ def _present_row(facts: ViewFacts, content: dict[str, Any], verdict: RowVerdict)
 def _summarize(facts: ViewFacts, rows: list[dict[str, Any]]) -> dict[str, Any]
 def _schedule_view(now: datetime | None=None, *, health: dict[str, bool] | None=None, check_session: bool=True, mode: str | None=None) -> dict[str, Any]
 def _window_view(window: dict[str, Any]) -> dict[str, Any]
+```
+
+### src/autonomedia/site/__init__.py
+_The posts of the operator's website, read from its public list (M42S1)._
+
+### src/autonomedia/site/feed.py
+_The site's public list of posts, checked before anything is stored (M42S1)._
+```python
+class BadList(ValueError)
+class Listed
+def site_address(raw: str) -> str
+def host_of(url: str) -> str
+def _text(value: Any, limit: int) -> str
+def _link(value: Any, host: str) -> str | None
+def _post(entry: Any, host: str) -> dict[str, Any] | None
+def parse(data: bytes, site: str) -> Listed
+```
+
+### src/autonomedia/site/job.py
+_Read the site's list, on request and once a day, and show it (M42S1)._
+```python
+class ReadFailed(RuntimeError)
+def _reason(exc: Exception, site: str) -> str
+async def read(*, accept_fewer: bool=False, get: fetch.Getter | None=None) -> dict[str, Any]
+def _done(site: str, counts: dict[str, int]) -> dict[str, Any]
+def _failed(site: str, reason: str, code: str | None) -> None
+def last_read(site: str) -> dict[str, Any] | None
+def overview() -> dict[str, Any]
+def _due(site: str, now: datetime) -> bool
+def plan(now: datetime | None=None) -> dict[str, Any]
+def ready() -> bool
+async def handle(job: dict[str, Any]) -> dict[str, Any]
 ```
 
 ### src/autonomedia/stats.py
@@ -3086,6 +3136,14 @@ class SettingsUpdate(BaseModel)
 def read_settings() -> dict[str, Any]
 def save_settings(payload: SettingsUpdate) -> dict[str, Any]
 def reset_setting(key: str) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/site.py
+_``/api/site``: the posts of the operator's website (M42S1)._
+```python
+class Refresh(BaseModel)
+def posts() -> dict[str, Any]
+async def refresh(payload: Refresh) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/stats.py

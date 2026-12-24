@@ -176,6 +176,8 @@ _KINDS: tuple[EventKind, ...] = (
     EventKind("question.postponed", INFO, "the operator put a question off"),
     EventKind("question.reopened", INFO, "an answer, skip or later was undone"),
     EventKind("question.expired", INFO, "a question ran out or no longer fits"),
+    EventKind("site.read", INFO, "the website's list was read; data holds counts"),
+    EventKind("site.failed", INFO, "the website's list was not read; posts stay"),
     EventKind("inbox.sender_hidden", INFO, "the operator hid a sender in the inbox"),
     EventKind("inbox.sender_shown", INFO, "a hidden sender is shown again"),
     EventKind(

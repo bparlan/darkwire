@@ -286,6 +286,11 @@ class Settings:
         return bool(registry.get("publish_enabled"))
 
     @property
+    def site_url(self) -> str:
+        """The operator's website as ``https://host``; empty: none (M42)."""
+        return str(registry.get("site_url"))
+
+    @property
     def questions_enabled(self) -> bool:
         """Whether Darkwire asks the operator a question a day (M41S2)."""
         return bool(registry.get("questions_enabled"))

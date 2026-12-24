@@ -22,6 +22,7 @@ from autonomedia.observe import job as observe
 from autonomedia.progress import confidence
 from autonomedia.questions import job as question
 from autonomedia.research import pipeline as research
+from autonomedia.site import job as site
 
 logger = logging.getLogger("autonomedia.worker")
 
@@ -50,6 +51,7 @@ KINDS: dict[str, JobKind] = {
     engagement.JOB_KIND: JobKind(engagement.plan, engagement.ready, engagement.handle),
     observe.JOB_KIND: JobKind(observe.plan, observe.ready, observe.handle),
     question.JOB_KIND: JobKind(question.plan, question.ready, question.handle),
+    site.JOB_KIND: JobKind(site.plan, site.ready, site.handle),
     confidence.JOB_KIND: JobKind(confidence.plan, confidence.ready, confidence.handle),
 }
 

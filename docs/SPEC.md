@@ -296,6 +296,10 @@ These are requirements, not descriptions; each has a test in
   idea made from a note, the check `said` fails on a number, link or brand that the note and the idea lack; no
   step key, bulk or automatic approval takes such a draft. A chosen post language is checked in code. Review
   data holds the note's id, never its text (`tests/unit/test_said.py`).
+- **INV-58 — The website's list is data, and a wrong one changes nothing (M42S1).** It is read only from the
+  operator's own address, on a public host, without cookies. A list of another version, shape or without most
+  known posts is refused as a whole; an entry whose link is off the site is left out. A post is never deleted,
+  only marked gone. No model is asked and no event holds a title (`tests/unit/test_site.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

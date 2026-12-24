@@ -48,6 +48,7 @@ from .routers import (
     review,
     schedule,
     settings,
+    site,
     stats,
     suggestions,
     texts,
@@ -168,6 +169,7 @@ app.include_router(health.router, prefix="/api")
 app.include_router(ideas.router, prefix="/api")
 app.include_router(media.router, prefix="/api")
 app.include_router(notes.router, prefix="/api")
+app.include_router(site.router, prefix="/api")
 app.include_router(questions.router, prefix="/api")
 app.include_router(categories.router, prefix="/api")
 app.include_router(campaigns.router, prefix="/api")

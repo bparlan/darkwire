@@ -32,6 +32,7 @@ from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from autonomedia.core.netutil import public_hostname
+from autonomedia.site.feed import site_address
 
 from .platforms import DEFAULT_MASTODON_INSTANCE, PLATFORM_META, PLATFORMS
 
@@ -170,6 +171,19 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "list",
         (),
         env="DECLARED_BREAKS",
+    ),
+    SettingSpec(
+        "site_url",
+        "General",
+        "Your website",
+        "Its https address, such as https://example.com. Darkwire reads the public "
+        "list of posts there (/blog.json) once a day for Library, Site posts. Only "
+        "for your own site: its links are treated as yours. Reset stops it.",
+        "text",
+        "",
+        env="SITE_URL",
+        check=site_address,
+        operator_only=True,
     ),
     SettingSpec(
         "scheduler_mode",

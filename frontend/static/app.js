@@ -10,6 +10,7 @@ import { reviewKey } from './review_steps.js';
 import { bindCalendar } from './calendar.js';
 import { bindHistory } from './history.js';
 import { bindNotes } from './notes.js';
+import { bindSite } from './site_posts.js';
 import { bindTopics } from './topics.js';
 import { bindResults } from './results.js';
 import { bindSettings } from './settings.js';
@@ -113,6 +114,7 @@ document.getElementById('rail-new-idea').addEventListener('click', () => openIde
 bindIdeaEditor();
 bindTopics();
 bindNotes();
+bindSite();
 bindInbox();
 bindSuggestions();
 bindChat();

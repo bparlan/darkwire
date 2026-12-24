@@ -568,6 +568,19 @@ def _v27_post_language(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
 
+def _v28_site_posts(conn: sqlite3.Connection) -> None:
+    """The posts of the operator's website (M42S1)."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS site_posts ("
+        "name TEXT PRIMARY KEY, url TEXT NOT NULL, text_url TEXT, "
+        "title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', "
+        "lang TEXT NOT NULL, date TEXT NOT NULL, section TEXT NOT NULL DEFAULT '', "
+        "series TEXT, tags TEXT NOT NULL DEFAULT '[]', image TEXT, translation TEXT, "
+        "shareable INTEGER NOT NULL DEFAULT 0, "
+        "seen_at TIMESTAMP NOT NULL, gone_at TIMESTAMP)"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -598,6 +611,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(25, "private notes; ideas.source_note_id", _v25_notes),
     Migration(26, "questions; notes.question_id", _v26_questions),
     Migration(27, "questions.note_chars; ideas.post_language", _v27_post_language),
+    Migration(28, "the website's posts: site_posts", _v28_site_posts),
 )
 LATEST = MIGRATIONS[-1].version
 

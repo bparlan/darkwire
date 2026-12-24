@@ -318,6 +318,15 @@ def _set_hint(left: Payload, _: list[dict[str, str]]) -> Words:
     )
 
 
+def _read_site(left: Payload, _ideas: list[dict[str, str]]) -> Words:
+    lines = (
+        ["Use the list also when most known posts are missing from it"]
+        if left.pop("accept_fewer", False)
+        else []
+    )
+    return "Read your website's list of posts", lines
+
+
 WORDINGS: Mapping[str, Callable[[Payload, list[dict[str, str]]], Words]] = {
     "campaigns.join": _join,
     "campaigns.leave": _leave,
@@ -331,6 +340,7 @@ WORDINGS: Mapping[str, Callable[[Payload, list[dict[str, str]]], Words]] = {
     "media.detach": _detach,
     "media.set_alt": _set_alt,
     "observe.run": _observe,
+    "posts.refresh": _read_site,
     "settings.set": _set_setting,
     "settings.set_hint": _set_hint,
 }

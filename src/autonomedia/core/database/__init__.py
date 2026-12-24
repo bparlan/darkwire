@@ -10,9 +10,9 @@ Submodules: ``connection`` (connection and lock), ``schema``, ``ideas``,
 ``contents`` (drafts), ``post_history``, ``publish_attempts``,
 ``runtime_flags`` (pauses and halts), ``settings_store``, ``connections``,
 ``scheduling``, ``brands``, ``categories``, ``media``, ``notes``, ``questions``,
-``observations`` (observed posts and suggestion cards) and ``async_api``. This
-package re-exports every name, so ``from autonomedia.core.database import X``
-keeps working.
+``site_posts``, ``observations`` (observed posts and suggestion cards) and
+``async_api``. This package re-exports every name, so
+``from autonomedia.core.database import X`` keeps working.
 """
 
 # Compatibility: the former single module imported these names at its top,
@@ -309,6 +309,12 @@ from autonomedia.core.database.settings_store import (
     read_settings,
     write_settings,
 )
+from autonomedia.core.database.site_posts import (
+    FewerPosts,
+    ideas_by_link,
+    list_site_posts,
+    sync_site_posts,
+)
 from autonomedia.core.database.texts import (
     LONG,
     SHORT,
@@ -353,6 +359,10 @@ __all__ = [
     "BadNote",
     "NoteRefused",
     "UnknownNote",
+    "FewerPosts",
+    "ideas_by_link",
+    "list_site_posts",
+    "sync_site_posts",
     "ANSWERED",
     "SKIPPED",
     "QuestionRefused",
