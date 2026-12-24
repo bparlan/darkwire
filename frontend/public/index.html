@@ -1007,6 +1007,41 @@
         </div>
     </dialog>
 
+    <dialog id="share-dialog" class="app-dialog wide" aria-labelledby="share-dialog-title">
+        <div class="dialog-form">
+            <div class="dialog-head">
+                <h2 id="share-dialog-title">Share a post</h2>
+                <button id="share-cancel" type="button">Close</button>
+            </div>
+            <p><strong id="share-title"></strong></p>
+            <div id="share-form" hidden>
+                <p class="muted">Each text becomes an idea of its own, with the post's link. The drafts wait for your review.</p>
+                <div class="form-group">
+                    <label class="share-angle"><input type="checkbox" id="share-description"> The description</label>
+                    <p id="share-description-text" class="share-text"></p>
+                    <p id="share-description-used" class="muted" hidden>An idea has this text already.</p>
+                </div>
+                <div class="form-group">
+                    <label for="share-passages">A passage of the post</label>
+                    <select id="share-passages"></select>
+                    <textarea id="share-passage" rows="4" maxlength="1500" aria-label="The passage" placeholder="Choose one above. You may shorten it; the words stay as in the post."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="share-questions">A question it answers</label>
+                    <select id="share-questions"></select>
+                    <input type="text" id="share-question" maxlength="300" aria-label="The question" placeholder="Choose one above, or write your own?">
+                </div>
+                <fieldset class="form-group">
+                    <legend>Target platforms</legend>
+                    <div id="share-platforms" class="platform-picker"></div>
+                </fieldset>
+                <p id="share-tags" class="muted"></p>
+            </div>
+            <p id="share-status" class="muted" role="status" aria-live="polite"></p>
+            <button id="share-go" class="primary" type="button" disabled>Make the idea</button>
+        </div>
+    </dialog>
+
     <dialog id="idea-edit-dialog" class="app-dialog wide" aria-labelledby="idea-edit-title">
         <form method="dialog" class="dialog-form" id="idea-edit-form">
             <h2 id="idea-edit-title">Edit idea</h2>

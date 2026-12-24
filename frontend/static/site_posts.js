@@ -2,10 +2,11 @@
 //
 // Library → Site posts (M42S1): the posts of the operator's website, never
 // shared first. The list comes from the web, so every text goes in as text and
-// only https links are followed. Nothing here shares or posts.
+// only https links are followed. Share opens a dialog; nothing here posts.
 
 import { getJSON, sendJSON } from './api.js';
 import { openIdeaPage } from './ideas_state.js';
+import { openShare } from './share_dialog.js';
 import { formatAge, formatWhen, openView } from './shared.js';
 
 const FIRST_LANGUAGE = 'en';
@@ -102,6 +103,10 @@ function row(post) {
     about.lang = post.lang;
     item.append(title, facts, about);
     const marks = el('div', null, 'row-actions');
+    if (post.shareable && !post.gone_at) {
+        const text = post.idea ? 'Share again' : 'Share';
+        marks.append(button(text, `${text}: ${post.title}`, () => openShare(post, loadSite)));
+    }
     if (post.idea) marks.append(button(`Shared as: ${post.idea.topic}`, `Open the idea ${post.idea.topic}`, () => openIdeaPage(post.idea.id)));
     if (post.gone_at) marks.append(el('span', 'No longer on the site', 'site-mark'));
     else if (!post.shareable) marks.append(el('span', 'Not for sharing', 'site-mark'));

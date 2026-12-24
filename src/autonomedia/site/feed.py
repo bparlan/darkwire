@@ -68,6 +68,15 @@ def host_of(url: str) -> str:
         return ""
 
 
+def on_site(url: str | None) -> bool:
+    """Whether ``url`` is on the site the operator has set."""
+    from autonomedia.core.config import settings  # local: settings check addresses
+
+    return bool(url and settings.site_url) and host_of(str(url)) == host_of(
+        settings.site_url
+    )
+
+
 def _text(value: Any, limit: int) -> str:
     if not isinstance(value, str):
         return ""
@@ -161,4 +170,12 @@ def parse(data: bytes, site: str) -> Listed:
     return Listed(list(posts.values()), len(entries) - len(posts))
 
 
-__all__ = ["LIST_PATH", "BadList", "Listed", "host_of", "parse", "site_address"]
+__all__ = [
+    "LIST_PATH",
+    "BadList",
+    "Listed",
+    "host_of",
+    "on_site",
+    "parse",
+    "site_address",
+]

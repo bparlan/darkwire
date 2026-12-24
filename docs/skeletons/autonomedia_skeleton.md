@@ -43,6 +43,9 @@ def _questions_later(question_id: str) -> dict[str, Any]
 def _questions_reopen(question_id: str) -> dict[str, Any]
 def _posts_list(q: str='', lang: str='', shareable: bool=True, limit: int=50) -> dict[str, Any]
 def _posts_get(name: str) -> dict[str, Any]
+async def _posts_passages(name: str) -> dict[str, Any]
+async def _posts_share(name: str, description: bool=True, passage: str='', question: str='', platforms: list[str] | None=None) -> dict[str, Any]
+def _share_errors() -> Iterator[None]
 async def _posts_refresh(accept_fewer: bool=False) -> dict[str, Any]
 def _media_row(media_id: str) -> dict[str, Any]
 def _media_public(row: dict[str, Any]) -> dict[str, Any]
@@ -668,6 +671,7 @@ def _value(spec: settings_registry.SettingSpec, value: Any) -> str
 def _set_setting(left: Payload, _: list[dict[str, str]]) -> Words
 def _shown(value: Any) -> str
 def _set_hint(left: Payload, _: list[dict[str, str]]) -> Words
+def _share(left: Payload, _ideas: list[dict[str, str]]) -> Words
 def _read_site(left: Payload, _ideas: list[dict[str, str]]) -> Words
 def describe(action: str, payload: Mapping[str, Any]) -> dict[str, Any]
 def with_words(card: dict[str, Any]) -> dict[str, Any]
@@ -1554,6 +1558,7 @@ def _host(url: str) -> str
 def _stored(post: dict[str, Any]) -> list[Any]
 def sync_site_posts(posts: Sequence[dict[str, Any]], host: str, *, accept_fewer: bool=False) -> dict[str, int]
 def list_site_posts() -> list[dict[str, Any]]
+def site_post_at(url: str) -> dict[str, Any] | None
 def ideas_by_link() -> list[tuple[str, dict[str, str]]]
 ```
 
@@ -2703,6 +2708,7 @@ class BadList(ValueError)
 class Listed
 def site_address(raw: str) -> str
 def host_of(url: str) -> str
+def on_site(url: str | None) -> bool
 def _text(value: Any, limit: int) -> str
 def _link(value: Any, host: str) -> str | None
 def _post(entry: Any, host: str) -> dict[str, Any] | None
@@ -2723,6 +2729,34 @@ def _due(site: str, now: datetime) -> bool
 def plan(now: datetime | None=None) -> dict[str, Any]
 def ready() -> bool
 async def handle(job: dict[str, Any]) -> dict[str, Any]
+```
+
+### src/autonomedia/site/share.py
+_Share a post of the website: one to three ideas, each another angle (M42S2)._
+```python
+class ShareRefused(ValueError)
+class UnknownPost(LookupError)
+def _post(name: str) -> dict[str, Any]
+def hashtags(tags: Sequence[str], lang: str) -> list[str]
+def _platforms() -> list[str]
+def _shared(post: dict[str, Any]) -> list[dict[str, Any]]
+async def _prose(post: dict[str, Any], get: fetch.Getter | None) -> text.Prose
+async def prepare(name: str, *, get: fetch.Getter | None=None) -> dict[str, Any]
+def _question(typed: str) -> str
+async def share(name: str, *, description: bool=True, passage: str='', question: str='', platforms: Sequence[str]=(), get: fetch.Getter | None=None) -> dict[str, Any]
+def _store(post: dict[str, Any], texts: list[str], platforms: list[str]) -> dict[str, Any]
+```
+
+### src/autonomedia/site/text.py
+_A post's Markdown as plain passages and questions to share (M42S2); pure._
+```python
+class Prose
+def folded(text: str) -> str
+def _plain(block: str) -> str
+def _cut(paragraph: str) -> list[str]
+def questions_in(texts: Sequence[str]) -> list[str]
+def read(markdown: str, description: str='') -> Prose
+def holds(prose: Prose, passage: str) -> bool
 ```
 
 ### src/autonomedia/stats.py
@@ -3144,6 +3178,10 @@ _``/api/site``: the posts of the operator's website (M42S1)._
 class Refresh(BaseModel)
 def posts() -> dict[str, Any]
 async def refresh(payload: Refresh) -> dict[str, Any]
+class Share(BaseModel)
+def _share_errors() -> Iterator[None]
+async def offer(name: str) -> dict[str, Any]
+async def share(name: str, payload: Share, tasks: BackgroundTasks) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/stats.py

@@ -35,7 +35,7 @@ from autonomedia.content.render import (
     render_draft,
 )
 from autonomedia.core.config import settings
-from autonomedia.core.database import latest_content, save_content
+from autonomedia.core.database import latest_content, save_content, site_post_at
 
 
 def _decorate(
@@ -100,7 +100,7 @@ async def _generate_draft(
         avoid=avoid,
         revise=revise,
         unnamed=tag_check(idea, envelope, [platform], ledger, revise),
-        **voice(idea),
+        **await asyncio.to_thread(voice, idea),
     )
     if new_line and rewrite.provider != GATEWAY_PROVIDER:
         raise VariantUnavailable(
@@ -135,10 +135,16 @@ def source_text(idea: dict[str, Any]) -> str:
 
 
 def voice(idea: dict[str, Any]) -> dict[str, Any]:
-    """How the model writes ``idea``'s posts: the language, and how freely."""
+    """How the model writes ``idea``'s posts: the language, and how freely (sync).
+
+    The text is the operator's own when it comes from a note or shares a post of
+    their site.
+    """
+    link = str(idea.get("link_url") or "")
     return {
         "language": idea.get("post_language"),
-        "own_words": bool(idea.get("source_note_id")),
+        "own_words": bool(idea.get("source_note_id"))
+        or (bool(link) and site_post_at(link) is not None),
     }
 
 

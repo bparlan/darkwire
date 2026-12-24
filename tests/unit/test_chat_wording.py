@@ -134,6 +134,20 @@ def test_only_the_changed_platforms_of_a_setting_are_listed():
     assert says["lines"] == ["X (Twitter): Short (now: none)"]
 
 
+def test_a_share_says_which_texts_and_where():
+    says = wording.describe("posts.share", {"name": "a-post", "question": "Why?"})
+    assert says["title"] == "Share your site's post a-post"
+    assert says["lines"] == [
+        "With the site's description",
+        "With this question: Why?",
+        "Platforms: as for Own work",
+    ]
+    says = wording.describe(
+        "posts.share", {"name": "a", "description": False, "platforms": ["x"]}
+    )
+    assert says["lines"] == ["Platforms: X (Twitter)"]
+
+
 SAMPLE = {
     "str": "zebra",
     "int": 41,
@@ -147,6 +161,7 @@ IN_OTHER_WORDS = {
     ("ideas.create", "cooldown_hours"),
     ("media.attach", "data_base64"),
     ("media.set_alt", "media_id"),
+    ("posts.share", "description"),
 }
 
 

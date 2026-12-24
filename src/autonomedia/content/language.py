@@ -7,10 +7,9 @@ import re
 ENGLISH, TURKISH = "en", "tr"
 LANGUAGES = {ENGLISH: "English", TURKISH: "Turkish"}
 
-#: Letters only Turkish has among the languages the operator writes.
-_TURKISH_LETTERS = re.compile("[ğşıİĞŞ]")
-#: Letters Turkish shares with others: a hint that common words can outweigh.
-_SHARED_LETTERS = re.compile("[çöüÇÖÜ]")
+#: Letters English has not. A hint like a common word, no proof: an English text
+#: may name Ayşe or İstanbul (M42S2).
+_LETTERS = re.compile("[çğıöşüÇĞİÖŞÜ]")
 _WORD = re.compile(r"[^\W\d_]+")
 _COMMON = {
     TURKISH: frozenset(
@@ -27,12 +26,11 @@ _COMMON = {
 
 def language_of(text: str, fallback: str) -> str:
     """English or Turkish, told from letters and common words, else ``fallback``."""
-    if _TURKISH_LETTERS.search(text):
-        return TURKISH
-    words = [word.casefold() for word in _WORD.findall(text)]
-    english = sum(word in _COMMON[ENGLISH] for word in words)
+    words = _WORD.findall(text)
+    english = sum(word.casefold() in _COMMON[ENGLISH] for word in words)
     turkish = sum(
-        word in _COMMON[TURKISH] or bool(_SHARED_LETTERS.search(word)) for word in words
+        bool(_LETTERS.search(word)) or word.casefold() in _COMMON[TURKISH]
+        for word in words
     )
     if turkish == english:
         return fallback

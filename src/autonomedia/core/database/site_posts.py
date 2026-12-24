@@ -105,6 +105,17 @@ def list_site_posts() -> list[dict[str, Any]]:
     ]
 
 
+def site_post_at(url: str) -> dict[str, Any] | None:
+    """Title and description of the post at exactly this address, or ``None``."""
+    with _db_lock:
+        row = (
+            get_pool()
+            .execute("SELECT title, description FROM site_posts WHERE url = ?", (url,))
+            .fetchone()
+        )
+    return dict(row) if row else None
+
+
 def ideas_by_link() -> list[tuple[str, dict[str, str]]]:
     """``(link, {id, topic})`` of ideas in use or posted; those in use, newest first."""
     out = (POSTED, PUBLISHED, ATTEMPTING, NEEDS_REVIEW)
@@ -126,4 +137,10 @@ def ideas_by_link() -> list[tuple[str, dict[str, str]]]:
     ]
 
 
-__all__ = ["FewerPosts", "ideas_by_link", "list_site_posts", "sync_site_posts"]
+__all__ = [
+    "FewerPosts",
+    "ideas_by_link",
+    "list_site_posts",
+    "site_post_at",
+    "sync_site_posts",
+]

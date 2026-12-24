@@ -128,8 +128,9 @@ def test_agents_never_get_the_note_from_review():
 def test_the_prompt_names_the_language_and_the_writers_words():
     note = add_note("Müşteri çok bekledi")["id"]
     own = get_idea(store_idea("T", "C", ["x"], source_note_id=note, post_language="en"))
-    assert drafts.voice(own) == {"language": "en", "own_words": True}
-    asked = freellmapi._prompt("x", "T", "C", **drafts.voice(own))
+    voice = drafts.voice(own)
+    assert voice == {"language": "en", "own_words": True}
+    asked = freellmapi._prompt("x", "T", "C", **voice)
     assert asked.endswith("Write the post in English.")
     assert "writer's own words" in asked
     assert "Keep their wording" not in asked  # a model then leaves it untranslated

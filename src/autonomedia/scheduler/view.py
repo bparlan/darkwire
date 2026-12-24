@@ -46,6 +46,7 @@ from autonomedia.scheduler.pins import (
     pin_time,
 )
 from autonomedia.scheduler.ranking import rank_eligible
+from autonomedia.site.feed import on_site
 
 # D3: a published variant is spent on its platform; it never posts again.
 SPENT_REASON = "variant spent; a repeat needs a fresh rewrite"
@@ -71,6 +72,8 @@ WINDOW_REASON = "outside the posting windows"
 # interrupted). The post may be live, so the loop never posts it again; the
 # operator records the link or retries by hand.
 NEEDS_REVIEW_REASON = "last attempt needs review"
+#: M42S2: the draft links to a post that left the operator's site.
+GONE_REASON = "the linked post is no longer on your site"
 #: M31S2: an auto-approved draft waits out the operator's veto window.
 VETO_REASON = "auto-approved: veto window"
 
@@ -100,6 +103,7 @@ _REASON_ACTIONS: tuple[tuple[str, str], ...] = (
         "first post not confirmed",
         "Publish one post by hand, look at it, then confirm it in Platforms.",
     ),
+    (GONE_REASON, "Archive the idea, or put the post back on the site."),
     ("content paused", "Resume the draft in All drafts."),
     ("idea paused", "Resume the idea in Ideas."),
     ("platform paused", "Resume the platform in Platforms."),
@@ -446,6 +450,8 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
         reasons.append("content paused")
     if content["idea_paused_at"] is not None:
         reasons.append("idea paused")
+    if content.get("link_gone") and on_site(content["link_url"]):
+        reasons.append(GONE_REASON)
     if content["platform_paused_at"] is not None:
         reasons.append("platform paused")
     # A3: the preflight's own body rules, so a draft it would refuse is never

@@ -13,6 +13,7 @@ again later). It writes only while model rewrites are on, and at most
 
 from __future__ import annotations
 
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -286,7 +287,7 @@ def checks_for(row: dict[str, Any], idea: dict[str, Any]) -> dict[str, Any]:
 
 
 def _unsaid(row: dict[str, Any], idea: dict[str, Any]) -> list[str] | None:
-    """What the model added to an idea made from a note (M41S3).
+    """What the model added to an idea made from a note or a site post (M41S3).
 
     ``None`` when there is nothing to compare: another idea, or the operator's
     own wording.
@@ -294,17 +295,25 @@ def _unsaid(row: dict[str, Any], idea: dict[str, Any]) -> list[str] | None:
     from autonomedia.content.mentions import Ledger
     from autonomedia.content.render import idea_envelope
     from autonomedia.content.said import unsaid
-    from autonomedia.core.database import OPERATOR_PROVIDER, UnknownNote, get_note
+    from autonomedia.core.database import (
+        OPERATOR_PROVIDER,
+        UnknownNote,
+        get_note,
+        site_post_at,
+    )
 
-    note_id = idea.get("source_note_id")
-    if not note_id or row.get("provider") == OPERATOR_PROVIDER:
+    if row.get("provider") == OPERATOR_PROVIDER:
         return None
-    try:
-        note = get_note(note_id)
-    except UnknownNote:
+    said: list[str] = []
+    if note_id := idea.get("source_note_id"):
+        with suppress(UnknownNote):
+            said.append(get_note(note_id)["text"])
+    if post := site_post_at(str(idea.get("link_url") or "")):
+        said += [post["title"], post["description"]]
+    if not said:
         return None
     envelope = idea_envelope(idea)
-    said = [note["text"], *(str(idea.get(k) or "") for k in ("topic", "base_content"))]
+    said += [str(idea.get(key) or "") for key in ("topic", "base_content")]
     said += [envelope["link"] or "", *envelope["hashtags"]]
     said += [f"@{str(name).lstrip('@')}" for name in envelope["mentions"]]
     return unsaid(row["body"], said, ledger=Ledger())

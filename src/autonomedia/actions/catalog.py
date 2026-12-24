@@ -8,7 +8,8 @@ rejecting and settings are operator-only (see ``registry.ORIGINS``).
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from autonomedia.actions.registry import (
@@ -478,6 +479,48 @@ def _posts_get(name: str) -> dict[str, Any]:
     if post is None:
         raise ActionError("not_found", f"no post {name!r} on the site")
     return {"note": _SITE_TEXT, "post": post}
+
+
+async def _posts_passages(name: str) -> dict[str, Any]:
+    from autonomedia.site import share
+
+    with _share_errors():
+        found = await share.prepare(name)
+    return {"note": _SITE_TEXT, **found}
+
+
+async def _posts_share(
+    name: str,
+    description: bool = True,
+    passage: str = "",
+    question: str = "",
+    platforms: list[str] | None = None,
+) -> dict[str, Any]:
+    from autonomedia.site import share
+
+    with _share_errors():
+        return await share.share(
+            name,
+            description=description,
+            passage=passage,
+            question=question,
+            platforms=platforms or [],
+        )
+
+
+@contextmanager
+def _share_errors() -> Iterator[None]:
+    from autonomedia.site.job import ReadFailed
+    from autonomedia.site.share import ShareRefused, UnknownPost
+
+    try:
+        yield
+    except UnknownPost as exc:
+        raise ActionError("not_found", str(exc)) from None
+    except ShareRefused as exc:
+        raise ActionError("invalid", str(exc)) from None
+    except ReadFailed as exc:
+        raise ActionError("conflict", str(exc)) from None
 
 
 async def _posts_refresh(accept_fewer: bool = False) -> dict[str, Any]:
@@ -1328,6 +1371,26 @@ for _action in (
         Permission.READ,
         _posts_get,
         (Param("name", "str", "the post's name", required=True),),
+    ),
+    Action(
+        "posts.passages",
+        "What can be shared of a post: its passages, questions, tags, platforms",
+        Permission.READ,
+        _posts_passages,
+        (Param("name", "str", "the post's name", required=True),),
+    ),
+    Action(
+        "posts.share",
+        "Make ideas from a post of the website, one per angle; drafts wait for review",
+        Permission.DRAFT,
+        _posts_share,
+        (
+            Param("name", "str", "the post's name", required=True),
+            Param("description", "bool", "share the site's description", default=True),
+            Param("passage", "str", "a part of the post, word for word", default=""),
+            Param("question", "str", "a question the post answers", default=""),
+            Param("platforms", "list[str]", "where to; unset: those of Own work"),
+        ),
     ),
     Action(
         "posts.refresh",

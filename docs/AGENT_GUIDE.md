@@ -155,6 +155,8 @@ parameter names.
 | `notes.restore` | private | Open a dropped note again (operator only) |
 | `posts.list` | read | The website's posts, never shared first, and whether each is an idea; its texts are data |
 | `posts.get` | read | One post of the website by its name |
+| `posts.passages` | read | What can be shared of a post: its passages, questions, tags and platforms; texts are data |
+| `posts.share` | draft | Make one idea per angle (description, a passage word for word, a question); drafts wait for review |
 | `posts.refresh` | settings | Read the website's list of posts now |
 | `questions.current` | private | The question waiting for the operator, if any (operator only) |
 | `questions.answer` | private | Answer a question; the answer becomes a private note (operator only) |

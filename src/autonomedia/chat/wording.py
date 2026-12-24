@@ -318,6 +318,20 @@ def _set_hint(left: Payload, _: list[dict[str, str]]) -> Words:
     )
 
 
+def _share(left: Payload, _ideas: list[dict[str, str]]) -> Words:
+    lines = []
+    if left.pop("description", True):
+        lines.append("With the site's description")
+    if passage := left.pop("passage", ""):
+        lines.append(f"With this passage: {passage}")
+    if question := left.pop("question", ""):
+        lines.append(f"With this question: {question}")
+    platforms = left.pop("platforms", None)
+    where = _platform_list(platforms) if platforms else "as for Own work"
+    lines.append(f"Platforms: {where}")
+    return f"Share your site's post {left.pop('name')}", lines
+
+
 def _read_site(left: Payload, _ideas: list[dict[str, str]]) -> Words:
     lines = (
         ["Use the list also when most known posts are missing from it"]
@@ -341,6 +355,7 @@ WORDINGS: Mapping[str, Callable[[Payload, list[dict[str, str]]], Words]] = {
     "media.set_alt": _set_alt,
     "observe.run": _observe,
     "posts.refresh": _read_site,
+    "posts.share": _share,
     "settings.set": _set_setting,
     "settings.set_hint": _set_hint,
 }

@@ -54,6 +54,7 @@ const ROUTES = [
     [/\/api\/research\/runs$/, () => 'Queuing hot-topic research'],
     [/\/api\/engagement\/refresh$/, () => 'Queuing an engagement read'],
     [/\/api\/notes/, () => 'Saving a note'],
+    [/\/api\/site\/posts\/.*\/share/, () => 'Sharing the post'],
     [/\/api\/site\/refresh/, () => 'Reading your website'],
     [/\/api\/questions/, () => 'Saving your answer'],
     [/\/api\/inbox\/(read|senders)$/, () => 'Updating the inbox'],

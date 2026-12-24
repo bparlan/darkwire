@@ -977,11 +977,25 @@ must offer its list at `/blog.json` (version 1).
   posts stay as they were and the page says why; it tries again after 6 hours.
 - A list that lacks more than half of the known posts is taken for a mistake. If you did
   remove them, press **Use the new list**.
-- Only the list is read, not the posts themselves, and no model sees it.
+- The list alone is read each day; a post's text only when you open **Share**.
+
+**Share** offers three texts of the post, each of which becomes an idea of its own:
+
+- **The description**, ticked at first.
+- **A passage**: choose a paragraph. You may shorten it, but the words stay as in the post.
+  Quotes, lists and code are not offered.
+- **A question it answers**: one found in the post, or your own.
+
+The ideas are one-shots for the platforms of *Own work*; change them in the dialog. The
+drafts wait in *Review*, where what the model added is underlined. **Share again** adds
+another text to the same campaign. Two texts of one post go out on a platform at least 72
+hours apart (*Same-link window*). A post you take off the site holds its drafts: "the linked
+post is no longer on your site".
 
 ```bash
 uv run autonomedia-ideas do posts.refresh
 uv run autonomedia-ideas do posts.list -p lang=en -p q=games
+uv run autonomedia-ideas do posts.share -p name=my-post -p 'question=Why does it matter?'
 ```
 
 ## The Library (M38)

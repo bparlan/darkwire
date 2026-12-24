@@ -39,6 +39,9 @@ def schedule_snapshot(now: datetime | None = None) -> dict[str, Any]:
                        i.link_url, i.cooldown_hours, i.lifetime_days,
                        i.kind AS idea_kind, i.max_gap_days, i.campaign_id,
                        i.paused_at AS idea_paused_at,
+                       EXISTS (SELECT 1 FROM site_posts s
+                        WHERE s.url = i.link_url AND s.gone_at IS NOT NULL)
+                           AS link_gone,
                        conn.paused_at AS platform_paused_at,
                        fp.first_published_at AS idea_first_published_at,
                        (SELECT COUNT(*) FROM post_history p

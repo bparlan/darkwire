@@ -1,5 +1,22 @@
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-25
+
+Share a post of the website (M42S2). No schema change.
+
+### Added
+- *Share* on every site post: its description, a passage you pick, a question it answers.
+  Each becomes a one-shot idea with the post's link and up to 3 hashtags; the drafts wait
+  for review. From the second idea on they are one campaign.
+- A post marked as not for sharing is refused for everyone, also the command line.
+- Drafts that link to a post which left the site are held until it is back.
+- Review marks numbers, links and brands the model added to a shared post, as it does for
+  ideas from notes.
+- `GET`/`POST /api/site/posts/{name}/share`; actions `posts.passages`, `posts.share`.
+
+### Fixed
+- An English text that names Ayşe or İstanbul no longer counts as Turkish.
+
 ## [0.52.0] - 2026-12-25
 
 The website's posts in the Library (M42S1). Schema v28 (`site_posts`); the database

@@ -300,6 +300,10 @@ These are requirements, not descriptions; each has a test in
   operator's own address, on a public host, without cookies. A list of another version, shape or without most
   known posts is refused as a whole; an entry whose link is off the site is left out. A post is never deleted,
   only marked gone. No model is asked and no event holds a title (`tests/unit/test_site.py`).
+- **INV-59 — A shared post speaks in its writer's words (M42S2).** A passage must stand in the post word for
+  word, checked on the server; quotes are never offered. A post that is not shareable is refused for every
+  origin. Ideas with one post's link are one campaign, never two. While a post is off the site, no draft that
+  links to it goes out, by hand either (`tests/unit/test_site_share.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

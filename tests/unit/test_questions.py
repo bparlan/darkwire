@@ -164,6 +164,8 @@ def test_opinions_take_turns_and_the_operators_list_replaces_ours():
         ("Why the client paid late", "en"),
         ("Berlin", "fallback"),
         ("The office in Zürich", "en"),
+        ("I met Ayşe in İstanbul and we talked about the game", "en"),
+        ("İstanbul", "tr"),
         ("https://example.com", "fallback"),
     ],
 )

@@ -774,6 +774,11 @@
         .site-about { margin: 0; color: var(--fg); overflow-wrap: anywhere; }
         .site-post .row-actions { margin-top: 0.4rem; }
         .site-mark { color: var(--warning); font-size: 0.8rem; }
+        .share-angle { display: flex; gap: 0.5rem; align-items: center; }
+        .share-text { margin: 0.3rem 0 0; color: var(--fg); }
+        #share-dialog select { width: 100%; margin-bottom: 0.4rem; }
+        #share-dialog textarea { width: 100%; }
+        #share-status[data-tone="error"] { color: var(--error-text); }
         #site-read [data-tone="error"] { color: var(--error-text); }
         .note-question { margin: 0 0 0.25rem; }
         .question textarea { width: 100%; margin-bottom: 0.5rem; }

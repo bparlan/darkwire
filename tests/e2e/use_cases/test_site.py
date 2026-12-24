@@ -137,3 +137,58 @@ def test_without_an_address_it_opens_the_setting(
     expect(view.get_by_role("button", name="Refresh")).to_be_hidden()
     view.get_by_role("button", name="Set the address").click()
     expect(page.get_by_role("textbox", name="Your website")).to_be_visible()
+
+
+def test_share_a_post_and_take_it_back(page: Page, site: str) -> None:
+    passage = "A passage of the post that the operator picks and then makes shorter."
+    sent: list[dict] = []
+
+    def share(route) -> None:  # the made-up site has no texts to read
+        if route.request.method == "GET":
+            data = route.fetch().json()
+            offer = {"passages": [passage], "questions": ["Is it so?"], "problem": None}
+            route.fulfill(json=data | offer)
+            return
+        body = route.request.post_data_json
+        sent.append(body)
+        route.continue_(post_data=json.dumps(body | {"passage": ""}))
+
+    page.route("**/api/site/posts/older/share", share)
+    page.goto(f"{site}/#site")
+    _view(page).get_by_role("button", name="Share: E2E older essay").click()
+    box = page.get_by_role("dialog", name="Share a post")
+    expect(box.get_by_label("The description")).to_be_checked()
+    expect(box.get_by_role("button", name="Make the idea")).to_be_enabled()
+    box.get_by_label("A passage of the post").select_option(label=passage)
+    expect(box.get_by_label("The passage")).to_have_value(passage)
+    box.get_by_label("The passage").fill("the operator picks")
+    box.get_by_label("A question it answers").select_option(label="Is it so?")
+    box.get_by_role("button", name="Make 3 ideas").click()
+    expect(box).to_be_hidden()
+    assert sent[0]["passage"] == "the operator picks"
+    assert (sent[0]["description"], sent[0]["question"]) == (True, "Is it so?")
+    assert "mastodon" in sent[0]["platforms"]
+
+    again = _view(page).get_by_role("button", name="Share again: E2E older essay")
+    expect(again).to_be_visible()
+    again.click()
+    expect(box.get_by_text("An idea has this text already.")).to_be_visible()
+    expect(box.get_by_text("2 ideas share this post already")).to_be_visible()
+    expect(box.get_by_role("button", name="Make the idea")).to_be_disabled()
+    box.get_by_role("button", name="Close").click()
+
+    page.get_by_role("region", name="Undo", exact=True).get_by_role(
+        "button", name="Undo"
+    ).click()
+    expect(
+        _view(page).get_by_role("button", name="Share: E2E older essay")
+    ).to_be_visible()
+
+
+def test_a_post_not_for_sharing_has_no_button(page: Page, site: str) -> None:
+    page.goto(f"{site}/#site")
+    _view(page).get_by_label("Show").select_option("all")
+    expect(
+        _view(page).get_by_text("4 of 4 posts").or_(_titles(page).last)
+    ).to_be_visible()
+    expect(_view(page).get_by_role("button", name=re.compile("guest"))).to_have_count(0)
