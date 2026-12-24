@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-24
+
+One question a day (M41S2). Schema v26 (`questions`, `notes.question_id`); the database
+migrates on the next start, after the automatic backup.
+
+### Added
+- *A question for you* on Today, from 17:00: about a note of 1 to 7 days, a campaign
+  without a new idea for 30 days, or your view on something. The answer is a private note.
+- *Later* brings it back the next day, *Skip* closes it, and both can be undone. Three
+  skips in a row make it one a week until you answer one.
+- Questions in English and Turkish; one about a note follows the note's language.
+- Settings group *Questions*: on or off, hour, language, your own list (one per line).
+- An answer about a campaign offers that campaign in *New idea*.
+- `/api/questions` and actions `questions.current`, `.answer`, `.skip`, `.later`,
+  `.reopen`, for the operator only. No model is involved.
+
 ## [0.49.0] - 2026-12-24
 
 Referral links in plain words, a steadier Review, a Chat that ends.

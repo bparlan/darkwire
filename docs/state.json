@@ -1,9 +1,9 @@
 {
   "active_milestone": "M41",
   "pipeline_stage": "Implemented",
-  "status": "M41S1 implemented 2026-12-24 (v0.48.0): private notes that can become ideas",
+  "status": "M41S2 implemented 2026-12-24 (v0.50.0): one question a day, answered into a note",
   "last_milestone": "M40",
   "closure_record": "docs/archive/M40-closure.md",
-  "maintenance_tip": "v0.48.0 ships M41S1; evidence in docs/verifications/V-M41S1-01.md, behaviour in docs/CHANGELOG.md [0.48.0]",
-  "next_action": "M41S2: one question a day (docs/milestones/M41.md); needs the question language and time of day"
+  "maintenance_tip": "v0.50.0 ships M41S2; evidence in docs/verifications/V-M41S2-01.md, behaviour in docs/CHANGELOG.md [0.50.0]",
+  "next_action": "M41S3: one follow-up, questions from strong reactions, said-by-you check, Turkish test (docs/milestones/M41.md)"
 }

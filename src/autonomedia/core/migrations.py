@@ -533,6 +533,30 @@ def _v25_notes(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v26_questions(conn: sqlite3.Connection) -> None:
+    """Questions (M41S2): one a day at most; an answer is a note."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS questions ("
+        "id TEXT PRIMARY KEY, kind TEXT NOT NULL, "
+        "subject_type TEXT NOT NULL, subject_id TEXT NOT NULL, "
+        "text TEXT NOT NULL, language TEXT NOT NULL, "
+        "parent_id TEXT REFERENCES questions(id) ON DELETE SET NULL, "
+        "status TEXT NOT NULL DEFAULT 'open' "
+        "CHECK (status IN ('open', 'answered', 'skipped', 'expired')), "
+        "asked_at TIMESTAMP NOT NULL, later_until TIMESTAMP, closed_at TIMESTAMP)"
+    )
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS ux_questions_open ON questions(status) "
+        "WHERE status = 'open'"
+    )
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(notes)")}
+    if "question_id" not in existing:
+        conn.execute(
+            "ALTER TABLE notes ADD COLUMN question_id TEXT "
+            "REFERENCES questions(id) ON DELETE SET NULL"
+        )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -561,6 +585,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(23, "posts at a set time: contents.pinned_at", _v23_pins),
     Migration(24, "inbox senders the operator hid", _v24_muted_senders),
     Migration(25, "private notes; ideas.source_note_id", _v25_notes),
+    Migration(26, "questions; notes.question_id", _v26_questions),
 )
 LATEST = MIGRATIONS[-1].version
 

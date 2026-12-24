@@ -213,7 +213,7 @@ function unfold(fieldId) {
 }
 
 export function bindIdeaForm() {
-    box = quickBox({ fill: fillForm, parts: formParts, expand: unfold });
+    box = quickBox({ fill: fillForm, parts: formParts, expand: unfold, noteId: () => sourceNote?.id ?? null });
     document.getElementById('create-btn').addEventListener('click', createIdea);
     document.getElementById('quick-more').addEventListener('click', async () => {
         await box.read().catch(() => {}); // unread, the form opens with the text alone

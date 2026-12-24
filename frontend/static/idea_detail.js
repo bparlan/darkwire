@@ -221,7 +221,10 @@ function noteSection(noteId) {
     text.textContent = 'Loading…';
     box.append(title, text);
     getJSON(`/api/notes/${encodeURIComponent(noteId)}`)
-        .then((note) => { text.textContent = note.text; })
+        .then((note) => {
+            text.textContent = note.text;
+            if (note.question) title.textContent = `Your answer to: ${note.question}`;
+        })
         .catch((err) => { text.textContent = `Could not read the note: ${err.message}`; });
     return box;
 }

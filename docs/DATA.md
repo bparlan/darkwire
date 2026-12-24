@@ -334,6 +334,12 @@ post is one of Darkwire's, `published_at`, `fetched_at` and `read_at`
 `created_at`, `edited_at`, `dropped_at`. `ideas.source_note_id` names the note an idea
 was made from. Whether a note is open, used or dropped is worked out when reading
 (`core/database/notes.py`), never stored. Deleting a note for good clears that column.
+`question_id` (schema v26) names the question a note answers.
+
+`questions` (schema v26): `id`, `kind` (`note`, `gap`, `opinion`), `subject_type` and
+`subject_id` (what it is about), `text`, `language`, `status` (`open`, `answered`,
+`skipped`, `expired`; one open at most), `asked_at`, `later_until`, `closed_at`, and
+`parent_id`, reserved for a follow-up (M41S3).
 
 `muted_senders` (schema v24): `platform`, `author` (compared without case) and
 `muted_at`: senders the operator hid in the Inbox. Their items stay in

@@ -170,6 +170,12 @@ _KINDS: tuple[EventKind, ...] = (
     EventKind("note.dropped", INFO, "the operator put a note away"),
     EventKind("note.restored", INFO, "a dropped note is open again"),
     EventKind("note.deleted", INFO, "the operator deleted a dropped note for good"),
+    EventKind("question.asked", INFO, "a question waits on Today; no words in data"),
+    EventKind("question.answered", INFO, "the operator answered; it is a note"),
+    EventKind("question.skipped", INFO, "the operator skipped a question"),
+    EventKind("question.postponed", INFO, "the operator put a question off"),
+    EventKind("question.reopened", INFO, "an answer, skip or later was undone"),
+    EventKind("question.expired", INFO, "a question ran out or no longer fits"),
     EventKind("inbox.sender_hidden", INFO, "the operator hid a sender in the inbox"),
     EventKind("inbox.sender_shown", INFO, "a hidden sender is shown again"),
     EventKind(

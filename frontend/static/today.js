@@ -9,6 +9,7 @@ import { getJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { MODE_TONES, PLATFORM_LABELS, openView } from './shared.js';
 import { setContentState } from './contents.js';
+import { loadQuestion } from './questions.js';
 import { refreshRail } from './rail.js';
 import { markMode, setSchedulerMode } from './scheduler.js';
 
@@ -164,6 +165,7 @@ function renderPosts(data) {
 
 export async function loadToday(fresh = false) {
     renderNeeds();
+    loadQuestion();
     if (loading) {
         again ||= fresh;
         return;

@@ -936,6 +936,24 @@ uv run autonomedia-ideas do notes.add -p 'text=A client asked why vesting takes 
 uv run autonomedia-ideas do notes.list
 ```
 
+### A question a day (M41)
+
+From 17:00, Today may show **A question for you**. It asks what is behind a note you
+wrote 1 to 7 days ago, what changed in a campaign that got no new idea for 30 days, or
+your view on something.
+
+- **Keep answer** (`Ctrl/Cmd Enter`) saves your words as a private note; **Make an
+  idea** then takes it on. An answer about a campaign offers to join it.
+- **Later** brings the question back at the next 17:00. **Skip** closes it. Undo takes
+  back any of the three.
+- There is one question a day at most, and none is made up for a missed day. Three
+  skips in a row make it one a week until you answer one. Unanswered, it goes away
+  after 3 days.
+- Darkwire picks the question by fixed rules; no model writes or reads it.
+- **Setup → Settings → Advanced → Questions**: switch it off, change the hour or the
+  language (`en`, `tr`), or write your own questions, one per line. Yours replace
+  Darkwire's list.
+
 ## The Library (M38)
 
 **Library → Ideas** has one row per campaign; an idea on its own is a campaign

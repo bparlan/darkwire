@@ -44,6 +44,7 @@ from autonomedia.core.database import (
     async_set_platform_publish_state,
     async_store_idea,
     async_unarchive_idea,
+    campaign_of_note,
     edit_idea,
     follow_category_rhythm,
     get_category,
@@ -170,6 +171,8 @@ class QuickText(BaseModel):
     """What was typed into the quick box."""
 
     text: str = Field(max_length=IDEA_CONTENT_MAX_CHARS)
+    #: The note the text comes from: an answer about a campaign offers it.
+    note_id: str | None = Field(default=None, max_length=100)
 
 
 class IdeaEdit(BaseModel):
@@ -462,7 +465,8 @@ async def summary() -> dict[str, int]:
 @router.post("/read")
 def read_text(payload: QuickText) -> dict[str, Any]:
     """What a new idea from this text would be; stores nothing (no model)."""
-    return quick.read(payload.text)
+    campaign = campaign_of_note(payload.note_id) if payload.note_id else None
+    return quick.read(payload.text, campaign)
 
 
 @router.post("/{idea_id}/write", status_code=202)

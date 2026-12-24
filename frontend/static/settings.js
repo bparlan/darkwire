@@ -21,6 +21,7 @@ export const SETTING_WORDS = {
     sched_global_gap_minutes: 'pause between posts',
     engagement_interval_minutes: 'engagement likes inbox',
     recurring_max_gap_days: 'repeat overdue',
+    questions_enabled: 'daily question ask off',
 };
 const SOURCE_LABELS = {
     db: 'saved',
@@ -110,6 +111,8 @@ function control(row) {
         }
         return group;
     }
+    case 'lines':
+        return el('textarea', { id, rows: '5', text: row.value.join('\n'), disabled: row.locked, placeholder: 'one per line' });
     case 'list':
         return el('input', {
             type: 'text', id, value: row.value.join(', '), disabled: row.locked,
@@ -131,9 +134,10 @@ function readValue(row, field) {
             ? null : Number(field.querySelector(`#${id}`).value);
     case 'options':
         return [...field.querySelectorAll('input[type="checkbox"]:checked')].map((box) => box.value).sort();
+    case 'lines':
     case 'list': {
         const seen = new Set();
-        return field.querySelector(`#${id}`).value.split(',')
+        return field.querySelector(`#${id}`).value.split(row.kind === 'lines' ? '\n' : ',')
             .map((word) => word.trim().split(/\s+/).join(' '))
             .filter((word) => word && !seen.has(word.toLowerCase()) && seen.add(word.toLowerCase()));
     }

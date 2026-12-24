@@ -35,6 +35,12 @@ def _notes_add(text: str) -> dict[str, Any]
 def _notes_edit(note_id: str, text: str) -> dict[str, Any]
 def _notes_drop(note_id: str) -> dict[str, Any]
 def _notes_restore(note_id: str) -> dict[str, Any]
+def _question(call: Callable[[], Any]) -> Any
+def _questions_current() -> dict[str, Any]
+def _questions_answer(question_id: str, text: str) -> dict[str, Any]
+def _questions_skip(question_id: str) -> dict[str, Any]
+def _questions_later(question_id: str) -> dict[str, Any]
+def _questions_reopen(question_id: str) -> dict[str, Any]
 def _media_row(media_id: str) -> dict[str, Any]
 def _media_public(row: dict[str, Any]) -> dict[str, Any]
 def _operator_only(what: str) -> None
@@ -1058,6 +1064,8 @@ def _platform_texts(raw: Any) -> dict[str, str]
 def coerce(spec: SettingSpec, raw: Any) -> Any
 def _option_set(spec: SettingSpec, raw: Any) -> frozenset[str]
 def _word_list(raw: Any) -> tuple[str, ...]
+def _line_list(raw: Any) -> tuple[str, ...]
+def _entries(items: list[Any] | tuple[Any, ...], max_chars: int) -> tuple[str, ...]
 def to_json(spec: SettingSpec, value: Any) -> Any
 def _from_env(spec: SettingSpec, text: str) -> Any
 def safe_mode() -> bool
@@ -1113,6 +1121,10 @@ class Settings
     def rewrite_hints(self) -> dict[str, str]
     def show_progress(self) -> bool
     def publish_enabled(self) -> bool
+    def questions_enabled(self) -> bool
+    def question_hour(self) -> int
+    def question_language(self) -> str
+    def question_opinions(self) -> tuple[str, ...]
     def brand_stale_days(self) -> int
     def publish_min_interval_seconds(self) -> float
     def session_max_age_hours(self) -> int
@@ -1360,8 +1372,9 @@ class NoteRefused(ValueError)
 class UnknownNote(LookupError)
 def _checked(text: str) -> str
 def _public(row: sqlite3.Row) -> dict[str, Any]
-def _find(conn: sqlite3.Connection, note_id: str) -> dict[str, Any]
+def find_note(conn: sqlite3.Connection, note_id: str) -> dict[str, Any]
 def require_open(conn: sqlite3.Connection, note_id: str) -> None
+def insert_note(conn: sqlite3.Connection, text: str, source: str, question_id: str | None=None) -> str
 def add_note(text: str, source: str='dashboard') -> dict[str, Any]
 def get_note(note_id: str) -> dict[str, Any]
 def list_notes(state: str=OPEN, limit: int=MAX_PAGE_SIZE) -> dict[str, Any]
@@ -1422,6 +1435,30 @@ class AttemptNotLinkable(ValueError)
 def _iso_utc(value: str) -> str
 def record_publish_link(content_id: str, attempt_id: int, url: str) -> dict[str, Any]
 def mark_stale_attempts(stale_minutes: int=STALE_ATTEMPT_MINUTES) -> int
+```
+
+### src/autonomedia/core/database/questions.py
+_Questions Darkwire asked the operator, and what became of them (M41S2)._
+```python
+class QuestionRefused(ValueError)
+class UnknownQuestion(LookupError)
+def _stamp(at: datetime) -> str
+def _find(conn: sqlite3.Connection, question_id: str) -> dict[str, Any]
+def _open(conn: sqlite3.Connection) -> dict[str, Any] | None
+def _require(row: dict[str, Any], *states: str) -> None
+def _close(conn: sqlite3.Connection, row: dict[str, Any], status: str) -> None
+def ask_question(kind: str, subject_type: str, subject_id: str, text: str, language: str, now: datetime) -> dict[str, Any] | None
+def open_question() -> dict[str, Any] | None
+def get_question(question_id: str) -> dict[str, Any]
+def questions_asked() -> list[dict[str, Any]]
+def quiet_campaigns(before: datetime) -> list[dict[str, Any]]
+def campaign_of_note(note_id: str) -> str | None
+def answer_question(question_id: str, text: str, source: str='dashboard') -> dict[str, Any]
+def skip_question(question_id: str) -> dict[str, Any]
+def expire_question(question_id: str) -> dict[str, Any]
+def _end(question_id: str, status: str) -> dict[str, Any]
+def postpone_question(question_id: str, until: datetime) -> dict[str, Any]
+def reopen_question(question_id: str) -> dict[str, Any]
 ```
 
 ### src/autonomedia/core/database/runtime_flags.py
@@ -1592,6 +1629,7 @@ def _v22_campaigns(conn: sqlite3.Connection) -> None
 def _v23_pins(conn: sqlite3.Connection) -> None
 def _v24_muted_senders(conn: sqlite3.Connection) -> None
 def _v25_notes(conn: sqlite3.Connection) -> None
+def _v26_questions(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -2235,6 +2273,45 @@ def _claimed_image(content_id: str) -> tuple[apis.Image | None, str | None]
 async def _claim_and_publish(content: dict[str, Any], trigger: str, profile_dir: str, *, repost: bool, retry_review: bool, lock_held: bool=False) -> dict[str, Any]
 ```
 
+### src/autonomedia/questions/__init__.py
+_One question a day for the operator; the answer is a private note (M41S2)._
+
+### src/autonomedia/questions/job.py
+_Ask the day's question, and show the open one (M41S2)._
+```python
+def _local(now: datetime | None) -> datetime
+def _subject(row: dict[str, Any]) -> dict[str, Any] | None
+def _ran_out(row: dict[str, Any], now: datetime) -> bool
+def current(now: datetime | None=None) -> dict[str, Any] | None
+def later(question_id: str, now: datetime | None=None) -> dict[str, Any]
+def candidate(now: datetime | None=None) -> triggers.Candidate | None
+def ask(now: datetime | None=None) -> dict[str, Any] | None
+def plan(now: datetime | None=None) -> dict[str, Any]
+def ready() -> bool
+async def handle(job: dict[str, Any]) -> dict[str, Any]
+```
+
+### src/autonomedia/questions/templates.py
+_The words of the questions, in English and Turkish (M41S2)._
+```python
+def language_of(text: str, fallback: str) -> str
+def about_note(written: date, language: str) -> str
+def about_campaign(name: str, language: str) -> str
+```
+
+### src/autonomedia/questions/triggers.py
+_Which question to ask, and whether one is due now: pure rules (M41S2)._
+```python
+class Candidate
+class Facts
+def subject_of_opinion(text: str) -> Subject
+def shown_at(row: Mapping[str, Any]) -> datetime | None
+def pick(facts: Facts) -> Candidate | None
+def due(rows: Sequence[Mapping[str, Any]], now: datetime, hour: int) -> bool
+def slowed(rows: Sequence[Mapping[str, Any]]) -> bool
+def next_time(now: datetime, hour: int) -> datetime
+```
+
 ### src/autonomedia/quick.py
 _Read a pasted text into a new idea, in code (M39S1)._
 ```python
@@ -2251,7 +2328,7 @@ def _first_words(text: str) -> str
 def _category(match: list[dict[str, Any]], link: str | None, categories: list[dict[str, Any]]) -> dict[str, Any] | None
 def _platforms(names: Iterable[str]) -> list[str]
 def _offer(match: list[dict[str, Any]], category: dict[str, Any] | None) -> dict[str, Any]
-def read(text: str) -> dict[str, Any]
+def read(text: str, campaign_id: str | None=None) -> dict[str, Any]
 ```
 
 ### src/autonomedia/rail.py
@@ -2892,6 +2969,17 @@ def publish_status(content_id: str) -> dict[str, Any]
 class LinkRequest(BaseModel)
 def record_attempt_link(content_id: str, attempt_id: int, payload: LinkRequest) -> dict[str, Any]
 async def retry_content(content_id: str, payload: PublishRequest, background: BackgroundTasks) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/questions.py
+_``/api/questions``: the day's question and what the operator does with it (M41S2)._
+```python
+def _question_errors() -> Iterator[None]
+def current() -> dict[str, Any]
+def answer(question_id: str, payload: NoteText) -> dict[str, Any]
+def skip(question_id: str) -> dict[str, Any]
+def later(question_id: str) -> dict[str, Any]
+def reopen(question_id: str) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/rail.py

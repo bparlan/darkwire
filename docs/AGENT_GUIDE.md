@@ -153,6 +153,11 @@ parameter names.
 | `notes.edit` | private | Change an open note's text (operator only) |
 | `notes.drop` | private | Put an open note away (operator only) |
 | `notes.restore` | private | Open a dropped note again (operator only) |
+| `questions.current` | private | The question waiting for the operator, if any (operator only) |
+| `questions.answer` | private | Answer a question; the answer becomes a private note (operator only) |
+| `questions.skip` | private | Close the open question without an answer (operator only) |
+| `questions.later` | private | Hide the open question until the next asking hour (operator only) |
+| `questions.reopen` | private | Take back an answer, a skip or a later (operator only) |
 | `campaigns.list` | read | Campaigns with their ideas, and topics that could become one |
 | `campaigns.join` | settings | Make one campaign of ideas, so their texts take turns |
 | `campaigns.leave` | settings | Take ideas out of their campaign |

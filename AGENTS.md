@@ -103,6 +103,7 @@ vanilla-JS ES-module frontend.
 │   ├── media/           # images: ingest (EXIF stripped), fit per platform, alt text, holds (M32)
 │   ├── web/             # FastAPI app, guard, routers (/api/...)
 │   ├── cli/             # autonomedia-ideas: commands/<area>.py + main.py
+│   ├── questions/       # one question a day: rules, templates, job; no model (M41S2)
 │   ├── frequency.py     # posts a week asked against the caps, slower proposals (M35)
 │   ├── review_steps.py  # review one idea at a time: steps, decide, undo (M36)
 │   ├── campaigns.py     # ideas on one topic: offers to join, members (M38)

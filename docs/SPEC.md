@@ -288,6 +288,10 @@ These are requirements, not descriptions; each has a test in
   carries `#ad` when the category says so; otherwise its words name the link, added by `render.say_referral`
   when the text does not. Review's `referral` check catches an edit that removed them
   (`tests/unit/test_categories.py`).
+- **INV-56 — A question is asked by rule, once a day at most, and stays private (M41S2).** Code picks it and
+  templates word it; no model is asked. At most one is open (a unique index), three skips in a row make it
+  weekly, and its actions have the class `private`. An answer and closing its question are one step. No
+  question event or log line holds its words (`tests/unit/test_questions.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

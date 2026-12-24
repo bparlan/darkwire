@@ -20,7 +20,9 @@ function hostOf(link) {
 
 // `fill(read, joined)` writes what was read into the form's fields, `parts()`
 // says them as [text, id of the field] and `expand(id)` unfolds the form there.
-export function quickBox({ fill, parts, expand }) {
+// `noteId()` names the note the text comes from: an answer about a campaign
+// offers that campaign.
+export function quickBox({ fill, parts, expand, noteId }) {
     const input = byId('content-input');
     const line = byId('quick-line');
     const offer = byId('quick-campaign');
@@ -62,7 +64,7 @@ export function quickBox({ fill, parts, expand }) {
         const text = input.value;
         if (found?.text === text) return;
         const request = ++asked;
-        const answer = text.trim() ? await sendJSON('POST', '/api/ideas/read', { text }) : null;
+        const answer = text.trim() ? await sendJSON('POST', '/api/ideas/read', { text, note_id: noteId() }) : null;
         if (request !== asked || !quick) return;
         if (answer?.campaign?.topic !== found?.campaign?.topic) join.checked = false;
         found = answer && { ...answer, text };

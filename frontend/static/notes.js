@@ -58,7 +58,7 @@ function noteUrl(note, act = '') {
 }
 
 // The first words, to tell one note's buttons from another's.
-function firstWords(note) {
+export function firstWords(note) {
     const words = note.text.trim().replace(/\s+/g, ' ');
     return words.length > 40 ? `${words.slice(0, 40)}…` : words;
 }
@@ -158,7 +158,9 @@ function noteItem(note) {
     }
     const actions = el('div', null, 'row-actions');
     actions.append(...noteActions(note));
-    item.append(when, el('div', note.text, 'note-text'), actions);
+    item.append(when);
+    if (note.question) item.append(el('p', `Answer to: ${note.question}`, 'muted note-question'));
+    item.append(el('div', note.text, 'note-text'), actions);
     return item;
 }
 

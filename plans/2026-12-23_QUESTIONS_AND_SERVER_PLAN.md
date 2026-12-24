@@ -1,9 +1,10 @@
 # Plan — Questions, notes, and a home on a server
 
 Date: 2026-12-23
-Status: **phase A agreed 2026-12-24 as the next milestone (M41); A1 shipped as v0.48.0.**
+Status: **phase A agreed 2026-12-24 as the next milestone (M41); A1 shipped as v0.48.0, A2 as v0.50.0.**
 Checked against v0.47.0 (M40 closed, schema v24). Each slice starts on operator
-confirmation. A1 is described in `docs/specs/M41S1.md`.
+confirmation. A1 is described in `docs/specs/M41S1.md`, A2 in
+`docs/specs/M41S2.md`; where they differ from this plan, the spec holds.
 
 This repository is public: no server address, hostname or security detail here.
 

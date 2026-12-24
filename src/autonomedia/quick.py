@@ -211,8 +211,11 @@ def _offer(
     }
 
 
-def read(text: str) -> dict[str, Any]:
+def read(text: str, campaign_id: str | None = None) -> dict[str, Any]:
     """What a new idea from ``text`` would be; stores nothing.
+
+    ``campaign_id`` names the campaign to offer, when the text answers a
+    question about it (M41S2).
 
     ``content`` may be empty (a link alone): such an idea cannot be added yet.
     """
@@ -224,6 +227,13 @@ def read(text: str) -> dict[str, Any]:
     brands = list_brands()
     keys = _brand_keys(body, brands)
     match, by_link = _match(link, keys, brands)
+    asked_about = [
+        row
+        for row in reversed(get_ideas_by_status(limit=None))  # oldest first
+        if campaign_id and row["campaign_id"] == campaign_id
+    ]
+    if asked_about:
+        match, by_link = asked_about, False
     categories = list_categories()
     # A brand's name alone says what it is about, not that it is a referral.
     category = _category(match if by_link else [], link, categories)

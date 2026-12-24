@@ -9,9 +9,10 @@ cooldown is measured from the latest success, not from row creation.
 Submodules: ``connection`` (connection and lock), ``schema``, ``ideas``,
 ``contents`` (drafts), ``post_history``, ``publish_attempts``,
 ``runtime_flags`` (pauses and halts), ``settings_store``, ``connections``,
-``scheduling``, ``brands``, ``categories``, ``media``, ``notes``, ``observations``
-(observed posts and suggestion cards) and ``async_api``. This package re-exports
-every name, so ``from autonomedia.core.database import X`` keeps working.
+``scheduling``, ``brands``, ``categories``, ``media``, ``notes``, ``questions``,
+``observations`` (observed posts and suggestion cards) and ``async_api``. This
+package re-exports every name, so ``from autonomedia.core.database import X``
+keeps working.
 """
 
 # Compatibility: the former single module imported these names at its top,
@@ -253,6 +254,23 @@ from autonomedia.core.database.publish_attempts import (
     mark_stale_attempts,
     record_publish_link,
 )
+from autonomedia.core.database.questions import (
+    ANSWERED,
+    SKIPPED,
+    QuestionRefused,
+    UnknownQuestion,
+    answer_question,
+    ask_question,
+    campaign_of_note,
+    expire_question,
+    get_question,
+    open_question,
+    postpone_question,
+    questions_asked,
+    quiet_campaigns,
+    reopen_question,
+    skip_question,
+)
 from autonomedia.core.database.runtime_flags import (
     HALT_PREFIX,
     _set_runtime_flag,
@@ -335,6 +353,21 @@ __all__ = [
     "BadNote",
     "NoteRefused",
     "UnknownNote",
+    "ANSWERED",
+    "SKIPPED",
+    "QuestionRefused",
+    "UnknownQuestion",
+    "answer_question",
+    "ask_question",
+    "campaign_of_note",
+    "expire_question",
+    "get_question",
+    "open_question",
+    "postpone_question",
+    "questions_asked",
+    "quiet_campaigns",
+    "reopen_question",
+    "skip_question",
     "add_note",
     "delete_note",
     "drop_note",

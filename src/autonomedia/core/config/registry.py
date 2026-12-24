@@ -50,6 +50,7 @@ Kind = Literal[
     "windows",
     "options",
     "list",
+    "lines",
 ]
 Source = Literal["safe_mode", "db", "env", "default"]
 #: Where Setup shows a setting: among the everyday ones, on each platform's card,
@@ -61,6 +62,7 @@ GROUPS = (
     "Publishing",
     "Pacing",
     "Drafts",
+    "Questions",
     "Research",
     "Engagement",
     "Maintenance",
@@ -92,6 +94,8 @@ API_PLATFORMS = {
 }
 LIST_MAX_ITEMS = 30
 LIST_ITEM_MAX_CHARS = 80
+#: ``lines`` kind: one entry per line, for text that holds commas.
+LINE_MAX_CHARS = 200
 #: ``platform_texts`` kind: the longest text per platform (rewrite notes).
 PLATFORM_TEXT_MAX_CHARS = 300
 
@@ -599,6 +603,45 @@ REGISTRY: tuple[SettingSpec, ...] = (
         unit="seconds",
     ),
     SettingSpec(
+        "questions_enabled",
+        "Questions",
+        "Ask me one question a day",
+        "A question on Today whose answer becomes a private note. Off: none is "
+        "asked or shown.",
+        "bool",
+        True,
+    ),
+    SettingSpec(
+        "question_hour",
+        "Questions",
+        "Ask from",
+        "Hour of the day, in the timezone above, from which the question shows: "
+        "17 is 5 in the afternoon.",
+        "int",
+        17,
+        minimum=0,
+        maximum=23,
+        unit="hour, 0 to 23",
+    ),
+    SettingSpec(
+        "question_language",
+        "Questions",
+        "Language of the questions",
+        "en or tr. A question about one of your notes follows the note's language.",
+        "choice",
+        "en",
+        choices=("en", "tr"),
+    ),
+    SettingSpec(
+        "question_opinions",
+        "Questions",
+        "Your own questions",
+        "One per line. Asked when no note or campaign gives a better one. Empty: "
+        "Darkwire's own list.",
+        "lines",
+        (),
+    ),
+    SettingSpec(
         "research_sources",
         "Research",
         "Hot-topic sources",
@@ -889,6 +932,8 @@ def coerce(spec: SettingSpec, raw: Any) -> Any:
         return _option_set(spec, raw)
     if spec.kind == "list":
         return _word_list(raw)
+    if spec.kind == "lines":
+        return _line_list(raw)
     raise ValueError(f"unsupported kind {spec.kind}")
 
 
@@ -910,13 +955,25 @@ def _word_list(raw: Any) -> tuple[str, ...]:
     items = raw.split(",") if isinstance(raw, str) else raw
     if not isinstance(items, list | tuple):
         raise ValueError("must be comma-separated text or a list")
+    return _entries(items, LIST_ITEM_MAX_CHARS)
+
+
+def _line_list(raw: Any) -> tuple[str, ...]:
+    """Text with one entry per line, or a list; cleaned like a word list."""
+    items = raw.splitlines() if isinstance(raw, str) else raw
+    if not isinstance(items, list | tuple):
+        raise ValueError("must be text with one entry per line, or a list")
+    return _entries(items, LINE_MAX_CHARS)
+
+
+def _entries(items: list[Any] | tuple[Any, ...], max_chars: int) -> tuple[str, ...]:
     words: list[str] = []
     for item in items:
         word = " ".join(str(item).split())
         if not word:
             continue
-        if len(word) > LIST_ITEM_MAX_CHARS:
-            raise ValueError(f"'{word[:20]}…' is over {LIST_ITEM_MAX_CHARS} characters")
+        if len(word) > max_chars:
+            raise ValueError(f"'{word[:20]}…' is over {max_chars} characters")
         if word.casefold() not in {w.casefold() for w in words}:
             words.append(word)
     if len(words) > LIST_MAX_ITEMS:
@@ -928,7 +985,7 @@ def to_json(spec: SettingSpec, value: Any) -> Any:
     """A JSON-safe form of a resolved value (sets become sorted lists)."""
     if spec.kind in ("platforms", "options"):
         return sorted(value)
-    if spec.kind == "list":
+    if spec.kind in ("list", "lines"):
         return list(value)
     return value
 

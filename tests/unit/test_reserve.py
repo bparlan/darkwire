@@ -361,6 +361,7 @@ async def test_the_worker_runs_due_jobs_and_retries_a_failure(
         return freellmapi.Rewrite(next(texts), freellmapi.GATEWAY_PROVIDER, "m1")
 
     monkeypatch.setattr(drafts, "rewrite_for_platform", rewrite)
+    registry.save({"questions_enabled": False})  # it is due only after 17:00
 
     # One job per pair per cycle: the planner queues the next one next cycle.
     # mastodon written, bluesky failed, and the first confidence band sync (M31S1)

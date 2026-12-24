@@ -286,6 +286,26 @@ class Settings:
         return bool(registry.get("publish_enabled"))
 
     @property
+    def questions_enabled(self) -> bool:
+        """Whether Darkwire asks the operator a question a day (M41S2)."""
+        return bool(registry.get("questions_enabled"))
+
+    @property
+    def question_hour(self) -> int:
+        """Local hour of the day from which the question is asked."""
+        return int(registry.get("question_hour"))
+
+    @property
+    def question_language(self) -> str:
+        """Language of the questions: ``en`` or ``tr``."""
+        return str(registry.get("question_language"))
+
+    @property
+    def question_opinions(self) -> tuple[str, ...]:
+        """The operator's own questions; empty means Darkwire's list."""
+        return tuple(registry.get("question_opinions"))
+
+    @property
     def brand_stale_days(self) -> int:
         """Days after which a manual brand handle check is considered stale."""
         return int(registry.get("brand_stale_days"))

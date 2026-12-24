@@ -44,6 +44,8 @@ Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
   platform until you look; nothing is retried behind your back.
 - **Notes.** Keep a thought as you typed it and make it an idea later. No model or
   agent reads a note.
+- **One question a day.** Today asks about a note, a quiet topic or your view; the
+  answer is a note. Fixed rules, no model, easy to skip or switch off.
 - **Hot topics.** On request, Darkwire reads public feeds (news, trends,
   Hacker News, Reddit, Mastodon and Bluesky trends) for your watch terms and
   brands, and groups them into topics that cite their sources. **Use topic**

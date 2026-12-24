@@ -394,6 +394,49 @@ def _notes_restore(note_id: str) -> dict[str, Any]:
     return {"note": _notes(lambda: restore_note(note_id))}
 
 
+# --- questions (M41S2) ---------------------------------------------------------
+def _question(call: Callable[[], Any]) -> Any:
+    """Run a question call; its refusals become action errors."""
+    from autonomedia.core.database import QuestionRefused, UnknownQuestion
+
+    try:
+        return _notes(call)
+    except QuestionRefused as exc:
+        raise ActionError("conflict", str(exc)) from None
+    except UnknownQuestion as exc:
+        raise ActionError("not_found", str(exc)) from None
+
+
+def _questions_current() -> dict[str, Any]:
+    from autonomedia.questions.job import current
+
+    return {"question": current()}
+
+
+def _questions_answer(question_id: str, text: str) -> dict[str, Any]:
+    from autonomedia.core.database import answer_question
+
+    return {"note": _question(lambda: answer_question(question_id, text, "cli"))}
+
+
+def _questions_skip(question_id: str) -> dict[str, Any]:
+    from autonomedia.core.database import skip_question
+
+    return {"question": _question(lambda: skip_question(question_id))}
+
+
+def _questions_later(question_id: str) -> dict[str, Any]:
+    from autonomedia.questions.job import later
+
+    return {"question": _question(lambda: later(question_id))}
+
+
+def _questions_reopen(question_id: str) -> dict[str, Any]:
+    from autonomedia.core.database import reopen_question
+
+    return {"question": _question(lambda: reopen_question(question_id))}
+
+
 # --- media (M32S1) ------------------------------------------------------------------
 def _media_row(media_id: str) -> dict[str, Any]:
     from autonomedia.core.database import get_media
@@ -1214,6 +1257,44 @@ for _action in (
         Permission.PRIVATE,
         _notes_restore,
         (Param("note_id", "str", "the note", required=True),),
+    ),
+    Action(
+        "questions.current",
+        "The question waiting for the operator, if any (operator only)",
+        Permission.PRIVATE,
+        _questions_current,
+    ),
+    Action(
+        "questions.answer",
+        "Answer a question; the answer is kept as a private note (operator only)",
+        Permission.PRIVATE,
+        _questions_answer,
+        (
+            Param("question_id", "str", "the question", required=True),
+            Param("text", "str", "the answer", required=True),
+        ),
+    ),
+    Action(
+        "questions.skip",
+        "Close the open question without an answer (operator only)",
+        Permission.PRIVATE,
+        _questions_skip,
+        (Param("question_id", "str", "the question", required=True),),
+    ),
+    Action(
+        "questions.later",
+        "Hide the open question until the next asking hour (operator only)",
+        Permission.PRIVATE,
+        _questions_later,
+        (Param("question_id", "str", "the question", required=True),),
+    ),
+    Action(
+        "questions.reopen",
+        "Take back an answer, a skip or a later; drops the answer's note "
+        "(operator only)",
+        Permission.PRIVATE,
+        _questions_reopen,
+        (Param("question_id", "str", "the question", required=True),),
     ),
     Action(
         "queue.show",
