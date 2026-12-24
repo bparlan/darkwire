@@ -60,6 +60,7 @@ def store_idea(
     link_url: str | None = None,
     hashtags: list[str] | None = None,
     source_note_id: str | None = None,
+    post_language: str | None = None,
 ) -> str:
     """Store a new idea and return its ID.
 
@@ -72,6 +73,8 @@ def store_idea(
     The idea records who wrote it (``origin.current()``, audit v3.0 A1).
     ``source_note_id`` names the open note it is made from (M41); any other
     note raises ``NoteRefused`` or ``UnknownNote`` and stores nothing.
+    ``post_language`` (``en``, ``tr``) is what its posts are written in; ``None``
+    keeps the language of the text.
     """
     idea_id = str(uuid.uuid4())
     with _db_lock:
@@ -83,9 +86,9 @@ def store_idea(
             INSERT INTO ideas (
                 id, topic, base_content, platforms, cooldown_hours,
                 lifetime_days, kind, max_gap_days, source_topic_id, type, status,
-                origin, link_url, hashtags, source_note_id
+                origin, link_url, hashtags, source_note_id, post_language
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, {PENDING_REWRITE!r}, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, {PENDING_REWRITE!r}, ?, ?, ?, ?, ?)
             """,
             (
                 idea_id,
@@ -102,6 +105,7 @@ def store_idea(
                 link_url,
                 json.dumps(hashtags or []),
                 source_note_id,
+                post_language,
             ),
         )
         if follow:

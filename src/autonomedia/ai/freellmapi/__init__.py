@@ -19,6 +19,7 @@ from typing import Any
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam
 
+from autonomedia.content.language import LANGUAGES, language_of
 from autonomedia.content.render import (
     BYTE_LIMITED,
     MODEL,
@@ -78,6 +79,8 @@ REPLY_TRIES = 3
 SHORTEN_STEPS = (0.85, 0.65)
 #: Corrective retries for a text that tags an account the idea does not name.
 UNTAG_TRIES = 2
+#: Corrective retries for a text in another language than the operator chose.
+LANGUAGE_TRIES = 2
 #: Average characters per word, to give a short limit in words too.
 CHARS_PER_WORD = 7
 #: Limits up to this are also given in words.
@@ -104,6 +107,34 @@ _REFERRAL_RULE = (
     "The link is the writer's referral link: say so once in a few plain words, "
     "for example 'my referral link'. No label and no hashtag for it."
 )
+
+#: For an idea made from the operator's note or answer (M41S3).
+_OWN_WORDS_RULE = (
+    "The notes are the writer's own words. {keep} Add no number, name, example, "
+    "reason or result that is not in them.\n"
+)
+_KEEP_WORDING = "Keep their wording and their point where you can."
+_KEEP_MEANING = "Say the same thing just as plainly."
+
+
+def _voice(language: str | None, own_words: bool) -> str:
+    """What language to write in, and how close to the notes to stay."""
+    name = LANGUAGES.get(language or "")
+    said = (
+        f"The post must be in {name}: translate what the notes say into natural "
+        f"{name}.\n"
+        if name
+        else "Write in the language of the notes.\n"
+    )
+    keep = _KEEP_MEANING if name else _KEEP_WORDING
+    return said + (_OWN_WORDS_RULE.format(keep=keep) if own_words else "")
+
+
+def _closing(what: str, language: str | None) -> str:
+    """The last line of a prompt; it names the language the operator chose."""
+    name = LANGUAGES.get(language or "")
+    return f"Write the {what} in {name}." if name else f"Write the {what}."
+
 
 _PLATFORM_STYLE = {
     "mastodon": "Conversational and community-oriented. One clear idea.",
@@ -160,6 +191,8 @@ def _prompt(
     referral: bool = False,
     avoid: list[str] | None = None,
     revise: Revision | None = None,
+    language: str | None = None,
+    own_words: bool = False,
 ) -> str:
     limit = body_room(
         platform,
@@ -198,11 +231,12 @@ def _prompt(
         "other account: write any other name without @. Do not "
         "append the link yourself: the renderer places it.\n"
         f"{disclosure}\n"
-        "Keep the idea's claims and add no facts.\n\n"
+        "Keep the idea's claims and add no facts.\n"
+        f"{_voice(language, own_words)}\n"
         f"Idea topic: {topic}\n"
         f"Idea notes: {content}\n\n"
         f"{_avoid_block(avoid)}{_revise_block(revise)}"
-        "Write the post."
+        f"{_closing('post', language)}"
     )
 
 
@@ -233,6 +267,13 @@ def _untag_request(tagged: list[str]) -> str:
         f"That draft tags {', '.join(tagged)}, which the notes do not name. "
         "Rewrite it without: tag no account the notes do not tag. Return only "
         "the post body."
+    )
+
+
+def _language_request(language: str) -> str:
+    return (
+        f"That draft is not in {LANGUAGES[language]}. Write the same post in "
+        f"{LANGUAGES[language]}. Return only the post body."
     )
 
 
@@ -400,13 +441,15 @@ async def _write(
     *,
     fresh: bool,
     unnamed: Unnamed | None = None,
+    language: str | None = None,
 ) -> tuple[str, str]:
     """One text and the model that wrote it, corrected while it does not do.
 
-    It is asked for again while it tags an account the idea does not name, and
+    It is asked for again while it is not in ``language`` (when the operator
+    chose one), while it tags an account the idea does not name, and
     shorter while it does not fit. The last one may still be too long; the
     caller decides what that means. One that still tags such an account is a
-    ``RewriteError``: a wrong tag is never kept.
+    ``RewriteError``, as is one in the wrong language: neither is ever kept.
     """
     model = settings.freellmapi_model
     temperature = FRESH_VARIANT_TEMPERATURE if fresh else DEFAULT_TEMPERATURE
@@ -421,8 +464,15 @@ async def _write(
         )
         shares = iter(SHORTEN_STEPS)
         untags = UNTAG_TRIES
+        translations = LANGUAGE_TRIES
         while True:
-            if tagged := unnamed(text) if unnamed else []:
+            if language and language_of(text, language) != language:
+                if not translations:
+                    raise RewriteError(f"it is not in {LANGUAGES[language]}")
+                translations -= 1
+                logger.info(f"FreeLLMAPI draft for {label} is not in {language}")
+                request = _language_request(language)
+            elif tagged := unnamed(text) if unnamed else []:
                 names = ", ".join(tagged)
                 if not untags:
                     raise RewriteError(f"it tags {names}, which the idea does not name")
@@ -468,9 +518,13 @@ async def rewrite_for_platform(
     avoid: list[str] | None = None,
     revise: Revision | None = None,
     unnamed: Unnamed | None = None,
+    language: str | None = None,
+    own_words: bool = False,
 ) -> Rewrite:
     """Return the model's draft, or the idea verbatim when the model is off.
 
+    ``language`` is what to write in (``None``: as the notes); ``own_words``
+    says that the notes are what the writer said, to be kept close to.
     ``avoid`` lists earlier posts of the idea on the platform: the model is
     asked for a fresh variant, at a higher temperature. ``unnamed`` finds
     accounts a reply tags on its own; such a reply is never returned.
@@ -495,6 +549,8 @@ async def rewrite_for_platform(
         referral=referral,
         avoid=avoid,
         revise=revise,
+        language=language,
+        own_words=own_words,
     )
 
     async def measure(text: str) -> tuple[int, int]:
@@ -510,7 +566,13 @@ async def rewrite_for_platform(
         return draft_length(platform, text), room
 
     text, resolved = await _write(
-        platform, prompt, measure, limit, fresh=bool(avoid), unnamed=unnamed
+        platform,
+        prompt,
+        measure,
+        limit,
+        fresh=bool(avoid),
+        unnamed=unnamed,
+        language=language,
     )
 
     if draft_length(platform, text) > limit:
@@ -548,6 +610,8 @@ async def rewrite_shared(
     avoid: list[str] | None = None,
     revise: Revision | None = None,
     unnamed: Unnamed | None = None,
+    language: str | None = None,
+    own_words: bool = False,
 ) -> Rewrite:
     """One text for several platforms, or ``content`` verbatim when AI is off.
 
@@ -589,15 +653,22 @@ async def rewrite_shared(
         f"{disclosure}"
         "Every sentence must say something the notes say: add no facts, "
         "benefits, experiences or opinions. Write I or we only for what the "
-        "notes say about the writer; never claim to be part of a brand.\n\n"
+        "notes say about the writer; never claim to be part of a brand.\n"
+        f"{_voice(language, own_words)}\n"
         f"Topic: {topic}\n"
         f"Notes: {content}\n\n"
         f"{_avoid_block(avoid)}{_revise_block(revise)}"
-        "Write the text."
+        f"{_closing('text', language)}"
     )
     label = f"{size} text"
     text, resolved = await _write(
-        label, prompt, measure, limit, fresh=bool(avoid), unnamed=unnamed
+        label,
+        prompt,
+        measure,
+        limit,
+        fresh=bool(avoid),
+        unnamed=unnamed,
+        language=language,
     )
     length, room = await measure(text)
     if length > room:

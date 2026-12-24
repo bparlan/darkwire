@@ -100,6 +100,7 @@ async def _generate_draft(
         avoid=avoid,
         revise=revise,
         unnamed=tag_check(idea, envelope, [platform], ledger, revise),
+        **voice(idea),
     )
     if new_line and rewrite.provider != GATEWAY_PROVIDER:
         raise VariantUnavailable(
@@ -131,6 +132,14 @@ def source_text(idea: dict[str, Any]) -> str:
         topic = (idea.get("topic") or "").strip()
         text = f"{topic}\n\n{idea['link_url']}".strip()
     return text
+
+
+def voice(idea: dict[str, Any]) -> dict[str, Any]:
+    """How the model writes ``idea``'s posts: the language, and how freely."""
+    return {
+        "language": idea.get("post_language"),
+        "own_words": bool(idea.get("source_note_id")),
+    }
 
 
 def tag_check(
@@ -301,4 +310,5 @@ __all__ = [
     "rerender_draft",
     "source_text",
     "tag_check",
+    "voice",
 ]

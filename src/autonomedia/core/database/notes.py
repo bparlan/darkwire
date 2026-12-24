@@ -108,6 +108,36 @@ def insert_note(
     return note_id
 
 
+def extend_note(conn: sqlite3.Connection, note_id: str, text: str) -> int:
+    """Add a paragraph to an open note; the caller commits.
+
+    Returns:
+        How long the note was before, for :func:`shorten_note`.
+    """
+    require_open(conn, note_id)
+    before = str(find_note(conn, note_id)["text"])
+    conn.execute(
+        "UPDATE notes SET text = ? WHERE id = ?",
+        (_checked(f"{before}\n\n{_checked(text)}"), note_id),
+    )
+    return len(before)
+
+
+def shorten_note(conn: sqlite3.Connection, note_id: str, chars: int, at: str) -> None:
+    """Take off what was added at ``at``; the caller commits.
+
+    Raises:
+        NoteRefused: the note is used or dropped, or was edited since.
+    """
+    require_open(conn, note_id)
+    note = find_note(conn, note_id)
+    if note["edited_at"] is not None and str(note["edited_at"]) >= at:
+        raise NoteRefused("the note has been changed since")
+    conn.execute(
+        "UPDATE notes SET text = ? WHERE id = ?", (note["text"][:chars], note_id)
+    )
+
+
 def add_note(text: str, source: str = "dashboard") -> dict[str, Any]:
     """Keep a note exactly as typed."""
     with _db_lock:
@@ -205,10 +235,12 @@ __all__ = [
     "delete_note",
     "drop_note",
     "edit_note",
+    "extend_note",
     "find_note",
     "get_note",
     "insert_note",
     "list_notes",
     "require_open",
     "restore_note",
+    "shorten_note",
 ]

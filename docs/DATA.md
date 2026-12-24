@@ -339,7 +339,10 @@ was made from. Whether a note is open, used or dropped is worked out when readin
 `questions` (schema v26): `id`, `kind` (`note`, `gap`, `opinion`), `subject_type` and
 `subject_id` (what it is about), `text`, `language`, `status` (`open`, `answered`,
 `skipped`, `expired`; one open at most), `asked_at`, `later_until`, `closed_at`, and
-`parent_id`, reserved for a follow-up (M41S3).
+`parent_id` (a follow-up's first question; its subject is the note, and `note_chars` how
+long that was before the answer was added; schema v27). `kind` is also `reply`, `reaction`
+(subject: a `post_history` id) or `follow_up`. `ideas.post_language` (schema v27) is `en`,
+`tr` or empty: as the text.
 
 `muted_senders` (schema v24): `platform`, `author` (compared without case) and
 `muted_at`: senders the operator hid in the Inbox. Their items stay in

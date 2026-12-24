@@ -90,7 +90,8 @@ vanilla-JS ES-module frontend.
 │   ├── apis/            # official-API clients, one per platform (+ Buffer, Blossom image host)
 │   ├── platforms/       # Playwright composer handlers (never submit)
 │   ├── browser/         # profiles, session.json, connect, liveness probes
-│   ├── content/         # drafts, deterministic render, brand tokens, mention rules
+│   ├── content/         # drafts, deterministic render, brand tokens, mention rules,
+│   │                    #   what a draft says and the operator did not (said.py)
 │   ├── ai/freellmapi/   # the only AI call site (rewrites, clustering); off in tests
 │   ├── research/        # hot topics, operator-triggered only
 │   ├── engagement/      # numbers per post + replies inbox

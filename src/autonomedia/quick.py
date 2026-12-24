@@ -15,6 +15,8 @@ from urllib.parse import parse_qsl, urlsplit
 
 from autonomedia.content.brand_usage import convert_text, current_aliases, mentions
 from autonomedia.content.brands import BRAND_TOKEN
+from autonomedia.content.language import ENGLISH, language_of
+from autonomedia.content.said import NAME_MIN_CHARS, link_address
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, settings
 from autonomedia.core.database import (
     get_ideas_by_status,
@@ -25,8 +27,6 @@ from autonomedia.core.database.ideas import DEFAULT_CATEGORY
 from autonomedia.core.idea_kind import HASHTAG_MAX_CHARS, MAX_HASHTAGS
 
 TOPIC_CHARS = 60
-#: A brand's plain name counts from this length: shorter ones are common words.
-NAME_MIN_CHARS = 4
 
 _LINK = re.compile(r"https?://[^\s<>\"]+", re.IGNORECASE)
 _LINK_TAIL = ".,;:!?)]}»”’'"
@@ -84,16 +84,6 @@ def _without_tag_row(text: str) -> str:
     return f"{before}{newline}{head}".rstrip()
 
 
-def _same_link(link: str | None) -> str:
-    """A link's address for comparing: no scheme, ``www.`` or closing slash."""
-    if not link:
-        return ""
-    parts = urlsplit(link.strip())
-    host = parts.netloc.casefold().removeprefix("www.")
-    query = f"?{parts.query}" if parts.query else ""
-    return f"{host}{parts.path.rstrip('/')}{query}".rstrip("/")
-
-
 def looks_like_referral(link: str | None) -> bool:
     """Whether a link carries an invitation code or an affiliate path."""
     if not link:
@@ -127,9 +117,9 @@ def _match(
 ) -> tuple[list[dict[str, Any]], bool]:
     """Ideas on the same thing, one campaign's worth; and whether by link."""
     ideas = list(reversed(get_ideas_by_status(limit=None)))  # oldest first
-    address = _same_link(link)
+    address = link_address(link)
     first = next(
-        (row for row in ideas if address and _same_link(row["link_url"]) == address),
+        (row for row in ideas if address and link_address(row["link_url"]) == address),
         None,
     )
     by_link = first is not None
@@ -211,11 +201,11 @@ def _offer(
     }
 
 
-def read(text: str, campaign_id: str | None = None) -> dict[str, Any]:
+def read(text: str, about: Iterable[str] = ()) -> dict[str, Any]:
     """What a new idea from ``text`` would be; stores nothing.
 
-    ``campaign_id`` names the campaign to offer, when the text answers a
-    question about it (M41S2).
+    ``about`` names the ideas to offer, when the text answers a question about
+    their campaign or post (M41S2).
 
     ``content`` may be empty (a link alone): such an idea cannot be added yet.
     """
@@ -227,10 +217,11 @@ def read(text: str, campaign_id: str | None = None) -> dict[str, Any]:
     brands = list_brands()
     keys = _brand_keys(body, brands)
     match, by_link = _match(link, keys, brands)
+    wanted = set(about)
     asked_about = [
         row
         for row in reversed(get_ideas_by_status(limit=None))  # oldest first
-        if campaign_id and row["campaign_id"] == campaign_id
+        if row["id"] in wanted
     ]
     if asked_about:
         match, by_link = asked_about, False
@@ -247,6 +238,7 @@ def read(text: str, campaign_id: str | None = None) -> dict[str, Any]:
     return {
         "topic": topic,
         "content": body,
+        "language": language_of(body, ENGLISH),
         "link_url": link,
         "hashtags": tags or (category["hashtags"] if category else []),
         "category": category["key"] if category else DEFAULT_CATEGORY,

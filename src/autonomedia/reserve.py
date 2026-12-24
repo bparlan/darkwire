@@ -273,11 +273,41 @@ def checks_for(row: dict[str, Any], idea: dict[str, Any]) -> dict[str, Any]:
     )
     if row.get("media_id"):
         checks.append(_image_check(str(row["media_id"])))
+    extra = _unsaid(row, idea)
+    if extra is not None:
+        detail = f"not in your words: {', '.join(extra)}" if extra else "your words"
+        checks.append(Check("said", not extra, detail))
     return {
         "content_id": row["id"],
+        "unsaid": extra or [],
         "ok": not failed(checks),
         "checks": as_dicts(checks),
     }
+
+
+def _unsaid(row: dict[str, Any], idea: dict[str, Any]) -> list[str] | None:
+    """What the model added to an idea made from a note (M41S3).
+
+    ``None`` when there is nothing to compare: another idea, or the operator's
+    own wording.
+    """
+    from autonomedia.content.mentions import Ledger
+    from autonomedia.content.render import idea_envelope
+    from autonomedia.content.said import unsaid
+    from autonomedia.core.database import OPERATOR_PROVIDER, UnknownNote, get_note
+
+    note_id = idea.get("source_note_id")
+    if not note_id or row.get("provider") == OPERATOR_PROVIDER:
+        return None
+    try:
+        note = get_note(note_id)
+    except UnknownNote:
+        return None
+    envelope = idea_envelope(idea)
+    said = [note["text"], *(str(idea.get(k) or "") for k in ("topic", "base_content"))]
+    said += [envelope["link"] or "", *envelope["hashtags"]]
+    said += [f"@{str(name).lstrip('@')}" for name in envelope["mentions"]]
+    return unsaid(row["body"], said, ledger=Ledger())
 
 
 def _image_check(media_id: str) -> Check:

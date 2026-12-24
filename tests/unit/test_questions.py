@@ -19,6 +19,8 @@ from fastapi.testclient import TestClient
 from autonomedia import actions, worker
 from autonomedia.actions import ActionError, Permission
 from autonomedia.ai import freellmapi
+from autonomedia.apis import InboxItem
+from autonomedia.content.language import language_of
 from autonomedia.core import jobs
 from autonomedia.core.config import registry
 from autonomedia.core.database import (
@@ -31,6 +33,7 @@ from autonomedia.core.database import (
     pause_idea,
     store_idea,
 )
+from autonomedia.engagement import store
 from autonomedia.mcp_server import server
 from autonomedia.questions import job, templates, triggers
 from autonomedia.web.app import app
@@ -38,6 +41,8 @@ from autonomedia.web.app import app
 ZONE = ZoneInfo("Europe/Istanbul")
 EVENING = datetime(2027, 3, 10, 18, 0, tzinfo=ZONE)
 DAY = timedelta(days=1)
+#: Long enough to get no follow-up.
+LONG = "Beginners worry about tools " * 7
 
 
 @pytest.fixture(autouse=True)
@@ -109,7 +114,7 @@ def test_an_answer_is_not_asked_about_again():
     answer = job.current(EVENING)
     assert answer and answer["id"] == row["id"]
     note = actions.run(
-        "questions.answer", {"question_id": row["id"], "text": "Pay"}, origin="operator"
+        "questions.answer", {"question_id": row["id"], "text": LONG}, origin="operator"
     )["note"]
     _date_note(note["id"], EVENING)
     assert _asked(EVENING + 2 * DAY)["kind"] == "opinion"
@@ -157,19 +162,20 @@ def test_opinions_take_turns_and_the_operators_list_replaces_ours():
         ("Müşteri neden geç ödedi, anlamadım", "tr"),
         ("bir fikir var ama ne", "tr"),
         ("Why the client paid late", "en"),
-        ("Zürich", "fallback"),
+        ("Berlin", "fallback"),
+        ("The office in Zürich", "en"),
         ("https://example.com", "fallback"),
     ],
 )
 def test_the_language_of_a_note_is_told_in_code(text, language):
-    assert templates.language_of(text, "fallback") == language
+    assert language_of(text, "fallback") == language
 
 
 def test_both_languages_have_the_same_questions():
     assert len(templates.OPINIONS["en"]) == len(templates.OPINIONS["tr"]) == 20
     for language, texts in templates.OPINIONS.items():
         assert len(set(texts)) == len(texts)
-        assert {templates.language_of(text, language) for text in texts} == {language}
+        assert {language_of(text, language) for text in texts} == {language}
     assert templates.about_note(date(2027, 2, 3), "tr").startswith("Bunu 3 Şubat")
     registry.save({"question_language": "tr"})
     assert _asked()["text"] == templates.OPINIONS["tr"][0]
@@ -199,7 +205,7 @@ def test_three_skips_make_it_weekly_until_an_answer():
     assert job.ask(last + 6 * DAY) is None
     row = _asked(last + 7 * DAY)
     actions.run(
-        "questions.answer", {"question_id": row["id"], "text": "Yes"}, origin="operator"
+        "questions.answer", {"question_id": row["id"], "text": LONG}, origin="operator"
     )
     _sql(
         "UPDATE questions SET closed_at = ? WHERE id = ?",
@@ -210,11 +216,11 @@ def test_three_skips_make_it_weekly_until_an_answer():
 
 def test_an_expired_question_is_no_skip():
     rows = [
-        {"status": status, "closed_at": f"2027-03-0{n}"}
+        {"status": status, "closed_at": f"2027-03-0{n}", "parent_id": None}
         for n, status in enumerate(("answered", "skipped", "expired", "skipped"), 1)
     ]
     assert not triggers.slowed(rows)
-    rows.append({"status": "skipped", "closed_at": "2027-03-05"})
+    rows.append({"status": "skipped", "closed_at": "2027-03-05", "parent_id": None})
     assert triggers.slowed(rows)
 
 
@@ -301,14 +307,17 @@ def test_an_answer_is_a_note_and_undo_takes_it_back(client):
     url = f"/api/questions/{row['id']}"
     assert client.post(f"{url}/answer", json={"text": " "}).status_code == 422
     assert get_question(row["id"])["status"] == "open"
-    note = client.post(f"{url}/answer", json={"text": "  They fear it \n"}).json()
-    assert (note["text"], note["question"]) == ("  They fear it \n", row["text"])
+    typed = f"  {LONG} \n"
+    answered = client.post(f"{url}/answer", json={"text": typed}).json()
+    assert answered["follow_up"] is None
+    note = answered["note"]
+    assert (note["text"], note["question"]) == (typed, row["text"])
     assert client.post(f"{url}/answer", json={"text": "Again"}).status_code == 409
 
     assert client.post(f"{url}/reopen").json()["status"] == "open"
     assert client.get(f"/api/notes/{note['id']}").json()["state"] == "dropped"
 
-    second = client.post(f"{url}/answer", json={"text": "Better"}).json()
+    second = client.post(f"{url}/answer", json={"text": LONG}).json()["note"]
     idea = {"topic": "T", "content": "C", "platforms": ["mastodon"]}
     made = client.post("/api/ideas", json=idea | {"source_note_id": second["id"]})
     assert made.status_code == 201
@@ -334,12 +343,180 @@ def test_an_answer_about_a_campaign_offers_that_campaign(client):
     row = _asked()
     note = client.post(
         f"/api/questions/{row['id']}/answer", json={"text": "Rules changed"}
-    ).json()
+    ).json()["note"]
     asked = {"text": "Rules changed"}
     assert client.post("/api/ideas/read", json=asked).json()["campaign"] is None
     read = client.post("/api/ideas/read", json=asked | {"note_id": note["id"]}).json()
     assert sorted(read["campaign"]["idea_ids"]) == sorted(ids)
     assert read["topic"] == "Rules changed"  # joining is the operator's choice
+
+
+# --- one more question (M41S3) -------------------------------------------------------
+def _answer(row: dict, text: str, now: datetime = EVENING) -> dict:
+    return job.answer(row["id"], text, now=now)
+
+
+def test_a_short_answer_gets_one_more_question_and_no_chain(client):
+    first = _answer(_asked(), "They fear the tools")
+    more = first["follow_up"]
+    assert (more["trigger"], more["text"]) == ("follow_up", "Can you give an example?")
+    assert more["note"] == {"id": first["note"]["id"], "text": "They fear the tools"}
+
+    done = _answer(more, "Last week one asked me about it")
+    assert done["follow_up"] is None
+    assert done["note"]["id"] == first["note"]["id"]
+    assert done["note"]["text"] == (
+        "They fear the tools\n\nLast week one asked me about it"
+    )
+    assert done["note"]["edited_at"] is None
+    assert open_question() is None
+
+
+@pytest.mark.parametrize(
+    ("answer", "asked"),
+    [
+        ("Araçlardan korkuyorlar", "Bir örnek verebilir misin?"),
+        ("Mesela geçen hafta biri sordu", "Bunu bilen biri neyi farklı yapmalı?"),
+        ("The last 3 were like that", templates._SO_WHAT["en"]),
+    ],
+)
+def test_the_follow_up_fits_the_answer(answer, asked):
+    assert _answer(_asked(), answer)["follow_up"]["text"] == asked
+
+
+def test_undo_takes_the_addition_off_and_undoing_the_answer_ends_it_all(client):
+    row = _asked()
+    first = _answer(row, "They fear it")
+    note, more = first["note"]["id"], first["follow_up"]
+    _answer(more, "An example")
+    url = f"/api/questions/{more['id']}/reopen"
+    assert client.post(url).json()["status"] == "open"
+    assert client.get(f"/api/notes/{note}").json()["text"] == "They fear it"
+
+    _answer(more, "Another")
+    client.patch(f"/api/notes/{note}", json={"text": "Rewritten"})
+    assert client.post(url).status_code == 409  # never cut into newer words
+    assert client.get(f"/api/notes/{note}").json()["text"] == "Rewritten"
+
+    reopened = client.post(f"/api/questions/{row['id']}/reopen")
+    assert reopened.json()["status"] == "open"
+    assert client.get(f"/api/notes/{note}").json()["state"] == "dropped"
+    assert client.post(url).status_code == 404  # it went with the answer
+
+
+def test_a_follow_up_makes_room_for_the_next_day_and_is_no_skip():
+    row = _asked()
+    more = _answer(row, "They fear it")["follow_up"]
+    tomorrow = EVENING.replace(hour=17) + DAY
+    assert job.current(tomorrow - timedelta(minutes=1))["id"] == more["id"]
+    assert job.current(tomorrow) is None
+    assert job.plan(tomorrow) == {"queued": 1}
+    assert get_question(more["id"])["status"] == "expired"
+    assert job.ask(tomorrow)
+
+    skipped = {"status": "skipped", "closed_at": "2027-03-05", "parent_id": "x"}
+    assert not triggers.slowed([skipped] * 3)
+
+
+def test_a_used_note_takes_no_more_words(client):
+    first = _answer(_asked(), "They fear it")
+    idea = {"topic": "T", "content": "C", "platforms": ["mastodon"]}
+    client.post("/api/ideas", json=idea | {"source_note_id": first["note"]["id"]})
+    assert job.current(EVENING) is None
+    url = f"/api/questions/{first['follow_up']['id']}/answer"
+    assert client.post(url, json={"text": "More"}).status_code == 409
+
+
+# --- questions from reactions (M41S3) ------------------------------------------------
+def _post(topic: str, reactions: int | None, days: int = 2, **more) -> tuple[int, str]:
+    idea = store_idea(topic, f"{topic} body", ["mastodon"])
+    at = (more.get("now", EVENING) - days * DAY).astimezone(UTC).isoformat()
+    cursor = get_pool().execute(
+        "INSERT INTO post_history (idea_id, platform, status, last_posted_at, "
+        "observed_text) VALUES (?, 'mastodon', 'published', ?, ?)",
+        (idea, at, f"{topic} went out as this post"),
+    )
+    get_pool().commit()
+    key = int(cursor.lastrowid or 0)
+    if reactions is not None:
+        store.save_metrics(key, "mastodon", {"likes": reactions})
+    return key, idea
+
+
+def _reply(key: int, text: str, author: str = "@ana", now: datetime | None = None):
+    at = (now or datetime.now(UTC)).isoformat()
+    item = InboxItem(
+        external_id="r" + text[:9],
+        kind="reply",
+        author=author,
+        author_name="Ana",
+        text=text,
+        url="",
+        parent_id="p1",
+        published_at=at,
+    )
+    store.save_inbox("mastodon", [item], {"p1": key})
+
+
+WORDS = "I tried this with my own team and it worked, but only after we "
+THOUGHT = WORDS + "agreed on who decides, which nobody tells you before you start."
+
+
+@pytest.mark.parametrize(
+    ("usual", "best", "fits"),
+    [
+        ([1, 1, 1, 1, 1], 5, True),
+        ([1, 1, 1, 1, 1], 4, False),  # too few to mean anything
+        ([2, 2, 2, 2, 9], 6, True),  # one earlier success does not raise the bar
+        ([3, 3, 3, 3, 3], 8, False),
+        ([1, 1, 1, 1], 9, False),  # not enough to compare with
+        ([1, 1, 1, 1, None], 9, False),  # an unread post is not a quiet one
+    ],
+)
+def test_a_post_that_did_far_better_than_usual_is_asked_about(usual, best, fits):
+    for n, count in enumerate(usual):
+        _post(f"Usual {n}", count, days=20)
+    key, _ = _post("Loud", best)
+    found = job.candidate(EVENING)
+    assert (found.kind == "reaction") is fits
+    if fits:
+        assert found.subject == ("post", str(key))
+        assert "Mastodon" in found.text
+
+
+def test_an_old_success_is_not_asked_about():
+    for n in range(5):
+        _post(f"Usual {n}", 0, days=20)
+    _post("Loud", 50, days=8)
+    assert job.candidate(EVENING).kind == "opinion"
+
+
+def test_a_thoughtful_reply_is_asked_about_first_and_shown(client):
+    key, idea = _post("Teams", None)
+    _reply(key, "Nice @ana https://a.example/" + "x" * 300)
+    assert job.candidate(EVENING).kind == "opinion"
+    _reply(key, THOUGHT)
+    row = _asked()
+    assert (row["kind"], row["subject_id"]) == ("reply", str(key))
+    shown = job.current(EVENING)
+    assert shown["post"]["text"] == "Teams went out as this post"
+    assert (shown["reply"]["author_name"], shown["reply"]["text"]) == ("Ana", THOUGHT)
+
+    note = job.answer(row["id"], LONG, now=EVENING)["note"]
+    read = client.post("/api/ideas/read", json={"text": LONG, "note_id": note["id"]})
+    assert read.json()["campaign"]["idea_ids"] == [idea]
+    assert job.candidate(EVENING + 2 * DAY).kind == "opinion"  # the post rests
+
+
+def test_a_hidden_sender_asks_nothing():
+    key, _ = _post("Teams", None)
+    _reply(key, THOUGHT)
+    _asked()
+    store.hide_sender("mastodon", "@ana")
+    assert job.current(EVENING) is None
+    get_pool().execute("DELETE FROM questions")
+    get_pool().commit()
+    assert job.candidate(EVENING).kind == "opinion"
 
 
 # --- private -------------------------------------------------------------------------
@@ -401,7 +578,7 @@ def test_no_event_log_or_model_sees_the_words(client, monkeypatch, caplog):
     kinds = [r["kind"] for r in rows if r["kind"].startswith("question.")]
     assert kinds == [
         f"question.{act}"
-        for act in ("asked", "postponed", "skipped", "reopened", "answered")
+        for act in ("asked", "postponed", "skipped", "reopened", "answered", "asked")
     ]
     assert "zebra" not in json.dumps(rows)
     assert "zebra" not in json.dumps([str(r.__dict__) for r in caplog.records])

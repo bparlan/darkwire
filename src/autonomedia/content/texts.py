@@ -178,6 +178,7 @@ async def _write(
         avoid=avoid,
         revise=revise,
         unnamed=drafts.tag_check(idea, envelope, platforms, ledger, revise),
+        **drafts.voice(idea),
     )
     if rewrite.text == shown:  # AI off: the operator's own words
         return Rewrite(source, rewrite.provider, rewrite.model)

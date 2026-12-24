@@ -13,7 +13,14 @@ from datetime import UTC, datetime
 from typing import Any
 
 from autonomedia.core.database.connection import _db_lock, get_pool
-from autonomedia.core.database.notes import DROPPED, USED, find_note, insert_note
+from autonomedia.core.database.notes import (
+    DROPPED,
+    USED,
+    extend_note,
+    find_note,
+    insert_note,
+    shorten_note,
+)
 from autonomedia.core.database.schema import SQLITE_TIMESTAMP_FORMAT, _sqlite_now
 from autonomedia.core.events import insert as _event
 
@@ -66,6 +73,7 @@ def ask_question(
     text: str,
     language: str,
     now: datetime,
+    parent_id: str | None = None,
 ) -> dict[str, Any] | None:
     """Ask one question; ``None`` when another is still open."""
     question_id = str(uuid.uuid4())
@@ -75,7 +83,7 @@ def ask_question(
             return None
         conn.execute(
             "INSERT INTO questions (id, kind, subject_type, subject_id, text, "
-            "language, status, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "language, status, asked_at, parent_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 question_id,
                 kind,
@@ -85,6 +93,7 @@ def ask_question(
                 language,
                 ASKED,
                 _stamp(now),
+                parent_id,
             ),
         )
         _event(conn, "question.asked", question_id=question_id, trigger=kind)
@@ -111,7 +120,7 @@ def questions_asked() -> list[dict[str, Any]]:
             get_pool()
             .execute(
                 "SELECT subject_type, subject_id, status, asked_at, later_until, "
-                "closed_at FROM questions ORDER BY asked_at DESC, rowid DESC"
+                "closed_at, parent_id FROM questions ORDER BY asked_at DESC, rowid DESC"
             )
             .fetchall()
         )
@@ -139,20 +148,26 @@ def quiet_campaigns(before: datetime) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
-def campaign_of_note(note_id: str) -> str | None:
-    """The campaign a note answers a question about, if any."""
+def ideas_of_note(note_id: str) -> list[str]:
+    """Ideas a note belongs with: of the campaign or the post it was asked about."""
     with _db_lock:
-        row = (
+        rows = (
             get_pool()
             .execute(
-                "SELECT q.subject_id FROM notes n JOIN questions q "
-                "ON q.id = n.question_id "
-                "WHERE n.id = ? AND q.subject_type = 'campaign'",
+                "WITH asked AS (SELECT q.subject_type AS type, q.subject_id AS id "
+                "  FROM notes n JOIN questions q ON q.id = n.question_id "
+                "  WHERE n.id = ?), "
+                "own AS (SELECT i.id, i.campaign_id FROM asked "
+                "  JOIN post_history h ON h.id = CAST(asked.id AS INTEGER) "
+                "  JOIN ideas i ON i.id = h.idea_id WHERE asked.type = 'post') "
+                "SELECT id FROM own UNION SELECT i.id FROM ideas i WHERE "
+                "i.campaign_id IN (SELECT id FROM asked WHERE type = 'campaign' "
+                "  UNION SELECT campaign_id FROM own)",
                 (note_id,),
             )
-            .fetchone()
+            .fetchall()
         )
-    return str(row[0]) if row else None
+    return [str(row[0]) for row in rows]
 
 
 def answer_question(
@@ -160,10 +175,12 @@ def answer_question(
 ) -> dict[str, Any]:
     """Keep the answer as a note and close the question; returns the note.
 
+    The answer to a follow-up is added to the note it is about.
     An expired question can still be answered: the operator may have been typing.
 
     Raises:
         BadNote: the answer is empty or too long.
+        NoteRefused: the note a follow-up is about is used or dropped.
         QuestionRefused: it is answered or skipped.
         UnknownQuestion: there is no such question.
     """
@@ -171,7 +188,15 @@ def answer_question(
         conn = get_pool()
         row = _find(conn, question_id)
         _require(row, ASKED, EXPIRED)
-        note_id = insert_note(conn, text, source, question_id)
+        if row["parent_id"] is None:
+            note_id = insert_note(conn, text, source, question_id)
+        else:
+            note_id = row["subject_id"]
+            before = extend_note(conn, note_id, text)
+            conn.execute(
+                "UPDATE questions SET note_chars = ? WHERE id = ?",
+                (before, question_id),
+            )
         _close(conn, row, ANSWERED)
         conn.commit()
         return find_note(conn, note_id)
@@ -215,15 +240,20 @@ def postpone_question(question_id: str, until: datetime) -> dict[str, Any]:
 def reopen_question(question_id: str) -> dict[str, Any]:
     """Undo an answer, a skip or a *later*; the answer's note is dropped.
 
+    A follow-up goes with the answer it came from; its own answer is taken off
+    the note again.
+
     Raises:
         QuestionRefused: it expired, its answer is already an idea, or another
             question is open.
+        NoteRefused: the note a follow-up's answer went to has changed since.
         UnknownQuestion: there is no such question.
     """
     with _db_lock:
         conn = get_pool()
         row = _find(conn, question_id)
         _require(row, ASKED, ANSWERED, SKIPPED)
+        conn.execute("DELETE FROM questions WHERE parent_id = ?", (question_id,))
         if row["status"] != ASKED and _open(conn):
             raise QuestionRefused("another question is open")
         answers = conn.execute(
@@ -233,14 +263,16 @@ def reopen_question(question_id: str) -> dict[str, Any]:
         for (note_id,) in answers:
             if find_note(conn, note_id)["state"] == USED:
                 raise QuestionRefused("the answer is already an idea")
+        if row["note_chars"] is not None:
+            shorten_note(conn, row["subject_id"], row["note_chars"], row["closed_at"])
         for (note_id,) in answers:
             conn.execute(
                 "UPDATE notes SET dropped_at = ? WHERE id = ?", (_sqlite_now(), note_id)
             )
             _event(conn, f"note.{DROPPED}", note_id=note_id)
         conn.execute(
-            "UPDATE questions SET status = ?, closed_at = NULL, later_until = NULL "
-            "WHERE id = ?",
+            "UPDATE questions SET status = ?, closed_at = NULL, later_until = NULL, "
+            "note_chars = NULL WHERE id = ?",
             (ASKED, question_id),
         )
         _event(conn, "question.reopened", question_id=question_id, trigger=row["kind"])
@@ -257,7 +289,7 @@ __all__ = [
     "UnknownQuestion",
     "answer_question",
     "ask_question",
-    "campaign_of_note",
+    "ideas_of_note",
     "expire_question",
     "get_question",
     "open_question",

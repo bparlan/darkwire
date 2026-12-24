@@ -54,7 +54,7 @@ Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
 - **M38** campaigns and Library (closed 2026-12-23; v0.41.0 M38S1 campaigns, turns and spread; v0.42.0 M38S2 the Library, campaign pages, bulk change).
 - **M39** quick box, command box, chat drawer (closed 2026-12-23; v0.43.0 M39S1 the quick box, drafts in the background; v0.44.0 M39S2 the command box and the chat drawer).
 - **M40** Calendar, Inbox, Setup (closed 2026-12-24; v0.45.0 M40S1 the week with movable posts; v0.46.0 M40S2 Inbox, History and Results; v0.47.0 M40S3 Setup).
-- **M41** notes and questions (open; v0.48.0 M41S1 notes; v0.50.0 M41S2 one question a day). Plan: `plans/2026-12-23_QUESTIONS_AND_SERVER_PLAN.md`.
+- **M41** notes and questions (closed 2026-12-24; v0.48.0 M41S1 notes; v0.50.0 M41S2 one question a day; v0.51.0 M41S3 follow-up, reactions, only what you said). Plan: `plans/2026-12-23_QUESTIONS_AND_SERVER_PLAN.md`.
 - **Roadmap:** HTTP API with scoped tokens, then an optional UTCP manual.
 
 ## Long-Term Backlog

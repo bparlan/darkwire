@@ -92,6 +92,7 @@ def queue(idea_id: str | None = None) -> list[dict[str, Any]]:
                 "created_at": row["created_at"],
                 "ok": result["ok"],
                 "checks": result["checks"],
+                "unsaid": result["unsaid"],
                 "last_published": published.get((row["idea_id"], row["platform"])),
                 "media": _media_summary(row.get("media_id")),
             }

@@ -91,4 +91,12 @@ def collect(days: int) -> dict[str, Any]:
     }
 
 
-__all__ = ["BEST_POSTS", "collect"]
+def with_reactions(days: int) -> list[Row]:
+    """The posts of the last ``days``, each with its reactions; ``None``: unread."""
+    return [
+        {**row, "reactions": _reactions(row) if _measured(row) else None}
+        for row in store.posts_with_metrics(days)
+    ]
+
+
+__all__ = ["BEST_POSTS", "collect", "with_reactions"]

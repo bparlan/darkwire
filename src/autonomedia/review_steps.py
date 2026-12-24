@@ -287,6 +287,8 @@ def steps(
             "category": labels.get(idea.get("type"), idea.get("type")),
             "link_url": idea.get("link_url"),
             "source_text": idea.get("base_content") or "",
+            # Its id only: agents may read steps, never a note.
+            "source_note_id": idea.get("source_note_id"),
             "due_at": due.isoformat() if due > now else None,
             "texts": _texts(drafts),
             "shareable": _shareable(drafts),

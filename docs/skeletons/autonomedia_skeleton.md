@@ -118,14 +118,17 @@ _AI helpers allowed by the AI policy: draft rewriting only._
 _Agentic draft rewriting through the FreeLLMAPI gateway._
 ```python
 def _client() -> AsyncOpenAI
+def _voice(language: str | None, own_words: bool) -> str
+def _closing(what: str, language: str | None) -> str
 class RewriteError(RuntimeError)
 class Rewrite
 class Revision
 def enabled() -> bool
-def _prompt(platform: str, topic: str, content: str, *, hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None) -> str
+def _prompt(platform: str, topic: str, content: str, *, hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None, language: str | None=None, own_words: bool=False) -> str
 def _size_hint(platform: str, limit: int) -> str
 def _shorten_request(length: int, room: int, share: float) -> str
 def _untag_request(tagged: list[str]) -> str
+def _language_request(language: str) -> str
 def _notes_line(platform: str) -> str
 def _revise_block(revise: Revision | None) -> str
 def _avoid_block(avoid: list[str] | None) -> str
@@ -133,9 +136,9 @@ def _unusable(choice: Any, text: str) -> str | None
 async def _complete(client: AsyncOpenAI, *, model: str, messages: list[ChatCompletionMessageParam], limit: int, temperature: float=DEFAULT_TEMPERATURE) -> tuple[str, str]
 async def complete(system: str, user: str, *, max_tokens: int, temperature: float, timeout_seconds: float, max_retries: int, whole: bool=False) -> str
 async def describe_image(data_url: str, prompt: str, *, max_tokens: int, timeout_seconds: float) -> str
-async def _write(label: str, prompt: str, measure: Measure, limit: int, *, fresh: bool, unnamed: Unnamed | None=None) -> tuple[str, str]
-async def rewrite_for_platform(platform: str, content: str, *, topic: str='', hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None, unnamed: Unnamed | None=None) -> Rewrite
-async def rewrite_shared(size: str, platforms: Sequence[str], content: str, *, measure: Measure, topic: str='', hashtags: list[str] | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None, unnamed: Unnamed | None=None) -> Rewrite
+async def _write(label: str, prompt: str, measure: Measure, limit: int, *, fresh: bool, unnamed: Unnamed | None=None, language: str | None=None) -> tuple[str, str]
+async def rewrite_for_platform(platform: str, content: str, *, topic: str='', hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None, unnamed: Unnamed | None=None, language: str | None=None, own_words: bool=False) -> Rewrite
+async def rewrite_shared(size: str, platforms: Sequence[str], content: str, *, measure: Measure, topic: str='', hashtags: list[str] | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None, unnamed: Unnamed | None=None, language: str | None=None, own_words: bool=False) -> Rewrite
 ```
 
 ### src/autonomedia/alerts.py
@@ -925,6 +928,7 @@ class VariantRejected(VariantUnavailable)
     def __init__(self, platform: str, checks: list[Check]) -> None
 async def _generate_draft(idea: dict[str, Any], platform: str, *, avoid: list[str] | None=None, new_line: bool=False, earlier: list[str] | None=None, replaces: str | None=None, revise: Revision | None=None) -> dict[str, Any]
 def source_text(idea: dict[str, Any]) -> str
+def voice(idea: dict[str, Any]) -> dict[str, Any]
 def tag_check(idea: dict[str, Any], envelope: dict[str, Any], platforms: Iterable[str], ledger: Ledger, revise: Revision | None=None) -> Unnamed
 def prepare(idea: dict[str, Any], platform: str, text: str | None=None) -> _Prepared
 def rendered(platform: str, text: str, prepared: _Prepared) -> str
@@ -941,6 +945,12 @@ def _record_failure(idea_id: str, platform: str, outcome: str, exc: BaseExceptio
 def _platforms(idea: dict[str, Any]) -> list[str]
 async def generate_drafts(*, idea_ids: list[str] | None=None, dry_run: bool=False) -> dict[str, int]
 def _review(idea_id: str, platform: str, outcome: str, exc: Exception) -> None
+```
+
+### src/autonomedia/content/language.py
+_English or Turkish: told in code from letters and common words (M41S2)._
+```python
+def language_of(text: str, fallback: str) -> str
 ```
 
 ### src/autonomedia/content/mentions.py
@@ -983,6 +993,20 @@ def say_referral(body: str, link: str | None) -> str
 def discloses(category: str) -> bool
 def idea_envelope(idea: dict[str, Any]) -> dict[str, Any]
 def render_idea_draft(platform: str, content: str, idea: dict[str, Any], *, profile_dir: str='') -> str
+```
+
+### src/autonomedia/content/said.py
+_What a draft says and the operator did not: numbers, links, brands (M41S3)._
+```python
+def _values(language: str) -> dict[str, int]
+def _plain(value: Decimal) -> str
+def _digits(text: str) -> list[Decimal] | str
+def _numbers(text: str, language: str) -> Iterator[tuple[str, str]]
+def link_address(link: str | None) -> str
+def _links(text: str) -> list[str]
+def _words_only(text: str) -> str
+def _brands(text: str, ledger: Ledger) -> dict[str, str]
+def unsaid(draft: str, said: Iterable[str], *, ledger: Ledger, fallback: str=ENGLISH) -> list[str]
 ```
 
 ### src/autonomedia/content/texts.py
@@ -1327,7 +1351,7 @@ def last_posts(idea_ids: Collection[str]) -> dict[tuple[str, str], dict[str, Any
 _Ideas: create, edit, target platforms, approve, archive, status._
 ```python
 def _verified_platforms(raw: str | None) -> set[str]
-def store_idea(topic: str, base_content: str, platforms: list[str], cooldown_hours: float=168.0, lifetime_days: float | None=None, kind: str=ONE_SHOT, max_gap_days: float | None=None, source_topic_id: int | None=None, *, category: str=DEFAULT_CATEGORY, follow: bool=False, link_url: str | None=None, hashtags: list[str] | None=None, source_note_id: str | None=None) -> str
+def store_idea(topic: str, base_content: str, platforms: list[str], cooldown_hours: float=168.0, lifetime_days: float | None=None, kind: str=ONE_SHOT, max_gap_days: float | None=None, source_topic_id: int | None=None, *, category: str=DEFAULT_CATEGORY, follow: bool=False, link_url: str | None=None, hashtags: list[str] | None=None, source_note_id: str | None=None, post_language: str | None=None) -> str
 def set_idea_policy(idea_id: str, cooldown_hours: float, lifetime_days: float | None) -> dict[str, Any] | None
 def follow_category_rhythm(idea_id: str) -> dict[str, Any] | None
 def set_idea_kind(idea_id: str, kind: str, max_gap_days: float | None=_UNCHANGED) -> dict[str, Any] | None
@@ -1375,6 +1399,8 @@ def _public(row: sqlite3.Row) -> dict[str, Any]
 def find_note(conn: sqlite3.Connection, note_id: str) -> dict[str, Any]
 def require_open(conn: sqlite3.Connection, note_id: str) -> None
 def insert_note(conn: sqlite3.Connection, text: str, source: str, question_id: str | None=None) -> str
+def extend_note(conn: sqlite3.Connection, note_id: str, text: str) -> int
+def shorten_note(conn: sqlite3.Connection, note_id: str, chars: int, at: str) -> None
 def add_note(text: str, source: str='dashboard') -> dict[str, Any]
 def get_note(note_id: str) -> dict[str, Any]
 def list_notes(state: str=OPEN, limit: int=MAX_PAGE_SIZE) -> dict[str, Any]
@@ -1447,12 +1473,12 @@ def _find(conn: sqlite3.Connection, question_id: str) -> dict[str, Any]
 def _open(conn: sqlite3.Connection) -> dict[str, Any] | None
 def _require(row: dict[str, Any], *states: str) -> None
 def _close(conn: sqlite3.Connection, row: dict[str, Any], status: str) -> None
-def ask_question(kind: str, subject_type: str, subject_id: str, text: str, language: str, now: datetime) -> dict[str, Any] | None
+def ask_question(kind: str, subject_type: str, subject_id: str, text: str, language: str, now: datetime, parent_id: str | None=None) -> dict[str, Any] | None
 def open_question() -> dict[str, Any] | None
 def get_question(question_id: str) -> dict[str, Any]
 def questions_asked() -> list[dict[str, Any]]
 def quiet_campaigns(before: datetime) -> list[dict[str, Any]]
-def campaign_of_note(note_id: str) -> str | None
+def ideas_of_note(note_id: str) -> list[str]
 def answer_question(question_id: str, text: str, source: str='dashboard') -> dict[str, Any]
 def skip_question(question_id: str) -> dict[str, Any]
 def expire_question(question_id: str) -> dict[str, Any]
@@ -1630,6 +1656,7 @@ def _v23_pins(conn: sqlite3.Connection) -> None
 def _v24_muted_senders(conn: sqlite3.Connection) -> None
 def _v25_notes(conn: sqlite3.Connection) -> None
 def _v26_questions(conn: sqlite3.Connection) -> None
+def _v27_post_language(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -1799,6 +1826,7 @@ def last_sync(platform: str) -> dict[str, Any] | None
 def inbox_read_before(platform: str) -> bool
 def mark_inbox_read(platform: str) -> None
 def posts_with_metrics(days: int, platform: str | None=None) -> list[dict[str, Any]]
+def replies_to_posts(days: int) -> list[dict[str, Any]]
 def totals(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]
 def _filter(platform: str | None, show: Show) -> tuple[str, list[Any]]
 def inbox(*, unread_only: bool=False, platform: str | None=None, show: Show='all', limit: int=100) -> list[dict[str, Any]]
@@ -2280,9 +2308,11 @@ _One question a day for the operator; the answer is a private note (M41S2)._
 _Ask the day's question, and show the open one (M41S2)._
 ```python
 def _local(now: datetime | None) -> datetime
+def _post(key: str, *, with_reply: bool) -> dict[str, Any] | None
 def _subject(row: dict[str, Any]) -> dict[str, Any] | None
 def _ran_out(row: dict[str, Any], now: datetime) -> bool
 def current(now: datetime | None=None) -> dict[str, Any] | None
+def answer(question_id: str, text: str, source: str='dashboard', now: datetime | None=None) -> dict[str, Any]
 def later(question_id: str, now: datetime | None=None) -> dict[str, Any]
 def candidate(now: datetime | None=None) -> triggers.Candidate | None
 def ask(now: datetime | None=None) -> dict[str, Any] | None
@@ -2294,7 +2324,9 @@ async def handle(job: dict[str, Any]) -> dict[str, Any]
 ### src/autonomedia/questions/templates.py
 _The words of the questions, in English and Turkish (M41S2)._
 ```python
-def language_of(text: str, fallback: str) -> str
+def after_answer(answer: str, language: str) -> str
+def about_reply(language: str) -> str
+def about_reaction(platform: str, language: str) -> str
 def about_note(written: date, language: str) -> str
 def about_campaign(name: str, language: str) -> str
 ```
@@ -2306,6 +2338,10 @@ class Candidate
 class Facts
 def subject_of_opinion(text: str) -> Subject
 def shown_at(row: Mapping[str, Any]) -> datetime | None
+def thoughtful(text: str) -> bool
+def follow_up_fits(row: Mapping[str, Any], answer: str) -> bool
+def _stands_out(post: Mapping[str, Any], posts: Sequence[Mapping[str, Any]]) -> bool
+def _about_a_post(facts: Facts, rested: Callable[[Subject], bool]) -> Candidate | None
 def pick(facts: Facts) -> Candidate | None
 def due(rows: Sequence[Mapping[str, Any]], now: datetime, hour: int) -> bool
 def slowed(rows: Sequence[Mapping[str, Any]]) -> bool
@@ -2319,7 +2355,6 @@ def _first_link(text: str) -> str | None
 def _without_link(text: str, link: str) -> str
 def _hashtags(text: str) -> list[str]
 def _without_tag_row(text: str) -> str
-def _same_link(link: str | None) -> str
 def looks_like_referral(link: str | None) -> bool
 def _brand_keys(text: str, brands: list[dict[str, Any]]) -> list[str]
 def _topic_key(topic: Any) -> str
@@ -2328,7 +2363,7 @@ def _first_words(text: str) -> str
 def _category(match: list[dict[str, Any]], link: str | None, categories: list[dict[str, Any]]) -> dict[str, Any] | None
 def _platforms(names: Iterable[str]) -> list[str]
 def _offer(match: list[dict[str, Any]], category: dict[str, Any] | None) -> dict[str, Any]
-def read(text: str, campaign_id: str | None=None) -> dict[str, Any]
+def read(text: str, about: Iterable[str]=()) -> dict[str, Any]
 ```
 
 ### src/autonomedia/rail.py
@@ -2478,6 +2513,7 @@ async def handle(job: dict[str, Any]) -> dict[str, Any]
 async def _handle(job: dict[str, Any]) -> dict[str, Any]
 def draft_checks(content_id: str) -> dict[str, Any] | None
 def checks_for(row: dict[str, Any], idea: dict[str, Any]) -> dict[str, Any]
+def _unsaid(row: dict[str, Any], idea: dict[str, Any]) -> list[str] | None
 def _image_check(media_id: str) -> Check
 def status(now: datetime | None=None) -> dict[str, Any]
 ```
@@ -2490,6 +2526,7 @@ def _reactions(row: Row) -> int
 def _views(rows: list[Row]) -> int | None
 def _grouped(rows: list[Row], key: Callable[[Row], str | None], label: Callable[[Row], Row]) -> list[Row]
 def collect(days: int) -> dict[str, Any]
+def with_reactions(days: int) -> list[Row]
 ```
 
 ### src/autonomedia/review.py

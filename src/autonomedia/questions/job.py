@@ -11,14 +11,18 @@ from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from autonomedia import results
+from autonomedia.content.language import language_of
 from autonomedia.core import jobs
 from autonomedia.core.config import settings
 from autonomedia.core.database import (
     QuestionRefused,
     UnknownNote,
+    answer_question,
     ask_question,
     expire_question,
     get_note,
+    get_question,
     list_notes,
     open_question,
     postpone_question,
@@ -26,6 +30,7 @@ from autonomedia.core.database import (
     quiet_campaigns,
 )
 from autonomedia.core.timeutil import local_zone, parse_utc
+from autonomedia.engagement import store
 from autonomedia.questions import templates, triggers
 
 JOB_KIND = "question"
@@ -35,6 +40,26 @@ OPEN_FOR = timedelta(days=3)
 
 def _local(now: datetime | None) -> datetime:
     return (now or datetime.now(UTC)).astimezone(local_zone())
+
+
+def _post(key: str, *, with_reply: bool) -> dict[str, Any] | None:
+    """The post a question is about, and the reply that led to it."""
+    posts = store.posts_with_metrics(triggers.USUAL_DAYS)
+    post = next((row for row in posts if str(row["history_id"]) == key), None)
+    if post is None:
+        return None
+    reply = next(
+        (
+            {name: row[name] for name in ("author", "author_name", "text", "url")}
+            for row in store.replies_to_posts(triggers.USUAL_DAYS)
+            if str(row["history_id"]) == key and triggers.thoughtful(row["text"])
+        ),
+        None,
+    )
+    if with_reply and reply is None:  # its sender was hidden
+        return None
+    about = {name: post[name] for name in ("platform", "text", "url")}
+    return {"post": about, "reply": reply if with_reply else None}
 
 
 def _subject(row: dict[str, Any]) -> dict[str, Any] | None:
@@ -48,6 +73,8 @@ def _subject(row: dict[str, Any]) -> dict[str, Any] | None:
         if note["state"] != "open":
             return None
         return {"note": {"id": key, "text": note["text"]}}
+    if kind == triggers.A_POST:
+        return _post(key, with_reply=row["kind"] == triggers.REPLY)
     if kind == triggers.A_CAMPAIGN:
         asked = parse_utc(row["asked_at"]) or datetime.now(UTC)
         quiet = quiet_campaigns(asked - triggers.GAP_AFTER)
@@ -58,7 +85,11 @@ def _subject(row: dict[str, Any]) -> dict[str, Any] | None:
 
 def _ran_out(row: dict[str, Any], now: datetime) -> bool:
     shown = triggers.shown_at(row)
-    return shown is not None and now - shown >= OPEN_FOR
+    if shown is None:
+        return False
+    if row["parent_id"]:  # it makes room for the day's question
+        return triggers.next_time(_local(shown), settings.question_hour) <= now
+    return now - shown >= OPEN_FOR
 
 
 def current(now: datetime | None = None) -> dict[str, Any] | None:
@@ -80,8 +111,39 @@ def current(now: datetime | None = None) -> dict[str, Any] | None:
         "language": row["language"],
         "note": None,
         "campaign": None,
+        "post": None,
+        "reply": None,
         **about,
     }
+
+
+def answer(
+    question_id: str,
+    text: str,
+    source: str = "dashboard",
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Keep the answer, and ask one more question when it is short.
+
+    Returns:
+        ``note``, and ``follow_up`` as :func:`current` shows it, or ``None``.
+    """
+    note = answer_question(question_id, text, source)
+    row = get_question(question_id)
+    follow_up = None
+    if settings.questions_enabled and triggers.follow_up_fits(row, text):
+        language = language_of(text, row["language"])
+        asked = ask_question(
+            triggers.FOLLOW_UP,
+            triggers.A_NOTE,
+            note["id"],
+            templates.after_answer(text, language),
+            language,
+            _local(now),
+            parent_id=question_id,
+        )
+        follow_up = current(now) if asked else None
+    return {"note": note, "follow_up": follow_up}
 
 
 def later(question_id: str, now: datetime | None = None) -> dict[str, Any]:
@@ -111,6 +173,8 @@ def candidate(now: datetime | None = None) -> triggers.Candidate | None:
             campaigns=quiet_campaigns(local - triggers.GAP_AFTER),
             opinions=settings.question_opinions or templates.OPINIONS[language],
             asked=asked,
+            posts=results.with_reactions(triggers.USUAL_DAYS),
+            replies=store.replies_to_posts(triggers.USUAL_DAYS),
         )
     )
 
@@ -155,6 +219,7 @@ async def handle(job: dict[str, Any]) -> dict[str, Any]:
 __all__ = [
     "JOB_KIND",
     "OPEN_FOR",
+    "answer",
     "ask",
     "candidate",
     "current",

@@ -37,6 +37,7 @@ const PROBLEMS = {
     referral: () => 'The text does not say that the link is your referral link',
     fresh: () => 'Nearly the same as an earlier text',
     image: () => 'The image has no alt text',
+    said: (detail) => detail.replace(/^not in/, 'Not in'),
 };
 
 let ideas = []; // the round: every idea to review, in order
@@ -624,6 +625,47 @@ function markedText(runs) {
     return node;
 }
 
+// The draft with what the operator never said marked (M41S3).
+function draftText(draft) {
+    const node = el('div', null, 'draft-body');
+    let rest = draft.body;
+    while (rest) {
+        const hits = (draft.unsaid || [])
+            .map((words) => [rest.indexOf(words), words])
+            .filter(([at]) => at >= 0)
+            .sort((a, b) => a[0] - b[0] || b[1].length - a[1].length);
+        if (!hits.length) break;
+        const [at, words] = hits[0];
+        const mark = el('mark', words, 'unsaid');
+        mark.title = 'Not in your words';
+        node.append(rest.slice(0, at), mark);
+        rest = rest.slice(at + words.length);
+    }
+    node.append(rest);
+    return node;
+}
+
+const ownNotes = new Map(); // note id → the promise of it
+
+// The words the idea was made from. The page reads the private note itself: the
+// review data, which agents may read, holds only its id.
+function ownWords(noteId) {
+    const box = el('section', null, 'review-own');
+    box.setAttribute('aria-label', 'Your words');
+    const title = el('h5', 'Your words');
+    const text = el('div', 'Loading…', 'draft-body');
+    box.append(title, text);
+    if (!ownNotes.has(noteId)) ownNotes.set(noteId, getJSON(`/api/notes/${encodeURIComponent(noteId)}`));
+    ownNotes.get(noteId).then((note) => {
+        text.textContent = note.text;
+        if (note.question) title.textContent = `Your answer to: ${note.question}`;
+    }, (err) => {
+        ownNotes.delete(noteId);
+        text.textContent = `Could not read your note: ${err.message}`;
+    });
+    return box;
+}
+
 // What went out last on the shown platform, next to the new text.
 function comparison(draft) {
     const { posted } = draft;
@@ -643,7 +685,12 @@ function single(draft) {
     const box = el('div', null, 'review-compare');
     const text = el('section', null, 'review-new');
     text.setAttribute('aria-label', 'New text');
-    text.append(el('h5', 'New text'), el('div', draft.body, 'draft-body'));
+    text.append(el('h5', 'New text'), draftText(draft));
+    const noteId = current().source_note_id;
+    if (noteId) {
+        box.append(text, ownWords(noteId));
+        return box;
+    }
     const side = el('section', null, 'review-side');
     side.append(el('p', `Not posted on ${platformName(draft.platform)} before, so there is nothing to compare.`, 'muted'));
     box.append(text, side);

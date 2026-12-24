@@ -1,5 +1,25 @@
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-24
+
+Follow-ups, questions from reactions, and only what you said (M41S3; M41 is complete).
+Schema v27 (`questions.note_chars`, `ideas.post_language`); the database migrates on the
+next start, after the automatic backup.
+
+### Added
+- A short answer gets one more question, never two. Its answer joins the same note.
+- Questions about a post that got a thoughtful reply, or far more reactions than usual.
+- Review marks numbers, links and brands that the model wrote and you did not say, for
+  ideas made from a note. Such a draft needs a look before it can be approved.
+- Review shows your note beside a new text, with the question it answers.
+- *New idea* asks which language to write the posts in when the text is Turkish. Code
+  checks the reply's language and asks the model again when it is wrong.
+
+### Changed
+- The model is told to keep to the language of the text, and for ideas from notes to keep
+  your wording.
+- `POST /api/questions/{id}/answer` and `questions.answer` return `note` and `follow_up`.
+
 ## [0.50.0] - 2026-12-24
 
 One question a day (M41S2). Schema v26 (`questions`, `notes.question_id`); the database

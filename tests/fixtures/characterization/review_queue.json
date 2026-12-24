@@ -45,7 +45,8 @@
     "refreshes": null,
     "scope": "operator|mastodon|recurring",
     "spec_id": "v2",
-    "text_id": null
+    "text_id": null,
+    "unsaid": []
   },
   {
     "band": 0,
@@ -93,6 +94,7 @@
     "refreshes": null,
     "scope": "operator|mastodon|one_shot",
     "spec_id": "v1",
-    "text_id": null
+    "text_id": null,
+    "unsaid": []
   }
 ]

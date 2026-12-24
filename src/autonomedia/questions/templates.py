@@ -5,21 +5,8 @@ from __future__ import annotations
 import re
 from datetime import date
 
-ENGLISH, TURKISH = "en", "tr"
+from autonomedia.content.language import ENGLISH, TURKISH
 
-#: Letters only Turkish has among the languages the operator writes.
-_TURKISH_LETTERS = re.compile("[ğşıİĞŞ]")
-_WORD = re.compile(r"[^\W\d_]+")
-_COMMON = {
-    TURKISH: frozenset(
-        "ve bir bu için çok ama ne neden nasıl değil gibi daha her ben sen biz "
-        "var yok mi mu olarak kadar sonra bana".split()
-    ),
-    ENGLISH: frozenset(
-        "the and a an is are was to of in for that this it we you i not with why "
-        "how what when".split()
-    ),
-}
 _MONTHS_TR = (
     "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık"
 ).split()
@@ -35,6 +22,28 @@ _NOTE = {
 _GAP = {
     ENGLISH: "What changed in {name} since you last wrote about it?",
     TURKISH: "{name} hakkında son yazdığından beri ne değişti?",
+}
+
+_REPLY = {
+    ENGLISH: "This post got a thoughtful answer. What would you say back to everyone?",
+    TURKISH: "Bu gönderine düşünülmüş bir yanıt geldi. Herkese ne derdin?",
+}
+_REACTION = {
+    ENGLISH: "This post struck a chord on {platform}. What would you say next?",
+    TURKISH: "Bu gönderin {platform} üzerinde çok ilgi gördü. Devamında ne söylerdin?",
+}
+#: A number, or words that announce an example.
+_EXAMPLE = re.compile(
+    r"(?<!\w)\d|\b(for example|for instance|e\.g|such as|örneğin|mesela|örnek)\b",
+    re.IGNORECASE,
+)
+_FOR_EXAMPLE = {
+    ENGLISH: "Can you give an example?",
+    TURKISH: "Bir örnek verebilir misin?",
+}
+_SO_WHAT = {
+    ENGLISH: "What should someone do differently because of this?",
+    TURKISH: "Bunu bilen biri neyi farklı yapmalı?",
 }
 
 #: Asked when nothing else fits and the operator has no list of their own.
@@ -86,17 +95,20 @@ OPINIONS: dict[str, tuple[str, ...]] = {
 }
 
 
-def language_of(text: str, fallback: str) -> str:
-    """English or Turkish, told from letters and common words, else ``fallback``."""
-    if _TURKISH_LETTERS.search(text):
-        return TURKISH
-    words = [word.casefold() for word in _WORD.findall(text)]
-    turkish, english = (
-        sum(word in _COMMON[name] for word in words) for name in (TURKISH, ENGLISH)
-    )
-    if turkish == english:
-        return fallback
-    return TURKISH if turkish > english else ENGLISH
+def after_answer(answer: str, language: str) -> str:
+    """One more question: for an example, or what follows from the one given."""
+    has_one = bool(_EXAMPLE.search(answer))
+    return (_SO_WHAT if has_one else _FOR_EXAMPLE)[language]
+
+
+def about_reply(language: str) -> str:
+    """Ask for the answer to a reply that everyone should read."""
+    return _REPLY[language]
+
+
+def about_reaction(platform: str, language: str) -> str:
+    """Ask what comes after a post that did far better than usual."""
+    return _REACTION[language].format(platform=platform)
 
 
 def about_note(written: date, language: str) -> str:
@@ -111,10 +123,10 @@ def about_campaign(name: str, language: str) -> str:
 
 
 __all__ = [
-    "ENGLISH",
     "OPINIONS",
-    "TURKISH",
     "about_campaign",
     "about_note",
-    "language_of",
+    "about_reaction",
+    "about_reply",
+    "after_answer",
 ]

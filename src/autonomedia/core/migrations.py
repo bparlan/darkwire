@@ -557,6 +557,17 @@ def _v26_questions(conn: sqlite3.Connection) -> None:
         )
 
 
+def _v27_post_language(conn: sqlite3.Connection) -> None:
+    """Follow-ups that extend a note, and the language of an idea's posts (M41S3)."""
+    for table, column, kind in (
+        ("questions", "note_chars", "INTEGER"),
+        ("ideas", "post_language", "TEXT"),
+    ):
+        existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        if column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -586,6 +597,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(24, "inbox senders the operator hid", _v24_muted_senders),
     Migration(25, "private notes; ideas.source_note_id", _v25_notes),
     Migration(26, "questions; notes.question_id", _v26_questions),
+    Migration(27, "questions.note_chars; ideas.post_language", _v27_post_language),
 )
 LATEST = MIGRATIONS[-1].version
 

@@ -1,9 +1,9 @@
 {
-  "active_milestone": "M41",
-  "pipeline_stage": "Implemented",
-  "status": "M41S2 implemented 2026-12-24 (v0.50.0): one question a day, answered into a note",
-  "last_milestone": "M40",
-  "closure_record": "docs/archive/M40-closure.md",
-  "maintenance_tip": "v0.50.0 ships M41S2; evidence in docs/verifications/V-M41S2-01.md, behaviour in docs/CHANGELOG.md [0.50.0]",
-  "next_action": "M41S3: one follow-up, questions from strong reactions, said-by-you check, Turkish test (docs/milestones/M41.md)"
+  "active_milestone": null,
+  "pipeline_stage": "Closed",
+  "status": "M41 closed 2026-12-24 (v0.51.0): notes and questions",
+  "last_milestone": "M41",
+  "closure_record": "docs/archive/M41-closure.md",
+  "maintenance_tip": "v0.51.0 ships M41S3; evidence in docs/verifications/V-M41S3-01.md, behaviour in docs/CHANGELOG.md [0.51.0]",
+  "next_action": "Use questions for three weeks, then the stop-or-go check in plans/2026-12-23_QUESTIONS_AND_SERVER_PLAN.md §5; phase B (server) needs its backups first"
 }

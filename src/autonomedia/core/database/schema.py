@@ -17,7 +17,7 @@ COLUMNS_STR = (
     "hashtags, mentions, ai_rewrites, prepared_content, scheduled_at, "
     "error_log, metadata, attempt_count, last_attempt_at, approved_at, paused_at, "
     "lifetime_days, kind, max_gap_days, archived_at, source_topic_id, media_id, "
-    "own_frequency, campaign_id, source_note_id"
+    "own_frequency, campaign_id, source_note_id, post_language"
 )
 
 

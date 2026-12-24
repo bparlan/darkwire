@@ -14,6 +14,8 @@ from playwright.sync_api import Locator, Page, expect
 pytestmark = pytest.mark.e2e
 
 QUESTION = "E2E what do beginners worry about?"
+#: Long enough to get no follow-up.
+ANSWER = "E2E they fear the wrong thing" + ", and nobody tells them so" * 5
 
 
 def _run(path: Path, statement: str, *params: str) -> None:
@@ -37,6 +39,7 @@ def question(dashboard_base_url: str, dashboard_db_path: Path) -> Iterator[str]:
         *(key, key, QUESTION, now),
     )
     yield key
+    _run(dashboard_db_path, "UPDATE questions SET parent_id = NULL")
     _run(dashboard_db_path, "UPDATE notes SET question_id = NULL")
     _run(dashboard_db_path, "DELETE FROM questions")
 
@@ -61,11 +64,11 @@ def test_an_answer_becomes_an_idea(
     card.get_by_role("button", name="Keep answer").click()
     expect(card.get_by_role("status")).to_have_text("Write a few words first.")
 
-    field.fill("E2E they fear the wrong thing")
+    field.fill(ANSWER)
     field.press("ControlOrMeta+Enter")
     expect(card.get_by_role("heading", name="Kept as a note")).to_be_focused()
     _undo(page)
-    expect(field).to_have_value("E2E they fear the wrong thing")
+    expect(field).to_have_value(ANSWER)
     card.get_by_role("button", name="Keep answer").click()
 
     card.get_by_role("button", name="Open note").click()
@@ -135,3 +138,70 @@ def test_your_own_questions_are_one_per_line(
         expect(field).to_have_value("One, with a comma?\nAnother?")
     finally:
         page.request.delete(f"{api}/question_opinions")
+
+
+def test_a_short_answer_gets_one_more_question(
+    page: Page, dashboard_base_url: str, question: str
+) -> None:
+    page.goto(dashboard_base_url)
+    card = _card(page)
+    field = card.get_by_label("Your answer")
+    field.fill("E2E they fear tools")
+    card.get_by_role("button", name="Keep answer").click()
+    expect(card.get_by_role("heading", name="One more, if you like")).to_be_focused()
+    expect(card.get_by_text("Can you give an example?")).to_be_visible()
+    expect(card.get_by_text("E2E they fear tools")).to_be_visible()
+    expect(card.get_by_role("button", name="Later")).to_have_count(0)
+
+    field.fill("E2E one asked me last week")
+    card.get_by_role("button", name="Keep answer").click()
+    expect(card.get_by_role("heading", name="Kept as a note")).to_be_visible()
+    _undo(page)
+    expect(field).to_have_value("E2E one asked me last week")
+    card.get_by_role("button", name="That is all").click()
+    card.get_by_role("button", name="Open note").click()
+    note = page.get_by_role("region", name="Notes view").locator("li:focus")
+    expect(note).to_contain_text("E2E they fear tools")
+    expect(note).not_to_contain_text("last week")
+
+
+def test_review_shows_your_words_and_marks_what_you_did_not_say(
+    page: Page, dashboard_base_url: str, dashboard_db_path: Path
+) -> None:
+    api = f"{dashboard_base_url}/api"
+    said = "E2E müşteri çok bekledi, neden bilmiyorum"
+    page.goto(dashboard_base_url)
+    page.request.post(f"{api}/notes", data={"text": said})
+    page.goto(f"{dashboard_base_url}/#notes")
+    notes = page.get_by_role("region", name="Notes view")
+    notes.get_by_role("listitem").filter(has_text=said).get_by_role(
+        "button", name="Make an idea"
+    ).click()
+    box = page.get_by_role("dialog", name="New idea")
+    box.get_by_label("Write the posts in").select_option("en")
+    with page.expect_response("**/api/ideas") as made:
+        box.get_by_role("button", name="Create Idea button").click()
+    idea = made.value.json()["idea_id"]
+    rows = page.request.get(f"{api}/ideas?q=bekledi").json()
+    assert [row["post_language"] for row in rows if row["id"] == idea] == ["en"]
+    # The model is off here; a row as it would write one.
+    page.request.post(f"{api}/ideas/{idea}/platforms/mastodon/draft")
+    _run(
+        dashboard_db_path,
+        "UPDATE contents SET body = ?, provider = 'freellmapi' WHERE idea_id = ?",
+        "A client waited 9 weeks. Why?",
+        idea,
+    )
+
+    def only_this(route) -> None:  # other tests leave ideas to review
+        data = route.fetch().json()
+        data["ideas"] = [row for row in data["ideas"] if row["idea_id"] == idea]
+        route.fulfill(json=data)
+
+    page.route("**/api/review/ideas", only_this)
+    page.goto(f"{dashboard_base_url}/#review")
+    view = page.get_by_role("region", name="Review view")
+    expect(view.get_by_role("region", name="Your words").first).to_contain_text(said)
+    expect(view.locator("mark.unsaid").first).to_have_text("9")
+    expect(view.get_by_text("Not in your words: 9").first).to_be_visible()
+    expect(view.get_by_text("Needs a look").first).to_be_visible()

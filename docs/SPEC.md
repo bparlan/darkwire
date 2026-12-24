@@ -292,6 +292,10 @@ These are requirements, not descriptions; each has a test in
   templates word it; no model is asked. At most one is open (a unique index), three skips in a row make it
   weekly, and its actions have the class `private`. An answer and closing its question are one step. No
   question event or log line holds its words (`tests/unit/test_questions.py`).
+- **INV-57 — What the model adds to the operator's own words is marked (M41S3).** For a model's draft of an
+  idea made from a note, the check `said` fails on a number, link or brand that the note and the idea lack; no
+  step key, bulk or automatic approval takes such a draft. A chosen post language is checked in code. Review
+  data holds the note's id, never its text (`tests/unit/test_said.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

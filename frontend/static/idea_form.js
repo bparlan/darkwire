@@ -60,6 +60,8 @@ export async function createIdea() {
     if (sourceTopic) payload.source_topic_id = Number(sourceTopic);
     const fromNote = sourceNote;
     if (fromNote) payload.source_note_id = fromNote.id;
+    const language = document.getElementById('post-language');
+    if (!document.getElementById('post-language-box').hidden && language.value) payload.post_language = language.value;
     const rhythm = createFrequency().read();
     if (rhythm.error) {
         status.textContent = rhythm.error;
@@ -186,6 +188,8 @@ async function fillForm(read, joined) {
     const campaign = joined ? read.campaign : null;
     document.getElementById('topic-input').value = campaign ? campaign.topic : read.topic;
     document.getElementById('link-input').value = read.link_url || '';
+    // Asked only for a text the posts could be translated from.
+    document.getElementById('post-language-box').hidden = read.language !== 'tr';
     document.getElementById('hashtags-input').value = '';
     tagsFromCategory = '';
     setPlatforms('create-platforms', read.platforms);
@@ -239,6 +243,8 @@ function clearIdeaForm() {
     tagsFromCategory = '';
     setPlatforms('create-platforms', []);
     setSourceNote(null);
+    document.getElementById('post-language').value = '';
+    document.getElementById('post-language-box').hidden = true;
     formReady = null;
     box.clear();
 }

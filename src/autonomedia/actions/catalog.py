@@ -414,9 +414,10 @@ def _questions_current() -> dict[str, Any]:
 
 
 def _questions_answer(question_id: str, text: str) -> dict[str, Any]:
-    from autonomedia.core.database import answer_question
+    from autonomedia.questions.job import answer
 
-    return {"note": _question(lambda: answer_question(question_id, text, "cli"))}
+    answered: dict[str, Any] = _question(lambda: answer(question_id, text, "cli"))
+    return answered
 
 
 def _questions_skip(question_id: str) -> dict[str, Any]:
@@ -1266,7 +1267,8 @@ for _action in (
     ),
     Action(
         "questions.answer",
-        "Answer a question; the answer is kept as a private note (operator only)",
+        "Answer a question; the answer is a private note, and a short one may get "
+        "one follow_up (operator only)",
         Permission.PRIVATE,
         _questions_answer,
         (

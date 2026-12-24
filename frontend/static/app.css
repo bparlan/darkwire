@@ -771,6 +771,11 @@
         .question textarea { width: 100%; margin-bottom: 0.5rem; }
         .question-text { margin: 0 0 0.6rem; font-size: 1.05rem; color: var(--fg); }
         .question-note { margin: 0 0 0.75rem; padding-left: 0.75rem; border-left: 2px solid var(--border); max-height: 12rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .post-language { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.75rem; }
+        .post-language[hidden] { display: none; }
+        .post-language select { width: auto; }
+        .review-own { color: var(--muted); }
+        .review-compare mark.unsaid { background: none; color: var(--warning); text-decoration: underline wavy; }
         .question .row-actions { margin-bottom: 0.6rem; }
         .question-status:empty { display: none; }
         .question-status[data-tone="error"] { color: var(--error-text); }

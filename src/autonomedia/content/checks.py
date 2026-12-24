@@ -13,6 +13,9 @@ Six checks, each a plain rule with no model involved:
   (0.85), compared without links, hashtags, mentions, case or spacing, which
   every variant shares by design.
 
+Review adds ``image`` and, for an idea made from a note, ``said``
+(``content/said.py``); both need more than the body (``reserve.checks_for``).
+
 A reserve rewrite that fails any check is not stored: ``rewrite.rejected``
 records why, and the reserve writes another later. Review shows the same
 checks for any stored draft.

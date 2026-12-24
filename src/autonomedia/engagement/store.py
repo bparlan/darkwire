@@ -230,6 +230,24 @@ def posts_with_metrics(days: int, platform: str | None = None) -> list[dict[str,
     return [dict(row) for row in rows]
 
 
+def replies_to_posts(days: int) -> list[dict[str, Any]]:
+    """Replies to and quotes of Darkwire's own posts within ``days``, oldest first.
+
+    Hidden senders are left out.
+    """
+    lock, conn = _db()
+    with lock:
+        rows = conn.execute(
+            "SELECT i.id, i.history_id, i.author, i.author_name, i.text, i.url "
+            "FROM inbox_items i WHERE i.history_id IS NOT NULL "
+            f"AND i.kind IN ('reply', 'quote') AND {_NOT_HIDDEN} "
+            "AND COALESCE(julianday(i.published_at), julianday(i.fetched_at)) "
+            ">= julianday('now', ?) ORDER BY i.id",
+            (f"-{days} days",),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def totals(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
     """Per-platform sums of every metric, plus the post count."""
     found: dict[str, dict[str, int]] = {}

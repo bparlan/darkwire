@@ -928,6 +928,11 @@ In *New idea*, **Keep as note** does the same with what you have written so far.
   its note is open again.
 - **Drop** puts a note away and can be undone. Under *Dropped* you can delete it for
   good; database backups keep it until they expire.
+- When the text is Turkish, *New idea* asks whether to **write the posts in** Turkish or
+  English. Read an English one with care: some free models translate badly.
+- Review shows your words beside the draft. Numbers, links and brands you did not say are
+  underlined, and the draft **needs a look**: edit it, ask for a new version, or press
+  *Approve anyway*. A claim made up without any of these is not found, so read it.
 - Notes are private: no model, agent or Chat reads them. The idea made from one is
   like any other: AI writing gets its text, and agents may read it.
 
@@ -949,6 +954,10 @@ your view on something.
 - There is one question a day at most, and none is made up for a missed day. Three
   skips in a row make it one a week until you answer one. Unanswered, it goes away
   after 3 days.
+- A short answer gets **one more** question, such as "Can you give an example?". Its
+  answer is added to the same note. **That is all** goes on without it.
+- Posts come first: one of the last 7 days that someone answered at length, or that got
+  at least 5 reactions and 3 times the platform's usual number.
 - Darkwire picks the question by fixed rules; no model writes or reads it.
 - **Setup → Settings → Advanced → Questions**: switch it off, change the hour or the
   language (`en`, `tr`), or write your own questions, one per line. Yours replace

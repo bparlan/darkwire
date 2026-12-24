@@ -12,7 +12,6 @@ from fastapi import APIRouter, HTTPException
 from autonomedia.core.database import (
     QuestionRefused,
     UnknownQuestion,
-    answer_question,
     reopen_question,
     skip_question,
 )
@@ -40,9 +39,9 @@ def current() -> dict[str, Any]:
 
 @router.post("/{question_id}/answer", status_code=201)
 def answer(question_id: str, payload: NoteText) -> dict[str, Any]:
-    """Keep the answer as a note; no model reads it."""
+    """Keep the answer as a note, and ask one more question when it is short."""
     with _question_errors(), note_errors():
-        return answer_question(question_id, payload.text)
+        return job.answer(question_id, payload.text)
 
 
 @router.post("/{question_id}/skip")
@@ -62,5 +61,5 @@ def later(question_id: str) -> dict[str, Any]:
 @router.post("/{question_id}/reopen")
 def reopen(question_id: str) -> dict[str, Any]:
     """Take back an answer, a skip or a *later*."""
-    with _question_errors():
+    with _question_errors(), note_errors():
         return reopen_question(question_id)

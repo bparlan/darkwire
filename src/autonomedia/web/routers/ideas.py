@@ -44,11 +44,11 @@ from autonomedia.core.database import (
     async_set_platform_publish_state,
     async_store_idea,
     async_unarchive_idea,
-    campaign_of_note,
     edit_idea,
     follow_category_rhythm,
     get_category,
     get_idea,
+    ideas_of_note,
     join_campaign,
     list_categories,
     remove_idea_platform,
@@ -156,6 +156,8 @@ class IdeaCreate(BaseModel):
     source_topic_id: int | None = Field(default=None, gt=0)
     # The open note it is made from (M41S1).
     source_note_id: str | None = Field(default=None, max_length=100)
+    # What its posts are written in; unset: the language of the text (M41S3).
+    post_language: Literal["en", "tr"] | None = None
     # Ideas it forms one campaign with, from here on (M39S1).
     join_ideas: list[Annotated[str, Field(max_length=100)]] = Field(
         default=[], max_length=JOIN_LIMIT
@@ -171,7 +173,7 @@ class QuickText(BaseModel):
     """What was typed into the quick box."""
 
     text: str = Field(max_length=IDEA_CONTENT_MAX_CHARS)
-    #: The note the text comes from: an answer about a campaign offers it.
+    #: The note the text comes from: an answer about a campaign or a post offers it.
     note_id: str | None = Field(default=None, max_length=100)
 
 
@@ -369,6 +371,7 @@ async def create_idea(payload: IdeaCreate) -> dict[str, Any]:
             link_url=payload.link_url or None,
             hashtags=hashtags,
             source_note_id=payload.source_note_id,
+            post_language=payload.post_language,
         )
     if payload.join_ideas:
         await asyncio.to_thread(
@@ -465,8 +468,8 @@ async def summary() -> dict[str, int]:
 @router.post("/read")
 def read_text(payload: QuickText) -> dict[str, Any]:
     """What a new idea from this text would be; stores nothing (no model)."""
-    campaign = campaign_of_note(payload.note_id) if payload.note_id else None
-    return quick.read(payload.text, campaign)
+    about = ideas_of_note(payload.note_id) if payload.note_id else []
+    return quick.read(payload.text, about)
 
 
 @router.post("/{idea_id}/write", status_code=202)
