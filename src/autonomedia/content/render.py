@@ -30,6 +30,19 @@ DISCLOSURE = "#ad"
 #: "Disclosure"). The operator's own projects are not paid placements.
 DISCLOSURE_TYPES = frozenset({"RefLink"})
 
+#: The label as a tag of its own, with the spaces around it (never in a link).
+_DISCLOSURE_TAG = re.compile(
+    rf"(?:^[ \t]*{DISCLOSURE}(?![\w-])[ \t]*|[ \t]+{DISCLOSURE}(?![\w-]))",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+#: Said once by every post with the operator's referral link that has no ``#ad``.
+REFERRAL_WORDS = "My referral link is below."
+_SAYS_REFERRAL = re.compile(
+    r"\b(?:ref|referral|reflink|affiliate|invite (?:link|code))\b", re.IGNORECASE
+)
+_URL = re.compile(r"https?://\S+")
+
 _HANDLERS: dict[str, type[PlatformHandler]] = handler_classes()
 
 _LIMIT_KEYS = {
@@ -104,9 +117,10 @@ def _envelope(
     mentions: Sequence[str],
     link: str | None,
     disclose: bool,
+    referral: bool,
 ) -> tuple[str, list[str], str | None]:
     """Return the body (with missing mentions), tags, and link to append."""
-    body = content
+    body = say_referral(content, link) if referral else content
     missing = _missing_mentions(body, mentions)
     if missing:
         body = f"{body.rstrip()}\n\n{' '.join(missing)}"
@@ -142,6 +156,7 @@ def render_draft(
     mentions: Sequence[str] | None = None,
     link: str | None = None,
     disclose: bool = False,
+    referral: bool = False,
     profile_dir: str = "",
 ) -> str:
     """Render ``content`` for one platform with that platform's own rules.
@@ -160,6 +175,7 @@ def render_draft(
         mentions or [],
         link,
         disclose,
+        referral,
     )
     rendered = handler(profile_dir).format_post(body, tags, clean_link)
     rendered = rendered.strip()
@@ -199,6 +215,7 @@ def body_room(
     mentions: Sequence[str] | None = None,
     link: str | None = None,
     disclose: bool = False,
+    referral: bool = False,
 ) -> int:
     """How long a body may be before the formatter must cut it.
 
@@ -207,7 +224,7 @@ def body_room(
     """
     limit = draft_limit(platform)
     body, tags, clean_link = _envelope(
-        platform, content, hashtags or [], mentions or [], link, disclose
+        platform, content, hashtags or [], mentions or [], link, disclose, referral
     )
     added = " ".join(
         part for part in (body[len(content) :].strip(), *tags, clean_link) if part
@@ -240,6 +257,44 @@ def _transport(platform: str) -> str:
     return apis.transport(platform)
 
 
+def without_disclosure(body: str) -> str:
+    """``body`` without ``#ad``, and without the empty lines that leaves."""
+    if not _DISCLOSURE_TAG.search(body):
+        return body
+    lines: list[str] = []
+    for line in body.split("\n"):
+        kept = _DISCLOSURE_TAG.sub("", line)
+        if kept.strip() or kept == line:
+            lines.append(kept)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def says_referral(text: str) -> bool:
+    """Whether the words of ``text``, not its link, name a referral link."""
+    return bool(_SAYS_REFERRAL.search(_URL.sub(" ", text)))
+
+
+def say_referral(body: str, link: str | None) -> str:
+    """``body`` saying in plain words that its link is the operator's referral.
+
+    Unchanged when it says so already. The words go right before the link when
+    it is in the body, else at the end, where the link is added.
+    """
+    if says_referral(body):
+        return body
+    at = body.find(link) if link else -1
+    head, tail = (body, "") if at < 0 else (body[:at], body[at:])
+    text = head.rstrip()
+    gap = head[len(text) :]
+    if text.endswith(":"):
+        return f"{text[:-1]} (my referral link):{gap}{tail}"
+    if not text and tail:
+        return f"{body.rstrip()}\n\nThis is my referral link."
+    last = text.rsplit(None, 1)[-1] if text else ""
+    stop = "." if last[-1:].isalnum() and last[0] not in "#@" else ""
+    return f"{text}{stop} {REFERRAL_WORDS}{gap}{tail}".lstrip()
+
+
 def discloses(category: str) -> bool:
     """Whether posts of ``category`` carry ``#ad``: the category's own rule."""
     from autonomedia.core.database import category_discloses  # local: storage
@@ -250,11 +305,16 @@ def discloses(category: str) -> bool:
 
 def idea_envelope(idea: dict[str, Any]) -> dict[str, Any]:
     """The renderer/prompt envelope stored on one idea row."""
+    category = str(idea.get("type") or "")
+    disclose = discloses(category)
     return {
         "hashtags": _as_list(idea.get("hashtags")),
         "mentions": _as_list(idea.get("mentions")),
         "link": idea.get("link_url") or None,
-        "disclose": discloses(str(idea.get("type") or "")),
+        "disclose": disclose,
+        "referral": bool(idea.get("link_url"))
+        and not disclose
+        and category in DISCLOSURE_TYPES,
     }
 
 
@@ -284,4 +344,7 @@ __all__ = [
     "idea_envelope",
     "render_draft",
     "render_idea_draft",
+    "say_referral",
+    "says_referral",
+    "without_disclosure",
 ]

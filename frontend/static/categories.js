@@ -33,10 +33,10 @@ function say(text, tone = 'muted') {
 
 async function act(work, done) {
     try {
-        await work();
+        const result = await work();
         await loadCategories();
         reloadIdeas();
-        say(done, 'ok');
+        say(typeof done === 'function' ? done(result) : done, 'ok');
     } catch (err) {
         say(err.message, 'error');
     }
@@ -81,6 +81,7 @@ function categoryForm(row) {
             el('legend', { text: 'Platforms for new ideas' }),
             el('div', { className: 'platform-picker' }, ...boxes)),
         el('label', { className: 'inline-check' }, disclose, ' Posts carry #ad (links that pay you)'),
+        ...(row.key === 'RefLink' ? [el('p', { className: 'muted', text: 'Without it, the text says in plain words that the link is your referral link.' })] : []),
     );
     const buttons = el('div', { className: 'dialog-actions' }, el('button', { type: 'submit', className: 'primary', text: `Save ${row.label}` }));
     if (!row.built_in) {
@@ -112,7 +113,7 @@ function categoryForm(row) {
         if (recurring) body.every_days = Number(days.value);
         act(
             () => sendJSON('PUT', `/api/categories/${encodeURIComponent(row.key)}`, body),
-            `Saved ${body.label}. ${ideasText(row.following)} following it.`,
+            (saved) => `Saved ${body.label}. ${ideasText(row.following)} following it.${saved.cleaned ? ` Took #ad out of ${saved.cleaned} ${saved.cleaned === 1 ? 'draft' : 'drafts'}.` : ''}`,
         );
     });
     const own = row.ideas - row.following;

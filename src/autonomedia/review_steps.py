@@ -29,10 +29,20 @@ from autonomedia.content.render import (
     draft_length,
     draft_limit,
     idea_envelope,
+    without_disclosure,
 )
 from autonomedia.content.texts import size_of
 from autonomedia.core.config import PLATFORM_META, settings
-from autonomedia.core.content_state import APPROVED, DRAFT, ELIGIBLE
+from autonomedia.core.content_state import (
+    APPROVED,
+    ARCHIVED,
+    DRAFT,
+    ELIGIBLE,
+    FAILED,
+    NEEDS_REVIEW,
+    PAUSED,
+    PUBLISHED,
+)
 from autonomedia.core.database import (
     OPERATOR_PROVIDER,
     ContentNotRejectable,
@@ -48,6 +58,7 @@ from autonomedia.core.database import (
     return_to_review,
     save_content,
 )
+from autonomedia.core.targets import idea_targets
 from autonomedia.core.timeutil import parse_utc
 from autonomedia.lifecycle import with_states
 from autonomedia.scheduler.pacing import NO_REUSE_PLATFORMS, reuse_from
@@ -55,6 +66,15 @@ from autonomedia.scheduler.pacing import NO_REUSE_PLATFORMS, reuse_from
 #: An approved text that has not been posted: the platform needs no other.
 _READY = frozenset({APPROVED, ELIGIBLE})
 _ORDER = {name: position for position, name in enumerate(PLATFORM_META)}
+#: What Review says about a platform, the first that fits (a pair may have
+#: several drafts); its own words for the other cases are in :func:`_platforms`.
+_SHOWN_STATES = (
+    (APPROVED, _READY),
+    (PAUSED, {PAUSED}),
+    ("problem", {NEEDS_REVIEW, FAILED}),
+    ("posted", {PUBLISHED}),
+    ("dropped", {ARCHIVED}),
+)
 NOT_WAITING = "no longer waiting for review"
 
 
@@ -113,12 +133,19 @@ def _keep_problem(
         return f"{PLATFORM_META[platform].label} does not allow the same text twice"
     envelope = idea_envelope(idea)
     broken = failing(
-        check_variant(post["body"], platform=platform, link=envelope["link"])
+        check_variant(
+            post["body"],
+            platform=platform,
+            link=envelope["link"],
+            referral=envelope["referral"],
+        )
     )
     if broken:
         return f"the old text fails a check: {', '.join(c.name for c in broken)}"
     if envelope["disclose"] and DISCLOSURE not in post["body"].split():
         return f"the old text has no {DISCLOSURE}"
+    if not envelope["disclose"] and without_disclosure(post["body"]) != post["body"]:
+        return f"the old text carries {DISCLOSURE}"
     return None
 
 
@@ -140,6 +167,39 @@ def _posted(
         "keep_problem": problem,
         "changes": changed_words(post["body"], draft["body"]),
     }
+
+
+def _platforms(
+    idea: dict[str, Any],
+    reviewed: Collection[str],
+    states: dict[str, set[str]],
+    last: dict[tuple[str, str], dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Every platform of the idea, or that is on, and where its text stands.
+
+    ``state`` is ``review`` (a draft of this step), ``off`` (platform turned
+    off), ``approved``, ``paused``, ``problem`` (the last post failed or needs a
+    check), ``posted``, ``dropped``, ``none`` (no text yet) or ``unused`` (on,
+    but the idea does not go there).
+    """
+    targets = set(idea_targets(idea.get("platforms"))) | set(reviewed)
+    switched_on = settings.publishable_platforms
+    found = []
+    for name in sorted(targets | set(switched_on), key=lambda n: _ORDER.get(n, 99)):
+        if name in reviewed:
+            state = "review"
+        elif name not in targets:
+            state = "unused"
+        elif name not in switched_on:
+            state = "off"
+        else:
+            has = states.get(name, set())
+            state = next((word for word, fits in _SHOWN_STATES if has & fits), "none")
+        posted = last.get((idea["id"], name), {}).get("at")
+        found.append(
+            {"platform": name, "size": size_of(name), "state": state, "at": posted}
+        )
+    return found
 
 
 def _texts(drafts: list[dict[str, Any]]) -> dict[str, str]:
@@ -184,6 +244,10 @@ def steps(
         for row in with_states(list_contents(latest_only=True, limit=None))
         if idea_id is None or row["idea_id"] == idea_id
     ]
+    states: dict[str, dict[str, set[str]]] = {}
+    for row in rows:
+        there = states.setdefault(row["idea_id"], {})
+        there.setdefault(row["platform"], set()).add(row["state"])
     per_idea: dict[str, list[dict[str, Any]]] = {}
     for (owner, platform), drafts in pairs(
         rows, settings.publishable_platforms
@@ -226,6 +290,9 @@ def steps(
             "due_at": due.isoformat() if due > now else None,
             "texts": _texts(drafts),
             "shareable": _shareable(drafts),
+            "platforms": _platforms(
+                idea, {d["platform"] for d in drafts}, states.get(owner, {}), last
+            ),
             "drafts": drafts,
         }
         order = (not failing, due, str(idea.get("created_at") or ""), owner)

@@ -99,6 +99,31 @@ def test_a_platform_with_an_approved_text_waiting_is_not_asked_again():
     assert step["due_at"] is not None  # the idea rests first
 
 
+def test_a_step_says_where_every_platform_stands():
+    on = ["mastodon", "bluesky", "x", "threads", "linkedin", "nostr"]
+    registry.save({"publishable_platforms": on})
+    everywhere = ("mastodon", "bluesky", "x", "threads", "linkedin", "farcaster")
+    idea_id = idea(platforms=everywhere)
+    draft(idea_id, "mastodon")
+    approve_content(draft(idea_id, "bluesky"))
+    publish(draft(idea_id, "x"))
+    review_steps.reject_content(draft(idea_id, "threads"))
+
+    (step,) = review_steps.steps(idea_id)
+
+    assert {row["platform"]: row["state"] for row in step["platforms"]} == {
+        "mastodon": "review",
+        "bluesky": "approved",
+        "x": "posted",
+        "threads": "dropped",
+        "linkedin": "none",
+        "farcaster": "off",
+        "nostr": "unused",
+    }
+    posted = {row["platform"] for row in step["platforms"] if row["at"]}
+    assert posted == {"x"}
+
+
 def test_a_platform_that_is_off_and_a_paused_idea_are_not_asked():
     off = idea("Off", platforms=("mastodon",))
     draft(off)

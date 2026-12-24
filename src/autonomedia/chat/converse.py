@@ -30,11 +30,14 @@ MAX_READS_PER_ROUND = 4
 MAX_RESULT_CHARS = 6000
 #: Proposals kept from one reply.
 MAX_PROPOSALS = 5
-#: Gateway call: answer length, temperature, timeout and retries.
-REPLY_MAX_TOKENS = 1200
+#: Gateway call: length (a reasoning model thinks inside it), temperature,
+#: timeout, and tries: another try may reach another model.
+REPLY_MAX_TOKENS = 2000
 REPLY_TEMPERATURE = 0.2
-REPLY_TIMEOUT_SECONDS = 60.0
-REPLY_MAX_RETRIES = 1
+REPLY_TIMEOUT_SECONDS = 25.0
+REPLY_TRIES = 2
+#: All the model calls of one answer together.
+ANSWER_SECONDS = 90.0
 ORIGIN = "chat"
 #: Actions that answer other cards; chat never proposes them (audit v3.0 C4).
 CARD_ACTIONS = ("suggestions.",)
@@ -93,10 +96,11 @@ def system_prompt() -> str:
         '{"reads": [{"action": "<read action>", "input": {}}], '
         '"answer": "<text for the operator>", '
         '"proposals": [{"action": "<action>", "input": {}, "why": "<one line>"}]}\n'
-        "Put reads first and leave answer empty when you still need data; you "
+        "Put reads first and leave answer empty when you still need data; ask for "
+        "all you need at once; you "
         f"get the results and answer next. At most {MAX_READS_PER_ROUND} reads "
         f"per turn and {MAX_PROPOSALS} proposals.\n\n"
-        f"Actions:\n{json.dumps(catalog(), indent=1)}"
+        f"Actions:\n{json.dumps(catalog(), separators=(',', ':'))}"
     )
 
 
@@ -233,6 +237,46 @@ def _proposals(
     return cards, dropped
 
 
+async def _ask_model(system: str, transcript: str) -> str:
+    """One whole reply; a failed, cut-off or thinking-aloud one is asked again."""
+    from autonomedia.ai import freellmapi
+
+    for left in reversed(range(REPLY_TRIES)):
+        try:
+            return await freellmapi.complete(
+                system,
+                transcript,
+                max_tokens=REPLY_MAX_TOKENS,
+                temperature=REPLY_TEMPERATURE,
+                timeout_seconds=REPLY_TIMEOUT_SECONDS,
+                max_retries=0,
+                whole=True,
+            )
+        except Exception as exc:
+            logger.warning(
+                "chat gateway failed", extra={"error": type(exc).__name__, "left": left}
+            )
+            if not left:
+                raise ChatError("the model did not answer") from exc
+    raise ChatError("the model did not answer")
+
+
+async def _converse(system: str, transcript: str) -> tuple[dict[str, Any], list[str]]:
+    """Rounds of reads until the model answers: its reply, and the reads run."""
+    reads_run: list[str] = []
+    for left in reversed(range(MAX_READ_ROUNDS + 1)):
+        text = await _ask_model(system, transcript)
+        parsed = parse(text)
+        requests = _entries(parsed.get("reads"))
+        if not requests or not left:
+            break
+        names, results = await asyncio.to_thread(_run_reads, requests)
+        reads_run.extend(names)
+        last = "" if left > 1 else " There are no more reads."
+        transcript += f"\n\nassistant: {text}\n\nuser: {results}\nNow answer.{last}"
+    return parsed, reads_run
+
+
 async def reply(messages: list[dict[str, Any]]) -> dict[str, Any]:
     """Answer the thread's last question; store any valid proposals.
 
@@ -242,39 +286,21 @@ async def reply(messages: list[dict[str, Any]]) -> dict[str, Any]:
 
     Raises:
         ChatOff: AI is off.
-        ChatError: the gateway failed.
+        ChatError: the gateway failed, or took over ``ANSWER_SECONDS``.
         ActionError: ``invalid`` for a thread that breaks a limit.
     """
-    from autonomedia.ai import freellmapi
-
     if not enabled():
         raise ChatOff("AI is off: turn on model rewrites to use the chat")
     thread = check_thread(messages)
     question = thread[-1]["content"]
     system = system_prompt()
     transcript = "\n\n".join(f"{m['role']}: {m['content']}" for m in thread)
-    reads_run: list[str] = []
-    parsed: dict[str, Any] = {}
-    for round_number in range(MAX_READ_ROUNDS + 1):
-        try:
-            text = await freellmapi.complete(
-                system,
-                transcript,
-                max_tokens=REPLY_MAX_TOKENS,
-                temperature=REPLY_TEMPERATURE,
-                timeout_seconds=REPLY_TIMEOUT_SECONDS,
-                max_retries=REPLY_MAX_RETRIES,
-            )
-        except Exception as exc:
-            logger.warning("chat gateway failed", extra={"error": type(exc).__name__})
-            raise ChatError("the model did not answer") from exc
-        parsed = parse(text)
-        requests = _entries(parsed.get("reads"))
-        if not requests or round_number == MAX_READ_ROUNDS:
-            break
-        names, results = await asyncio.to_thread(_run_reads, requests)
-        reads_run.extend(names)
-        transcript += f"\n\nassistant: {text}\n\nuser: {results}\nNow answer."
+    try:
+        async with asyncio.timeout(ANSWER_SECONDS):
+            parsed, reads_run = await _converse(system, transcript)
+    except TimeoutError as exc:
+        logger.warning("chat answer took too long")
+        raise ChatError("the model took too long") from exc
     cards, dropped = await asyncio.to_thread(
         _proposals, _entries(parsed.get("proposals")), question
     )

@@ -1,5 +1,30 @@
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-24
+
+Referral links in plain words, a steadier Review, a Chat that ends.
+
+### Added
+- *New version* in Review asks what should change ("shorter", "start with a
+  question") and changes the current text. Left empty, it writes other wording.
+- Review says where each platform of the idea stands (to review, approved, posted,
+  no text yet, turned off, not used) and adds a missing one on the spot.
+- A referral link without `#ad` is named in plain words: the model is asked to, code
+  adds "My referral link is below." when it did not, and Review has a check for it.
+
+### Changed
+- Review has the same two rows for every idea: short above, long below. The current
+  text is on the left, its update on the right.
+- Unticking *Posts carry #ad* on a category also takes `#ad` out of its drafts.
+  Approved drafts stay approved, unless referral words had to be added. A post that went out with `#ad` is not reused
+  while the rule is off.
+- Chat gives up after 90 seconds and shows the seconds while it thinks.
+
+### Fixed
+- Chat showed a model's cut-off thinking as its answer. Such a reply is now asked
+  for again, and never shown.
+- A pasted referral link goes to *Referral links* also when no category has `#ad`.
+
 ## [0.48.0] - 2026-12-24
 
 Notes (M41S1). Schema v25 (`notes`, `ideas.source_note_id`); the database migrates

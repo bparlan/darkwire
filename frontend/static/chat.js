@@ -195,9 +195,13 @@ export function bindChat() {
         renderThread();
         input.value = '';
         send.disabled = true;
-        say('Thinking…', 'muted');
+        const started = Date.now();
+        const thinking = () => say(`Thinking… ${Math.round((Date.now() - started) / 1000)} s`, 'muted');
+        thinking();
+        const clock = setInterval(thinking, 1000);
         try {
             const reply = await sendJSON('POST', '/api/chat', { messages: messages.slice(-MAX_MESSAGES) });
+            clearInterval(clock);
             saveThread([...messages, { role: 'assistant', content: reply.answer }]);
             renderThread();
             const notes = [];
@@ -207,6 +211,7 @@ export function bindChat() {
             say(notes.join(' · '), 'muted');
             await loadProposals();
         } catch (err) {
+            clearInterval(clock);
             say(err.message, 'error');
         } finally {
             send.disabled = false;

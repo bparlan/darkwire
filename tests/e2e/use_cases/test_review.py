@@ -273,3 +273,57 @@ def test_old_and_new_text_side_by_side_and_keeping_the_old(
     expect(note).to_contain_text(f"{topic}: 1 text back in review")
     expect(card).to_contain_text("Will keep the old text")  # the choice is kept
     expect(new).to_contain_text("A brand new wording.")
+
+
+def test_both_rows_stay_and_a_platform_can_be_added(
+    page: Page, dashboard_base_url: str
+):
+    """Short above, long below, for every idea; the platforms say where they stand."""
+    topic = "E2E review rows"
+    _idea(page, dashboard_base_url, topic, ["mastodon"])
+    view = _open_review(page, dashboard_base_url, topic)
+    short = view.get_by_role("region", name="Short form")
+    long = view.get_by_role("region", name="Long form")
+    expect(short).to_contain_text("To review here:Mastodon")
+    expect(short).to_contain_text("nothing to compare")
+    expect(short).to_contain_text("Not used by this idea:Bluesky")
+    expect(long).to_contain_text("No long text to review.")
+
+    long.get_by_role("button", name=f"Add LinkedIn to {topic}").click()
+    expect(long.locator(".review-card")).to_contain_text("LinkedIn")
+    expect(view.get_by_role("status")).to_contain_text("Text added for 1 platform")
+    expect(view.locator(".review-card")).to_have_count(2)
+    page.keyboard.press("z")
+    expect(long).to_contain_text("Dropped:LinkedIn")
+
+
+def test_a_new_version_takes_a_wish(page: Page, dashboard_base_url: str):
+    topic = "E2E review wish"
+    _idea(page, dashboard_base_url, topic, ["mastodon"])
+    view = _open_review(page, dashboard_base_url, topic)
+    asked: list[dict] = []
+
+    def answer(route):
+        asked.append(route.request.post_data_json)
+        route.fulfill(json={"changed": [], "failed": []})
+
+    page.route("**/api/texts/write", answer)
+    wish = view.get_by_role("textbox", name="What to change in the")
+    expect(view.locator(".review-card")).to_be_focused()
+    page.keyboard.press("r")
+    expect(wish).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(wish).to_have_count(0)
+    page.keyboard.press("r")
+    wish.fill("shorter")
+    page.keyboard.press("Enter")
+    expect(view.get_by_role("status")).to_contain_text("No new text")
+    page.keyboard.press("r")
+    expect(wish).to_have_value("shorter")  # kept: nothing was written
+    wish.fill("")
+    page.keyboard.press("Enter")
+    expect(view.get_by_role("status")).to_contain_text("No new text")
+    assert [(a.get("wish"), a.get("fresh")) for a in asked] == [
+        ("shorter", None),
+        (None, True),
+    ]

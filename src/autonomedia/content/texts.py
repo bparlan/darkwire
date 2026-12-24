@@ -22,6 +22,7 @@ from openai import OpenAIError
 
 from autonomedia.ai.freellmapi import (
     GATEWAY_PROVIDER,
+    Revision,
     Rewrite,
     RewriteError,
     rewrite_shared,
@@ -41,6 +42,7 @@ from autonomedia.core.database import (
     current_text,
     drop_unused_text,
     get_content,
+    get_text,
     latest_content,
     published_texts,
 )
@@ -135,6 +137,7 @@ def _tightest(
             mentions=mentions,
             link=envelope["link"],
             disclose=envelope["disclose"],
+            referral=envelope["referral"],
         )
         if worst is None or room - length < worst[2] - worst[1]:
             worst = (platform, length, room)
@@ -143,12 +146,19 @@ def _tightest(
 
 
 async def _write(
-    idea: dict[str, Any], size: str, platforms: list[str], avoid: list[str]
+    idea: dict[str, Any],
+    size: str,
+    platforms: list[str],
+    avoid: list[str],
+    revise: Revision | None = None,
 ) -> Rewrite:
     """The model's text for ``platforms``, with tokens; AI off: the idea's own."""
     ledger = await asyncio.to_thread(Ledger)
     source = with_tokens(drafts.source_text(idea), ledger)
     shown, names = for_model(source, ledger)
+    if revise:
+        now, more = for_model(with_tokens(revise.text, ledger), ledger)
+        revise, names = Revision(now, revise.wish), {**more, **names}
     envelope = await asyncio.to_thread(drafts.idea_envelope, idea)
 
     async def measure(text: str) -> tuple[int, int]:
@@ -164,8 +174,10 @@ async def _write(
         topic=idea.get("topic") or "",
         hashtags=envelope["hashtags"],
         disclose=envelope["disclose"],
+        referral=envelope["referral"],
         avoid=avoid,
-        unnamed=drafts.tag_check(idea, envelope, platforms, ledger),
+        revise=revise,
+        unnamed=drafts.tag_check(idea, envelope, platforms, ledger, revise),
     )
     if rewrite.text == shown:  # AI off: the operator's own words
         return Rewrite(source, rewrite.provider, rewrite.model)
@@ -283,6 +295,17 @@ def _swaps(
     ]
 
 
+def _revision(
+    idea: dict[str, Any], group: Mapping[str, dict[str, Any]], wish: str
+) -> Revision:
+    """The wording these drafts have now, without the added link, and the wish."""
+    row = next(iter(group.values()))
+    text = get_text(row["text_id"]) if row["text_id"] else None
+    body = str(text["body"] if text else row["body"])
+    link = str(idea.get("link_url") or "").strip()
+    return Revision((body.replace(link, "") if link else body).strip(), wish)
+
+
 # --- the operator asks for new texts, or writes one --------------------------------
 async def write_texts(
     idea: dict[str, Any],
@@ -290,14 +313,16 @@ async def write_texts(
     *,
     fresh: bool = False,
     fill: bool = False,
+    wish: str = "",
 ) -> dict[str, Any]:
     """Write one new text per size in place of the given drafts of ``idea``.
 
     ``fill`` also gives the text to target platforms of that size that have no
     draft at all. ``fresh`` also avoids the wording of those drafts; earlier
-    posts are always avoided. A size with one platform gets that platform's own
-    rewrite. One size failing leaves its drafts as they are and does not stop
-    the other.
+    posts are always avoided. ``wish`` is what the operator wants changed: the
+    model then changes the current text instead of writing another one. A size
+    with one platform gets that platform's own rewrite. One size failing leaves
+    its drafts as they are and does not stop the other.
     """
     changed: list[dict[str, Any]] = []
     failed: list[dict[str, Any]] = []
@@ -316,17 +341,25 @@ async def write_texts(
         if fresh:
             avoid = [*(row["body"] for row in group.values()), *avoid]
         avoid = list(dict.fromkeys(avoid))[:AVOID_LIMIT]
+        revise = None
+        if wish:
+            revise = await asyncio.to_thread(_revision, idea, group, wish)
+            avoid = []  # the change starts from the current wording
         try:
             if len(replaces) == 1:
                 ((platform, old),) = group.items()
                 made = [
                     await drafts.rerender_draft(
-                        idea, platform, replaces=old["id"], avoid=avoid or None
+                        idea,
+                        platform,
+                        replaces=old["id"],
+                        avoid=avoid or None,
+                        revise=revise,
                     )
                 ]
                 refused: dict[str, str] = {}
             else:
-                rewrite = await _write(idea, size, list(replaces), avoid)
+                rewrite = await _write(idea, size, list(replaces), avoid, revise)
                 made, refused = await asyncio.to_thread(
                     _store, idea, size, rewrite, replaces
                 )
@@ -356,6 +389,7 @@ def _store_refresh(
             platform=platform,
             link=prepared[0]["link"],
             earlier=earlier.get(platform, []),
+            referral=prepared[0]["referral"],
         )
         if failing(checks):
             raise drafts.VariantRejected(platform, checks)

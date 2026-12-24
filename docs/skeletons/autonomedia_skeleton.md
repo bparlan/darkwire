@@ -114,20 +114,22 @@ _Agentic draft rewriting through the FreeLLMAPI gateway._
 def _client() -> AsyncOpenAI
 class RewriteError(RuntimeError)
 class Rewrite
+class Revision
 def enabled() -> bool
-def _prompt(platform: str, topic: str, content: str, *, hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, avoid: list[str] | None=None) -> str
+def _prompt(platform: str, topic: str, content: str, *, hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None) -> str
 def _size_hint(platform: str, limit: int) -> str
 def _shorten_request(length: int, room: int, share: float) -> str
 def _untag_request(tagged: list[str]) -> str
 def _notes_line(platform: str) -> str
+def _revise_block(revise: Revision | None) -> str
 def _avoid_block(avoid: list[str] | None) -> str
 def _unusable(choice: Any, text: str) -> str | None
 async def _complete(client: AsyncOpenAI, *, model: str, messages: list[ChatCompletionMessageParam], limit: int, temperature: float=DEFAULT_TEMPERATURE) -> tuple[str, str]
-async def complete(system: str, user: str, *, max_tokens: int, temperature: float, timeout_seconds: float, max_retries: int) -> str
+async def complete(system: str, user: str, *, max_tokens: int, temperature: float, timeout_seconds: float, max_retries: int, whole: bool=False) -> str
 async def describe_image(data_url: str, prompt: str, *, max_tokens: int, timeout_seconds: float) -> str
 async def _write(label: str, prompt: str, measure: Measure, limit: int, *, fresh: bool, unnamed: Unnamed | None=None) -> tuple[str, str]
-async def rewrite_for_platform(platform: str, content: str, *, topic: str='', hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, avoid: list[str] | None=None, unnamed: Unnamed | None=None) -> Rewrite
-async def rewrite_shared(size: str, platforms: Sequence[str], content: str, *, measure: Measure, topic: str='', hashtags: list[str] | None=None, disclose: bool=False, avoid: list[str] | None=None, unnamed: Unnamed | None=None) -> Rewrite
+async def rewrite_for_platform(platform: str, content: str, *, topic: str='', hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None, unnamed: Unnamed | None=None) -> Rewrite
+async def rewrite_shared(size: str, platforms: Sequence[str], content: str, *, measure: Measure, topic: str='', hashtags: list[str] | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None, unnamed: Unnamed | None=None) -> Rewrite
 ```
 
 ### src/autonomedia/alerts.py
@@ -618,6 +620,8 @@ def _entries(value: Any) -> list[dict[str, Any]]
 def _run_reads(requests: list[dict[str, Any]]) -> tuple[list[str], str]
 def check_proposal(entry: dict[str, Any]) -> tuple[str, dict[str, Any]]
 def _proposals(entries: list[dict[str, Any]], question: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]
+async def _ask_model(system: str, transcript: str) -> str
+async def _converse(system: str, transcript: str) -> tuple[dict[str, Any], list[str]]
 async def reply(messages: list[dict[str, Any]]) -> dict[str, Any]
 ```
 
@@ -900,7 +904,7 @@ _Mechanical checks a variant passes before review (plan P4.2)._
 class Check
 def _comparable(text: str) -> str
 def similarity(a: str, b: str) -> float
-def check_variant(body: str, *, platform: str, link: str | None, earlier: Iterable[str]=(), threshold: float | None=None) -> list[Check]
+def check_variant(body: str, *, platform: str, link: str | None, earlier: Iterable[str]=(), threshold: float | None=None, referral: bool=False) -> list[Check]
 def publish_blocker(body: str | None, platform: str, *, ledger: Ledger | None=None) -> str | None
 def failed(checks: Iterable[Check]) -> list[Check]
 def as_dicts(checks: Iterable[Check]) -> list[dict[str, Any]]
@@ -913,14 +917,14 @@ def _decorate(row: dict[str, Any], platform: str, warnings: list[dict[str, str]]
 class VariantUnavailable(RuntimeError)
 class VariantRejected(VariantUnavailable)
     def __init__(self, platform: str, checks: list[Check]) -> None
-async def _generate_draft(idea: dict[str, Any], platform: str, *, avoid: list[str] | None=None, new_line: bool=False, earlier: list[str] | None=None, replaces: str | None=None) -> dict[str, Any]
+async def _generate_draft(idea: dict[str, Any], platform: str, *, avoid: list[str] | None=None, new_line: bool=False, earlier: list[str] | None=None, replaces: str | None=None, revise: Revision | None=None) -> dict[str, Any]
 def source_text(idea: dict[str, Any]) -> str
-def tag_check(idea: dict[str, Any], envelope: dict[str, Any], platforms: Iterable[str], ledger: Ledger) -> Unnamed
+def tag_check(idea: dict[str, Any], envelope: dict[str, Any], platforms: Iterable[str], ledger: Ledger, revise: Revision | None=None) -> Unnamed
 def prepare(idea: dict[str, Any], platform: str, text: str | None=None) -> _Prepared
 def rendered(platform: str, text: str, prepared: _Prepared) -> str
 def finish(idea: dict[str, Any], platform: str, rewrite: Any, prepared: _Prepared, *, replaces: str | None, new_line: bool=False, earlier: list[str] | None=None, text_id: str | None=None, refreshes: str | None=None) -> dict[str, Any]
 async def ensure_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]
-async def rerender_draft(idea: dict[str, Any], platform: str, *, replaces: str | None=None, avoid: list[str] | None=None) -> dict[str, Any]
+async def rerender_draft(idea: dict[str, Any], platform: str, *, replaces: str | None=None, avoid: list[str] | None=None, revise: Revision | None=None) -> dict[str, Any]
 async def generate_variant(idea: dict[str, Any], platform: str, avoid: list[str], earlier: list[str] | None=None) -> dict[str, Any]
 ```
 
@@ -960,13 +964,16 @@ def _tag_name(raw: str) -> str
 def _tag_present(content: str, tag: str) -> bool
 def _mention_present(content: str, mention: str) -> bool
 def _missing_mentions(content: str, mentions: Sequence[str]) -> list[str]
-def _envelope(platform: str, content: str, hashtags: Sequence[str], mentions: Sequence[str], link: str | None, disclose: bool) -> tuple[str, list[str], str | None]
-def render_draft(platform: str, content: str, *, hashtags: Sequence[str] | None=None, mentions: Sequence[str] | None=None, link: str | None=None, disclose: bool=False, profile_dir: str='') -> str
+def _envelope(platform: str, content: str, hashtags: Sequence[str], mentions: Sequence[str], link: str | None, disclose: bool, referral: bool) -> tuple[str, list[str], str | None]
+def render_draft(platform: str, content: str, *, hashtags: Sequence[str] | None=None, mentions: Sequence[str] | None=None, link: str | None=None, disclose: bool=False, referral: bool=False, profile_dir: str='') -> str
 def draft_limit(platform: str) -> int
 def draft_length(platform: str, text: str) -> int
-def body_room(platform: str, content: str='', *, hashtags: Sequence[str] | None=None, mentions: Sequence[str] | None=None, link: str | None=None, disclose: bool=False) -> int
+def body_room(platform: str, content: str='', *, hashtags: Sequence[str] | None=None, mentions: Sequence[str] | None=None, link: str | None=None, disclose: bool=False, referral: bool=False) -> int
 def decorate_draft(row: dict[str, Any]) -> dict[str, Any]
 def _transport(platform: str) -> str
+def without_disclosure(body: str) -> str
+def says_referral(text: str) -> bool
+def say_referral(body: str, link: str | None) -> str
 def discloses(category: str) -> bool
 def idea_envelope(idea: dict[str, Any]) -> dict[str, Any]
 def render_idea_draft(platform: str, content: str, idea: dict[str, Any], *, profile_dir: str='') -> str
@@ -983,14 +990,15 @@ def _name(ledger: Ledger, key: str) -> str
 def for_model(text: str, ledger: Ledger) -> tuple[str, dict[str, str]]
 def from_model(text: str, names: Mapping[str, str], ledger: Ledger) -> str
 def _tightest(idea: dict[str, Any], platforms: Iterable[str], text: str) -> tuple[str, int, int]
-async def _write(idea: dict[str, Any], size: str, platforms: list[str], avoid: list[str]) -> Rewrite
+async def _write(idea: dict[str, Any], size: str, platforms: list[str], avoid: list[str], revise: Revision | None=None) -> Rewrite
 def _spread(idea: dict[str, Any], text_id: str, rewrite: Rewrite, replaces: Mapping[str, str | None], refreshes: Mapping[str, str] | None=None) -> tuple[list[dict[str, Any]], dict[str, str]]
 def _store(idea: dict[str, Any], size: str, rewrite: Rewrite, replaces: Mapping[str, str | None], refreshes: Mapping[str, str] | None=None) -> tuple[list[dict[str, Any]], dict[str, str]]
 def _lock(idea_id: str, size: str) -> asyncio.Lock
 async def shared_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]
 def _without_draft(idea: dict[str, Any]) -> list[str]
 def _swaps(made: list[dict[str, Any]], old: Mapping[str, str | None]) -> list[dict[str, Any]]
-async def write_texts(idea: dict[str, Any], rows: list[dict[str, Any]], *, fresh: bool=False, fill: bool=False) -> dict[str, Any]
+def _revision(idea: dict[str, Any], group: Mapping[str, dict[str, Any]], wish: str) -> Revision
+async def write_texts(idea: dict[str, Any], rows: list[dict[str, Any]], *, fresh: bool=False, fill: bool=False, wish: str='') -> dict[str, Any]
 def _store_refresh(idea: dict[str, Any], size: str, rewrite: Rewrite, posted: Mapping[str, str], earlier: Mapping[str, list[str]]) -> list[dict[str, Any]]
 async def write_refresh(idea: dict[str, Any], size: str, posted: Mapping[str, str], *, avoid: list[str], earlier: Mapping[str, list[str]]) -> list[dict[str, Any]]
 def edit_text(idea: dict[str, Any], rows: list[dict[str, Any]], body: str) -> dict[str, Any]
@@ -1279,6 +1287,7 @@ def save_content(idea_id: str, platform: str, body: str, spec_id: str | None=Non
 def get_contents(idea_id: str) -> list[dict[str, Any]]
 def list_contents(*, latest_only: bool=False, q: str | None=None, platform: str | None=None, limit: int | None=100, offset: int=0) -> list[dict[str, Any]]
 def latest_contents_for_ideas(idea_ids: list[str]) -> dict[str, list[dict[str, Any]]]
+def live_drafts_of_category(category: str) -> list[dict[str, Any]]
 def latest_content(idea_id: str, platform: str) -> dict[str, Any] | None
 def get_content(content_id: str) -> dict[str, Any] | None
 class ImageNeedsAltText(ValueError)
@@ -1812,6 +1821,9 @@ _Changing several ideas at once, for the Library page and agents (M38S2)._
 def disclosure(idea_ids: Sequence[str]) -> dict[str, bool]
 def _outdated(before: dict[str, bool]) -> list[dict[str, Any]]
 def change(idea_ids: Sequence[str], *, category: str | None=None, **fields: Any) -> dict[str, Any]
+def _relabelled(row: dict[str, Any]) -> tuple[str, bool]
+def drop_disclosure(category: str) -> int
+def save_category(key: str, **fields: Any) -> dict[str, Any] | None
 ```
 
 ### src/autonomedia/lifecycle.py
@@ -2421,6 +2433,7 @@ def ideas_waiting(rows: Iterable[dict[str, Any]]) -> int
 def _due(idea: dict[str, Any], platforms: Iterable[str], last: dict[tuple[str, str], dict[str, Any]]) -> datetime
 def _keep_problem(idea: dict[str, Any], platform: str, post: dict[str, Any] | None) -> str | None
 def _posted(idea: dict[str, Any], draft: dict[str, Any], post: dict[str, Any] | None) -> dict[str, Any] | None
+def _platforms(idea: dict[str, Any], reviewed: Collection[str], states: dict[str, set[str]], last: dict[tuple[str, str], dict[str, Any]]) -> list[dict[str, Any]]
 def _texts(drafts: list[dict[str, Any]]) -> dict[str, str]
 def _shareable(drafts: list[dict[str, Any]]) -> list[str]
 def steps(idea_id: str | None=None, *, items: list[dict[str, Any]] | None=None) -> list[dict[str, Any]]

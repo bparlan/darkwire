@@ -256,7 +256,7 @@ These are requirements, not descriptions; each has a test in
   was not rejected and has no newer version. Agents get no undo and never change whether posts carry `#ad`
   (`tests/unit/test_bulk_change.py`).
 - **INV-47 — A pasted text is read by code (M39S1).** `POST /api/ideas/read` (`quick.py`) stores nothing and asks
-  no model. A link that looks like a referral gets a category with `#ad` when there is one; a brand's name
+  no model. A link that looks like a referral gets a category with `#ad` when there is one, else *Referral links*; a brand's name
   alone never does. Joining a campaign needs `join_ideas`. The `write` job stores unapproved drafts only
   (`tests/unit/test_quick.py`).
 - **INV-48 — The command box has no powers of its own (M39S2).** `commands.js` presses an existing button or
@@ -284,6 +284,10 @@ These are requirements, not descriptions; each has a test in
   `private`, which only the operator origin holds; `ideas.create` cannot name a note. No model is asked, and
   no event or log holds its text. A note's state follows from its ideas; the check and the idea's insert are
   one step, so one note never makes two ideas at once (`tests/unit/test_notes.py`).
+- **INV-55 — A referral link is always named (v0.49.0).** A post of the *Referral links* category with a link
+  carries `#ad` when the category says so; otherwise its words name the link, added by `render.say_referral`
+  when the text does not. Review's `referral` check catches an edit that removed them
+  (`tests/unit/test_categories.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

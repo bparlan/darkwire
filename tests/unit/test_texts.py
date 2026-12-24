@@ -194,6 +194,36 @@ def test_only_accounts_the_operator_named_may_be_tagged():
     assert elsewhere("@helper") == ["@helper"]
 
 
+def test_a_wish_changes_the_current_text(model):
+    brand("audius", "Audius", "@audius_x")
+    row = idea(("mastodon", "x", "linkedin"), "{{brand:audius}} rocks")
+    made = draft_all(row, ("mastodon", "x"))
+    text = get_text(made["x"]["text_id"])
+    assert text is not None
+
+    rows = texts.rows_of(row["id"], [draft["id"] for draft in made.values()])
+    result = asyncio.run(texts.write_texts(row, rows, wish="Thank @helper"))
+
+    assert len(result["changed"]) == 2
+    asked = model[-1]
+    assert asked["revise"] == freellmapi.Revision(text["body"], "Thank @helper")
+    assert asked["avoid"] == []  # it starts from the current wording
+    assert asked["unnamed"]("Thanks @helper and @nobody") == ["@nobody"]
+
+
+def test_the_model_reads_the_current_text_and_the_wish():
+    prompt = freellmapi._prompt(
+        "x",
+        "Topic",
+        "Notes",
+        link=LINK,
+        referral=True,
+        revise=freellmapi.Revision("Old words", "Make it shorter"),
+    )
+    assert "Old words" in prompt and "Make it shorter" in prompt
+    assert "my referral link" in prompt and "No disclosure" not in prompt
+
+
 async def test_a_shared_text_with_a_wrong_tag_is_refused_and_drafts_stay(monkeypatch):
     brand("me", "Me", "@my_handle")
     row = idea(("mastodon", "x"), "How I map my work.")

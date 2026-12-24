@@ -305,6 +305,27 @@ def latest_contents_for_ideas(
     return result
 
 
+def live_drafts_of_category(category: str) -> list[dict[str, Any]]:
+    """The newest row of every draft line of the category's ideas, not rejected."""
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                """
+                SELECT c.id, c.idea_id, c.platform, c.provider, c.model, c.body,
+                       c.text_id, c.approved_at, c.paused_at
+                FROM contents c JOIN ideas i ON i.id = c.idea_id
+                WHERE i.type = ? AND c.rejected_at IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM contents x WHERE x.replaces = c.id)
+                ORDER BY c.created_at, c.id
+                """,
+                (category,),
+            )
+            .fetchall()
+        )
+    return [dict(row) for row in rows]
+
+
 def latest_content(idea_id: str, platform: str) -> dict[str, Any] | None:
     """Return the newest draft for one idea and platform."""
     with _db_lock:

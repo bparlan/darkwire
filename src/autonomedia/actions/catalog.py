@@ -233,8 +233,7 @@ def _categories_set(
     platforms: list[str] | None = None,
     disclose: bool | None = None,
 ) -> dict[str, Any]:
-    from autonomedia import frequency
-    from autonomedia.core.database import update_category
+    from autonomedia import frequency, library
 
     values: dict[str, Any] = {}
     if kind is not None:
@@ -252,7 +251,7 @@ def _categories_set(
         # The paid-link label is a legal promise: never changed from a chat.
         _operator_only("changing whether posts carry #ad")
         values["disclose"] = disclose
-    saved = update_category(key, **values)
+    saved = library.save_category(key, **values)
     if saved is None:
         raise ActionError("not_found", f"no category {key}")
     return {"category": saved, "fit": frequency.fit()}

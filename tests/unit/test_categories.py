@@ -9,7 +9,12 @@ from fastapi.testclient import TestClient
 
 from autonomedia import actions, frequency
 from autonomedia.actions import ActionError
-from autonomedia.content.render import discloses
+from autonomedia.content.render import (
+    discloses,
+    render_idea_draft,
+    say_referral,
+    without_disclosure,
+)
 from autonomedia.core import migrations
 from autonomedia.core.config import registry
 from autonomedia.core.database import (
@@ -19,7 +24,10 @@ from autonomedia.core.database import (
     get_idea,
     get_pool,
     init_db,
+    live_drafts_of_category,
+    pause_content,
     pause_idea,
+    reject_content,
     save_content,
     set_idea_policy,
     store_idea,
@@ -122,6 +130,91 @@ def test_the_ad_label_follows_the_category(db):
     assert discloses("RefLink") and not discloses("SelfPromotion")
     update_category("RefLink", disclose=False)
     assert not discloses("RefLink")
+
+
+@pytest.mark.parametrize(
+    ("body", "left"),
+    [
+        ("Try it. #ad https://a.io", "Try it. https://a.io"),
+        ("Try it.\n\n#ad\n\nhttps://a.io", "Try it.\n\nhttps://a.io"),
+        ("Try it.\nhttps://a.io\n#ad", "Try it.\nhttps://a.io"),
+        ("Try it. #AD\n\nhttps://a.io", "Try it.\n\nhttps://a.io"),
+        ("#adventure and #ad-hoc, a.io/#ad", "#adventure and #ad-hoc, a.io/#ad"),
+        ("Kept  as it is.\n\n\nTwo gaps", "Kept  as it is.\n\n\nTwo gaps"),
+    ],
+)
+def test_only_the_ad_label_is_taken_out(body, left):
+    assert without_disclosure(body) == left
+
+
+REF = "https://a.io/?ref=me"
+
+
+@pytest.mark.parametrize(
+    ("body", "said"),
+    [
+        ("Try it", "Try it. My referral link is below."),
+        (f"Try it. {REF}", f"Try it. My referral link is below. {REF}"),
+        (f"Try #it\n\n{REF}", f"Try #it My referral link is below.\n\n{REF}"),
+        (f"Join me:\n{REF}", f"Join me (my referral link):\n{REF}"),
+        (REF, f"{REF}\n\nThis is my referral link."),
+        (f"With my referral. {REF}", f"With my referral. {REF}"),
+        (f"My reflink: {REF}", f"My reflink: {REF}"),
+    ],
+)
+def test_a_referral_link_is_named_in_words_once(body, said):
+    assert say_referral(body, REF) == said
+    assert say_referral(said, REF) == said
+
+
+def test_referral_words_replace_the_label_and_need_a_review(client):
+    idea = store_idea("Ref", "Body.", ["mastodon", "x"], category="RefLink")
+    get_pool().execute("UPDATE ideas SET link_url = ? WHERE id = ?", (REF, idea))
+    get_pool().commit()
+    plain = save_content(idea, "mastodon", f"Good. #ad {REF}")
+    named = save_content(idea, "x", f"My ref link. #ad {REF}")
+    approve_content(plain["id"])
+    approve_content(named["id"])
+
+    client.put("/api/categories/RefLink", json={"disclose": False})
+
+    now = {row["platform"]: row for row in live_drafts_of_category("RefLink")}
+    assert now["mastodon"]["body"] == f"Good. My referral link is below. {REF}"
+    assert now["mastodon"]["approved_at"] is None
+    assert now["x"]["body"] == f"My ref link. {REF}" and now["x"]["approved_at"]
+    new = render_idea_draft("mastodon", "Words.", get_idea(idea))
+    assert new == f"Words. My referral link is below {REF}"  # Mastodon drops the stop
+
+    save_content(idea, "mastodon", f"Edited. {REF}", provider="operator")
+    (item,) = [i for i in client.get("/api/review").json()["items"] if not i["ok"]]
+    assert [c["name"] for c in item["checks"] if not c["ok"]] == ["referral"]
+
+
+def test_turning_the_ad_label_off_takes_it_out_of_the_drafts(client):
+    idea = store_idea("Ref", "Body.", ["mastodon", "x"], category="RefLink")
+    text = "Body. #ad https://a.io"
+    ready = save_content(idea, "mastodon", text, provider="freellmapi", model="m")
+    approve_content(ready["id"])
+    pause_content(ready["id"])
+    waiting = save_content(idea, "x", text)
+    dropped = save_content(idea, "x", text, new_line=True)
+    reject_content(dropped["id"])
+    own = store_idea("Own", "Body.", ["x"], category="SelfPromotion")
+    other = save_content(own, "x", text)
+
+    saved = client.put("/api/categories/RefLink", json={"disclose": False})
+
+    assert (saved.status_code, saved.json()["cleaned"]) == (200, 2)
+    now = {row["platform"]: row for row in live_drafts_of_category("RefLink")}
+    assert {row["body"] for row in now.values()} == {"Body. https://a.io"}
+    kept = now["mastodon"]
+    assert kept["approved_at"] and kept["paused_at"]
+    assert (kept["provider"], kept["model"]) == ("freellmapi", "m")
+    assert now["x"]["approved_at"] is None
+    for untouched in (dropped, other, waiting):
+        assert get_content(untouched["id"])["body"] == text
+    again = client.put("/api/categories/RefLink", json={"disclose": False})
+    assert again.json()["cleaned"] == 0
 
 
 # --- ideas over HTTP ---------------------------------------------------------------

@@ -27,6 +27,7 @@ from autonomedia.core.database import (
     init_db,
     join_campaign,
     store_idea,
+    update_category,
 )
 from autonomedia.core.idea_kind import IDEA_CONTENT_MAX_CHARS
 from autonomedia.rail import rail_payload
@@ -130,6 +131,9 @@ def test_a_brand_becomes_its_token_and_finds_its_topic() -> None:
 def test_an_unknown_referral_link_still_carries_ad() -> None:
     assert quick.read("Join me. https://new.io/?ref=me")["category"] == "RefLink"
     assert quick.read("Join me. https://new.io/invite/me")["category"] == "RefLink"
+
+    update_category("RefLink", disclose=False)
+    assert quick.read("Join me. https://new.io/?ref=me")["category"] == "RefLink"
     plain = quick.read("I wrote this. https://new.io/post?page=2")
     assert plain["category"] == "idea"
     assert set(plain["platforms"]) == {"mastodon", "x"}  # the ones switched on

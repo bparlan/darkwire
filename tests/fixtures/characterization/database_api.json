@@ -141,6 +141,7 @@
   "list_notes",
   "list_suggestions",
   "live_draft_platforms",
+  "live_drafts_of_category",
   "mark_auto_approved",
   "mark_posted",
   "mark_stale_attempts",

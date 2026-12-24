@@ -16,10 +16,15 @@ logger = logging.getLogger("autonomedia.texts")
 router = APIRouter(prefix="/texts", tags=["texts"])
 
 
+#: What the operator wants changed in a text, at most.
+WISH_MAX_CHARS = 500
+
+
 class WriteTexts(BaseModel):
     """Which drafts new texts replace: by id, or the newest of ``platforms``.
 
-    ``fill`` also gives the text to target platforms without any draft.
+    ``fill`` also gives the text to target platforms without any draft; ``wish``
+    is what to change in the current text.
     """
 
     idea_id: str = Field(max_length=100)
@@ -27,6 +32,7 @@ class WriteTexts(BaseModel):
     platforms: list[str] = Field(default_factory=list, max_length=20)
     fresh: bool = False
     fill: bool = False
+    wish: str = Field(default="", max_length=WISH_MAX_CHARS)
 
 
 class EditText(BaseModel):
@@ -81,7 +87,9 @@ async def write(body: WriteTexts) -> dict[str, Any]:
     if not rows:
         raise HTTPException(status_code=422, detail="no drafts to write a text for")
     return _answer(
-        await texts.write_texts(idea, rows, fresh=body.fresh, fill=body.fill)
+        await texts.write_texts(
+            idea, rows, fresh=body.fresh, fill=body.fill, wish=body.wish.strip()
+        )
     )
 
 

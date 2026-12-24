@@ -99,6 +99,12 @@ _LINKEDIN_RULE = (
     "Then a blank line, then the post body."
 )
 
+#: For a link that pays the operator; ``content.render`` adds it when it is missing.
+_REFERRAL_RULE = (
+    "The link is the writer's referral link: say so once in a few plain words, "
+    "for example 'my referral link'. No label and no hashtag for it."
+)
+
 _PLATFORM_STYLE = {
     "mastodon": "Conversational and community-oriented. One clear idea.",
     "x": "Short, high-signal, and hook-first. One idea, no filler.",
@@ -125,6 +131,14 @@ class Rewrite:
     model: str
 
 
+@dataclass(frozen=True)
+class Revision:
+    """A change the operator asks for: the text as it is, and what to change."""
+
+    text: str
+    wish: str
+
+
 def enabled() -> bool:
     """True when the model rewrite is switched on and the gateway is configured."""
     return (
@@ -143,10 +157,17 @@ def _prompt(
     mentions: list[str] | None = None,
     link: str | None = None,
     disclose: bool = False,
+    referral: bool = False,
     avoid: list[str] | None = None,
+    revise: Revision | None = None,
 ) -> str:
     limit = body_room(
-        platform, hashtags=hashtags, mentions=mentions, link=link, disclose=disclose
+        platform,
+        hashtags=hashtags,
+        mentions=mentions,
+        link=link,
+        disclose=disclose,
+        referral=referral,
     )
     rule = (
         _LINKEDIN_RULE
@@ -159,6 +180,8 @@ def _prompt(
     disclosure = (
         "The renderer appends the #ad disclosure; do not write it yourself."
         if disclose
+        else _REFERRAL_RULE
+        if referral
         else "No disclosure is required for this idea."
     )
     return (
@@ -178,7 +201,7 @@ def _prompt(
         "Keep the idea's claims and add no facts.\n\n"
         f"Idea topic: {topic}\n"
         f"Idea notes: {content}\n\n"
-        f"{_avoid_block(avoid)}"
+        f"{_avoid_block(avoid)}{_revise_block(revise)}"
         "Write the post."
     )
 
@@ -217,6 +240,19 @@ def _notes_line(platform: str) -> str:
     """The operator's rewrite notes for ``platform`` as a prompt line (M29S3)."""
     note = settings.rewrite_hints.get(platform, "")
     return f"Operator's notes: {note}\n" if note else ""
+
+
+def _revise_block(revise: Revision | None) -> str:
+    """The current text and the operator's change to it."""
+    if revise is None:
+        return ""
+    return (
+        f"The text as it is now:\n---\n{revise.text}\n---\n"
+        f"The operator wants this changed: {revise.wish}\n"
+        "Do all of it so that the difference is plain to see: shorter means at "
+        "most two thirds of the length, so cut words. Keep what the change does "
+        "not touch. What the operator says here counts as part of the notes.\n\n"
+    )
 
 
 def _avoid_block(avoid: list[str] | None) -> str:
@@ -291,11 +327,16 @@ async def complete(
     temperature: float,
     timeout_seconds: float,
     max_retries: int,
+    whole: bool = False,
 ) -> str:
     """One chat completion through the gateway; returns the stripped text.
 
-    For operator-triggered summaries (research clustering). It shares the
-    loop's gateway client, with its own timeout and retries.
+    For operator-triggered summaries (research clustering) and Chat. It shares
+    the loop's gateway client, with its own timeout and retries.
+
+    Raises:
+        RewriteError: with ``whole``, the reply is empty, cut off, or the
+            model's reasoning. (Clustering salvages a cut-off reply.)
     """
     client = _client().with_options(timeout=timeout_seconds, max_retries=max_retries)
     response = await client.chat.completions.create(
@@ -308,7 +349,11 @@ async def complete(
         temperature=temperature,
         extra_body={"reasoning_effort": settings.freellmapi_reasoning_effort},
     )
-    return (response.choices[0].message.content or "").strip()
+    text = (response.choices[0].message.content or "").strip()
+    if whole and (problem := _unusable(response.choices[0], text)):
+        resolved = getattr(response, "model", None) or settings.freellmapi_model
+        raise RewriteError(f"the reply from {resolved} is unusable: {problem}")
+    return text
 
 
 async def describe_image(
@@ -419,7 +464,9 @@ async def rewrite_for_platform(
     mentions: list[str] | None = None,
     link: str | None = None,
     disclose: bool = False,
+    referral: bool = False,
     avoid: list[str] | None = None,
+    revise: Revision | None = None,
     unnamed: Unnamed | None = None,
 ) -> Rewrite:
     """Return the model's draft, or the idea verbatim when the model is off.
@@ -445,7 +492,9 @@ async def rewrite_for_platform(
         mentions=mentions,
         link=link,
         disclose=disclose,
+        referral=referral,
         avoid=avoid,
+        revise=revise,
     )
 
     async def measure(text: str) -> tuple[int, int]:
@@ -456,6 +505,7 @@ async def rewrite_for_platform(
             mentions=mentions,
             link=link,
             disclose=disclose,
+            referral=referral,
         )
         return draft_length(platform, text), room
 
@@ -494,7 +544,9 @@ async def rewrite_shared(
     topic: str = "",
     hashtags: list[str] | None = None,
     disclose: bool = False,
+    referral: bool = False,
     avoid: list[str] | None = None,
+    revise: Revision | None = None,
     unnamed: Unnamed | None = None,
 ) -> Rewrite:
     """One text for several platforms, or ``content`` verbatim when AI is off.
@@ -517,7 +569,11 @@ async def rewrite_shared(
         if (note := settings.rewrite_hints.get(name, ""))
     )
     disclosure = (
-        "The #ad label is added by code; do not write it.\n" if disclose else ""
+        "The #ad label is added by code; do not write it.\n"
+        if disclose
+        else f"{_REFERRAL_RULE}\n"
+        if referral
+        else ""
     )
     prompt = (
         f"One text that goes to: {', '.join(platforms)}.\n"
@@ -536,7 +592,7 @@ async def rewrite_shared(
         "notes say about the writer; never claim to be part of a brand.\n\n"
         f"Topic: {topic}\n"
         f"Notes: {content}\n\n"
-        f"{_avoid_block(avoid)}"
+        f"{_avoid_block(avoid)}{_revise_block(revise)}"
         "Write the text."
     )
     label = f"{size} text"
@@ -551,6 +607,7 @@ async def rewrite_shared(
 
 
 __all__ = [
+    "Revision",
     "Rewrite",
     "RewriteError",
     "complete",

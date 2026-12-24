@@ -359,6 +359,9 @@ def test_an_old_text_without_its_ad_label_or_link_is_not_kept():
     assert review_steps._keep_problem(row, "mastodon", post) is None
     referral = {**row, "type": "RefLink"}
     assert "#ad" in review_steps._keep_problem(referral, "mastodon", post)
+    labelled = {**post, "body": f"{OLD} #ad\n{LINK}"}
+    assert review_steps._keep_problem(referral, "mastodon", labelled) is None
+    assert "carries #ad" in review_steps._keep_problem(row, "mastodon", labelled)
     gone = {**post, "body": OLD}
     assert "link" in review_steps._keep_problem(row, "mastodon", gone)
 

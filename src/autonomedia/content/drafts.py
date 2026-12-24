@@ -14,7 +14,12 @@ import asyncio
 from collections.abc import Iterable
 from typing import Any
 
-from autonomedia.ai.freellmapi import GATEWAY_PROVIDER, Unnamed, rewrite_for_platform
+from autonomedia.ai.freellmapi import (
+    GATEWAY_PROVIDER,
+    Revision,
+    Unnamed,
+    rewrite_for_platform,
+)
 from autonomedia.content.brands import resolve_brands_with_tags
 from autonomedia.content.checks import Check, check_variant, failed
 from autonomedia.content.mentions import (
@@ -68,6 +73,7 @@ async def _generate_draft(
     new_line: bool = False,
     earlier: list[str] | None = None,
     replaces: str | None = None,
+    revise: Revision | None = None,
 ) -> dict[str, Any]:
     """Resolve handles, rewrite, render and store one new draft spec.
 
@@ -90,8 +96,10 @@ async def _generate_draft(
         mentions=mentions,
         link=envelope["link"],
         disclose=envelope["disclose"],
+        referral=envelope["referral"],
         avoid=avoid,
-        unnamed=tag_check(idea, envelope, [platform], ledger),
+        revise=revise,
+        unnamed=tag_check(idea, envelope, [platform], ledger, revise),
     )
     if new_line and rewrite.provider != GATEWAY_PROVIDER:
         raise VariantUnavailable(
@@ -130,15 +138,17 @@ def tag_check(
     envelope: dict[str, Any],
     platforms: Iterable[str],
     ledger: Ledger,
+    revise: Revision | None = None,
 ) -> Unnamed:
     """Finds the accounts a text tags that the operator did not name.
 
-    Named is what the idea's text, topic or mentions say, or the operator's
-    rewrite notes for one of ``platforms``.
+    Named is what the idea's text, topic or mentions say, the operator's
+    rewrite notes for one of ``platforms``, or the change they ask for.
     """
     named = [
         source_text(idea),
         str(idea.get("topic") or ""),
+        revise.wish if revise else "",
         " ".join(f"@{str(name).lstrip('@')}" for name in envelope["mentions"]),
         *(settings.rewrite_hints.get(platform, "") for platform in platforms),
     ]
@@ -177,6 +187,7 @@ def rendered(platform: str, text: str, prepared: _Prepared) -> str:
         mentions=mentions,
         link=envelope["link"],
         disclose=envelope["disclose"],
+        referral=envelope["referral"],
         profile_dir=str(settings.profile_dir(platform)),
     ).strip()
     body, _ = guard_mentions(body, platform, ledger)
@@ -205,7 +216,11 @@ def finish(
     body = rendered(platform, rewrite.text, prepared)
     if new_line:
         checks = check_variant(
-            body, platform=platform, link=envelope["link"], earlier=earlier or []
+            body,
+            platform=platform,
+            link=envelope["link"],
+            earlier=earlier or [],
+            referral=envelope["referral"],
         )
         if failed(checks):
             raise VariantRejected(platform, checks)
@@ -245,13 +260,17 @@ async def rerender_draft(
     *,
     replaces: str | None = None,
     avoid: list[str] | None = None,
+    revise: Revision | None = None,
 ) -> dict[str, Any]:
     """Generated from the current handles and append the result as a new spec.
 
     ``replaces`` redrafts that exact variant; by default the newest one.
-    ``avoid`` holds texts the new one must not be worded like.
+    ``avoid`` holds texts the new one must not be worded like; ``revise`` is
+    the text to change and what the operator wants changed.
     """
-    return await _generate_draft(idea, platform, replaces=replaces, avoid=avoid)
+    return await _generate_draft(
+        idea, platform, replaces=replaces, avoid=avoid, revise=revise
+    )
 
 
 async def generate_variant(

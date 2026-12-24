@@ -260,9 +260,11 @@ def draft_checks(content_id: str) -> dict[str, Any] | None:
 def checks_for(row: dict[str, Any], idea: dict[str, Any]) -> dict[str, Any]:
     """``draft_checks`` for a draft row and its idea that are already loaded."""
     from autonomedia.content.checks import check_variant
+    from autonomedia.content.render import idea_envelope
 
     checks = check_variant(
         row["body"],
+        referral=idea_envelope(idea)["referral"],
         platform=row["platform"],
         link=idea.get("link_url"),
         earlier=earlier_posts(

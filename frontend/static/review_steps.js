@@ -10,14 +10,19 @@
 //
 // Where a platform has posted the idea before (M36S3), the card shows that text
 // next to the new one, and the operator may keep it: "will keep the old text".
+//
+// The page has the same two rows for every idea: short above, long below. In a
+// row the current text is on the left and its update, if any, on the right.
 
 import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { altEditor, imagePreview } from './media.js';
+import { openIdeaPage } from './ideas_state.js';
 import { refreshRail } from './rail.js';
 import { PLATFORM_LABELS, formatWhen } from './shared.js';
 import { noticeAction } from './ui.js';
 
+const SIZES = ['short', 'long']; // the rows, in order
 const APPROVE = 'approve';
 const DROP = 'drop';
 const LATER = 'later';
@@ -29,6 +34,7 @@ const PROBLEMS = {
     brands: () => 'A brand name is not filled in',
     mentions: (detail) => `A mention is not official: ${detail}`,
     limit: (detail) => `Too long: ${detail}`,
+    referral: () => 'The text does not say that the link is your referral link',
     fresh: () => 'Nearly the same as an earlier text',
     image: () => 'The image has no alt text',
 };
@@ -40,7 +46,8 @@ const choices = new Map(); // draft id → APPROVE | DROP | LATER | KEEP, when c
 const history = []; // steps that can be undone, newest last
 const tally = { approved: 0, dropped: 0 };
 const shownOn = new Map(); // card key → the platform whose exact post is shown
-let editing = null; // the open text box: { key, draft } (draft: only that platform)
+let editing = null; // the open box: { key, draft } (draft: only that platform) or { key, wish: true }
+const wishes = new Map(); // card key → what to change, until a new version is written
 let busy = false;
 
 function el(tag, text, className) {
@@ -150,7 +157,8 @@ function cardsOf(idea) {
         if (!found.has(key)) found.set(key, { key, shared: Boolean(draft.text_id), drafts: [] });
         found.get(key).drafts.push(draft);
     }
-    return [...found.values()];
+    const all = [...found.values()];
+    return SIZES.flatMap((size) => all.filter((card) => card.drafts[0].size === size));
 }
 
 function shownDraft(card) {
@@ -401,6 +409,7 @@ async function writeTexts(drafts, options, what) {
             return;
         }
         await changedTexts(idea, pairs);
+        for (const draft of drafts) wishes.delete(draft.text_id || draft.id);
         const left = result.failed.length ? ` Unchanged: ${failures(result)}.` : '';
         const off = current()?.drafts.find((draft) => draft.id === pairs[0].new)?.provider === 'template';
         say(off
@@ -409,8 +418,42 @@ async function writeTexts(drafts, options, what) {
     });
 }
 
+// Ask what to change first; empty means other wording.
 function newVersion(card) {
-    writeTexts(card.drafts, { fresh: true }, 'New version');
+    if (busy || editing) return;
+    editing = { key: card.key, wish: true };
+    render();
+    byId('review-list').querySelector('.review-wish input')?.focus();
+}
+
+async function writeVersion(card, wish) {
+    wishes.set(card.key, wish);
+    editing = null;
+    render();
+    focusDraft(card.drafts[0].id);
+    await writeTexts(card.drafts, wish ? { wish } : { fresh: true }, 'New version');
+}
+
+// The first draft for platforms that have none; also adds a platform to the idea.
+async function addTexts(idea, platforms) {
+    if (busy) return;
+    if (editing) {
+        say('Save or cancel the open text first.');
+        return;
+    }
+    say(`Writing for ${platforms.map(platformName).join(', ')}…`);
+    await working('Writing the text', async () => {
+        const made = [];
+        try {
+            for (const platform of platforms) {
+                const path = `/api/ideas/${encodeURIComponent(idea.idea_id)}/platforms/${encodeURIComponent(platform)}/draft`;
+                made.push((await sendJSON('POST', path, {})).draft);
+            }
+        } finally {
+            if (made.length) await changedTexts(idea, made.map((draft) => ({ old: null, new: draft.id })));
+        }
+        say(`Text added for ${plural(made.length, 'platform')}. Press z to undo.`);
+    });
 }
 
 // --- drawing ----------------------------------------------------------------
@@ -447,6 +490,34 @@ function editorFor(card, label, topic) {
     );
     box.append(row);
     return box;
+}
+
+// What the operator wants changed, under the text it is about.
+function wishBox(card, label, topic) {
+    const form = el('form', null, 'review-wish');
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 500;
+    input.value = wishes.get(card.key) || '';
+    input.placeholder = 'For example: shorter, start with a question';
+    const name = el('label', 'What should change? Leave it empty for other wording.');
+    name.append(input);
+    input.setAttribute('aria-label', `What to change in the ${label} for ${topic}`);
+    input.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        closeEditor(card);
+    });
+    const write = el('button', 'Write it', 'primary');
+    write.type = 'submit';
+    const row = el('div', null, 'row-actions');
+    row.append(write, button('Cancel', `Cancel the new ${label}`, () => closeEditor(card)));
+    form.append(name, row);
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        writeVersion(card, input.value.trim());
+    });
+    return form;
 }
 
 function problemText(check) {
@@ -567,6 +638,18 @@ function comparison(draft) {
     return box;
 }
 
+// Nothing went out before: the text keeps its place on the left.
+function single(draft) {
+    const box = el('div', null, 'review-compare');
+    const text = el('section', null, 'review-new');
+    text.setAttribute('aria-label', 'New text');
+    text.append(el('h5', 'New text'), el('div', draft.body, 'draft-body'));
+    const side = el('section', null, 'review-side');
+    side.append(el('p', `Not posted on ${platformName(draft.platform)} before, so there is nothing to compare.`, 'muted'));
+    box.append(text, side);
+    return box;
+}
+
 // What the choice means where the platform has posted before.
 function returnNote(draft, choice) {
     const { posted } = draft;
@@ -596,7 +679,7 @@ function cardNode(card, number, topic) {
     head.append(el('span', CHOICE_TEXT[choice], 'review-choice'));
     node.append(head);
 
-    if (editing?.key === card.key) {
+    if (editing?.key === card.key && !editing.wish) {
         const only = editing.draft;
         node.append(editorFor(card, only ? `${platformName(only.platform)} post` : label, topic));
         return node;
@@ -607,12 +690,11 @@ function cardNode(card, number, topic) {
             'muted review-length'));
     }
     if (draft.posted) {
-        node.classList.add('review-card--compare');
         node.append(comparison(draft));
         const note = returnNote(draft, choiceOf(draft));
         if (note) node.append(el('p', note, 'muted'));
     } else {
-        node.append(el('div', draft.body, 'draft-body'));
+        node.append(single(draft));
     }
     const problems = problemList(card);
     if (problems) node.append(problems);
@@ -629,6 +711,10 @@ function cardNode(card, number, topic) {
         node.append(image);
     }
 
+    if (editing?.key === card.key) {
+        node.append(wishBox(card, label, topic));
+        return node;
+    }
     const actions = el('div', null, 'row-actions');
     if (choice === DROP) {
         actions.append(button('Keep', `Keep the ${label} for ${topic}`, () => toggle(card)));
@@ -655,6 +741,59 @@ function cardNode(card, number, topic) {
     if (card.shared && card.drafts.length > 1) node.append(onlyHere(card, topic));
     node.append(moreAbout(draft));
     return node;
+}
+
+// Where the idea's other platforms stand, in the order they are listed.
+const STANDS = {
+    review: () => 'To review here',
+    approved: () => 'Approved, waits to post',
+    posted: () => 'Posted, no new text needed yet',
+    problem: () => 'Last post needs a look',
+    paused: () => 'Paused',
+    dropped: () => 'Dropped',
+    none: () => 'No text yet',
+    off: () => 'Platform turned off',
+    unused: () => 'Not used by this idea',
+};
+
+function platformsOf(idea, size) {
+    const list = el('ul', null, 'review-stands');
+    list.setAttribute('aria-label', `Platforms with the ${size} text`);
+    for (const [state, words] of Object.entries(STANDS)) {
+        const rows = idea.platforms.filter((row) => row.size === size && row.state === state);
+        if (!rows.length) continue;
+        const item = el('li', null, `review-stand review-stand--${state}`);
+        item.append(el('span', `${words()}:`));
+        for (const row of rows) {
+            const name = el('span', null, 'platform-inline');
+            const when = state === 'posted' && row.at ? ` (${formatWhen(row.at)})` : '';
+            name.append(platformIcon(row.platform), platformName(row.platform) + when);
+            if (state === 'unused') {
+                name.append(button('Add', `Add ${platformName(row.platform)} to ${idea.topic}`,
+                    () => addTexts(idea, [row.platform])));
+            }
+            item.append(name);
+        }
+        if (state === 'none') {
+            item.append(button('Write', `Write the missing ${size} texts for ${idea.topic}`,
+                () => addTexts(idea, rows.map((row) => row.platform))));
+        }
+        list.append(item);
+    }
+    return list;
+}
+
+// One row of the page. Both are always there, so nothing moves between ideas.
+function sizeRow(idea, size) {
+    const row = el('section', null, 'review-size');
+    row.dataset.size = size;
+    const name = size === 'long' ? 'Long form' : 'Short form';
+    row.setAttribute('aria-label', name);
+    const found = cardsOf(idea).map((card, at) => [card, at + 1]).filter(([card]) => card.drafts[0].size === size);
+    row.append(el('h4', name), platformsOf(idea, size));
+    if (found.length) row.append(...found.map(([card, number]) => cardNode(card, number, idea.topic)));
+    else row.append(el('p', `No ${size} text to review.`, 'muted review-empty'));
+    return row;
 }
 
 function stepLabel({ approve, drop, keep, later }) {
@@ -687,6 +826,7 @@ function ideaHead(idea) {
     facts.push(idea.due_at ? `next post from ${formatWhen(idea.due_at)}` : 'can post right away');
     head.append(el('h3', idea.topic), el('span', facts.filter(Boolean).join(' · '), 'muted'));
     if (settled.has(idea.idea_id)) head.append(el('span', 'decided', 'muted'));
+    head.append(button('Open the idea', `Open ${idea.topic}: text, platforms, all drafts`, () => openIdeaPage(idea.idea_id, 'drafts')));
     if (idea.link_url) head.append(el('span', idea.link_url, 'muted review-link'));
     if (idea.source_text.trim()) {
         const own = el('details', null, 'review-more');
@@ -746,7 +886,7 @@ function render() {
     section.setAttribute('aria-label', `Drafts for ${idea.topic}`);
     section.dataset.idea = idea.idea_id;
     const grid = el('div', null, 'review-grid');
-    grid.append(...cardsOf(idea).map((card, at) => cardNode(card, at + 1, idea.topic)));
+    grid.append(...SIZES.map((size) => sizeRow(idea, size)));
     section.append(
         ideaHead(idea),
         idea.drafts.length ? grid : el('p', 'Nothing left to review for this idea.', 'muted'),
@@ -761,6 +901,7 @@ export function startRound(found, startAt = null) {
     settled.clear();
     choices.clear();
     shownOn.clear();
+    wishes.clear();
     tally.approved = 0;
     tally.dropped = 0;
     editing = null;

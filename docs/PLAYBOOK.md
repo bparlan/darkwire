@@ -164,7 +164,8 @@ Approving is not in the box: it opens Review, where you see the text.
 ## Chat (when AI is on)
 
 **Chat** in the left panel, or `c`, opens a drawer beside the page you are on; it
-stays while you change pages. *Enter* sends. An answer can take a minute. What
+stays while you change pages. *Enter* sends. An answer can take a minute;
+after 90 seconds Chat gives up and you ask again. What
 it proposes waits in the drawer until you press *Confirm*. *Esc* closes it.
 
 A proposal's title and lines are written by Darkwire from the change itself, and
@@ -804,7 +805,9 @@ uv run autonomedia-ideas alerts --rules    # the registry
 
 The **Review** page shows one idea at a time. An idea has at most two texts:
 a short one for the micro-blogs and a long one for LinkedIn and Facebook. Each
-text is one card; its icons show the exact post for each platform, with that
+text is one card, short above and long below, in the same place for every idea.
+The text is on the left; when the platform posted the idea before, the old text is
+on the left and the new one on the right. The card's icons show the exact post for each platform, with that
 platform's handle, tags and link. Ideas with a failed check come first, then the ones due
 soonest. Passing drafts start as *Will be approved*: drop what is wrong and
 press `Enter`.
@@ -816,7 +819,7 @@ press `Enter`.
 | `k` | keep the text that went out last instead of the new one |
 | `j` | next text |
 | `e` | edit the focused text in place, for all its platforms (`Ctrl`/`Cmd`+`Enter` saves) |
-| `r` | have the model write a new version of it |
+| `r` | new version: say what should change, or leave it empty for other wording |
 | `←` / `→` | previous / next idea, deciding nothing |
 | `z` | undo the last step, edit or new version |
 
@@ -832,8 +835,10 @@ press `Enter`.
   unless you turned the reserve on.
 - Undo works until a draft starts posting. It covers the steps since you
   opened the dashboard; after a reload, approve or edit a draft in All drafts.
-- A platform that already has an approved text waiting is not asked again, and
-  drafts for a platform that is off are not shown (the page names it).
+- The line above each card says where every platform of the idea stands: to review
+  here, approved, posted, dropped, no text yet, turned off, or not used by this
+  idea. Only *To review here* needs you. **Write** or **Add** gives a platform its
+  first text; **Open the idea** has the rest.
 - Older versions, the last post and the passed checks are under *Details*.
 
 Nothing on this page publishes; an approved draft only becomes eligible for
@@ -856,8 +861,8 @@ weeks share it.
 - An unread refresh never posts, and no bulk or automatic approval takes it.
   Until you decide, the idea does not return and other posts take the slot.
 - An old text goes out again no sooner than 60 days after its last post, and
-  never on X. It cannot be kept when it breaks a rule of today, for example a
-  referral post without `#ad`.
+  never on X. It cannot be kept when it breaks a rule of today, for example when
+  its category's `#ad` rule changed since.
 - If you drop a refresh, no other is written for that return. Use *Generate
   drafts* on the idea, or write one yourself.
 - It needs AI writing. *Refresh before a return* in Settings sets the
@@ -901,7 +906,8 @@ model, and shows on one line what it found:
 - a **brand's handle** becomes its token. A handle no brand has is pointed out and
   goes out as typed;
 - with the **same link** as an earlier idea, it takes that idea's topic and
-  category. An unknown link with a referral code goes to the category with `#ad`;
+  category. An unknown link with a referral code goes to the category with
+  `#ad`, or to *Referral links* when none has it;
 - **Add to campaign …** is offered when it fits, and is off until you tick it.
 
 Press any part of the line, or **More…**, for the full form with everything filled
@@ -1005,7 +1011,10 @@ why old content keeps rendering.
 Every idea belongs to a **category** (*Own work*, *Referral links*,
 *One-shots*, or one you add under **Setup → Categories**). The category says
 how often its ideas post, which platforms and hashtags a new idea starts with,
-and whether its posts carry `#ad`.
+and whether its posts carry `#ad`. Untick *Posts carry #ad* and save, and the label
+also leaves that category's drafts; approved ones stay approved. *Referral links*
+then say it in words ("My referral link is below."); a draft that got these words
+waits for review again.
 
 - **New idea** and **Edit idea** have one row for it: *Category* and *Repeats*.
   *As the category* follows it: change the category later and the idea changes

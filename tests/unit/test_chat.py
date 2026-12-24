@@ -94,6 +94,8 @@ def test_reads_stop_after_the_last_round(monkeypatch):
 
     assert len(gateway.sent) == converse.MAX_READ_ROUNDS + 1
     assert result["answer"] == "partial"
+    assert "no more reads" not in gateway.sent[1][1]
+    assert "no more reads" in gateway.sent[2][1]
 
 
 def test_valid_proposals_become_cards_and_the_rest_are_dropped(monkeypatch):
@@ -219,6 +221,34 @@ def test_a_gateway_failure_is_a_chat_error(monkeypatch):
     monkeypatch.setattr(freellmapi, "complete", broken)
 
     with pytest.raises(converse.ChatError):
+        asyncio.run(converse.reply([{"role": "user", "content": "hi"}]))
+
+
+def test_an_unusable_reply_is_asked_for_again(monkeypatch):
+    replies = [freellmapi.RewriteError("cut off"), json.dumps({"answer": "Two."})]
+
+    async def second_time(*args: Any, **kwargs: Any) -> str:
+        assert kwargs["whole"]
+        found = replies.pop(0)
+        if isinstance(found, Exception):
+            raise found
+        return found
+
+    monkeypatch.setattr(freellmapi, "complete", second_time)
+
+    result = asyncio.run(converse.reply([{"role": "user", "content": "hi"}]))
+    assert (result["answer"], replies) == ("Two.", [])
+
+
+def test_an_answer_has_a_time_limit(monkeypatch):
+    async def endless(*args: Any, **kwargs: Any) -> str:
+        await asyncio.sleep(60)
+        return "never"
+
+    monkeypatch.setattr(freellmapi, "complete", endless)
+    monkeypatch.setattr(converse, "ANSWER_SECONDS", 0.05)
+
+    with pytest.raises(converse.ChatError, match="too long"):
         asyncio.run(converse.reply([{"role": "user", "content": "hi"}]))
 
 

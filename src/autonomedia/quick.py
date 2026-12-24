@@ -40,6 +40,8 @@ _REFERRAL_KEYS = re.compile(
     re.IGNORECASE,
 )
 _REFERRAL_PATH = re.compile(r"/(ref(erral)?s?|invite|affiliates?)(/|$)", re.IGNORECASE)
+#: Where a referral link goes when no category labels its posts ``#ad``.
+REFERRAL_CATEGORY = "RefLink"
 
 
 def _first_link(text: str) -> str | None:
@@ -187,6 +189,7 @@ def _category(
         return known[match[0]["type"]]
     if looks_like_referral(link):
         paid = next((row for row in categories if row["disclose"]), None)
+        paid = paid or known.get(REFERRAL_CATEGORY)
         if paid is not None:
             return paid
     return known.get(DEFAULT_CATEGORY)

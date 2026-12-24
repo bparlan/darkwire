@@ -1,12 +1,13 @@
 """Mechanical checks a variant passes before review (plan P4.2).
 
-Five checks, each a plain rule with no model involved:
+Six checks, each a plain rule with no model involved:
 
 * ``link``: the idea's exact link is in the body (when the idea has one).
 * ``brands``: no brand token is left unresolved.
 * ``mentions``: every ``@`` mention is an official handle for this platform
   in the Brand Ledger (``content/mentions.py``).
 * ``limit``: the body fits the platform's limit (bytes on Farcaster).
+* ``referral``: a referral link without ``#ad`` is named as one in words.
 * ``fresh``: the body is not too close to an earlier variant of the same idea
   on the same platform: ``difflib`` similarity below ``similarity_threshold``
   (0.85), compared without links, hashtags, mentions, case or spacing, which
@@ -27,7 +28,12 @@ from typing import Any
 
 from autonomedia.content.brands import UNRESOLVED_CLOSE, UNRESOLVED_MARKER
 from autonomedia.content.mentions import Ledger, stray_mentions
-from autonomedia.content.render import BYTE_LIMITED, draft_length, draft_limit
+from autonomedia.content.render import (
+    BYTE_LIMITED,
+    draft_length,
+    draft_limit,
+    says_referral,
+)
 from autonomedia.core.config import settings
 
 _SHARED = re.compile(r"https?://\S+|[#@][\w.@-]+")
@@ -59,8 +65,12 @@ def check_variant(
     link: str | None,
     earlier: Iterable[str] = (),
     threshold: float | None = None,
+    referral: bool = False,
 ) -> list[Check]:
-    """Every check for one body, in a fixed order."""
+    """Every check for one body, in a fixed order.
+
+    ``referral``: the link pays the operator, so the words must say so.
+    """
     limit_value = draft_limit(platform)
     length = draft_length(platform, body)
     unit = "bytes" if platform in BYTE_LIMITED else "characters"
@@ -91,6 +101,10 @@ def check_variant(
             f"{length}/{limit_value} {unit}",
         ),
     ]
+    if referral:
+        said = says_referral(body)
+        detail = "says the link is a referral" if said else "does not say it"
+        checks.append(Check("referral", said, detail))
     bound = settings.similarity_threshold if threshold is None else threshold
     # The caller leaves the draft itself out; an exact copy must fail.
     others = [text for text in earlier if text.strip()]

@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
-from autonomedia import frequency
+from autonomedia import frequency, library
 from autonomedia.core.config import CONNECTABLE_PLATFORMS
 from autonomedia.core.database import (
     CATEGORY_LABEL_MAX_CHARS,
@@ -17,7 +17,6 @@ from autonomedia.core.database import (
     create_category,
     delete_category,
     list_categories,
-    update_category,
 )
 from autonomedia.core.idea_kind import LIFETIME_DAYS_LIMIT, clean_hashtags
 from autonomedia.web.validation import require_platform
@@ -117,9 +116,12 @@ def add_category(payload: CategoryFields) -> dict[str, Any]:
 
 @router.put("/{key}")
 def save_category(key: str, payload: CategoryFields) -> dict[str, Any]:
-    """Change a category; the ideas that follow it take the new rhythm."""
+    """Change a category; the ideas that follow it take the new rhythm.
+
+    ``disclose`` off also takes ``#ad`` out of its drafts (``cleaned``: how many).
+    """
     try:
-        saved = update_category(key, **payload.columns())
+        saved = library.save_category(key, **payload.columns())
     except CategoryExists as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if saved is None:
