@@ -1,5 +1,5 @@
 // frontend/static/categories.js
-// The Categories card on the Settings page (M35): each category's rhythm,
+// Setup → Categories (M35): each category's rhythm,
 // platforms, hashtags and #ad rule, and what the platforms can take in a week.
 
 import { getJSON, sendJSON } from './api.js';

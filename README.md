@@ -91,8 +91,8 @@ and the composer check (it types a draft, you press Post) never submits.
 
 Buffer posts through each network's official API, so these accounts see
 ordinary Buffer use; Buffer's free plan covers three channels. Each platform
-is switched to its API under Settings → Publishing → *Post through the
-official API*; an unswitched platform uses its browser profile. Setup steps
+is switched to its API on its card (Setup → Platforms → *Posts through*); an
+unswitched platform uses its browser profile. Setup steps
 for every route are in [docs/PLAYBOOK.md](docs/PLAYBOOK.md).
 
 ---
@@ -123,9 +123,8 @@ In short:
    *Connected → Checked → First post confirmed → Reserve full → Runway 14
    days*.
 2. **Platforms:** press **Connect** on each card (or add its `.env` keys and
-   restart). Tick it under Settings → Publishing → *Post through the
-   official API* and *Platforms allowed to publish*, then press **Check**: it
-   should turn green with your handle.
+   restart). Choose the API or Buffer under *Posts through*, turn
+   the platform on, then press **Check**: it should turn green with your handle.
 3. **Brands:** add the accounts you mention, with a handle per platform.
 4. **New idea** (`n`): paste a text and press `Enter`, or **More…** for every
    field; the drafts are written in the background. Attach an image and save its alt text
@@ -149,14 +148,15 @@ Publishing needs *Publishing enabled* (`PUBLISH_ENABLED`) and the platform in
 | Inbox | replies, mentions and quotes from every API platform; hide a sender |
 | All drafts | every draft and version: edit, approve, pause, publish now |
 | Brands | the brand ledger and per-platform handles |
-| Platforms | connection state, checks, first-post checklist |
+| Platforms | all about each platform: connection, first post, daily limit, how it posts |
+| Categories | how often each kind of idea posts, and what fits |
 | Scheduler | queue, next due draft, blocking reasons, halt and resume |
 | Calendar (Week) | what posts when; drag a post to another time |
 | History | what was posted, went wrong or was decided, day by day |
 | Topics | hot-topic research runs and their topics |
 | Results | the best posts, reactions per platform and idea; statistics under Details |
 | Suggestions | setup checklist, quests, scorecard, weekly recap, suggestion cards |
-| Settings | every operator setting, grouped, with its description |
+| Settings | everyday settings, the rest under Advanced, a search, one Save bar |
 
 `Cmd K` or `Ctrl K` finds any page, campaign, setting or command. Chat (`c`, when a
 model is configured) opens beside any page; its changes wait for your confirmation.
@@ -192,9 +192,9 @@ uv run autonomedia-ideas backup                 # copy the database
 
 ## Configuration
 
-Operator settings (scheduler mode, caps, gaps, research sources, which
-platforms use their API, and so on) live on the **Settings** page and are
-stored in the database; `.env` can set their starting values, and a value
+Operator settings live under **Setup** and are stored in the database: what
+belongs to one platform (on or off, posts a day, API or browser, notes for the
+model) on its card, the rest under **Settings**, everyday ones first; `.env` can set their starting values, and a value
 saved on the Settings page wins over it. Secrets live only in env files and
 are never shown in the dashboard. Darkwire reads the project's `.env`, then
 your home `~/.env` for the names `.env.example` documents (other keys there are

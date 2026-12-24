@@ -213,7 +213,7 @@ export async function loadTopics({ keepSelection = false } = {}) {
         const on = sources.sources.filter((source) => source.enabled).map((source) => source.label);
         const terms = sources.terms.length ? `watching ${sources.terms.join(', ')}` : 'no watch terms or brands yet';
         document.getElementById('topics-sources').textContent =
-            `${on.length ? on.join(' · ') : 'No source switched on'} — ${terms}. Change them in Settings → Research.`;
+            `${on.length ? on.join(' · ') : 'No source switched on'} — ${terms}. Change them in Setup → Settings.`;
         const active = runs.find((run) => run.status === 'queued' || run.status === 'running');
         document.getElementById('research-run-btn').disabled = Boolean(active) || !on.length;
         summary.textContent = active

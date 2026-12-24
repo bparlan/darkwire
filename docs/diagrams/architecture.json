@@ -9,7 +9,7 @@
       "url": "https://github.com/bparlan/darkwire",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "64e274c51845bc3c045052ad579493008db3ef8e"
+      "revision": "9ed29216b70abcd962425ad8bc6fdb9aa5addb16"
     },
     "views": [
       {
@@ -396,7 +396,7 @@
       "dot": "cyan",
       "title": "Front ends",
       "items": [
-        "Dashboard, CLI, MCP and chat call typed actions",
+        "Dashboard, CLI, MCP and chat share typed actions",
         "Agents read, draft and suggest; the operator approves"
       ]
     },
@@ -405,7 +405,7 @@
       "title": "Publishing",
       "items": [
         "At most one approved draft per tick",
-        "Preflight holds: veto window, images, first post"
+        "A set time goes first; caps, gaps, halts still hold"
       ]
     },
     {

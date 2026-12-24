@@ -45,6 +45,7 @@ const ROUTES = [
     [/\/api\/connect\/start$/, () => 'Starting a platform connection'],
     [/\/api\/connect\/finish$/, () => 'Finishing a platform connection'],
     [/\/api\/connections\/([^/]+)\/connect$/, (m) => `Connecting ${m[1]} (a browser opens)`],
+    [/\/api\/connections\/([^/]+)\/settings$/, (m) => `Changing ${m[1]}`],
     [/\/api\/connections\/([^/]+)\/switch$/, (m) => `Switching ${m[1]}`],
     [/\/api\/connections\/([^/]+)\/refresh$/, (m) => `Checking the ${m[1]} session`],
     [/\/api\/connections\/health$/, () => 'Checking every session (a browser opens)'],

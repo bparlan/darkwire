@@ -1057,6 +1057,8 @@ def validate(values: Mapping[str, Any]) -> dict[str, Any]
 def _retention_covers_delegation(clean: Mapping[str, Any]) -> dict[str, str]
 def save(values: Mapping[str, Any]) -> dict[str, Any]
 def switch_platform(platform: str, on: bool) -> None
+def set_platform(platform: str, *, daily_limit: int | None=None, through: Literal['api', 'browser'] | None=None, notes: str | None=None) -> None
+def platform_settings(platform: str) -> dict[str, Any]
 def reset(key: str) -> None
 def describe() -> dict[str, Any]
 ```
@@ -2688,6 +2690,7 @@ _Connections router: the account plane shared by the rail and Platforms page._
 ```python
 class ConnectRequest(BaseModel)
 class SwitchRequest(BaseModel)
+class PlatformSettings(BaseModel)
 def _meta_fields(platform: str) -> dict[str, Any]
 def _row(platform: str, connection: dict[str, Any] | None=None) -> dict[str, Any]
 def _planned_row(platform: str) -> dict[str, Any]
@@ -2697,6 +2700,7 @@ async def connection_health() -> dict[str, Any]
 async def connect_platform(platform: str, request: ConnectRequest) -> dict[str, Any]
 async def refresh_platform(platform: str) -> dict[str, Any]
 def switch_platform(platform: str, request: SwitchRequest) -> dict[str, Any]
+def change_settings(platform: str, request: PlatformSettings) -> dict[str, Any]
 async def remove_platform(platform: str, confirm: bool=False) -> dict[str, Any]
 def removable_profile(platform: str, path: Path) -> bool
 ```

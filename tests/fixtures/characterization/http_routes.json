@@ -136,6 +136,7 @@
   "POST /api/texts/write",
   "PUT /api/brands/{key}/handles/{platform}",
   "PUT /api/categories/{key}",
+  "PUT /api/connections/{platform}/settings",
   "PUT /api/contents/{idea_id}/{platform}",
   "PUT /api/ideas/{idea_id}/platforms/{platform}",
   "PUT /api/media/{media_id}/alt",

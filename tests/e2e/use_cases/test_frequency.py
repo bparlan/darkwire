@@ -184,7 +184,7 @@ def test_a_category_saved_in_settings_reaches_its_ideas(
 ) -> None:
     api = f"{dashboard_base_url}/api"
     page.goto(f"{dashboard_base_url}/")
-    open_view(page, "Settings")
+    open_view(page, "Categories")
     card = page.get_by_role("region", name="Categories")
     card.get_by_label("New category").fill("Events")
     card.get_by_role("button", name="Add", exact=True).click()

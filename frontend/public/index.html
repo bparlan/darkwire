@@ -152,6 +152,9 @@
                     <span class="nav-label">Platforms</span>
                     <span class="nav-metric" id="nav-platforms-status"><span class="sr-only">Sessions </span><span class="status-value" id="status-sessions" data-tone="muted">—</span></span>
                 </button>
+                <button type="button" class="nav-item" data-page="setup" hidden data-view="categories" aria-label="Categories">
+                    <span class="nav-label">Categories</span>
+                </button>
                 <button type="button" class="nav-item" data-page="setup" hidden data-view="settings" aria-label="Settings">
                     <span class="nav-label">Settings</span>
                 </button>
@@ -488,9 +491,8 @@
             <section id="view-platforms" class="view" role="region" aria-label="Platforms view" hidden>
                 <div class="card">
                     <h2 class="page-title">Platforms</h2>
-                    <p class="muted">Sessions are established here. Sign in through the browser window that opens; the runtime never types credentials. Status is derived live from each local profile and its <code>session.json</code>. Removing a platform wipes its profile and recorded account.</p>
-                    <p class="automation-caution" role="note"><strong>⚠️ Use with caution.</strong> Browser-based publishing may break a platform's terms; platforms can restrict, remove content or suspend accounts. You are responsible for the accounts you connect and for following each platform's rules. Prefer the official API where a card offers it. X bans scripting its website: post to X through Buffer (Settings → Publishing), or let Darkwire type the draft and press Post yourself. See README, “Use With Caution”.</p>
-                    <p class="muted">The switch on a card turns the platform on or off. Off: Darkwire never posts there, raises no alerts for it and writes no reserve drafts; the sign-in and drafts stay. Card border: <span class="legend-key legend-key--ok">green</span> connected, <span class="legend-key legend-key--warn">yellow</span> needs a check, <span class="legend-key legend-key--bad">red</span> not connected or refused, <span class="legend-key">grey</span> off.</p>
+                    <p class="muted">Everything about a platform is on its card; a change is saved at once. The switch turns it on or off. Off: Darkwire never posts there and raises no alerts for it; the sign-in and drafts stay. Card border: <span class="legend-key legend-key--ok">green</span> connected, <span class="legend-key legend-key--warn">yellow</span> needs a check, <span class="legend-key legend-key--bad">red</span> not connected or refused, <span class="legend-key">grey</span> off.</p>
+                    <p class="automation-caution" role="note"><strong>⚠️ Use with caution.</strong> Posting through the browser may break a platform's terms; platforms can restrict or suspend accounts, and you are responsible for yours. Prefer the official API or Buffer where a card offers it. X bans scripting its website: post to X through Buffer, or let Darkwire type the draft and press Post yourself. See README, “Use With Caution”.</p>
                     <div class="grid" id="platform-grid" aria-live="polite">
                         <p class="muted">Loading platforms…</p>
                     </div>
@@ -552,7 +554,7 @@
                 </div>
                 <div class="card" id="progress-setup-card">
                     <h3>Setup</h3>
-                    <p class="muted">Each platform's steps, from connected to two weeks of runway. Every step says what it unlocks. Hide this and the quests under Settings → General.</p>
+                    <p class="muted">Each platform's steps, from connected to two weeks of runway. Every step says what it unlocks. Hide this and the quests under Settings → Advanced.</p>
                     <ol id="progress-ladder" class="progress-ladder" aria-label="Setup progress per platform"></ol>
                 </div>
                 <div class="card" id="progress-quests-card">
@@ -704,15 +706,9 @@
                 </details>
             </section>
 
-            <section id="view-settings" class="view" role="region" aria-label="Settings view" hidden>
+            <section id="view-categories" class="view" role="region" aria-label="Categories view" hidden>
                 <div class="card">
-                    <h2 class="page-title">Settings</h2>
-                    <p class="muted">Stored in the local database and applied by a running scheduler on its next tick. A value marked <code>.env</code> comes from your <code>.env</code> file; saving here overrides it, and Reset returns to it.</p>
-                    <p id="settings-safe-mode" class="halt-banner" role="alert" hidden><strong>Safe mode:</strong> <code>AUTONOMEDIA_SAFE_MODE</code> is set in <code>.env</code>, so publishing stays off whatever is saved here.</p>
-                    <p id="settings-status" class="view-summary" role="status" aria-live="polite"></p>
-                </div>
-                <div class="card" role="region" aria-label="Categories">
-                    <h2 id="categories-title">Categories</h2>
+                    <h2 class="page-title">Categories</h2>
                     <p class="muted">How often ideas of one kind post. An idea follows its category unless you give it its own frequency in New idea or Edit idea.</p>
                     <p id="categories-status" class="view-summary" role="status" aria-live="polite"></p>
                     <div id="categories-list"></div>
@@ -730,8 +726,31 @@
                     </div>
                     <div id="categories-proposal"></div>
                 </div>
-                <div id="settings-groups"></div>
+            </section>
 
+            <section id="view-settings" class="view" role="region" aria-label="Settings view" hidden>
+                <div class="card">
+                    <div class="view-head">
+                        <h2 class="page-title">Settings</h2>
+                        <input type="search" id="settings-search" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off">
+                    </div>
+                    <p id="settings-safe-mode" class="halt-banner" role="alert" hidden><strong>Safe mode:</strong> <code>AUTONOMEDIA_SAFE_MODE</code> is set in <code>.env</code>, so publishing stays off whatever is saved here.</p>
+                    <p id="settings-status" class="view-summary" role="status" aria-live="polite"></p>
+                    <p id="settings-found" class="muted"></p>
+                    <form id="settings-form" novalidate>
+                        <div id="settings-everyday" class="settings-everyday"></div>
+                        <details id="settings-advanced">
+                            <summary id="settings-advanced-title">Advanced</summary>
+                            <p class="muted">Most people never change these. A value marked <code>.env</code> comes from your <code>.env</code> file; saving here overrides it, and Reset returns to it.</p>
+                            <div id="settings-advanced-groups"></div>
+                        </details>
+                        <div id="settings-bar" class="review-bar settings-bar" role="region" aria-label="Unsaved changes" hidden>
+                            <span id="settings-unsaved"></span>
+                            <button id="settings-discard" type="button">Discard</button>
+                            <button id="settings-save" type="submit" class="primary">Save</button>
+                        </div>
+                    </form>
+                </div>
             </section>
 
             <section id="view-scheduler" class="view" role="region" aria-label="Scheduler view" hidden>

@@ -84,7 +84,7 @@ def missing() -> str | None:
     from autonomedia.apis import nostr
 
     if not server().startswith("https://"):
-        return "set a Blossom server (https://) in Settings → Publishing"
+        return "set a Blossom server (https://) in Setup → Settings"
     if not nostr.has_key():
         return "connect Nostr: its key signs Blossom uploads"
     return None

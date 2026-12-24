@@ -13,6 +13,7 @@ const LOOK_AGAIN_MS = 2000;
 
 let writing = new Set();
 let timer = null;
+let owed = false; // drafts are done, but the operator was in a field
 
 export const isWriting = (ideaId) => writing.has(ideaId);
 
@@ -23,12 +24,22 @@ export async function writeDrafts(ideaId) {
     refreshRail();
 }
 
+// Reading again would take a field from under the operator: it waits until they
+// have left it.
+function showWritten() {
+    if (!owed || isEditing()) return;
+    owed = false;
+    refreshIdeaSurface();
+}
+
 export function bindWriting() {
+    document.addEventListener('focusout', () => setTimeout(showWritten));
     document.addEventListener('autonomedia:rail', (event) => {
         const now = new Set(event.detail.background?.writing || []);
         const done = [...writing].some((id) => !now.has(id));
         writing = now;
-        if (done && !isEditing()) refreshIdeaSurface();
+        owed ||= done;
+        showWritten();
         clearTimeout(timer);
         if (writing.size) timer = setTimeout(refreshRail, LOOK_AGAIN_MS);
     });

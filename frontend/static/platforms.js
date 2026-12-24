@@ -7,6 +7,7 @@ import { platformIcon } from './icons.js';
 import { refreshRail } from './rail.js';
 import { confirmAction, noticeAction } from './ui.js';
 import { indicator, updateSessionStatus } from './status.js';
+import { platformSettings, unsavedValues } from './platform_settings.js';
 import { PLATFORM_ORDER } from './shared.js';
 import { showUndo } from './undo.js';
 
@@ -21,8 +22,8 @@ export function actionButton(row, action, text, extraClass) {
     return button;
 }
 
-// Turn a platform on or off: whether Darkwire may publish there (the same
-// setting as Settings > Publishing). Turning on asks first, since a live
+// Turn a platform on or off: whether Darkwire may publish there (the
+// `publishable_platforms` setting). Turning on asks first, since a live
 // scheduler acts; false when the operator said no.
 export async function switchPlatform(platform, name, on) {
     if (on && !await confirmAction({
@@ -64,7 +65,7 @@ function platformSwitch(row) {
     return label;
 }
 
-export function platformCard(row, typedHandles, firstPost, methods = []) {
+function platformCard(row, typedHandles, firstPost, methods, kept) {
     const card = document.createElement('div');
     card.className = 'platform-card';
     card.dataset.platform = row.platform;
@@ -132,7 +133,7 @@ export function platformCard(row, typedHandles, firstPost, methods = []) {
     const path = document.createElement('span');
     path.className = 'muted';
     if (row.transport === 'api') {
-        // Official API (Settings > Publishing): no browser profile is used.
+        // Official API (chosen below on the card): no browser profile is used.
         path.textContent = row.via ? `posts through ${row.via}` : 'posts through the official API';
         card.classList.add('platform-card--api');
     } else {
@@ -141,6 +142,17 @@ export function platformCard(row, typedHandles, firstPost, methods = []) {
     }
     status.append(account, verified, path);
     card.appendChild(status);
+    // The rest is the same however it posts.
+    const finish = () => {
+        if (firstPost) {
+            card.append(firstPostBlock(firstPost, row.label || row.platform, async () => {
+                await loadConnections();
+                refreshRail();
+            }));
+        }
+        card.append(platformSettings(row, kept, loadConnections));
+        return card;
+    };
     if (row.transport === 'api') {
         const actions = document.createElement('div');
         actions.className = 'platform-actions';
@@ -150,13 +162,7 @@ export function platformCard(row, typedHandles, firstPost, methods = []) {
         }
         actions.append(actionButton(row, 'refresh', 'Check'));
         card.appendChild(actions);
-        if (firstPost) {
-            card.appendChild(firstPostBlock(firstPost, row.label || row.platform, async () => {
-                await loadConnections();
-                refreshRail();
-            }));
-        }
-        return card;
+        return finish();
     }
 
     const group = document.createElement('div');
@@ -181,13 +187,7 @@ export function platformCard(row, typedHandles, firstPost, methods = []) {
         actionButton(row, 'remove', 'Remove', 'danger')
     );
     card.appendChild(actions);
-    if (firstPost) {
-        card.appendChild(firstPostBlock(firstPost, row.label || row.platform, async () => {
-            await loadConnections();
-            refreshRail();
-        }));
-    }
-    return card;
+    return finish();
 }
 
 export function renderPlatformCards(rows, firstPosts = {}, methods = {}) {
@@ -197,6 +197,8 @@ export function renderPlatformCards(rows, firstPosts = {}, methods = {}) {
     for (const input of grid.querySelectorAll('[data-handle]')) {
         typed[input.dataset.handle] = input.value;
     }
+    const kept = unsavedValues(grid);
+    const focused = grid.contains(document.activeElement) ? document.activeElement.id : '';
     // Keep an operator-opened checklist open across the periodic refresh.
     const open = {};
     for (const block of grid.querySelectorAll('details.first-post')) {
@@ -208,7 +210,8 @@ export function renderPlatformCards(rows, firstPosts = {}, methods = {}) {
         return at === -1 ? PLATFORM_ORDER.length : at;
     };
     const ordered = [...rows].sort((a, b) => rank(a) - rank(b));
-    grid.replaceChildren(...ordered.map((row) => platformCard(row, typed, firstPosts[row.platform], methods[row.platform] || [])));
+    grid.replaceChildren(...ordered.map((row) => platformCard(row, typed, firstPosts[row.platform], methods[row.platform] || [], kept)));
+    if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
     for (const block of grid.querySelectorAll('details.first-post')) {
         if (block.dataset.platform in open) block.open = open[block.dataset.platform];
     }

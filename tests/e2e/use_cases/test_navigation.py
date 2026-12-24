@@ -195,7 +195,7 @@ def test_platforms_section_lists_supported_platforms(
     expect(platforms_view).to_contain_text("3000")
     expect(platforms_view).to_contain_text("X (Twitter)")
     expect(platforms_view).to_contain_text("280")
-    expect(platforms_view).to_contain_text("session.json")
+    expect(platforms_view).to_contain_text("Everything about a platform")
 
     cards = platforms_view.locator(".platform-card")
     expect(cards).to_have_count(9)

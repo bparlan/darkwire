@@ -11,6 +11,7 @@ import { bindCalendar } from './calendar.js';
 import { bindHistory } from './history.js';
 import { bindTopics } from './topics.js';
 import { bindResults } from './results.js';
+import { bindSettings } from './settings.js';
 import { bindInbox } from './inbox.js';
 import { bindSuggestions } from './suggestions.js';
 import { bindChat, closeChat, openChat } from './chat.js';
@@ -56,6 +57,7 @@ for (const button of document.querySelectorAll('[data-go]')) {
 }
 startRail();
 bindResults();
+bindSettings();
 loadConnections();
 refreshIdeaSurface();
 function refreshHealthSurface() {
@@ -179,8 +181,6 @@ document.addEventListener('darkwire:open', async (event) => {
         document.querySelector(`.platform-card[data-platform="${platform}"]`)?.scrollIntoView({ block: 'start' });
     } else if (card === 'campaigns') {
         document.getElementById('campaign-offers-fold').open = true;
-    } else if (card === 'fit') {
-        document.getElementById('categories-title').scrollIntoView({ block: 'start' });
     }
 });
 document.getElementById('nav-toggle').addEventListener('click', () => {

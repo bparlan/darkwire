@@ -1,13 +1,27 @@
 // frontend/static/settings.js
 //
-// The Settings view is generated from GET /api/settings: one form per group,
-// one field per registry entry. Saving sends only the fields the operator
-// changed, so an untouched .env or default value never becomes "saved".
+// The Settings tab, generated from GET /api/settings (M40S3): the everyday ones
+// first, the others behind Advanced, one Save bar for all. Saving sends only the
+// fields the operator changed, so an untouched .env or default value never
+// becomes "saved". What each platform has of its own is on its card.
 
 import { readJSON, request } from './api.js';
 import { modeWord, openView } from './shared.js';
+import { showUndo } from './undo.js';
 
 const MODE_KEY = 'scheduler_mode';
+// Words an operator types that a setting's own label lacks.
+export const SETTING_WORDS = {
+    sched_platform_caps: 'daily limit maximum posts per day',
+    api_platforms: 'buffer browser route',
+    publishable_platforms: 'switch platform on off',
+    llm_enabled: 'ai language model on off rewrites',
+    posting_windows: 'hours quiet times',
+    sched_min_gap_minutes: 'pause between posts',
+    sched_global_gap_minutes: 'pause between posts',
+    engagement_interval_minutes: 'engagement likes inbox',
+    recurring_max_gap_days: 'repeat overdue',
+};
 const SOURCE_LABELS = {
     db: 'saved',
     env: '.env',
@@ -52,16 +66,15 @@ function timezoneList() {
     return list;
 }
 
-function numberInput(row, id, value, label) {
+function numberInput(row, id) {
     return el('input', {
         type: 'number',
         id,
-        value: String(value),
+        value: String(row.value),
         min: row.minimum ?? undefined,
         max: row.maximum ?? undefined,
         step: row.kind === 'float' ? 'any' : '1',
         disabled: row.locked,
-        'aria-label': label,
     });
 }
 
@@ -79,14 +92,13 @@ function control(row) {
     }
     case 'int':
     case 'float':
-        return numberInput(row, id, row.value);
+        return numberInput(row, id);
     case 'timezone':
         timezoneList();
         return el('input', {
             type: 'text', id, value: row.value, list: 'settings-timezones',
             autocomplete: 'off', spellcheck: 'false', disabled: row.locked,
         });
-    case 'platforms':
     case 'options': {
         const group = el('div', { className: 'settings-options', id, role: 'group', 'aria-labelledby': `${id}-label` });
         for (const name of row.options) {
@@ -95,30 +107,6 @@ function control(row) {
                 checked: row.value.includes(name), disabled: row.locked,
             });
             group.append(el('label', { className: 'settings-option' }, box, ` ${row.option_labels[name] || name}`));
-        }
-        return group;
-    }
-    case 'platform_ints': {
-        const group = el('div', { className: 'settings-grid', id, role: 'group', 'aria-labelledby': `${id}-label` });
-        for (const name of row.options) {
-            const label = row.option_labels[name] || name;
-            const input = numberInput(row, fieldId(row.key, name), row.value[name] ?? 0, `${row.label}: ${label}`);
-            input.dataset.platform = name;
-            group.append(el('label', { className: 'settings-cell' }, el('span', { text: label }), input));
-        }
-        return group;
-    }
-    case 'platform_texts': {
-        const group = el('div', { className: 'settings-grid', id, role: 'group', 'aria-labelledby': `${id}-label` });
-        for (const name of row.options) {
-            const label = row.option_labels[name] || name;
-            const input = el('input', {
-                type: 'text', id: fieldId(row.key, name), value: row.value[name] || '',
-                disabled: row.locked, maxlength: '300', autocomplete: 'off',
-                'aria-label': `${row.label}: ${label}`,
-            });
-            input.dataset.platform = name;
-            group.append(el('label', { className: 'settings-cell' }, el('span', { text: label }), input));
         }
         return group;
     }
@@ -141,7 +129,6 @@ function readValue(row, field) {
     case 'float':
         return field.querySelector(`#${id}`).value.trim() === ''
             ? null : Number(field.querySelector(`#${id}`).value);
-    case 'platforms':
     case 'options':
         return [...field.querySelectorAll('input[type="checkbox"]:checked')].map((box) => box.value).sort();
     case 'list': {
@@ -149,21 +136,6 @@ function readValue(row, field) {
         return field.querySelector(`#${id}`).value.split(',')
             .map((word) => word.trim().split(/\s+/).join(' '))
             .filter((word) => word && !seen.has(word.toLowerCase()) && seen.add(word.toLowerCase()));
-    }
-    case 'platform_texts': {
-        const texts = {};
-        for (const input of field.querySelectorAll('input[data-platform]')) {
-            const text = input.value.trim().split(/\s+/).join(' ');
-            if (text) texts[input.dataset.platform] = text;
-        }
-        return texts;
-    }
-    case 'platform_ints': {
-        const caps = {};
-        for (const input of field.querySelectorAll('input[data-platform]')) {
-            caps[input.dataset.platform] = Number(input.value);
-        }
-        return caps;
     }
     default:
         return field.querySelector(`#${id}`).value.trim();
@@ -189,14 +161,14 @@ function modeField(row) {
     go.addEventListener('click', () => openView('today'));
     return el('div', { className: 'form-group setting', 'data-setting': row.key },
         el('span', { className: 'setting-label', text: row.label }),
-        el('p', {}, el('span', { text: modeWord(row.value) }), ' ', go));
+        el('p', {}, el('span', { className: 'setting-mode', text: modeWord(row.value) }), ' ', go));
 }
 
 function renderField(row) {
     if (row.key === MODE_KEY) return modeField(row);
     const id = fieldId(row.key);
     const field = el('div', { className: 'form-group setting', 'data-setting': row.key });
-    const isGroup = ['platforms', 'options', 'platform_ints', 'platform_texts'].includes(row.kind);
+    const isGroup = row.kind === 'options';
     const label = isGroup
         ? el('span', { className: 'setting-label', id: `${id}-label`, text: row.label })
         : el('label', { for: id, text: row.label });
@@ -208,7 +180,7 @@ function renderField(row) {
         use.title = zone;
         use.addEventListener('click', () => {
             field.querySelector(`#${id}`).value = zone;
-            setStatus(`Timezone set to ${zone}; save to keep it.`);
+            showUnsaved();
         });
         field.append(use);
     }
@@ -219,7 +191,7 @@ function renderField(row) {
     const meta = el('p', { className: 'setting-meta' });
     const source = el('span', { className: `chip source-${row.source}`, text: SOURCE_LABELS[row.source] || row.source });
     source.title = row.source === 'env' && row.env ? `from ${row.env} in .env` : '';
-    meta.append(source);
+    if (row.source !== 'default') meta.append(source);
     if (row.source === 'db') {
         const reset = el('button', {
             type: 'button', className: 'link-button', text: 'Reset',
@@ -232,39 +204,95 @@ function renderField(row) {
     return field;
 }
 
-let shownRows = []; // the settings on screen, as last read
+let shownRows = []; // the settings on this tab, as last read
+let elsewhere = []; // the ones on the platform cards
 
-// Whether a field holds something that is not saved yet.
-function unsaved() {
-    return shownRows.some((row) => {
+function fieldOf(key) {
+    return document.querySelector(`#settings-form [data-setting="${CSS.escape(key)}"]`);
+}
+
+// The settings whose field holds something that is not saved yet.
+function changedRows() {
+    return shownRows.filter((row) => {
         if (row.locked || row.key === MODE_KEY) return false;
-        const field = document.querySelector(`#settings-groups [data-setting="${row.key}"]`);
+        const field = fieldOf(row.key);
         return field && !same(readValue(row, field), row.value);
     });
 }
 
+function showUnsaved() {
+    const changed = changedRows();
+    const names = changed.map((row) => row.label).join(', ');
+    document.getElementById('settings-bar').hidden = !changed.length;
+    document.getElementById('settings-unsaved').textContent = `Not saved yet: ${names}`;
+    document.getElementById('settings-save').textContent = changed.length === 1 ? 'Save 1 change' : `Save ${changed.length} changes`;
+}
+
+function advancedGroup(name, rows) {
+    return el('fieldset', { className: 'settings-group', 'data-group': name },
+        el('legend', { text: name }), ...rows.map(renderField));
+}
+
 function render(payload) {
-    shownRows = payload.settings;
+    shownRows = payload.settings.filter((row) => row.place !== 'platforms');
+    elsewhere = payload.settings.filter((row) => row.place === 'platforms');
     document.getElementById('settings-safe-mode').hidden = !payload.safe_mode;
-    const root = document.getElementById('settings-groups');
-    root.replaceChildren();
-    for (const group of payload.groups) {
-        const rows = payload.settings.filter((row) => row.group === group);
-        if (!rows.length) continue;
-        const form = el('form', { className: 'card settings-group', 'data-group': group, novalidate: true });
-        const fieldset = el('fieldset', {}, el('legend', { text: group }));
-        for (const row of rows) fieldset.append(renderField(row));
-        fieldset.append(el('div', { className: 'dialog-actions' },
-            el('button', { type: 'submit', className: 'primary', text: `Save ${group}` })));
-        form.append(fieldset);
-        form.addEventListener('submit', (event) => {
-            event.preventDefault();
-            saveGroup(form, rows);
-        });
-        root.append(form);
+    const everyday = shownRows.filter((row) => row.place === 'everyday');
+    const advanced = shownRows.filter((row) => row.place === 'advanced');
+    document.getElementById('settings-everyday').replaceChildren(...everyday.map(renderField));
+    document.getElementById('settings-advanced-title').textContent = `Advanced (${advanced.length})`;
+    document.getElementById('settings-advanced-groups').replaceChildren(...payload.groups
+        .map((name) => [name, advanced.filter((row) => row.group === name)])
+        .filter(([, rows]) => rows.length)
+        .map(([name, rows]) => advancedGroup(name, rows)));
+    showUnsaved();
+    filterSettings();
+}
+
+// --- find a setting ---------------------------------------------------------------
+let openedBySearch = false;
+
+function matches(row, terms) {
+    const text = `${row.label} ${row.help} ${row.group} ${row.key.replaceAll('_', ' ')} ${SETTING_WORDS[row.key] || ''}`.toLowerCase();
+    return terms.every((term) => text.includes(term));
+}
+
+function filterSettings() {
+    const terms = document.getElementById('settings-search').value.toLowerCase().split(/\s+/).filter(Boolean);
+    let found = 0;
+    for (const row of shownRows) {
+        const fits = matches(row, terms);
+        found += fits;
+        fieldOf(row.key).hidden = !fits;
+    }
+    const fold = document.getElementById('settings-advanced');
+    let inAdvanced = false;
+    for (const group of fold.querySelectorAll('.settings-group')) {
+        group.hidden = !group.querySelector('.setting:not([hidden])');
+        inAdvanced ||= !group.hidden;
+    }
+    fold.hidden = !inAdvanced;
+    // Only a search opens and closes it; what the operator opened stays open.
+    if (terms.length && inAdvanced && !fold.open) {
+        fold.open = true;
+        openedBySearch = true;
+    } else if (!terms.length && openedBySearch) {
+        fold.open = false;
+        openedBySearch = false;
+    }
+    const cards = terms.length ? elsewhere.filter((row) => matches(row, terms)) : [];
+    const note = document.getElementById('settings-found');
+    note.replaceChildren();
+    if (cards.length) {
+        const go = el('button', { type: 'button', className: 'link-button', text: 'Open Platforms' });
+        go.addEventListener('click', () => openView('platforms'));
+        note.append(`On each platform's card: ${cards.map((row) => row.label).join(', ')}. `, go);
+    } else if (!found) {
+        note.textContent = 'No setting matches.';
     }
 }
 
+// --- saving -----------------------------------------------------------------------
 // A refused save is answered field by field (422), so this returns the
 // status and body instead of throwing.
 async function send(method, url, body) {
@@ -273,44 +301,45 @@ async function send(method, url, body) {
     return { ok: response.ok, status: response.status, data };
 }
 
-async function saveGroup(form, rows) {
-    for (const node of form.querySelectorAll('.field-error')) {
-        node.hidden = true;
-        node.textContent = '';
+function reveal(field) {
+    const fold = field.closest('details');
+    if (fold) fold.open = true;
+    field.scrollIntoView({ block: 'center' });
+    field.querySelector('input, select, textarea, button')?.focus({ preventScroll: true });
+}
+
+function showErrors(errors) {
+    let first = null;
+    for (const [key, reason] of Object.entries(errors)) {
+        const field = fieldOf(key);
+        if (!field) continue;
+        const node = field.querySelector('.field-error');
+        node.textContent = reason;
+        node.hidden = false;
+        field.hidden = false;
+        first ||= field;
     }
-    const values = {};
-    for (const row of rows) {
-        if (row.locked || row.key === MODE_KEY) continue;
-        const value = readValue(row, form.querySelector(`[data-setting="${row.key}"]`));
-        if (!same(value, row.value)) values[row.key] = value;
-    }
-    const names = Object.keys(values);
-    if (!names.length) {
-        setStatus('Nothing changed.');
-        return;
-    }
-    const button = form.querySelector('button[type="submit"]');
+    if (first) reveal(first);
+}
+
+async function saveAll() {
+    for (const node of document.querySelectorAll('#settings-form .field-error')) node.hidden = true;
+    const changed = changedRows();
+    if (!changed.length) return;
+    const values = Object.fromEntries(changed.map((row) => [row.key, readValue(row, fieldOf(row.key))]));
+    const button = document.getElementById('settings-save');
     button.disabled = true;
     try {
         const { ok, status, data } = await send('PUT', '/api/settings', { values });
         if (ok) {
             render(data);
-            setStatus(`Saved ${names.length} setting${names.length === 1 ? '' : 's'}. A running scheduler applies them on its next tick.`, 'ok');
-            return;
+            setStatus(`Saved: ${changed.map((row) => row.label).join(', ')}.`, 'ok');
+        } else if (status === 422 && data?.detail?.errors) {
+            setStatus('Nothing was saved: fix the marked settings.', 'error');
+            showErrors(data.detail.errors);
+        } else {
+            setStatus(`Save failed (HTTP ${status}).`, 'error');
         }
-        const errors = data?.detail?.errors;
-        if (status === 422 && errors) {
-            for (const [key, reason] of Object.entries(errors)) {
-                const node = form.querySelector(`[data-setting="${key}"] .field-error`);
-                if (node) {
-                    node.textContent = reason;
-                    node.hidden = false;
-                }
-            }
-            setStatus('Nothing was saved: fix the highlighted fields.', 'error');
-            return;
-        }
-        setStatus(`Save failed (HTTP ${status}).`, 'error');
     } catch (err) {
         setStatus(`Save failed: ${err.message}`, 'error');
     } finally {
@@ -318,32 +347,35 @@ async function saveGroup(form, rows) {
     }
 }
 
+// Show one setting as the server now has it; the other fields keep their edits.
+function replaceOne(key, payload) {
+    const row = payload.settings.find((item) => item.key === key);
+    shownRows = shownRows.map((item) => (item.key === key ? row : item));
+    fieldOf(key).replaceWith(renderField(row));
+    showUnsaved();
+    filterSettings();
+    return row;
+}
+
 async function resetSetting(row) {
-    const { ok, status, data } = await send('DELETE', `/api/settings/${encodeURIComponent(row.key)}`);
-    if (!ok) {
-        setStatus(`Reset failed (HTTP ${status}).`, 'error');
-        return;
+    const url = `/api/settings/${encodeURIComponent(row.key)}`;
+    try {
+        const { ok, status, data } = await send('DELETE', url);
+        if (!ok) throw new Error(`HTTP ${status}`);
+        const now = replaceOne(row.key, data);
+        setStatus(`${row.label} reset; using the ${SOURCE_LABELS[now.source]} value.`, 'ok');
+        showUndo(`${row.label} reset`, async () => {
+            const back = await send('PUT', '/api/settings', { values: { [row.key]: row.value } });
+            if (!back.ok) throw new Error(`HTTP ${back.status}`);
+            replaceOne(row.key, back.data);
+            setStatus('');
+        });
+    } catch (err) {
+        setStatus(`Reset failed: ${err.message}`, 'error');
     }
-    render(data);
-    const fallback = data.settings.find((item) => item.key === row.key);
-    setStatus(`${row.label} reset; using ${SOURCE_LABELS[fallback.source]} value.`, 'ok');
 }
 
-// A setting changed elsewhere (chat): show it, unless that would drop an edit.
-export async function refreshSettings() {
-    if (!unsaved()) await loadSettings();
-}
-
-// Bring one setting into view, for an address like #settings/<key>.
-export function showSetting(key) {
-    const field = document.querySelector(`#settings-groups [data-setting="${CSS.escape(key)}"]`);
-    if (!field) return;
-    field.scrollIntoView({ block: 'center' });
-    field.querySelector('input, select, textarea, button')?.focus({ preventScroll: true });
-}
-
-export async function loadSettings() {
-    setStatus('Loading settings…');
+async function readSettings() {
     try {
         const { ok, status, data } = await send('GET', '/api/settings');
         if (!ok) throw new Error(`HTTP ${status}`);
@@ -352,4 +384,33 @@ export async function loadSettings() {
     } catch (err) {
         setStatus(`Could not load settings: ${err.message}`, 'error');
     }
+}
+
+// Read the settings, unless that would drop an edit that is not saved yet.
+export async function loadSettings() {
+    if (!changedRows().length) await readSettings();
+}
+
+// Bring one setting into view, for an address like #settings/<key>.
+export function showSetting(key) {
+    const search = document.getElementById('settings-search');
+    search.value = '';
+    filterSettings();
+    const field = fieldOf(key);
+    if (field) reveal(field);
+}
+
+export function bindSettings() {
+    const form = document.getElementById('settings-form');
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        saveAll();
+    });
+    form.addEventListener('input', showUnsaved);
+    form.addEventListener('change', showUnsaved);
+    document.getElementById('settings-discard').addEventListener('click', async () => {
+        await readSettings();
+        document.getElementById('settings-search').focus();
+    });
+    document.getElementById('settings-search').addEventListener('input', filterSettings);
 }

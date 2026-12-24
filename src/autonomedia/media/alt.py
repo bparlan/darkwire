@@ -46,7 +46,7 @@ async def draft_alt(data: bytes) -> str:
     if not available():
         raise AltUnavailable(
             "AI alt text needs model rewrites on and an alt-text model "
-            "(Settings → Drafts); write the alt text yourself"
+            "(Setup → Settings, Advanced); write the alt text yourself"
         )
     preview = await asyncio.to_thread(fit, data, _PREVIEW)  # CPU work off the loop
     url = f"data:{preview.mime};base64,{base64.b64encode(preview.data).decode()}"

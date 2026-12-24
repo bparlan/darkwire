@@ -12,7 +12,7 @@ import asyncio
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -47,6 +47,14 @@ class SwitchRequest(BaseModel):
     on: bool
 
 
+class PlatformSettings(BaseModel):
+    """Request body for a platform's own settings; what is left out stays."""
+
+    daily_limit: int | None = None
+    through: Literal["api", "browser"] | None = None
+    notes: str | None = None
+
+
 def _meta_fields(platform: str) -> dict[str, Any]:
     """The roster copy the rail and the platform cards render."""
     spec = PLATFORM_META[platform]
@@ -65,6 +73,7 @@ def _row(platform: str, connection: dict[str, Any] | None = None) -> dict[str, A
         **_meta_fields(platform),
         "connectable": True,
         "on": platform in settings.publishable_platforms,
+        "settings": registry.platform_settings(platform),
         "profile_path": state["profile_path"],
         "status": state["status"],
         "state_reason": state["reason"],
@@ -162,6 +171,21 @@ def switch_platform(platform: str, request: SwitchRequest) -> dict[str, Any]:
     """
     require_platform(platform, allowed=CONNECTABLE_PLATFORMS)
     registry.switch_platform(platform, request.on)
+    return _row(platform)
+
+
+@router.put("/{platform}/settings")
+def change_settings(platform: str, request: PlatformSettings) -> dict[str, Any]:
+    """Change this platform's daily limit, posting route or writing notes.
+
+    Only the parts given change, and only for this platform; all or nothing.
+    """
+    require_platform(platform, allowed=CONNECTABLE_PLATFORMS)
+    try:
+        registry.set_platform(platform, **request.model_dump(exclude_none=True))
+    except registry.SettingsError as exc:
+        reason = "; ".join(exc.errors.values())
+        raise HTTPException(status_code=422, detail=reason) from exc
     return _row(platform)
 
 

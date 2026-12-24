@@ -48,7 +48,7 @@ Nothing types or clicks a submit control outside `src/autonomedia/publish/`.
 | Pause and halt | `POST /api/contents/{id}/pause` and `/resume`, `POST /api/ideas/{id}/pause` and `/resume`, `POST /api/schedule/halt` and `/clear-halt` (optional `{"platform": …}`; without it the global halt), CLI `pause`/`resume`/`halt`/`clear-halt` |
 | Set the scheduler mode from the rail | `POST /api/schedule/mode` with `{"mode": "off"|"dry"|"live"}` — writes the `scheduler_mode` setting; a running loop reads it on its next tick |
 | Research hot topics (Phase 7) | **Research now** on the Topics page or `POST /api/research/runs` (queues one run; `200` returns the run already active), `GET /api/research/runs`, `GET /api/research/runs/{id}` (topics with cited items, matched brands and ideas), `GET /api/research/sources`; CLI `autonomedia-ideas research [run|list|show ID] [--json]`. Sources and watch terms are Research settings. **Use topic** opens a prefilled one-shot idea; `POST /api/ideas` takes `source_topic_id` |
-| Tune operator settings | `GET /api/settings`, `PUT /api/settings` (`{"values": {...}}`, all or nothing, `422` names each refused key), `DELETE /api/settings/{key}` (back to `.env` or default); Settings page in the rail; CLI `autonomedia-ideas settings [list|get|set|reset]`. One registry (`src/autonomedia/core/config/registry.py`) declares every key; resolution is safe mode > saved > `.env` > default |
+| Tune operator settings | `GET /api/settings`, `PUT /api/settings` (`{"values": {...}}`, all or nothing, `422` names each refused key), `DELETE /api/settings/{key}` (back to `.env` or default); one platform's part: `PUT /api/connections/{platform}/settings`; Setup → Settings and the platform cards; CLI `autonomedia-ideas settings [list|get|set|reset]`. One registry (`src/autonomedia/core/config/registry.py`) declares every key; resolution is safe mode > saved > `.env` > default |
 | Publish one approved draft | **Publish now** on an approved draft in *All drafts* (asks first), or `POST /api/contents/{content_id}/publish` -> `202`; `GET` on the same path returns the latest publish attempt (`attempting` / `published` with its link / `failed` / `needs_*`), which the page follows; explicit retry via `/retry` with `confirm=true` |
 | Run the scheduler | `autonomedia-ideas run --mode off` (or `dry`, `live`); `SCHEDULER_MODE` defaults to `off` |
 | Connection health per platform | `GET /api/connections` — `green` / `stale` / `expired` / `uninitialized` with reason and source, from `core/sessions.session_state()`, no browser launch; `POST /api/connections/{platform}/refresh` checks one platform now (one headless browser) |
@@ -276,6 +276,10 @@ These are requirements, not descriptions; each has a test in
 - **INV-52 — History shows by exception (M40S2).** `history.WORDS` lists the event kinds worth an operator's
   time; errors always show, and any other kind, a new one too, is technical until it gets words there
   (`tests/unit/test_history_results.py`).
+- **INV-53 — A setting is in one place, a card changes one platform (M40S3).** `SettingSpec.place` puts each
+  setting among the everyday ones (at most 12), on the platform cards or behind Advanced (the default).
+  `registry.set_platform` changes one platform's part of the per-platform maps under a lock, all or nothing
+  (`tests/unit/test_settings_api.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

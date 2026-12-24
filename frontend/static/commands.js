@@ -13,6 +13,7 @@ import { openIdeaDialog } from './idea_form.js';
 import { openIdeaPage } from './ideas_state.js';
 import { categoryText, coverage, groupIdeas, groupStatus, ideaIds, nextTodo, pausedCount } from './library_rows.js';
 import { switchPlatform } from './platforms.js';
+import { SETTING_WORDS } from './settings.js';
 import { STATUS_LABELS, openView } from './shared.js';
 import { PAGES, switchView } from './views.js';
 import { writeDrafts } from './writing.js';
@@ -38,14 +39,8 @@ const PAGE_WORDS = {
     results: 'stats statistics numbers engagement what worked likes',
     inbox: 'replies mentions comments',
     platforms: 'connections connect accounts sign in sessions',
-    settings: 'categories frequency defaults limits options',
-};
-// Words an operator types that a setting's own label lacks.
-const SETTING_WORDS = {
-    sched_platform_caps: 'limit maximum posts per day',
-    llm_enabled: 'ai language on off',
-    posting_windows: 'hours quiet times',
-    sched_min_gap_minutes: 'pause between posts',
+    categories: 'frequency rhythm how often fit #ad',
+    settings: 'defaults limits options advanced',
 };
 const PAGE_NAMES = { today: 'Today', library: 'Library', calendar: 'Calendar', inbox: 'Inbox', setup: 'Setup' };
 
@@ -168,10 +163,10 @@ function settingEntries(rows) {
     return rows.filter((row) => row.key !== MODE_SETTING).map((row) => ({
         kind: 'Setting',
         title: row.label,
-        detail: row.group,
+        detail: row.place === 'platforms' ? 'on each platform card' : row.group,
         words: `${row.key.replaceAll('_', ' ')} ${row.group} ${SETTING_WORDS[row.key] || ''}`,
         text: row.help,
-        run: () => switchView('settings', row.key),
+        run: () => (row.place === 'platforms' ? switchView('platforms') : switchView('settings', row.key)),
     }));
 }
 

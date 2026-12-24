@@ -52,6 +52,9 @@ Kind = Literal[
     "list",
 ]
 Source = Literal["safe_mode", "db", "env", "default"]
+#: Where Setup shows a setting: among the everyday ones, on each platform's card,
+#: or behind Advanced (M40S3).
+Place = Literal["everyday", "platforms", "advanced"]
 
 GROUPS = (
     "General",
@@ -129,6 +132,8 @@ class SettingSpec:
     # fences. ``settings.set`` refuses it for the chat and agent origins
     # (audit v3.0 C3); the Settings page and the CLI are the operator's.
     operator_only: bool = False
+    # New settings start behind Advanced; at most 12 are everyday ones.
+    place: Place = "advanced"
 
 
 REGISTRY: tuple[SettingSpec, ...] = (
@@ -140,6 +145,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "use it; daylight saving is handled.",
         "timezone",
         "UTC",
+        place="everyday",
     ),
     SettingSpec(
         "show_progress",
@@ -165,24 +171,26 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "scheduler_mode",
         "Publishing",
         "Scheduler mode",
-        "off: the loop does nothing. dry: it logs what it would post. "
-        "live: it may publish when publishing is enabled.",
+        "Off does nothing. Rehearsal (dry) shows what would be posted. "
+        "Live posts, when publishing is enabled.",
         "choice",
         "off",
         env="SCHEDULER_MODE",
         choices=("off", "dry", "live"),
         operator_only=True,
+        place="everyday",
     ),
     SettingSpec(
         "publish_enabled",
         "Publishing",
         "Publishing enabled",
-        "Master switch for the only irreversible action. "
+        "Off: nothing is posted, whatever the mode. "
         "AUTONOMEDIA_SAFE_MODE=1 in .env forces it off.",
         "bool",
         False,
         env="PUBLISH_ENABLED",
         operator_only=True,
+        place="everyday",
     ),
     SettingSpec(
         "publishable_platforms",
@@ -195,6 +203,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         frozenset({"mastodon"}),
         env="PUBLISH_PLATFORMS",
         operator_only=True,
+        place="platforms",
     ),
     SettingSpec(
         "api_platforms",
@@ -213,6 +222,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         frozenset(),
         choices=tuple(API_PLATFORMS),
         choice_labels=tuple(API_PLATFORMS.items()),
+        place="platforms",
     ),
     SettingSpec(
         "publish_min_interval_seconds",
@@ -250,6 +260,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=0,
         maximum=100,
         unit="posts/day",
+        place="platforms",
     ),
     SettingSpec(
         "sched_min_gap_minutes",
@@ -261,6 +272,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         env="SCHED_MIN_GAP_MINUTES",
         minimum=0,
         unit="minutes",
+        place="everyday",
     ),
     SettingSpec(
         "sched_global_gap_minutes",
@@ -272,17 +284,19 @@ REGISTRY: tuple[SettingSpec, ...] = (
         env="SCHED_GLOBAL_GAP_MINUTES",
         minimum=0,
         unit="minutes",
+        place="everyday",
     ),
     SettingSpec(
         "sched_link_window_hours",
         "Pacing",
         "Same-link window",
-        "A link posted within this window blocks the same link again.",
+        "After a link goes out, how long the same link waits.",
         "float",
         72.0,
         env="SCHED_LINK_WINDOW_HOURS",
         minimum=0,
         unit="hours",
+        place="everyday",
     ),
     SettingSpec(
         "sched_link_window_scope",
@@ -305,6 +319,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "windows",
         "09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00",
         env="POSTING_WINDOWS",
+        place="everyday",
     ),
     SettingSpec(
         "sched_max_interval_days",
@@ -328,15 +343,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=1,
         maximum=365,
         unit="days",
+        place="everyday",
     ),
     SettingSpec(
         "llm_enabled",
         "Drafts",
-        "Model rewrites",
-        "Off renders each idea verbatim with no network call.",
+        "AI writing",
+        "The model writes drafts and refreshed texts. Off: a draft is your own "
+        "text, unchanged, and nothing is sent to a model.",
         "bool",
         True,
         env="AUTONOMEDIA_LLM",
+        place="everyday",
     ),
     SettingSpec(
         "freellmapi_model",
@@ -389,6 +407,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=0,
         maximum=14,
         unit="days",
+        place="everyday",
     ),
     SettingSpec(
         "variant_reserve",
@@ -434,6 +453,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "platform_texts",
         {},
         env="REWRITE_HINTS",
+        place="platforms",
     ),
     SettingSpec(
         "confidence_familiar_reviewed",
@@ -597,6 +617,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "the display names of the brands in the ledger. Empty: brands only.",
         "list",
         (),
+        place="everyday",
     ),
     SettingSpec(
         "research_subreddits",
@@ -648,16 +669,16 @@ REGISTRY: tuple[SettingSpec, ...] = (
     SettingSpec(
         "engagement_interval_minutes",
         "Engagement",
-        "Engagement check interval",
-        "How often likes, reposts and replies are read through the official APIs "
-        "for every platform whose credentials are set. Buffer's free plan allows "
-        "600 requests a day; one check uses about five per Buffer channel. "
-        "0 stops automatic checks (Refresh still works).",
+        "Check replies and numbers every",
+        "Likes, reposts and replies of every connected platform. Buffer's free "
+        "plan allows 600 requests a day; one check uses about five per channel. "
+        "0 stops it (Check now still works).",
         "int",
         120,
         minimum=0,
         maximum=1440,
         unit="minutes",
+        place="everyday",
     ),
     SettingSpec(
         "engagement_window_days",
@@ -1107,6 +1128,52 @@ def switch_platform(platform: str, on: bool) -> None:
             save({"publishable_platforms": sorted(wanted)})
 
 
+def set_platform(
+    platform: str,
+    *,
+    daily_limit: int | None = None,
+    through: Literal["api", "browser"] | None = None,
+    notes: str | None = None,
+) -> None:
+    """Change one platform's part of the per-platform settings (M40S3).
+
+    ``None`` leaves a part as it is. The stored values are maps of all
+    platforms, so the lock keeps two cards from overwriting each other.
+
+    Raises:
+        SettingsError: a refused value; nothing is saved.
+    """
+    with _switch_lock:
+        values: dict[str, Any] = {}
+        if daily_limit is not None:
+            caps = get("sched_platform_caps")
+            values["sched_platform_caps"] = {**caps, platform: daily_limit}
+        if through is not None:
+            if platform not in API_PLATFORMS:
+                raise SettingsError({"through": "this platform has one way to post"})
+            current = frozenset(get("api_platforms"))
+            wanted = current | {platform} if through == "api" else current - {platform}
+            values["api_platforms"] = sorted(wanted)
+        if notes is not None:
+            values["rewrite_hints"] = {**get("rewrite_hints"), platform: notes}
+        save(values)
+
+
+def platform_settings(platform: str) -> dict[str, Any]:
+    """One platform's part of the per-platform settings, for its card.
+
+    ``api_name`` is what its API route is called; ``None`` when there is no
+    choice of route.
+    """
+    label = API_PLATFORMS.get(platform)
+    return {
+        "daily_limit": int(get("sched_platform_caps").get(platform, 0)),
+        "through": "api" if platform in get("api_platforms") else "browser",
+        "api_name": (label.partition(" via ")[2] or "official API") if label else None,
+        "notes": get("rewrite_hints").get(platform, ""),
+    }
+
+
 def reset(key: str) -> None:
     """Drop the saved value; the environment or default applies again."""
     from autonomedia.core import database
@@ -1134,6 +1201,7 @@ def describe() -> dict[str, Any]:
             {
                 "key": spec.key,
                 "group": spec.group,
+                "place": spec.place,
                 "label": spec.label,
                 "help": spec.help,
                 "kind": spec.kind,

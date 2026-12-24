@@ -99,3 +99,83 @@ def test_scheduler_mode_endpoint_writes_the_same_setting(client):
 
     row = _by_key(client.get("/api/settings").json())["scheduler_mode"]
     assert (row["value"], row["source"]) == ("dry", "db")
+
+
+# --- where Setup shows a setting (M40S3) -------------------------------------------
+def test_every_setting_has_one_place_and_few_are_everyday(client):
+    rows = client.get("/api/settings").json()["settings"]
+    by_place: dict[str, set[str]] = {"everyday": set(), "platforms": set()}
+    for row in rows:
+        by_place.setdefault(row["place"], set()).add(row["key"])
+    assert set(by_place) == {"everyday", "platforms", "advanced"}
+    assert len(by_place["everyday"]) <= 12
+    assert by_place["platforms"] == {
+        "publishable_platforms",
+        "api_platforms",
+        "sched_platform_caps",
+        "rewrite_hints",
+    }
+
+
+def _card(client, platform: str) -> dict:
+    rows = client.get("/api/connections").json()
+    return next(row for row in rows if row["platform"] == platform)["settings"]
+
+
+def test_a_card_changes_only_its_own_platform(client):
+    client.put(
+        "/api/settings",
+        json={"values": {"rewrite_hints": {"x": "Short."}, "api_platforms": ["x"]}},
+    )
+    before = _by_key(client.get("/api/settings").json())["sched_platform_caps"]["value"]
+
+    def change(platform: str, **body):
+        return client.put(f"/api/connections/{platform}/settings", json=body)
+
+    assert change("mastodon", daily_limit=2).status_code == 200
+    assert change("mastodon", through="api", notes=" Plain  words. ").json()[
+        "settings"
+    ] == {
+        "daily_limit": 2,
+        "through": "api",
+        "api_name": "official API",
+        "notes": "Plain words.",
+    }
+    rows = _by_key(client.get("/api/settings").json())
+    assert rows["sched_platform_caps"]["value"] == {**before, "mastodon": 2}
+    assert rows["api_platforms"]["value"] == ["mastodon", "x"]
+    assert rows["rewrite_hints"]["value"] == {"mastodon": "Plain words.", "x": "Short."}
+
+    assert change("mastodon", through="browser", notes="").status_code == 200
+    rows = _by_key(client.get("/api/settings").json())
+    assert rows["api_platforms"]["value"] == ["x"]
+    assert rows["rewrite_hints"]["value"] == {"x": "Short."}
+    assert _card(client, "x")["api_name"] == "Buffer"
+
+
+def test_a_refused_card_change_saves_nothing(client):
+    before = _card(client, "nostr")
+    assert before["api_name"] is None  # one way to post, no choice shown
+    for body in (
+        {"daily_limit": 101, "notes": "New."},
+        {"daily_limit": -1},
+        {"through": "browser", "daily_limit": 1},
+        {"notes": "x" * 301},
+        {"through": "pigeon"},
+    ):
+        answer = client.put("/api/connections/nostr/settings", json=body)
+        assert answer.status_code == 422, body
+    assert _card(client, "nostr") == before
+    assert client.put("/api/connections/nope/settings", json={}).status_code in (
+        404,
+        422,
+    )
+
+
+def test_two_cards_saved_together_both_keep_their_change(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    names = list(registry.DEFAULT_PLATFORM_CAPS)
+    with ThreadPoolExecutor(len(names)) as pool:
+        list(pool.map(lambda n: registry.set_platform(n, daily_limit=9), names))
+    assert set(registry.get("sched_platform_caps").values()) == {9}

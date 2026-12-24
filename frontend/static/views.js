@@ -6,7 +6,7 @@
 // After a slash the address names one item of the view (#ideas/<campaign>).
 
 import { loadReview } from './review.js';
-import { loadSettings, refreshSettings, showSetting } from './settings.js';
+import { loadSettings, showSetting } from './settings.js';
 import { loadCalendar } from './calendar.js';
 import { loadHistory } from './history.js';
 import { loadToday } from './today.js';
@@ -28,7 +28,7 @@ export const PAGES = {
     library: ['ideas', 'contents', 'topics', 'brands'],
     calendar: ['week', 'scheduler', 'history', 'results'],
     inbox: ['inbox'],
-    setup: ['platforms', 'settings'],
+    setup: ['platforms', 'categories', 'settings'],
 };
 const START = 'today';
 // Pages that got another name; bookmarks still open them (M40S2).
@@ -51,8 +51,9 @@ const LOADERS = {
     results: () => loadResults(),
     inbox: (id) => loadInbox(id),
     platforms: () => loadConnections(),
+    categories: () => loadCategories(),
     settings: async (key) => {
-        await Promise.all([loadSettings(), loadCategories()]);
+        await loadSettings();
         if (key) showSetting(key);
     },
 };
@@ -104,8 +105,7 @@ export function switchView(view, item = '') {
 // Something changed beside the page (a confirmed chat proposal): read it again.
 export async function refreshView() {
     const [view] = shown.split('/');
-    if (view === 'settings') await refreshSettings();
-    else if (!KEEP_AS_IS.has(view)) await LOADERS[view]?.('');
+    if (!KEEP_AS_IS.has(view)) await LOADERS[view]?.('');
 }
 
 function viewInAddress() {

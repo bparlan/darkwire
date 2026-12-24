@@ -18,6 +18,7 @@ PAGE_OF = {
     "History": "Calendar",
     "Results": "Calendar",
     "Platforms": "Setup",
+    "Categories": "Setup",
     "Settings": "Setup",
 }
 

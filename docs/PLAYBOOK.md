@@ -126,7 +126,7 @@ just install-agent   # optional: start at login
 | **Library** | Ideas · All drafts · Topics · Brand Ledger |
 | **Calendar** | Week · Scheduler · History · Results |
 | **Inbox** | |
-| **Setup** | Platforms · Settings |
+| **Setup** | Platforms · Categories · Settings |
 
 Where this guide names a page, for example *All drafts* or *Platforms*, it is one
 of these tabs. Every tab has an address (`http://127.0.0.1:8000/#review`), so
@@ -233,7 +233,7 @@ answers "how is posting going":
 Once a day the running app archives events older than **Keep events for**
 (365 days) to `storage/archive/events/` and deletes screenshots older than
 **Keep screenshots for** (90 days), keeping every screenshot that proves a
-published post. Both are on the Settings page under Maintenance. To see what
+published post. Both are in Settings → Advanced → Maintenance. To see what
 would go, or to run it now:
 
 ```bash
@@ -359,7 +359,7 @@ Off by default since v0.38.0: the refresh below writes one text when it is
 needed. Set *Rewrite reserve* above 0 to have that many spare drafts ready per
 recurring idea and platform. The job then fills them, asking the model for wording unlike the
 earlier posts. It runs inside the app, at most *Rewrites per hour* (12) model
-calls an hour, and only while *Model rewrites* is on. New variants arrive as
+calls an hour, and only while *AI writing* is on. New variants arrive as
 drafts in All drafts; nothing is approved or posted for you.
 
 ```bash
@@ -387,9 +387,21 @@ checks for any draft:
 uv run autonomedia-ideas checks <content_id>
 ```
 
+## Setup (M40)
+
+- **Platforms:** one card per platform with everything about it. Besides sign-in
+  and the first post: *Posts a day* (the most it may post; 0 means none), *Posts through* (the
+  official API or Buffer, or the browser) and *Notes for the model*, which it
+  reads when it writes for that platform. A change is saved at once; `z` undoes it.
+- **Categories:** how often each kind of idea posts, and whether it all fits.
+- **Settings:** about a dozen everyday ones; the others are under *Advanced*.
+  *Find a setting* searches all of them. Changes wait in the bar at the bottom
+  until **Save**, also while you look at another tab; **Discard** drops them.
+  *Reset* gives one setting back to `.env` or its default.
+
 ## Posting windows (P5.1)
 
-The scheduler posts only inside the *Posting windows* (Settings → Pacing),
+The scheduler posts only inside the *Posting windows* (Setup → Settings),
 read in the *Timezone* setting: by default 09:00–11:00, 13:00–14:00,
 18:00–20:00 and 23:00–01:00. **Set the timezone first** (for example
 `Europe/Athens` for UTC+2 in winter): with the default `UTC` the windows are
@@ -658,8 +670,8 @@ settings; Farcaster: the signer in the Farcaster app).
    channels of one network, name the one to use:
    `BUFFER_CHANNELS=x=<channel id>`; the Check button lists the ids.
 8. Restart the app (it reads `.env` at start).
-9. Settings → Publishing → **Post through the official API**: tick the
-   platform ("X via Buffer" and so on) and save.
+9. Setup → Platforms → **Posts through** on its card: choose *Official API* or
+   *Buffer*.
 10. Platforms → **Check** on its card: it calls the API and should come back
     green with your handle. The card now says "posts through the official API"
     (or "posts through Buffer").
@@ -683,8 +695,8 @@ the browser. To go back to the browser, untick the platform.
 
 Every platform with API credentials in `.env` has its numbers and replies
 read in the background, whether it publishes through the API or the browser:
-reading is harmless. Every `engagement_interval_minutes` (Settings →
-Engagement, default 120; 0 stops it) the worker reads:
+reading is harmless. Every `engagement_interval_minutes` (*Check replies and
+numbers every* in Settings, default 120; 0 stops it) the worker reads:
 
 - **numbers** — likes, reposts, replies, quotes and views of posts published
   within `engagement_window_days` (default 14), shown under
@@ -732,7 +744,7 @@ Research runs only when you click **Research now** on the Topics page (or run
 `just research`). It reads public feeds, groups what it found into topics, and
 keeps every run; nothing is drafted, approved or posted.
 
-- **What it reads.** Settings → Research: the sources, watch terms (searched on
+- **What it reads.** Settings → Advanced → Research: the sources, watch terms (searched on
   Google News together with every brand in the ledger), subreddits, region and
   language, the Mastodon instance. Reads are plain GETs with no sign-in;
   responses are cached for 30 minutes in `runtime/research_cache/`, so a second
@@ -848,7 +860,7 @@ weeks share it.
   referral post without `#ad`.
 - If you drop a refresh, no other is written for that return. Use *Generate
   drafts* on the idea, or write one yourself.
-- It needs AI writing. *Refresh before a return* in Settings → Drafts sets the
+- It needs AI writing. *Refresh before a return* in Settings sets the
   days; 0 turns it off.
 
 ```bash
@@ -972,7 +984,7 @@ why old content keeps rendering.
 ## How often an idea posts: categories and frequency (M35)
 
 Every idea belongs to a **category** (*Own work*, *Referral links*,
-*One-shots*, or one you add under **Settings → Categories**). The category says
+*One-shots*, or one you add under **Setup → Categories**). The category says
 how often its ideas post, which platforms and hashtags a new idea starts with,
 and whether its posts carry `#ad`.
 
@@ -981,7 +993,7 @@ and whether its posts carry `#ad`.
   too. Any other choice (once, weekly, every 2, 4 or 8 weeks, other) is the
   idea's own and stays.
 - A line below warns when a platform is asked for more regular posts a week
-  than its daily limit allows. **Settings → Categories** shows the whole table
+  than its daily limit allows. **Setup → Categories** shows the whole table
   and, when it does not fit, proposes slower frequencies; *Use this* saves them.
 - Changing a frequency never touches drafts, approvals or history. Changing
   the link, hashtags, text or `#ad` rule in Edit offers a redraft.

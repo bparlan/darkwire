@@ -66,6 +66,38 @@ def test_paste_enter_done(page: Page, dashboard_base_url: str) -> None:
     expect(cards).to_have_count(len(idea["platforms"]))
 
 
+def test_drafts_written_while_in_a_field_show_after_it(
+    page: Page, dashboard_base_url: str
+) -> None:
+    base = dashboard_base_url
+    created = page.request.post(
+        f"{base}/api/ideas",
+        data={"topic": "E2E late", "content": "Late.", "platforms": ["mastodon"]},
+    )
+    idea_id = created.json()["idea_id"]
+    page.goto(f"{base}/#ideas/{idea_id}")
+    page.get_by_role("button", name="Drafts of E2E late").click()
+    cards = page.locator(f"#idea-detail-{idea_id} .content-card")
+    expect(cards).to_have_count(0)
+    page.request.post(f"{base}/api/ideas/{idea_id}/platforms/mastodon/draft")
+
+    # The panel's poll says the writing began, then ended, while in a field.
+    page.keyboard.press("n")
+    text = page.get_by_role("dialog", name="New idea").get_by_label(
+        "Content", exact=True
+    )
+    expect(text).to_be_focused()
+    for writing in ([idea_id], []):
+        page.evaluate(
+            "writing => document.dispatchEvent(new CustomEvent('autonomedia:rail', "
+            "{ detail: { background: { writing, running: [], queued: 0 } } }))",
+            writing,
+        )
+    expect(cards).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(cards).to_have_count(1)
+
+
 def test_a_part_opens_the_form_and_undo_archives(
     page: Page, dashboard_base_url: str
 ) -> None:

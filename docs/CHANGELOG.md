@@ -1,5 +1,27 @@
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-24
+
+Setup in one place (M40S3), which closes M40 and the UX plan.
+
+### Added
+- Each platform card holds its own settings: posts a day, the way it posts, notes
+  for the model. Saved at once, with undo.
+- *Categories* is a tab of Setup.
+- Settings: a search over all of them, one Save bar that names the changes, keeps
+  them while you look at another tab and can discard them. A reset can be undone.
+- `PUT /api/connections/{platform}/settings`; `GET /api/connections` rows carry
+  `settings`, `GET /api/settings` rows carry `place`.
+
+### Changed
+- Settings show about a dozen everyday ones; the others are under *Advanced*.
+- *Model rewrites* is called *AI writing*, *Engagement check interval* is *Check
+  replies and numbers every*. Keys and saved values are the same.
+
+### Fixed
+- An idea's page kept saying "No drafts yet" when its drafts were finished while
+  you were still in a text field.
+
 ## [0.46.0] - 2026-12-24
 
 The Inbox empties itself; History and Results replace Timeline and Stats

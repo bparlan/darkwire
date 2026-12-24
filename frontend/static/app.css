@@ -644,10 +644,25 @@
         .settings-group legend { font-weight: bold; text-transform: uppercase; }
         .setting-meta { display: flex; gap: 0.5rem; align-items: center; margin: 0.25rem 0 0; }
         .setting-help { margin: 0.25rem 0 0; font-size: 0.85rem; }
-        .settings-option, .settings-cell { text-transform: none; letter-spacing: 0; }
+        .settings-option { text-transform: none; letter-spacing: 0; }
         .settings-options { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
-        .settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; }
-        .settings-cell { display: grid; gap: 0.25rem; }
+        .setting-mode { color: var(--fg); }
+        .setting-meta:empty { display: none; }
+        .settings-everyday { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 0 2rem; }
+        .setting[hidden], .settings-group[hidden], #settings-advanced[hidden] { display: none; }
+        #settings-advanced { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+        #settings-advanced > summary { cursor: pointer; }
+        .settings-group { margin-top: 1rem; }
+        #settings-search { width: min(100%, 18rem); height: auto; line-height: 1.4; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: var(--radius); background-color: var(--bg); color: var(--fg); font: inherit; font-size: 0.85rem; }
+        #settings-found:empty { display: none; }
+        .settings-bar[hidden] { display: none; }
+        .settings-bar { align-items: center; justify-content: flex-end; margin-top: 1rem; }
+        .settings-bar span { flex: 1 1 14rem; color: var(--warning); font-size: 0.85rem; }
+        .platform-settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 0 0.75rem; margin-top: 0.75rem; border-top: 1px solid var(--border); padding-top: 0.75rem; }
+        .platform-settings .platform-notes, .platform-settings .field-error { grid-column: 1 / -1; }
+        .platform-settings .form-group { margin-bottom: 0.5rem; }
+        .platform-settings input, .platform-settings select, .platform-settings textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+        .platform-settings textarea { resize: vertical; }
         .field-error { color: var(--error); margin: 0.25rem 0 0; }
         .chip.source-db { color: var(--success); border-color: var(--success); }
         .chip.source-env { color: var(--warning); border-color: var(--warning); }

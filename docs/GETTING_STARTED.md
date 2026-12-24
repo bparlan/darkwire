@@ -31,11 +31,11 @@ The interactive version of the publish path is
    `dry` (*Rehearsal* on the page) shows what it would post and posts nothing; `off` stops selection;
    `live` posts. Manual **Publish now** works in every mode, as long as
    publishing is enabled.
-3. **Know the two publishing switches** (Settings → Publishing):
-   - *Publishing enabled* (`publish_enabled`): no post leaves Darkwire
+3. **Know the two publishing switches:**
+   - *Publishing enabled* (`publish_enabled`, in Setup → Settings): no post leaves Darkwire
      without it.
-   - *Platforms allowed to publish* (`publishable_platforms`): the
-     platforms the scheduler and **Publish now** may post to.
+   - the switch on each card in Setup → Platforms (`publishable_platforms`):
+     the platforms the scheduler and **Publish now** may post to.
 
    Both are operator-only: agents and chat cannot change them.
 4. **Open the Suggestions view.** Its **Setup** card is your checklist. Each
@@ -91,12 +91,11 @@ Notes:
 
 Then, for every platform that posts through an API:
 
-1. **Settings → Publishing → Post through the official API:** tick it
-   ("X via Buffer" and so on) and save.
+1. **Setup → Platforms → Posts through:** choose *Official API* or *Buffer* on
+   its card. It is saved at once.
 2. **Platforms → Check** on its card. It should turn green with your handle
    and say "posts through the official API" (or "through Buffer").
-3. **Turn the platform on:** the switch on its Platforms card (the same as
-   Settings → Publishing → Platforms allowed to publish).
+3. **Turn the platform on:** the switch on its card.
 
 **Remove platform** on a card wipes its browser profile and deletes the
 credentials Connect stored. It never edits `.env`: if a token there still

@@ -156,7 +156,7 @@ def _crowded(rows: list[dict[str, Any]]) -> Card:
         alerts.WARNING,
         f"{who} {verb} asked for more than fits",
         detail,
-        "settings",
+        "categories",
         "Make it fit",
     )
 
