@@ -2,10 +2,29 @@
 
 **Stay on the wire, stay off the grind.**
 
-A quiet, local-first publishing tool: it turns your ideas into platform-ready
-drafts, lets you review and approve them, and keeps your channels alive on
-every platform, posting one approved draft at a time under pacing rules you
-set.
+[![CI](https://github.com/bparlan/darkwire/actions/workflows/ci.yml/badge.svg)](https://github.com/bparlan/darkwire/actions/workflows/ci.yml)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+
+Darkwire is a local-first social publishing tool for one person. Write an idea
+once, review a draft for each platform, and it posts the approved ones for you,
+one at a time, at a pace you set.
+
+It posts to **Mastodon, Bluesky, Threads, Nostr, Farcaster and Lens** through
+their own APIs, and to **X, LinkedIn and Facebook Pages** through Buffer.
+
+![The Review page: one idea, with a short text for Mastodon, Bluesky and Nostr, and buttons to approve, edit or drop it](docs/images/review.png)
+
+- **You approve the text.** What you approved is posted word for word. Automatic
+  approval exists, but it is off until you switch it on.
+- **It runs on your computer.** One process and one SQLite file, with no
+  Darkwire account and no hosted service.
+- **It proves every post.** A post counts only with the platform's own link. If
+  the result is unclear, that platform stops until you look.
+- **AI is optional.** A model can adapt your text; without one, templates do.
+
+[Quick start](#quick-start) · [What it does](#what-it-does) ·
+[How it posts](#how-it-posts) · [Safety model](#safety-model) ·
+[Documentation](#documentation)
 
 _Independent open-source project · 2026 – present._ Formerly Autonomedia: the
 Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
@@ -16,6 +35,11 @@ Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
 > platform adapters still change. Run it supervised, and read
 > [Use with caution](#use-with-caution-browser-automation) before turning on
 > browser-based publishing.
+
+**A good fit** if you publish as yourself or for a small project, want to read
+every post before it goes out, and are comfortable in a terminal. **Not a fit**
+if you need team accounts, a hosted service or a mobile app. The dashboard has
+no login, so keep it on your own machine and never expose it to the internet.
 
 ---
 
@@ -46,6 +70,9 @@ Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
   agent reads a note.
 - **Your website's posts.** The Library lists them from the site's public list; *Share* makes
   up to three drafts to review, from the description, a passage or a question.
+- **Articles for your website.** Write in Markdown or start from a note. Darkwire checks
+  the article, you approve it, and *Publish* sends it to your site's GitHub repository as a
+  pull request, merged once the site's own check passes.
 - **One question a day.** Today asks about a post that struck a chord, a note, a quiet
   topic or your view; the answer is a note. Fixed rules, no model, easy to switch off.
 - **Only what you said.** In a draft made from your note, Review marks numbers, links and
@@ -77,8 +104,9 @@ Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
   proposes changes as cards you confirm. Agents (any MCP client) may read,
   draft and suggest through `autonomedia-mcp`; they never approve or publish.
 
-Everything runs on your machine: one SQLite file, no hosted service, no
-message broker.
+Your data stays in one SQLite file on your machine. Darkwire goes online only for
+what you use: the platforms and Buffer, the drafting model, public feeds for hot
+topics, and your own website.
 
 ## How it posts
 
@@ -108,8 +136,8 @@ for every route are in [docs/PLAYBOOK.md](docs/PLAYBOOK.md).
 ## Quick start
 
 Requirements: macOS or Linux, Python 3.12+, [`uv`](https://docs.astral.sh/uv/)
-(the only supported package manager), and Chromium through Playwright for the
-browser routes.
+(the only supported package manager), [`just`](https://just.systems/) for the
+short commands, and Chromium through Playwright for the browser routes.
 
 ```bash
 git clone https://github.com/bparlan/darkwire.git
@@ -120,6 +148,9 @@ cp .env.example .env      # Buffer, Neynar and model keys; the rest can use Conn
 just init-db
 just start                # dashboard and scheduler at http://127.0.0.1:8000
 ```
+
+Open <http://127.0.0.1:8000>. Nothing is posted yet: publishing and the scheduler
+both start off, so you can write and review drafts before connecting an account.
 
 ## First run: from idea to a live channel
 
@@ -236,6 +267,7 @@ to `.env`. The main groups:
 | Scheduler | `SCHEDULER_MODE`, `SCHED_TICK_SECONDS`, `SCHED_MIN_GAP_MINUTES`, `SCHED_GLOBAL_GAP_MINUTES`, `SCHED_LINK_WINDOW_HOURS`, `SCHED_LINK_WINDOW_SCOPE`, `SCHED_SOFT_POOL`, `SCHED_MAX_INTERVAL_DAYS`, `SCHED_PLATFORM_CAPS`, `POSTING_WINDOWS` |
 | Maintenance | `AUTONOMEDIA_BACKUPS_KEEP`, `AUTONOMEDIA_SESSION_MAX_AGE_HOURS`, `AUTONOMEDIA_EVENTS_DAYS`, `AUTONOMEDIA_SCREENSHOTS_DAYS` |
 | Drafts and brands | `COMPOSE_HOLD_SECONDS`, `BRAND_STALE_DAYS` |
+| Your website | `SITE_URL`, `SITE_REPOSITORY`, `SITE_GITHUB_TOKEN` (secret; needed to publish articles) |
 | Platform URLs | `MASTODON_URL`, `LINKEDIN_URL`, `X_URL`, `BLUESKY_PDS_URL` |
 | Platform secrets | see [How it posts](#how-it-posts), plus `BUFFER_CHANNELS` and `LENS_APP_ADDRESS` |
 
@@ -247,7 +279,8 @@ Settings page (or `autonomedia-ideas settings set KEY VALUE`) wins.
 ## Safety model
 
 - **Off by default.** Publishing and the scheduler both start off.
-- **Approved text only.** The posted text is the approved draft, verbatim.
+- **Approved text only.** The posted text is the approved draft, verbatim. You
+  approve each one, unless you switched on *Delegated* for that scope.
 - **One at a time.** A publish claims one draft; a second request is refused
   instead of posting twice.
 - **Record before sending.** The attempt is written before anything is sent.
@@ -383,6 +416,8 @@ just verify      # all of the above + skeleton check, simulation, integration, e
   tested against mocked transports.
 - Platform isolation: no shared profiles, cookies or selectors between
   platforms; submit selectors live only in `publish/`.
+
+## Documentation
 
 | Document | Covers |
 |---|---|
