@@ -41,11 +41,12 @@ def test_every_action_is_described_completely():
             assert param["name"] and param["help"] and param["kind"]
 
 
-def test_the_agent_origin_may_read_draft_and_suggest_only():
+def test_the_agent_origin_may_read_draft_suggest_and_write_articles_only():
     assert actions.ORIGINS["agent"] == {
         Permission.READ,
         Permission.DRAFT,
         Permission.SUGGEST,
+        Permission.ARTICLES,
     }
     assert actions.ORIGINS["operator"] == set(Permission)
 

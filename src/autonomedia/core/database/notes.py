@@ -1,8 +1,8 @@
 """Notes: thoughts kept as typed until they become an idea (M41S1).
 
 A note is private: nothing here logs its text or puts it in an event. Its
-state is worked out from its ideas, never stored, so undoing a new idea (which
-archives it) opens its note again by itself.
+state is worked out from its ideas and articles, never stored, so undoing a new
+one (which archives it) opens its note again by itself.
 """
 
 from __future__ import annotations
@@ -32,13 +32,21 @@ _IDEA = f"""
          WHERE p.idea_id = i.id AND p.status IN ({_OUT})))
      ORDER BY i.archived_at IS NULL DESC, i.created_at DESC, i.rowid DESC LIMIT 1)
 """
+#: The newest live article made from the note ``n`` (M43S1).
+_ARTICLE = """
+    (SELECT a.id FROM articles a WHERE a.source_note_id = n.id
+     AND a.archived_at IS NULL ORDER BY a.created_at DESC, a.rowid DESC LIMIT 1)
+"""
 _NOTES = f"""
     SELECT x.*, (SELECT topic FROM ideas WHERE id = x.idea_id) AS idea_topic,
-           CASE WHEN x.idea_id IS NOT NULL THEN '{USED}'
+           (SELECT title FROM article_versions WHERE article_id = x.article_id
+            ORDER BY number DESC LIMIT 1) AS article_title,
+           CASE WHEN COALESCE(x.idea_id, x.article_id) IS NOT NULL THEN '{USED}'
                 WHEN x.dropped_at IS NOT NULL THEN '{DROPPED}'
                 ELSE '{OPEN}' END AS state,
            (SELECT text FROM questions WHERE id = x.question_id) AS question
-    FROM (SELECT n.rowid AS position, n.*, {_IDEA} AS idea_id FROM notes n) x
+    FROM (SELECT n.rowid AS position, n.*, {_IDEA} AS idea_id,
+          {_ARTICLE} AS article_id FROM notes n) x
 """
 
 
@@ -75,13 +83,15 @@ def find_note(conn: sqlite3.Connection, note_id: str) -> dict[str, Any]:
 
 
 def require_open(conn: sqlite3.Connection, note_id: str) -> None:
-    """Refuse a note that cannot become an idea or change; the caller holds the lock.
+    """Refuse a note that is used, dropped or missing; the caller holds the lock.
 
     Raises:
         UnknownNote: there is no such note.
         NoteRefused: it is used or dropped.
     """
     note = find_note(conn, note_id)
+    if note["state"] == USED and note["idea_id"] is None:
+        raise NoteRefused(f"this note is already the article {note['article_title']!r}")
     if note["state"] == USED:
         raise NoteRefused(f"this note is already the idea {note['idea_topic']!r}")
     if note["state"] == DROPPED:
@@ -216,10 +226,11 @@ def delete_note(note_id: str) -> None:
         conn = get_pool()
         if find_note(conn, note_id)["state"] != DROPPED:
             raise NoteRefused("only a dropped note can be deleted")
-        conn.execute(
-            "UPDATE ideas SET source_note_id = NULL WHERE source_note_id = ?",
-            (note_id,),
-        )
+        for table in ("ideas", "articles"):
+            conn.execute(
+                f"UPDATE {table} SET source_note_id = NULL WHERE source_note_id = ?",
+                (note_id,),
+            )
         conn.execute("DELETE FROM notes WHERE id = ?", (note_id,))
         _event(conn, "note.deleted", note_id=note_id)
         conn.commit()

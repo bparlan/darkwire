@@ -532,6 +532,62 @@ async def _posts_refresh(accept_fewer: bool = False) -> dict[str, Any]:
         raise ActionError("conflict", str(exc)) from None
 
 
+# --- articles (M43S1) -----------------------------------------------------------
+#: Said with every article an agent gets.
+_ARTICLE_TEXT = (
+    "Private until the operator publishes it: put its words nowhere else. Shape "
+    "only what the operator said; add no fact, number or name."
+)
+
+
+@contextmanager
+def _article_errors() -> Iterator[None]:
+    from autonomedia.articles.fields import BadArticle
+    from autonomedia.core.database import (
+        ArticleChanged,
+        ArticleRefused,
+        UnknownArticle,
+    )
+
+    try:
+        yield
+    except BadArticle as exc:
+        raise ActionError("invalid", str(exc)) from None
+    except UnknownArticle as exc:
+        raise ActionError("not_found", str(exc)) from None
+    except ArticleChanged as exc:
+        raise ActionError("conflict", str(exc), "read it again, then edit") from None
+    except ArticleRefused as exc:
+        raise ActionError("conflict", str(exc)) from None
+
+
+def _articles_list() -> dict[str, Any]:
+    from autonomedia.articles import write
+
+    return {"note": _ARTICLE_TEXT, "articles": write.listed()}
+
+
+def _articles_get(article_id: str) -> dict[str, Any]:
+    from autonomedia.articles import write
+
+    with _article_errors():
+        return {"note": _ARTICLE_TEXT, "article": write.get(article_id)}
+
+
+def _articles_create(**fields: Any) -> dict[str, Any]:
+    from autonomedia.articles import write
+
+    with _article_errors():
+        return {"article": write.create(fields)}
+
+
+def _articles_edit(article_id: str, version: int, **fields: Any) -> dict[str, Any]:
+    from autonomedia.articles import write
+
+    with _article_errors():
+        return {"article": write.save(article_id, fields, version)}
+
+
 # --- media (M32S1) ------------------------------------------------------------------
 def _media_row(media_id: str) -> dict[str, Any]:
     from autonomedia.core.database import get_media
@@ -1134,6 +1190,19 @@ def _connect_forget(platform: str) -> dict[str, Any]:
 
 
 _LIMIT_HELP = "rows per page (at most 500)"
+#: What an article has beside its title; all optional while it is a draft.
+_ARTICLE_PARAMS = (
+    Param("body", "str", "the text as Markdown"),
+    Param("name", "str", "its address name, such as my-article; unset: from the title"),
+    Param("description", "str", "one or two sentences for lists and search"),
+    Param("lang", "str", "en or tr"),
+    Param("section", "str", "the site's section, such as essays"),
+    Param("categories", "list[str]", "the site's categories"),
+    Param("tags", "list[str]", "free tags"),
+    Param("series", "str", "the site's series it belongs to"),
+    Param("translation_of", "str", "the address name of the post it translates"),
+    Param("image", "str", "a picture already on the site, as a path from /"),
+)
 
 for _action in (
     Action(
@@ -1483,6 +1552,41 @@ for _action in (
         "Refreshed texts due before an idea returns, and queued jobs",
         Permission.READ,
         _refresh_status,
+    ),
+    Action(
+        "articles.list",
+        "Articles for the website, without their text; an agent sees only its own "
+        "and those opened to it",
+        Permission.ARTICLES,
+        _articles_list,
+        only_reads=True,
+    ),
+    Action(
+        "articles.get",
+        "One article with its text and version",
+        Permission.ARTICLES,
+        _articles_get,
+        (Param("article_id", "str", "the article", required=True),),
+        only_reads=True,
+    ),
+    Action(
+        "articles.create",
+        "Start an article for the website; it is a draft, never published by this",
+        Permission.ARTICLES,
+        _articles_create,
+        (Param("title", "str", "the title", required=True), *_ARTICLE_PARAMS),
+    ),
+    Action(
+        "articles.edit",
+        "Save an article's next version; fields left out stay, older ones are kept",
+        Permission.ARTICLES,
+        _articles_edit,
+        (
+            Param("article_id", "str", "the article", required=True),
+            Param("version", "int", "the version you changed", required=True),
+            Param("title", "str", "the title"),
+            *_ARTICLE_PARAMS,
+        ),
     ),
     Action(
         "brands.list",

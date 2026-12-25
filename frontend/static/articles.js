@@ -1,0 +1,448 @@
+// frontend/static/articles.js
+//
+// Library → Articles (M43S1): texts for the operator's website, written here or
+// in any editor through a Markdown file. #articles is the list, #articles/<id>
+// one article. Nothing here publishes, and no model reads an article. What is
+// typed and not saved stays in this page until it is saved or taken back.
+
+import { getJSON, sendJSON } from './api.js';
+import { showMarkdown } from './markdown.js';
+import { formatAge, formatWhen, openView } from './shared.js';
+import { confirmAction } from './ui.js';
+import { showUndo } from './undo.js';
+
+const FILE_BYTES_MAX = 800_000; // more than the longest article in any script
+const PREVIEW_WAIT_MS = 250;
+const LINES = ['title', 'name', 'description', 'lang', 'section', 'series', 'translation_of', 'image'];
+const LISTS = ['categories', 'tags'];
+const FIELDS = [...LINES, ...LISTS, 'body'];
+const LANGUAGES = { en: 'English', tr: 'Turkish' };
+
+let ticket = 0; // only the newest answer is shown
+let archived = false; // which list is shown
+let open = null; // the article in the editor, as the server has it
+let preview = null; // timer
+const unsaved = new Map(); // article id → { version, fields } typed and not saved
+
+let shown = Promise.resolve(); // settles when the page asked for last is read
+
+const byId = (id) => document.getElementById(id);
+const field = (name) => byId(`article-${name.replace('_', '-')}`);
+const articleUrl = (id, act = '') => `/api/articles/${encodeURIComponent(id)}${act}`;
+
+function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+}
+
+function say(text, tone = 'muted') {
+    const node = byId(open ? 'article-status' : 'articles-summary');
+    node.textContent = text;
+    node.dataset.tone = tone;
+}
+
+// Run a press once at a time; a failure is said, never lost.
+async function press(button, run) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+        await run();
+    } catch (err) {
+        say(err.message, 'error');
+    }
+    button.disabled = false;
+}
+
+function button(text, label, run) {
+    const node = el('button', text);
+    node.type = 'button';
+    node.setAttribute('aria-label', label);
+    node.addEventListener('click', () => press(node, run));
+    return node;
+}
+
+// Open the list or one article, and wait until it is on screen.
+function go(id = '') {
+    openView('articles', { item: id }); // calls loadArticles below
+    return shown;
+}
+
+const countWords = (text) => (text.match(/\S+/g) || []).length;
+
+// --- the list ----------------------------------------------------------------
+function row(article) {
+    const item = el('li', null, 'site-post');
+    const title = el('a', article.title, 'site-title');
+    title.href = `#articles/${encodeURIComponent(article.id)}`;
+    title.lang = article.lang;
+    title.addEventListener('click', (event) => {
+        event.preventDefault();
+        openView('articles', { item: article.id });
+    });
+    const facts = [
+        LANGUAGES[article.lang],
+        article.section,
+        `${article.chars.toLocaleString('en')} characters`,
+        `saved ${formatAge(article.saved_at)}`,
+    ];
+    const line = el('p', facts.filter(Boolean).join(' · '), 'muted site-facts');
+    line.title = formatWhen(article.saved_at);
+    item.append(title, line);
+    if (article.description) item.append(el('p', article.description, 'site-about'));
+    const marks = el('div', null, 'row-actions');
+    if (archived) {
+        marks.append(
+            button('Restore', `Restore: ${article.title}`, async () => {
+                await sendJSON('POST', articleUrl(article.id, '/restore'));
+                notesChanged();
+                await showList();
+            }),
+            button('Delete for good', `Delete for good: ${article.title}`, () => deleteForGood(article)),
+        );
+    }
+    if (unsaved.has(article.id)) marks.append(el('span', 'Unsaved changes', 'site-mark'));
+    if (article.agents_may_read) marks.append(el('span', 'Agents may read this', 'muted'));
+    if (marks.childElementCount) item.append(marks);
+    return item;
+}
+
+function fillChoices(id, values) {
+    byId(id).replaceChildren(...values.map((value) => {
+        const option = el('option');
+        option.value = value;
+        return option;
+    }));
+}
+
+function renderFilter(count) {
+    const toggle = byId('articles-archived');
+    toggle.textContent = archived ? 'Back to articles' : `Archived · ${count}`;
+    toggle.hidden = !archived && !count;
+}
+
+async function readList() {
+    const answer = await getJSON(`/api/articles?archived=${archived}`);
+    fillChoices('article-sections', answer.sections);
+    fillChoices('article-serieses', answer.series);
+    return answer;
+}
+
+async function showList() {
+    const mine = ++ticket;
+    byId('articles-page').hidden = false;
+    byId('article-page').hidden = true;
+    open = null;
+    try {
+        const { articles, archived: count } = await readList();
+        if (mine !== ticket) return;
+        renderFilter(count);
+        byId('articles-list').replaceChildren(...articles.map(row));
+        if (articles.length) say('Private: nothing is published from here, and no model reads these.');
+        else say(archived ? 'Nothing is archived.' : 'No articles yet. Start one, import a Markdown file, or make one from a note.');
+    } catch (err) {
+        if (mine === ticket) say(`Could not read the articles: ${err.message}`, 'error');
+    }
+}
+
+async function deleteForGood(article) {
+    const sure = await confirmAction({
+        title: 'Delete this article for good?',
+        message: `"${article.title}" and all its versions. This cannot be undone. Database backups keep them until they expire.`,
+        confirmLabel: 'Delete for good',
+        danger: true,
+    });
+    if (!sure) return;
+    await sendJSON('DELETE', articleUrl(article.id));
+    unsaved.delete(article.id);
+    await showList();
+}
+
+// A note's state follows from its articles.
+function notesChanged() {
+    document.dispatchEvent(new CustomEvent('autonomedia:notes'));
+}
+
+// --- the editor --------------------------------------------------------------
+function typed() {
+    const fields = Object.fromEntries(LINES.map((name) => [name, field(name).value.trim()]));
+    for (const name of LISTS) {
+        fields[name] = field(name).value.split(',').map((item) => item.trim()).filter(Boolean);
+    }
+    return { ...fields, body: field('body').value };
+}
+
+const same = (one, other) => FIELDS.every((name) => JSON.stringify(one[name]) === JSON.stringify(other[name]));
+
+function fill(fields) {
+    for (const name of LINES) field(name).value = fields[name];
+    for (const name of LISTS) field(name).value = fields[name].join(', ');
+    field('body').value = fields.body;
+}
+
+function renderPreview() {
+    clearTimeout(preview);
+    const title = el('h3', field('title').value.trim() || 'No title');
+    const body = el('div');
+    showMarkdown(body, field('body').value);
+    const box = byId('article-preview');
+    box.lang = field('lang').value;
+    box.replaceChildren(title, ...body.childNodes);
+}
+
+function renderCounts() {
+    byId('article-words').textContent = `${countWords(field('body').value).toLocaleString('en')} words`;
+    const length = field('description').value.trim().length;
+    byId('article-description-count').textContent = `${length} characters; 50 to 160 read best in search results`;
+}
+
+function renderSaved() {
+    const waiting = unsaved.has(open.id);
+    byId('article-save').disabled = !waiting;
+    byId('article-discard').hidden = !waiting;
+    if (waiting) say('Unsaved changes.');
+    else say(`Version ${open.version}, saved ${formatAge(open.saved_at)}${open.origin === 'operator' ? '' : ` by an ${open.origin}`}.`);
+    byId('article-heading').textContent = open.title;
+}
+
+function onTyping() {
+    const fields = typed();
+    if (same(fields, open)) unsaved.delete(open.id);
+    else unsaved.set(open.id, { version: unsaved.get(open.id)?.version ?? open.version, fields });
+    renderSaved();
+    renderCounts();
+    clearTimeout(preview);
+    preview = setTimeout(renderPreview, PREVIEW_WAIT_MS);
+}
+
+function renderArticle(article) {
+    open = article;
+    fill(unsaved.get(article.id)?.fields || article);
+    const away = article.archived_at !== null;
+    byId('article-archive').textContent = away ? 'Restore' : 'Archive';
+    byId('article-agents').checked = article.agents_may_read;
+    byId('article-note').hidden = !article.source_note_id;
+    byId('article-versions').replaceChildren();
+    byId('article-versions-box').open = false;
+    renderSaved();
+    renderCounts();
+    renderPreview();
+    if (away) say('Archived. Restore it to save changes.');
+}
+
+async function showArticle(id) {
+    const mine = ++ticket;
+    if (open?.id !== id) {
+        open = null;
+        byId('article-page').hidden = true;
+    }
+    try {
+        const [article] = await Promise.all([getJSON(articleUrl(id)), readList()]);
+        if (mine !== ticket) return;
+        byId('articles-page').hidden = true;
+        byId('article-page').hidden = false;
+        renderArticle(article);
+    } catch (err) {
+        if (mine !== ticket) return;
+        await showList();
+        say(`Could not open the article: ${err.message}`, 'error');
+    }
+}
+
+// Keep the text; when another version was saved meanwhile, say how to go on.
+async function save() {
+    const { id } = open;
+    const change = unsaved.get(id); // none: there is nothing to save
+    if (!change) return;
+    let article;
+    try {
+        article = await sendJSON('PUT', articleUrl(id), { version: change.version, ...change.fields });
+    } catch (err) {
+        if (err.status !== 409) throw err;
+        throw new Error(`${err.message}. Your text is still here: copy what you need, then press Discard changes to see the newer version.`);
+    }
+    // Typed on while it was being saved: keep what is there now.
+    if (unsaved.get(id) === change) unsaved.delete(id);
+    else unsaved.get(id).version = article.version;
+    if (open?.id !== id) return;
+    if (unsaved.has(id)) {
+        open = article;
+        renderSaved();
+    } else {
+        renderArticle(article);
+    }
+}
+
+async function discard() {
+    const { id } = open;
+    const kept = unsaved.get(id);
+    unsaved.delete(id);
+    await showArticle(id);
+    showUndo('Changes discarded', async () => {
+        unsaved.set(id, kept);
+        await go(id);
+    });
+}
+
+async function showVersions() {
+    const { id } = open;
+    const { versions } = await getJSON(articleUrl(id, '/versions'));
+    if (open?.id !== id) return;
+    byId('article-versions').replaceChildren(...versions.map((version) => {
+        const item = el('li');
+        const by = version.origin === 'operator' ? '' : ` · by an ${version.origin}`;
+        const text = el('span', `Version ${version.version} · ${formatAge(version.saved_at)} · ${version.chars.toLocaleString('en')} characters${by} `);
+        text.title = formatWhen(version.saved_at);
+        item.append(text);
+        if (version.version !== open.version) {
+            item.append(button('Open in the editor', `Open version ${version.version} in the editor`, () => useVersion(version.version)));
+        }
+        return item;
+    }));
+}
+
+// An old text goes into the editor; saving makes it the newest version.
+async function useVersion(number) {
+    const { id } = open;
+    const old = await getJSON(articleUrl(id, `/versions/${number}`));
+    if (open?.id !== id) return;
+    const before = typed();
+    fill(old);
+    onTyping();
+    renderPreview();
+    say(`This is version ${number}. Save to make it the newest one.`);
+    showUndo(`Version ${number} is in the editor`, async () => {
+        if (open?.id !== id) return;
+        fill(before);
+        onTyping();
+        renderPreview();
+    });
+}
+
+async function archive() {
+    const { id, archived_at: away } = open;
+    const act = async (name) => {
+        await sendJSON('POST', articleUrl(id, name));
+        notesChanged();
+    };
+    if (away !== null) {
+        await act('/restore');
+        await showArticle(id);
+        return;
+    }
+    await act('/archive');
+    archived = false;
+    await go();
+    showUndo('Article archived', async () => {
+        await act('/restore');
+        await go(id);
+    });
+}
+
+// --- files -------------------------------------------------------------------
+async function importFile(input, into) {
+    const [file] = input.files;
+    input.value = ''; // the same file can be chosen again
+    if (!file) return;
+    if (file.size > FILE_BYTES_MAX) throw new Error('This file is too large for an article.');
+    if (into && unsaved.has(into.id)) throw new Error('Save or discard your changes first, then read the file.');
+    const { article, not_kept: left } = await sendJSON('POST', '/api/articles/import', {
+        filename: file.name,
+        text: await file.text(),
+        ...(into ? { article_id: into.id, version: into.version } : {}),
+    });
+    if (into) renderArticle(article);
+    else await go(article.id);
+    const same = into && article.version === into.version;
+    const kept = same ? 'The file holds the same text.' : `Read from ${file.name}.`;
+    say(left.length ? `${kept} Not kept from its header: ${left.join(', ')}.` : kept);
+}
+
+export async function makeArticle(note) {
+    const article = await sendJSON('POST', '/api/articles', { source_note_id: note.id });
+    notesChanged();
+    await go(article.id);
+    showUndo('Article started from the note', async () => {
+        await sendJSON('POST', articleUrl(article.id, '/archive'));
+        notesChanged();
+        openView('notes');
+    });
+}
+
+async function start() {
+    const input = byId('article-new-title');
+    const title = input.value.trim();
+    if (!title) {
+        say('Give it a title first; you can change it later.');
+        input.focus();
+        return;
+    }
+    const article = await sendJSON('POST', '/api/articles', { title });
+    input.value = '';
+    await go(article.id);
+    field('body').focus();
+}
+
+export function loadArticles(id = '') {
+    shown = id ? showArticle(id) : showList();
+    return shown;
+}
+
+export function bindArticles() {
+    const on = (id, run) => byId(id).addEventListener('click', () => press(byId(id), run));
+    on('article-start', start);
+    byId('article-new-title').addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault();
+        press(byId('article-start'), start);
+    });
+    on('articles-archived', () => {
+        archived = !archived;
+        return showList();
+    });
+    on('article-back', () => go());
+    on('article-discard', discard);
+    on('article-archive', archive);
+    byId('article-save').addEventListener('click', () => save().catch((err) => say(err.message, 'error')));
+    byId('article-export').addEventListener('click', () => {
+        if (unsaved.has(open.id)) {
+            say('Save your changes first: the file holds the saved text.');
+            return;
+        }
+        const link = el('a');
+        link.href = articleUrl(open.id, '/file');
+        link.download = '';
+        link.click();
+    });
+    for (const [pick, input, into] of [
+        ['articles-import', 'articles-file', () => null],
+        ['article-read', 'article-file', () => open],
+    ]) {
+        byId(pick).addEventListener('click', () => byId(input).click());
+        byId(input).addEventListener('change', () => press(byId(pick), () => importFile(byId(input), into())));
+    }
+    byId('article-agents').addEventListener('change', async (event) => {
+        const box = event.target;
+        try {
+            open = { ...open, ...await sendJSON('POST', articleUrl(open.id, '/agents'), { allowed: box.checked }) };
+        } catch (err) {
+            box.checked = !box.checked;
+            say(err.message, 'error');
+        }
+    });
+    byId('article-versions-box').addEventListener('toggle', (event) => {
+        if (event.target.open) showVersions().catch((err) => say(err.message, 'error'));
+    });
+    const form = byId('article-form');
+    form.addEventListener('input', onTyping);
+    form.addEventListener('submit', (event) => event.preventDefault());
+    byId('article-page').addEventListener('keydown', (event) => {
+        if (event.key.toLowerCase() !== 's' || !(event.metaKey || event.ctrlKey)) return;
+        event.preventDefault();
+        if (open) save().catch((err) => say(err.message, 'error'));
+    });
+    window.addEventListener('beforeunload', (event) => {
+        if (unsaved.size) event.preventDefault();
+    });
+}

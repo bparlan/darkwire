@@ -10,7 +10,7 @@ Submodules: ``connection`` (connection and lock), ``schema``, ``ideas``,
 ``contents`` (drafts), ``post_history``, ``publish_attempts``,
 ``runtime_flags`` (pauses and halts), ``settings_store``, ``connections``,
 ``scheduling``, ``brands``, ``categories``, ``media``, ``notes``, ``questions``,
-``site_posts``, ``observations`` (observed posts and suggestion cards) and
+``site_posts``, ``articles``, ``observations`` (observed posts and suggestion cards) and
 ``async_api``. This package re-exports every name, so
 ``from autonomedia.core.database import X`` keeps working.
 """
@@ -19,6 +19,22 @@ Submodules: ``connection`` (connection and lock), ``schema``, ``ideas``,
 # so ``from autonomedia.core.database import FAILED`` and ``database.settings``
 # worked; keep them.
 from autonomedia.core.config.settings import settings
+from autonomedia.core.database.articles import (
+    ArticleChanged,
+    ArticleRefused,
+    UnknownArticle,
+    archive_article,
+    article_version,
+    article_versions,
+    count_archived_articles,
+    create_article,
+    delete_article,
+    get_article,
+    list_articles,
+    open_to_agents,
+    restore_article,
+    save_article,
+)
 from autonomedia.core.database.async_api import (
     _to_async,
     async_add_idea_platform,
@@ -362,6 +378,20 @@ __all__ = [
     "UnknownNote",
     "FewerPosts",
     "ideas_by_link",
+    "ArticleChanged",
+    "ArticleRefused",
+    "UnknownArticle",
+    "archive_article",
+    "article_version",
+    "article_versions",
+    "count_archived_articles",
+    "create_article",
+    "delete_article",
+    "get_article",
+    "list_articles",
+    "open_to_agents",
+    "restore_article",
+    "save_article",
     "list_site_posts",
     "site_post_at",
     "sync_site_posts",

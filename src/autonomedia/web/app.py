@@ -25,6 +25,7 @@ from autonomedia.worker import run_worker
 from .guard import RequestGuard
 from .routers import (
     alerts,
+    articles,
     brands,
     campaigns,
     categories,
@@ -170,6 +171,7 @@ app.include_router(ideas.router, prefix="/api")
 app.include_router(media.router, prefix="/api")
 app.include_router(notes.router, prefix="/api")
 app.include_router(site.router, prefix="/api")
+app.include_router(articles.router, prefix="/api")
 app.include_router(questions.router, prefix="/api")
 app.include_router(categories.router, prefix="/api")
 app.include_router(campaigns.router, prefix="/api")

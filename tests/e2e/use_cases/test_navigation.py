@@ -38,7 +38,10 @@ def test_five_pages_with_today_open(page: Page, dashboard_base_url: str) -> None
     expect(today).not_to_have_attribute("aria-current", "page")
     tabs = page.get_by_role("navigation", name="Page tabs").get_by_role("button")
     expect(tabs).to_have_text(
-        [re.compile(n) for n in ("Ideas", "Notes", "Site", "All dr", "Top", "Brand")]
+        [
+            re.compile(n)
+            for n in ("Ideas", "Notes", "Articles", "Site", "All dr", "Top", "Brand")
+        ]
     )
 
     menu(page).get_by_role("button", name="Inbox", exact=True).click()

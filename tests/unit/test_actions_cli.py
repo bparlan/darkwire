@@ -40,7 +40,7 @@ def test_actions_json_lists_the_registry_and_the_origins(db, capsys):
     listed = json.loads(capsys.readouterr().out)
 
     assert [a["name"] for a in listed["actions"]] == sorted(actions.ACTIONS)
-    assert listed["origins"]["agent"] == ["draft", "read", "suggest"]
+    assert listed["origins"]["agent"] == ["articles", "draft", "read", "suggest"]
 
 
 def test_do_answers_one_json_envelope(db, capsys):

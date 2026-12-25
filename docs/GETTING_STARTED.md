@@ -214,6 +214,7 @@ Darkwire never retries an unclear result on its own.
   to read it, then answer it where it lives; Darkwire never replies for you.
   *Not interested* hides a sender.
 - **Notes:** keep a thought before it is an idea; no model or agent reads it.
+- **Articles:** write a text for your website, or make one from a note; every version is kept. Publishing it comes later.
 - **Site posts:** your website's posts in the Library, once you set *Your website* in Settings; **Share** one from there.
 - **A question for you:** once a day on Today; your answer becomes a note. Skip it freely.
 - **Topics:** on request, Darkwire reads public feeds for your watch terms;

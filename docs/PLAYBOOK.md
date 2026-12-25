@@ -963,6 +963,28 @@ your view on something.
   language (`en`, `tr`), or write your own questions, one per line. Yours replace
   Darkwire's list.
 
+## Articles (M43)
+
+**Library → Articles** is where a text for your website is written. Nothing is published from
+there yet, and nothing leaves this computer.
+
+- **Start** with a title, with **Import a file** (Markdown), or with **Make an article** on a
+  note. The note's words are copied as they are, and the note then counts as used.
+- **Write** on the left; the preview is on the right. Save with the button or ⌘S. Unsaved text
+  stays while you move through Darkwire, but not when you close the page: the browser asks first.
+- **Your own editor:** press **Export**, change the file, then **Read a file**. That becomes the
+  next version. The address name stays, whatever the file is called.
+- **Versions** keeps every saved text. **Open in the editor** brings an old one back; it counts
+  again once you save it.
+- "Version 4 was saved since you opened version 3" means an agent or another window saved
+  meanwhile. Nothing was written over: copy what you need, then **Discard changes**.
+- **Agents may read and edit this article** is off unless an agent started it. An agent can
+  never see your other articles. Chat and Darkwire's own model see none.
+- **Archive** puts an article away; only an archived one can be deleted for good.
+
+Import reads titles, lists and quoted text in the file's header. It names the fields it does not
+keep, such as `date`, and says which line it cannot read.
+
 ## Your website's posts (M42)
 
 **Library → Site posts** lists what is on your website, posts you never shared first.

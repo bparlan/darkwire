@@ -5,15 +5,16 @@
 // (event `autonomedia:use-note`); the server works out which notes are used.
 
 import { getJSON, sendJSON } from './api.js';
+import { makeArticle } from './articles.js';
 import { openIdeaPage } from './ideas_state.js';
-import { formatAge, formatWhen } from './shared.js';
+import { formatAge, formatWhen, openView } from './shared.js';
 import { confirmAction } from './ui.js';
 import { showUndo } from './undo.js';
 
 const FILTERS = { open: 'Open', used: 'Used', dropped: 'Dropped' };
 const EMPTY = {
-    open: 'No open notes. Write one above; it can become an idea later.',
-    used: 'No note has become an idea yet.',
+    open: 'No open notes. Write one above; it can become an idea or an article later.',
+    used: 'No note has become an idea or an article yet.',
     dropped: 'Nothing dropped.',
 };
 
@@ -119,6 +120,9 @@ function editor(note) {
 
 function noteActions(note) {
     const about = firstWords(note);
+    if (note.state === 'used' && !note.idea_id) {
+        return [button(`Open article: ${note.article_title}`, () => openView('articles', { item: note.article_id }))];
+    }
     if (note.state === 'used') {
         return [button(`Open idea: ${note.idea_topic}`, () => openIdeaPage(note.idea_id))];
     }
@@ -137,6 +141,7 @@ function noteActions(note) {
     make.className = 'primary';
     return [
         make,
+        button('Make an article', () => makeArticle(note), `Make an article: ${about}`),
         button('Edit', async () => {
             editing = { id: note.id, text: note.text };
             await loadNotes();

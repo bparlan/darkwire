@@ -1,0 +1,188 @@
+"""Use-case: an article for the website is written, kept and exported (M43S1)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Locator, Page, expect
+
+from tests.e2e.use_cases.nav import open_view
+
+pytestmark = pytest.mark.e2e
+
+HOSTILE = """# Top
+
+One *two **three** four* and `a <b>` [site](/x) [safe](https://safe.example/a_(b) "t")
+<img src=x onerror="window.hit=1"> [bad](javascript:window.hit=1)
+![A cat](https://tracker.example/cat.png) https://bare.example/x. snake_case_name
+
+- first
+- second
+  1. inner
+
+> quoted
+
+```
+<script>window.hit=1</script>
+```
+
+## Under
+---
+"""
+
+
+def _view(page: Page) -> Locator:
+    return page.get_by_role("region", name="Articles view")
+
+
+def _start(page: Page, base: str, title: str) -> Locator:
+    page.goto(base)
+    open_view(page, "Articles")
+    view = _view(page)
+    view.get_by_label("Title of a new article").fill(title)
+    view.get_by_role("button", name="New article").click()
+    expect(view.get_by_role("heading", name=title, level=2)).to_be_visible()
+    return view
+
+
+def _undo(page: Page) -> Locator:
+    return page.get_by_role("region", name="Undo", exact=True)
+
+
+def _saved(view: Locator, version: int) -> None:
+    expect(view.locator("#article-status")).to_contain_text(f"Version {version}, saved")
+
+
+def test_write_save_and_go_back_to_an_old_version(
+    page: Page, dashboard_base_url: str
+) -> None:
+    view = _start(page, dashboard_base_url, "E2E article one")
+    text = view.get_by_label("Text (Markdown)")
+    expect(text).to_be_focused()
+    text.fill("First text")
+    expect(view.get_by_role("region", name="Preview")).to_contain_text("First text")
+    expect(view.locator("#article-status")).to_have_text("Unsaved changes.")
+
+    # Unsaved text survives a walk through Darkwire.
+    open_view(page, "Notes")
+    open_view(page, "Articles")
+    row = view.get_by_role("listitem").filter(has_text="E2E article one")
+    expect(row).to_contain_text("Unsaved changes")
+    row.get_by_role("link").click()
+    expect(text).to_be_visible()
+    expect(text).to_have_value("First text")
+    text.press("ControlOrMeta+s")
+    _saved(view, 2)
+
+    text.fill("Second text")
+    view.get_by_role("button", name="Save", exact=True).click()
+    _saved(view, 3)
+    view.get_by_text("Versions", exact=True).click()
+    view.get_by_role("button", name="Open version 2 in the editor").click()
+    expect(text).to_have_value("First text")
+    view.get_by_role("button", name="Save", exact=True).click()
+    _saved(view, 4)
+
+
+def test_a_newer_version_is_never_written_over(
+    page: Page, dashboard_base_url: str
+) -> None:
+    view = _start(page, dashboard_base_url, "E2E article two")
+    article = page.url.rsplit("/", 1)[1]
+    text = view.get_by_label("Text (Markdown)")
+    text.fill("Mine")
+    page.request.put(
+        f"{dashboard_base_url}/api/articles/{article}",
+        data={"version": 1, "body": "Theirs"},
+    )
+    view.get_by_role("button", name="Save", exact=True).click()
+    expect(view.locator("#article-status")).to_contain_text("Your text is still here")
+    expect(text).to_have_value("Mine")
+    view.get_by_role("button", name="Discard changes").click()
+    expect(text).to_have_value("Theirs")
+    _undo(page).get_by_role("button", name="Undo").click()
+    expect(text).to_have_value("Mine")
+    view.get_by_role("button", name="Discard changes").click()
+    expect(text).to_have_value("Theirs")
+
+
+def test_the_preview_runs_and_loads_nothing(
+    page: Page, dashboard_base_url: str
+) -> None:
+    asked: list[str] = []
+    page.on("request", lambda request: asked.append(request.url))
+    view = _start(page, dashboard_base_url, "E2E preview")
+    view.get_by_label("Text (Markdown)").fill(HOSTILE)
+    preview = view.locator("#article-preview")
+    expect(preview.locator("h4")).to_have_text("Top")
+    expect(preview.locator("h5")).to_have_text("Under")
+    expect(preview.locator("em")).to_have_text("two three four")
+    expect(preview.locator("em strong")).to_have_text("three")
+    expect(preview.locator("p code")).to_have_text("a <b>")
+    links = preview.locator("a").evaluate_all("all => all.map(a => a.href)")
+    assert links == ["https://safe.example/a_(b)", "https://bare.example/x"]
+    expect(preview).to_contain_text('<img src=x onerror="window.hit=1">')
+    expect(preview).to_contain_text("Picture: A cat")
+    expect(preview).to_contain_text("snake_case_name")
+    expect(preview.locator("ul > li")).to_have_count(2)
+    expect(preview.locator("ul ol > li")).to_have_text("inner")
+    expect(preview.locator("blockquote")).to_have_text("quoted")
+    expect(preview.locator("pre")).to_have_text("<script>window.hit=1</script>")
+    assert preview.locator("img, script").count() == 0
+    assert page.evaluate("window.hit") is None
+    assert not [url for url in asked if "example" in url]
+    view.get_by_role("button", name="Save", exact=True).click()
+    _saved(view, 2)
+
+
+def test_out_to_a_file_and_back(
+    page: Page, dashboard_base_url: str, tmp_path: Path
+) -> None:
+    view = _start(page, dashboard_base_url, "E2E file")
+    with page.expect_download() as download:
+        view.get_by_role("button", name="Export").click()
+    path = tmp_path / download.value.suggested_filename
+    assert path.name == "e2e-file.md"
+    download.value.save_as(path)
+    path.write_text(path.read_text().replace("lang: en", "lang: en\ntime: x") + "New")
+    view.get_by_label("Markdown file for this article").set_input_files(path)
+    expect(view.locator("#article-status")).to_contain_text(
+        "Not kept from its header: time"
+    )
+    expect(view.get_by_label("Text (Markdown)")).to_have_value("New")
+
+    view.get_by_role("button", name="← Articles").click()
+    other = tmp_path / "2026-01-02-imported.md"
+    other.write_text("# E2E imported\n\nBody")
+    view.get_by_label("Markdown file to import").set_input_files(other)
+    expect(view.get_by_role("heading", name="E2E imported", level=2)).to_be_visible()
+    view.get_by_text("For the site:").click()
+    expect(view.get_by_label("Address name", exact=True)).to_have_value("imported")
+
+
+def test_from_a_note_and_archived(page: Page, dashboard_base_url: str) -> None:
+    page.goto(dashboard_base_url)
+    page.request.post(
+        f"{dashboard_base_url}/api/notes", data={"text": "E2E note words\n\nMore"}
+    )
+    open_view(page, "Notes")
+    notes = page.get_by_role("region", name="Notes view")
+    notes.get_by_role("button", name="Make an article: E2E note words").click()
+    view = _view(page)
+    expect(view.get_by_label("Text (Markdown)")).to_have_value("E2E note words\n\nMore")
+    _undo(page).get_by_role("button", name="Undo").click()
+    note = notes.get_by_role("listitem").filter(has_text="E2E note words")
+    note.get_by_role("button", name="Make an article").click()
+    expect(view.get_by_text("Made from a note")).to_be_visible()
+
+    view.get_by_label("Agents may read").check()
+    view.get_by_role("button", name="Archive", exact=True).click()
+    expect(view.get_by_role("button", name="Archived · 2")).to_be_visible()
+    view.get_by_role("button", name="Archived · 2").click()
+    row = view.get_by_role("listitem").filter(has_text="Agents may read this")
+    row.get_by_role("button", name="Delete for good").click()
+    page.get_by_role("dialog").get_by_role("button", name="Delete for good").click()
+    expect(
+        view.get_by_role("listitem").filter(has_text="E2E note words")
+    ).to_have_count(1)

@@ -105,6 +105,7 @@ stdout is exactly one JSON document; logs go to stderr.
 | `approve` | no | no | yes |
 | `settings` | no | yes | yes |
 | `brands` | no | no | yes |
+| `articles` | yes | no | yes |
 | `private` | no | no | yes |
 
 The `chat` origin (M30) runs only proposals the operator confirmed in the
@@ -115,6 +116,18 @@ operator: the publish gates (`publish_enabled`, `scheduler_mode`,
 `publishable_platforms`) and every `confidence_*` setting. A refused attempt
 is recorded as an `action.refused` event, with the action, origin and
 parameter names.
+
+## Articles
+
+Articles for the operator's website are private until the operator publishes one. You see an
+article only if you created it or the operator ticked *Agents may read this*; any other one is
+`not_found`.
+
+- Shape only what the operator said, in notes or text they gave you. Add no fact, number or name.
+- Put an article's words nowhere else.
+- `articles.edit` needs the `version` you read. A `conflict` means someone saved since: read
+  the article again and redo your change on the newer text.
+- Every version is kept, so the operator can take yours back.
 
 ## Actions
 
@@ -138,6 +151,10 @@ parameter names.
 | `review.undo` | approve | Put decided drafts back in review, unless they are posting or posted (operator) |
 | `reserve.status` | read | The rewrite reserve: short pairs and queued jobs |
 | `refresh.status` | read | Refreshed texts due before an idea returns, and queued jobs |
+| `articles.list` | articles | Articles for the website, without their text; you see your own and those opened to you |
+| `articles.get` | articles | One article with its text and version |
+| `articles.create` | articles | Start an article; it is a draft, never published by this |
+| `articles.edit` | articles | Save an article's next version, based on the version you read; older ones are kept |
 | `brands.list` | read | The Brand Ledger |
 | `brands.add` | brands | Add a brand, or a handle to an existing brand (operator) |
 | `media.attach` | draft | Attach an image (JPEG, PNG, WebP) to an idea as `data_base64` (a local `path` is operator only); drafts written afterwards carry it. A swap lists approved drafts that still carry the old image |

@@ -350,6 +350,13 @@ long that was before the answer was added; schema v27). `kind` is also `reply`, 
 (it left the list; rows are never deleted). Whether a post is shared follows from
 `ideas.link_url`. The runtime flag `site_read` holds the last read.
 
+`articles` (schema v29): `id`, `source_note_id` (the note it was made from),
+`agents_may_read`, `created_at`, `archived_at`. `article_versions`: every saved text by
+`article_id` and `number`: `name`, `title`, `description`, `lang`, `section`, `series`,
+`translation_of`, `image`, `categories` and `tags` (JSON), `body` (Markdown), `origin` (who
+saved it) and `saved_at`. The highest number is the article; no text is stored twice. A note
+with a live article is *used*, as with an idea.
+
 `muted_senders` (schema v24): `platform`, `author` (compared without case) and
 `muted_at`: senders the operator hid in the Inbox. Their items stay in
 `inbox_items` and are still collected; they are left out when reading.

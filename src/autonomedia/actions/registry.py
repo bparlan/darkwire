@@ -34,6 +34,9 @@ class Permission(StrEnum):
     #: Notes: what the operator wrote for nobody else (M41). Reading them is
     #: not ``read``, which agents have.
     PRIVATE = "private"
+    #: Articles (M43): agents may draft them and read those opened to them. Not
+    #: ``read`` or ``draft``, which Chat has: Chat sends what it reads to a model.
+    ARTICLES = "articles"
 
 
 #: Who may run what. ``agent`` covers any AI caller: it may read, draft and
@@ -41,7 +44,14 @@ class Permission(StrEnum):
 #: ``chat`` runs only what the operator confirmed in the chat panel.
 ORIGINS: dict[str, frozenset[Permission]] = {
     "operator": frozenset(Permission),
-    "agent": frozenset({Permission.READ, Permission.DRAFT, Permission.SUGGEST}),
+    "agent": frozenset(
+        {
+            Permission.READ,
+            Permission.DRAFT,
+            Permission.SUGGEST,
+            Permission.ARTICLES,
+        }
+    ),
     # A chat proposal the operator confirmed (M30): it may change settings
     # (not the operator-only ones), never approve a draft, connect a platform
     # or edit the Brand Ledger.
@@ -110,6 +120,13 @@ class Action:
     cls: Permission
     fn: Callable[..., Any]
     params: tuple[Param, ...] = field(default_factory=tuple)
+    #: It changes nothing, though its class also holds actions that do.
+    only_reads: bool = False
+
+    @property
+    def is_read(self) -> bool:
+        """Whether it changes nothing."""
+        return self.only_reads or self.cls is Permission.READ
 
     def describe(self) -> dict[str, Any]:
         """The action as listed by ``actions --json``."""
@@ -273,7 +290,7 @@ def run(name: str, params: dict[str, Any] | None = None, *, origin: str) -> Any:
         if exc.code == "refused":  # the action itself refused this origin
             _record_refused(name, origin, coerced, "action")
         raise
-    if action.cls is not Permission.READ:
+    if not action.is_read:
         from autonomedia.core import events  # local: events imports database
 
         events.record("action.run", action=name, origin=origin, params=sorted(coerced))

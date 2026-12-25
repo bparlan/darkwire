@@ -581,6 +581,31 @@ def _v28_site_posts(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v29_articles(conn: sqlite3.Connection) -> None:
+    """Articles for the operator's website; every saved text is kept (M43S1)."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS articles ("
+        "id TEXT PRIMARY KEY, "
+        "source_note_id TEXT REFERENCES notes(id) ON DELETE SET NULL, "
+        "agents_may_read INTEGER NOT NULL DEFAULT 0, "
+        "created_at TIMESTAMP NOT NULL, archived_at TIMESTAMP)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS articles_source_note ON articles (source_note_id) "
+        "WHERE source_note_id IS NOT NULL"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS article_versions ("
+        "article_id TEXT NOT NULL REFERENCES articles(id) ON DELETE CASCADE, "
+        "number INTEGER NOT NULL, name TEXT NOT NULL, title TEXT NOT NULL, "
+        "description TEXT NOT NULL, lang TEXT NOT NULL, section TEXT NOT NULL, "
+        "series TEXT NOT NULL, translation_of TEXT NOT NULL, image TEXT NOT NULL, "
+        "categories TEXT NOT NULL, tags TEXT NOT NULL, body TEXT NOT NULL, "
+        "origin TEXT NOT NULL, saved_at TIMESTAMP NOT NULL, "
+        "PRIMARY KEY (article_id, number))"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -612,6 +637,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(26, "questions; notes.question_id", _v26_questions),
     Migration(27, "questions.note_chars; ideas.post_language", _v27_post_language),
     Migration(28, "the website's posts: site_posts", _v28_site_posts),
+    Migration(29, "articles and their versions", _v29_articles),
 )
 LATEST = MIGRATIONS[-1].version
 

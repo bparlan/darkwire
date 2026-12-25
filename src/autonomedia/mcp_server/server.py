@@ -20,7 +20,7 @@ from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
 
 from autonomedia import __version__, actions
-from autonomedia.actions import ActionError, Permission
+from autonomedia.actions import ActionError
 
 logger = logging.getLogger("autonomedia.mcp")
 
@@ -83,9 +83,7 @@ def tools() -> list[types.Tool]:
             name=name,
             description=f"{action.summary} ({action.cls.value})",
             input_schema=_schema(action),
-            annotations=types.ToolAnnotations(
-                read_only_hint=action.cls is Permission.READ
-            ),
+            annotations=types.ToolAnnotations(read_only_hint=action.is_read),
         )
         for name, action in _granted().items()
     ]

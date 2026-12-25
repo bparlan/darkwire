@@ -1,5 +1,26 @@
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-25
+
+Articles for your website: write, import, export (M43S1). Schema v29 (`articles`,
+`article_versions`); the database migrates on the next start, after the automatic backup.
+
+### Added
+- *Library → Articles*: write in Markdown with a preview beside it. Every saved text is kept
+  and can be opened again; a save never writes over a newer version.
+- *Make an article* on an open note; *Import a file*, *Export* and *Read a file* for writing in
+  your own editor, with the header the website uses.
+- Agents may draft and edit articles, their own and those you open to them. Chat and
+  Darkwire's own model get none.
+- `/api/articles`; actions `articles.list`, `articles.get`, `articles.create`, `articles.edit`;
+  permission class `articles`.
+
+### Changed
+- AI policy (`AGENTS.md`): an agent may shape an article from the operator's own words, adding
+  no fact, number or name.
+
+Nothing is published from there yet: checks and approval are M43S2, publishing M43S3.
+
 ## [0.53.0] - 2026-12-25
 
 Share a post of the website (M42S2). No schema change.

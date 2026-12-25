@@ -304,6 +304,11 @@ These are requirements, not descriptions; each has a test in
   word, checked on the server; quotes are never offered. A post that is not shareable is refused for every
   origin. Ideas with one post's link are one campaign, never two. While a post is off the site, no draft that
   links to it goes out, by hand either (`tests/unit/test_site_share.py`).
+- **INV-60 — An article is private and never written over (M43S1).** Every saved text is kept; a save
+  names the version it changes and is refused when another one came since. An agent gets an article only
+  when it created it or the operator opened it; Chat and the model never do; no event or log holds a word
+  of it. Nothing publishes an article yet. An exported file read back is the same article, and header
+  fields that are not kept are named (`tests/unit/test_articles.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

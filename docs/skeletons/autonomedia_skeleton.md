@@ -47,6 +47,11 @@ async def _posts_passages(name: str) -> dict[str, Any]
 async def _posts_share(name: str, description: bool=True, passage: str='', question: str='', platforms: list[str] | None=None) -> dict[str, Any]
 def _share_errors() -> Iterator[None]
 async def _posts_refresh(accept_fewer: bool=False) -> dict[str, Any]
+def _article_errors() -> Iterator[None]
+def _articles_list() -> dict[str, Any]
+def _articles_get(article_id: str) -> dict[str, Any]
+def _articles_create(**fields: Any) -> dict[str, Any]
+def _articles_edit(article_id: str, version: int, **fields: Any) -> dict[str, Any]
 def _media_row(media_id: str) -> dict[str, Any]
 def _media_public(row: dict[str, Any]) -> dict[str, Any]
 def _operator_only(what: str) -> None
@@ -107,6 +112,7 @@ class Param
     def __post_init__(self) -> None
     def describe(self) -> dict[str, Any]
 class Action
+    def is_read(self) -> bool
     def describe(self) -> dict[str, Any]
 def register(action: Action) -> Action
 def describe() -> list[dict[str, Any]]
@@ -537,6 +543,47 @@ def file_lock(target: Path) -> Iterator[None]
 def update_private_json(path: Path, change: Callable[[dict[str, Any]], dict[str, Any] | None]) -> dict[str, Any]
 def delete_private_json(path: Path) -> bool
 def chunked(items: Sequence[T], size: int) -> Iterator[Sequence[T]]
+```
+
+### src/autonomedia/articles/__init__.py
+_Articles for the operator's website: written, kept and exported (M43)._
+
+### src/autonomedia/articles/fields.py
+_An article's fields: their limits and form, and a name from a title; pure (M43S1)._
+```python
+class BadArticle(ValueError)
+def name_from(title: str) -> str
+def _line(name: str, value: str) -> str
+def _items(name: str, values: list[str]) -> list[str]
+def clean(given: Mapping[str, Any], before: Mapping[str, Any]=EMPTY) -> dict[str, Any]
+```
+
+### src/autonomedia/articles/file.py
+_An article as a Markdown file with the site's header, and back; pure (M43S1)._
+```python
+class ArticleFile
+def _text(value: str) -> str
+def _list(value: str) -> list[str]
+def _header(block: str) -> dict[str, str | list[str]]
+def read(text: str, filename: str='') -> ArticleFile
+def _quoted(value: str) -> str
+def write(article: Mapping[str, Any]) -> str
+def file_name(article: Mapping[str, Any]) -> str
+```
+
+### src/autonomedia/articles/write.py
+_Start, save and import articles, and what an agent may see of them (M43S1)._
+```python
+def _by_operator() -> bool
+def _readable(article: dict[str, Any]) -> dict[str, Any]
+def get(article_id: str) -> dict[str, Any]
+def listed() -> list[dict[str, Any]]
+def create(fields: Mapping[str, Any]) -> dict[str, Any]
+def save(article_id: str, fields: Mapping[str, Any], based_on: int) -> dict[str, Any]
+def _first_line(text: str) -> str
+def from_note(note_id: str) -> dict[str, Any]
+def import_file(text: str, filename: str) -> tuple[dict[str, Any], list[str]]
+def read_back(article_id: str, text: str, filename: str, based_on: int) -> tuple[dict[str, Any], list[str]]
 ```
 
 ### src/autonomedia/browser/__init__.py
@@ -1232,6 +1279,29 @@ def content_state(row: Mapping[str, Any], *, eligible: bool=False) -> str
 ### src/autonomedia/core/database/__init__.py
 _SQLite storage for Darkwire: one shared connection, split by table._
 
+### src/autonomedia/core/database/articles.py
+_``articles`` and ``article_versions``: texts for the operator's website (M43S1)._
+```python
+class UnknownArticle(LookupError)
+class ArticleRefused(ValueError)
+class ArticleChanged(ValueError)
+def _public(row: sqlite3.Row) -> dict[str, Any]
+def _find(conn: sqlite3.Connection, article_id: str) -> dict[str, Any]
+def _add_version(conn: sqlite3.Connection, article_id: str, number: int, fields: Mapping[str, Any]) -> None
+def create_article(fields: Mapping[str, Any], *, note_id: str | None=None, agents_may_read: bool) -> dict[str, Any]
+def get_article(article_id: str) -> dict[str, Any]
+def save_article(article_id: str, fields: Mapping[str, Any], based_on: int) -> dict[str, Any]
+def list_articles(*, archived: bool=False, for_agents: bool=False) -> list[dict[str, Any]]
+def count_archived_articles() -> int
+def article_versions(article_id: str) -> list[dict[str, Any]]
+def article_version(article_id: str, number: int) -> dict[str, Any]
+def _change(article_id: str, change: str, value: object, event: str) -> dict[str, Any]
+def archive_article(article_id: str) -> dict[str, Any]
+def restore_article(article_id: str) -> dict[str, Any]
+def open_to_agents(article_id: str, allowed: bool) -> dict[str, Any]
+def delete_article(article_id: str) -> None
+```
+
 ### src/autonomedia/core/database/async_api.py
 _``async_*`` wrappers over the sync functions, run in a worker thread._
 ```python
@@ -1679,6 +1749,7 @@ def _v25_notes(conn: sqlite3.Connection) -> None
 def _v26_questions(conn: sqlite3.Connection) -> None
 def _v27_post_language(conn: sqlite3.Connection) -> None
 def _v28_site_posts(conn: sqlite3.Connection) -> None
+def _v29_articles(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -2833,6 +2904,29 @@ def main() -> None
 _``GET /api/alerts``: the alert rules that hold right now, and the registry._
 ```python
 def get_alerts() -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/articles.py
+_``/api/articles``: texts for the operator's website (M43S1)._
+```python
+class ArticleFields(BaseModel)
+class NewArticle(ArticleFields)
+class SavedArticle(ArticleFields)
+class ArticleUpload(BaseModel)
+class ForAgents(BaseModel)
+def _errors() -> Iterator[None]
+def articles(archived: bool=False) -> dict[str, Any]
+def create(payload: NewArticle) -> dict[str, Any]
+def import_file(payload: ArticleUpload) -> dict[str, Any]
+def article(article_id: str) -> dict[str, Any]
+def save(article_id: str, payload: SavedArticle) -> dict[str, Any]
+def delete(article_id: str) -> None
+def versions(article_id: str) -> dict[str, Any]
+def version(article_id: str, number: int) -> dict[str, Any]
+def export(article_id: str) -> Response
+def archive(article_id: str) -> dict[str, Any]
+def restore(article_id: str) -> dict[str, Any]
+def for_agents(article_id: str, payload: ForAgents) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/brands.py

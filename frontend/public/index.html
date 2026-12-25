@@ -125,6 +125,9 @@
                 <button type="button" class="nav-item" data-page="library" hidden data-view="notes" aria-label="Notes">
                     <span class="nav-label">Notes</span>
                 </button>
+                <button type="button" class="nav-item" data-page="library" hidden data-view="articles" aria-label="Articles">
+                    <span class="nav-label">Articles</span>
+                </button>
                 <button type="button" class="nav-item" data-page="library" hidden data-view="site" aria-label="Site posts">
                     <span class="nav-label">Site posts</span>
                 </button>
@@ -282,6 +285,105 @@
                     <div id="notes-filters" class="inbox-filters" role="group" aria-label="Show"></div>
                     <p id="notes-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
                     <ol id="notes-list" class="notes-list" aria-label="Notes"></ol>
+                </div>
+            </section>
+
+            <section id="view-articles" class="view" role="region" aria-label="Articles view" hidden>
+                <div id="articles-page" class="card">
+                    <div class="view-head">
+                        <h2 class="page-title">Articles</h2>
+                        <button id="articles-import" type="button">Import a file</button>
+                        <input id="articles-file" type="file" accept=".md,.markdown,.txt,text/markdown" aria-label="Markdown file to import" hidden>
+                    </div>
+                    <div class="article-new">
+                        <label for="article-new-title" class="sr-only">Title of a new article</label>
+                        <input type="text" id="article-new-title" maxlength="200" placeholder="Title of a new article">
+                        <button id="article-start" class="primary" type="button">New article</button>
+                    </div>
+                    <p id="articles-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
+                    <ol id="articles-list" class="site-list" aria-label="Articles"></ol>
+                    <button id="articles-archived" class="link-button" type="button" hidden></button>
+                </div>
+                <div id="article-page" class="card" hidden>
+                    <button id="article-back" class="link-button" type="button">← Articles</button>
+                    <div class="view-head">
+                        <h2 class="page-title" id="article-heading"></h2>
+                        <div class="row-actions">
+                            <button id="article-save" class="primary" type="button">Save</button>
+                            <button id="article-discard" type="button" hidden>Discard changes</button>
+                            <button id="article-export" type="button">Export</button>
+                            <button id="article-read" type="button">Read a file</button>
+                            <input id="article-file" type="file" accept=".md,.markdown,.txt,text/markdown" aria-label="Markdown file for this article" hidden>
+                            <button id="article-archive" type="button">Archive</button>
+                        </div>
+                    </div>
+                    <p id="article-status" class="view-summary" role="status" aria-live="polite"></p>
+                    <p id="article-note" class="muted" hidden>Made from a note; the note stays as it was.</p>
+                    <form id="article-form">
+                        <div class="article-field">
+                            <label for="article-title">Title</label>
+                            <input type="text" id="article-title" maxlength="200">
+                        </div>
+                        <div class="article-sides">
+                            <div class="article-field">
+                                <label for="article-body">Text (Markdown) <span id="article-words" class="muted"></span></label>
+                                <textarea id="article-body" rows="24" maxlength="200000" spellcheck="true"></textarea>
+                            </div>
+                            <div class="article-field">
+                                <span class="article-label" id="article-preview-label">Preview <span class="muted">close to the site, not the same</span></span>
+                                <div id="article-preview" class="article-preview" role="region" aria-labelledby="article-preview-label" tabindex="0"></div>
+                            </div>
+                        </div>
+                        <details class="article-details">
+                            <summary>For the site: description, address, section, tags</summary>
+                            <div class="article-field">
+                                <label for="article-description">Description</label>
+                                <textarea id="article-description" rows="2" maxlength="500" aria-describedby="article-description-count"></textarea>
+                                <span id="article-description-count" class="muted"></span>
+                            </div>
+                            <div class="article-grid">
+                                <div class="article-field">
+                                    <label for="article-name">Address name</label>
+                                    <input type="text" id="article-name" maxlength="80" placeholder="my-article" autocapitalize="off" spellcheck="false">
+                                </div>
+                                <div class="article-field">
+                                    <label for="article-lang">Language</label>
+                                    <select id="article-lang"><option value="en">English</option><option value="tr">Turkish</option></select>
+                                </div>
+                                <div class="article-field">
+                                    <label for="article-section">Section</label>
+                                    <input type="text" id="article-section" list="article-sections" maxlength="60">
+                                    <datalist id="article-sections"></datalist>
+                                </div>
+                                <div class="article-field">
+                                    <label for="article-categories">Categories, with commas</label>
+                                    <input type="text" id="article-categories">
+                                </div>
+                                <div class="article-field">
+                                    <label for="article-tags">Tags, with commas</label>
+                                    <input type="text" id="article-tags">
+                                </div>
+                                <div class="article-field">
+                                    <label for="article-series">Series</label>
+                                    <input type="text" id="article-series" list="article-serieses" maxlength="60">
+                                    <datalist id="article-serieses"></datalist>
+                                </div>
+                                <div class="article-field">
+                                    <label for="article-translation-of">Translation of (address name)</label>
+                                    <input type="text" id="article-translation-of" maxlength="80" autocapitalize="off" spellcheck="false">
+                                </div>
+                                <div class="article-field">
+                                    <label for="article-image">Picture already on the site</label>
+                                    <input type="text" id="article-image" maxlength="300" placeholder="/pictures/name.webp" autocapitalize="off" spellcheck="false">
+                                </div>
+                            </div>
+                        </details>
+                    </form>
+                    <details id="article-versions-box" class="article-details">
+                        <summary>Versions</summary>
+                        <ol id="article-versions" class="article-versions" aria-label="Versions"></ol>
+                    </details>
+                    <label class="article-agents"><input type="checkbox" id="article-agents"> Agents may read and edit this article</label>
                 </div>
             </section>
 

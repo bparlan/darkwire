@@ -1,9 +1,9 @@
 {
-  "active_milestone": null,
-  "pipeline_stage": "Closed",
-  "status": "M42 closed 2026-12-25 (v0.53.0): share site posts",
+  "active_milestone": "M43",
+  "pipeline_stage": "Implementation",
+  "status": "M43S1 implemented 2026-12-25 (v0.54.0): write, import and export articles",
   "last_milestone": "M42",
   "closure_record": "docs/archive/M42-closure.md",
-  "maintenance_tip": "v0.53.0 ships M42S2; evidence in docs/verifications/V-M42S2-01.md, behaviour in docs/CHANGELOG.md [0.53.0]",
-  "next_action": "Referral repeats in place of shared posts: show the operator the numbers. Articles (phase B of plans/2026-12-24_SITE_AND_ARTICLES_PLAN.md) start on the operator's yes"
+  "maintenance_tip": "v0.54.0 ships M43S1; evidence in docs/verifications/V-M43S1-01.md, behaviour in docs/CHANGELOG.md [0.54.0]",
+  "next_action": "M43S2 (checks, approval, rehearsal to a file) starts on the operator's yes. Referral repeats in place of shared posts: still the operator's decision"
 }

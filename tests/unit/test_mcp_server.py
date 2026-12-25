@@ -56,7 +56,8 @@ async def test_the_tools_are_exactly_the_agent_permitted_actions(db):
         assert set(schema["properties"]) == {p.name for p in action.params}
         assert schema["required"] == [p.name for p in action.params if p.required]
         assert schema["additionalProperties"] is False
-        assert tool.annotations.read_only_hint is (action.cls.value == "read")
+        reads = action.cls.value == "read" or name in ("articles.list", "articles.get")
+        assert tool.annotations.read_only_hint is reads
 
 
 async def test_an_agent_creates_drafts_and_lists_them(db):

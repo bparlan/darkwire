@@ -20,6 +20,7 @@ import { loadContents } from './contents.js';
 import { loadBrands } from './brands.js';
 import { loadCategories } from './categories.js';
 import { loadNotes } from './notes.js';
+import { loadArticles } from './articles.js';
 import { loadSite } from './site_posts.js';
 import { showIdeas } from './ideas.js';
 import { openView } from './shared.js';
@@ -27,7 +28,7 @@ import { openView } from './shared.js';
 // Menu entry → its tabs, the first one opens. The tabs' names are in index.html.
 export const PAGES = {
     today: ['today', 'review', 'suggestions'],
-    library: ['ideas', 'notes', 'site', 'contents', 'topics', 'brands'],
+    library: ['ideas', 'notes', 'articles', 'site', 'contents', 'topics', 'brands'],
     calendar: ['week', 'scheduler', 'history', 'results'],
     inbox: ['inbox'],
     setup: ['platforms', 'categories', 'settings'],
@@ -45,6 +46,7 @@ const LOADERS = {
     suggestions: () => loadSuggestions(),
     ideas: showIdeas,
     notes: (id) => loadNotes(id),
+    articles: (id) => loadArticles(id),
     site: () => loadSite(),
     contents: () => loadContents(),
     topics: () => loadTopics(),
@@ -63,8 +65,8 @@ const LOADERS = {
 };
 
 // Views a change made elsewhere must not read again: a review in progress would
-// lose its place, the ideas refresh by themselves.
-const KEEP_AS_IS = new Set(['review', 'ideas']);
+// lose its place, an article its text; the ideas refresh by themselves.
+const KEEP_AS_IS = new Set(['review', 'ideas', 'articles']);
 
 let shown = null; // the address on screen, without its #
 

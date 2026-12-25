@@ -780,6 +780,29 @@
         #share-dialog textarea { width: 100%; }
         #share-status[data-tone="error"] { color: var(--error-text); }
         #site-read [data-tone="error"] { color: var(--error-text); }
+        .article-new { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
+        .article-new input { flex: 1 1 16rem; margin: 0; }
+        .article-field { display: grid; gap: 0.25rem; align-content: start; min-width: 0; margin-bottom: 0.75rem; }
+        .article-field input, .article-field textarea, .article-field select { width: 100%; margin: 0; }
+        .article-field > label, .article-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+        .article-sides { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); }
+        #article-body, .article-preview { height: 36rem; box-sizing: border-box; }
+        #article-body { font-family: ui-monospace, monospace; font-size: 0.85rem; line-height: 1.55; resize: vertical; }
+        .article-preview { overflow: auto; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 6px; overflow-wrap: anywhere; line-height: 1.6; }
+        .article-preview :is(p, li, blockquote, h3, h4, h5, h6) { color: var(--fg); }
+        .article-preview :is(h3, h4, h5, h6) { margin: 1.2em 0 0.4em; }
+        .article-preview > h3:first-child { margin-top: 0; }
+        .article-preview p { margin: 0 0 0.8em; }
+        .article-preview pre { overflow-x: auto; }
+        .article-preview blockquote { margin: 0 0 0.8em; padding-left: 0.8rem; border-left: 3px solid var(--border); }
+        .md-link { text-decoration: underline dotted; }
+        .md-picture { display: inline-block; padding: 0.3rem 0.6rem; border: 1px dashed var(--border); color: var(--muted); }
+        .article-details { margin: 0.5rem 0 1rem; }
+        .article-details > summary { cursor: pointer; margin-bottom: 0.5rem; }
+        .article-grid { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); }
+        .article-versions li, .article-versions span { color: var(--fg); }
+        .article-versions { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+        .article-agents { display: flex; gap: 0.5rem; align-items: center; }
         .note-question { margin: 0 0 0.25rem; }
         .question textarea { width: 100%; margin-bottom: 0.5rem; }
         .question-text { margin: 0 0 0.6rem; font-size: 1.05rem; color: var(--fg); }

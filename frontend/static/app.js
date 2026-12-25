@@ -11,6 +11,7 @@ import { bindCalendar } from './calendar.js';
 import { bindHistory } from './history.js';
 import { bindNotes } from './notes.js';
 import { bindShare } from './share_dialog.js';
+import { bindArticles } from './articles.js';
 import { bindSite } from './site_posts.js';
 import { bindTopics } from './topics.js';
 import { bindResults } from './results.js';
@@ -116,6 +117,7 @@ document.getElementById('rail-new-idea').addEventListener('click', () => openIde
 bindIdeaEditor();
 bindTopics();
 bindNotes();
+bindArticles();
 bindSite();
 bindShare();
 bindInbox();
