@@ -4,6 +4,7 @@
 // in any editor through a Markdown file. #articles is the list, #articles/<id>
 // one article. Nothing here publishes, and no model reads an article. What is
 // typed and not saved stays in this page until it is saved or taken back.
+// Checks and approval (M43S2) are for the saved version on screen.
 
 import { getJSON, sendJSON } from './api.js';
 import { showMarkdown } from './markdown.js';
@@ -22,6 +23,7 @@ let ticket = 0; // only the newest answer is shown
 let archived = false; // which list is shown
 let open = null; // the article in the editor, as the server has it
 let preview = null; // timer
+let checked = null; // what the open article still needs: { version, ready, problems }
 const unsaved = new Map(); // article id → { version, fields } typed and not saved
 
 let shown = Promise.resolve(); // settles when the page asked for last is read
@@ -102,6 +104,7 @@ function row(article) {
             button('Delete for good', `Delete for good: ${article.title}`, () => deleteForGood(article)),
         );
     }
+    if (article.approved) marks.append(el('span', 'Approved', 'site-mark'));
     if (unsaved.has(article.id)) marks.append(el('span', 'Unsaved changes', 'site-mark'));
     if (article.agents_may_read) marks.append(el('span', 'Agents may read this', 'muted'));
     if (marks.childElementCount) item.append(marks);
@@ -126,6 +129,7 @@ async function readList() {
     const answer = await getJSON(`/api/articles?archived=${archived}`);
     fillChoices('article-sections', answer.sections);
     fillChoices('article-serieses', answer.series);
+    byId('article-categories-known').textContent = answer.categories.length ? `On your site: ${answer.categories.join(', ')}` : '';
     return answer;
 }
 
@@ -204,6 +208,73 @@ function renderSaved() {
     if (waiting) say('Unsaved changes.');
     else say(`Version ${open.version}, saved ${formatAge(open.saved_at)}${open.origin === 'operator' ? '' : ` by an ${open.origin}`}.`);
     byId('article-heading').textContent = open.title;
+    renderReady();
+}
+
+// --- checks, approval, rehearsal ---------------------------------------------
+function readyText(waiting) {
+    if (open.archived_at !== null) return 'Archived. Restore it to approve it.';
+    if (waiting) return 'Save your changes first: the checks read the saved text.';
+    if (open.approved) return `You approved this version ${formatAge(open.approved_at)}. A later change needs a new approval. Nothing is published yet.`;
+    if (!checked) return 'Checking…';
+    const before = open.approved_version ? `You approved version ${open.approved_version}; this is version ${open.version}. ` : '';
+    if (!checked.ready) return `${before}Not ready yet.`;
+    return before + (checked.problems.length ? 'Ready, once you have looked at these.' : 'Every check passed.');
+}
+
+function problemRow({ must, text }) {
+    const item = el('li', null, must ? 'must' : 'look');
+    item.append(el('strong', must ? 'Needed: ' : 'Look: '), text);
+    return item;
+}
+
+function renderReady() {
+    const waiting = unsaved.has(open.id);
+    const live = open.archived_at === null;
+    const settled = live && !waiting;
+    byId('article-ready-status').textContent = readyText(waiting);
+    byId('article-problems').replaceChildren(...(settled && checked ? checked.problems.map(problemRow) : []));
+    byId('article-approve').hidden = !live || open.approved;
+    byId('article-approve').disabled = !settled || !checked?.ready;
+    byId('article-approve').textContent = `Approve version ${open.version}`;
+    byId('article-rehearse').hidden = !settled || !open.approved;
+    byId('article-unapprove').hidden = !live || !open.approved;
+    if (!settled || !open.approved) byId('article-rehearsal').hidden = true;
+}
+
+async function runChecks() {
+    const { id, version, archived_at: away } = open;
+    checked = null;
+    renderReady();
+    if (away !== null) return;
+    let found;
+    try {
+        found = await getJSON(articleUrl(id, '/check'));
+    } catch (err) {
+        if (open?.id === id && open.version === version) byId('article-ready-status').textContent = `Could not check it: ${err.message}`;
+        return;
+    }
+    if (open?.id !== id || open.version !== found.version) return;
+    checked = found;
+    renderReady();
+}
+
+// Keep the answer only while the same article is on screen.
+async function decide(act, body) {
+    const { id } = open;
+    const article = await sendJSON('POST', articleUrl(id, act), body);
+    if (open?.id !== id) return;
+    open = article;
+    renderSaved();
+}
+
+async function rehearse() {
+    const { id } = open;
+    const made = await sendJSON('POST', articleUrl(id, '/rehearse'));
+    if (open?.id !== id) return;
+    byId('article-rehearsal-about').textContent = `Written on this computer only: ${made.file}. Published today, it would be ${made.path} in your site's repository, and open at ${made.address}`;
+    byId('article-rehearsal-file').textContent = made.text;
+    byId('article-rehearsal').hidden = false;
 }
 
 function onTyping() {
@@ -225,6 +296,8 @@ function renderArticle(article) {
     byId('article-note').hidden = !article.source_note_id;
     byId('article-versions').replaceChildren();
     byId('article-versions-box').open = false;
+    byId('article-rehearsal').hidden = true;
+    runChecks();
     renderSaved();
     renderCounts();
     renderPreview();
@@ -268,6 +341,7 @@ async function save() {
     if (open?.id !== id) return;
     if (unsaved.has(id)) {
         open = article;
+        runChecks();
         renderSaved();
     } else {
         renderArticle(article);
@@ -404,6 +478,16 @@ export function bindArticles() {
     on('article-back', () => go());
     on('article-discard', discard);
     on('article-archive', archive);
+    on('article-rehearse', rehearse);
+    on('article-unapprove', () => decide('/unapprove'));
+    // Not through press(): the button's state is what the checks say.
+    byId('article-approve').addEventListener('click', async () => {
+        try {
+            await decide('/approve', { version: open.version });
+        } catch (err) {
+            say(err.message, 'error');
+        }
+    });
     byId('article-save').addEventListener('click', () => save().catch((err) => say(err.message, 'error')));
     byId('article-export').addEventListener('click', () => {
         if (unsaved.has(open.id)) {

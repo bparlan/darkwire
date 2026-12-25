@@ -31,7 +31,10 @@ _TEXTS = (
 _LISTS = ("categories", "tags")
 _FIELDS = (*_TEXTS, *_LISTS, "body")
 _NOW = "number = (SELECT MAX(number) FROM article_versions WHERE article_id = a.id)"
-_ABOUT = "a.id, a.source_note_id, a.agents_may_read, a.created_at, a.archived_at"
+_ABOUT = (
+    "a.id, a.source_note_id, a.agents_may_read, a.created_at, a.archived_at, "
+    "a.approved_version, a.approved_at, a.approved_hash"
+)
 _VERSION = "v.number AS version, v.origin, v.saved_at"
 
 
@@ -54,6 +57,8 @@ def _public(row: sqlite3.Row) -> dict[str, Any]:
             found[name] = json.loads(found[name])
     if "agents_may_read" in found:
         found["agents_may_read"] = bool(found["agents_may_read"])
+        # An approval is for one version; a newer one is not approved.
+        found["approved"] = found["approved_version"] == found["version"]
     return found
 
 
@@ -118,6 +123,19 @@ def get_article(article_id: str) -> dict[str, Any]:
         return _find(get_pool(), article_id)
 
 
+def _newest(conn: sqlite3.Connection, article_id: str, seen: int) -> dict[str, Any]:
+    """The article, if it can be changed and ``seen`` is its newest version."""
+    now = _find(conn, article_id)
+    if now["archived_at"] is not None:
+        raise ArticleRefused("this article is archived; restore it first")
+    if now["version"] != seen:
+        raise ArticleChanged(
+            f"version {now['version']} was saved since you opened version "
+            f"{seen}; nothing was changed"
+        )
+    return now
+
+
 def save_article(
     article_id: str, fields: Mapping[str, Any], based_on: int
 ) -> dict[str, Any]:
@@ -135,14 +153,7 @@ def save_article(
     """
     with _db_lock:
         conn = get_pool()
-        now = _find(conn, article_id)
-        if now["archived_at"] is not None:
-            raise ArticleRefused("this article is archived; restore it first")
-        if now["version"] != based_on:
-            raise ArticleChanged(
-                f"version {now['version']} was saved since you opened version "
-                f"{based_on}; nothing was changed"
-            )
+        now = _newest(conn, article_id, based_on)
         if any(now[name] != fields[name] for name in _FIELDS):
             _add_version(conn, article_id, based_on + 1, fields)
             _event(conn, "article.saved", article_id=article_id, version=based_on + 1)
@@ -216,31 +227,74 @@ def article_version(article_id: str, number: int) -> dict[str, Any]:
     return _public(row)
 
 
-def _change(article_id: str, change: str, value: object, event: str) -> dict[str, Any]:
+_NOT_APPROVED = dict.fromkeys(("approved_version", "approved_at", "approved_hash"))
+
+
+def _set(
+    conn: sqlite3.Connection, article_id: str, event: str, **values: object
+) -> dict[str, Any]:
+    changes = ", ".join(f"{name} = ?" for name in values)
+    conn.execute(
+        f"UPDATE articles SET {changes} WHERE id = ?", (*values.values(), article_id)
+    )
+    _event(conn, event, article_id=article_id)
+    conn.commit()
+    return _find(conn, article_id)
+
+
+def _change(article_id: str, event: str, **values: object) -> dict[str, Any]:
     with _db_lock:
         conn = get_pool()
         _find(conn, article_id)
-        conn.execute(
-            f"UPDATE articles SET {change} = ? WHERE id = ?", (value, article_id)
+        return _set(conn, article_id, event, **values)
+
+
+def approve_article(article_id: str, version: int, file_hash: str) -> dict[str, Any]:
+    """Approve one version, which must be the newest.
+
+    Args:
+        article_id: the article.
+        version: the version the operator read.
+        file_hash: the hash of the file it makes.
+
+    Raises:
+        UnknownArticle: there is no such article.
+        ArticleRefused: it is archived.
+        ArticleChanged: ``version`` is not the newest one.
+    """
+    with _db_lock:
+        conn = get_pool()
+        _newest(conn, article_id, version)
+        return _set(
+            conn,
+            article_id,
+            "article.approved",
+            approved_version=version,
+            approved_at=_sqlite_now(),
+            approved_hash=file_hash,
         )
-        _event(conn, event, article_id=article_id)
-        conn.commit()
-        return _find(conn, article_id)
+
+
+def unapprove_article(article_id: str) -> dict[str, Any]:
+    """Take the approval back."""
+    return _change(article_id, "article.unapproved", **_NOT_APPROVED)
 
 
 def archive_article(article_id: str) -> dict[str, Any]:
-    """Put an article away; its note, if any, is open again."""
-    return _change(article_id, "archived_at", _sqlite_now(), "article.archived")
+    """Put an article away, unapproved; its note, if any, is open again."""
+    return _change(
+        article_id, "article.archived", archived_at=_sqlite_now(), **_NOT_APPROVED
+    )
 
 
 def restore_article(article_id: str) -> dict[str, Any]:
     """Take an article back from the archive."""
-    return _change(article_id, "archived_at", None, "article.restored")
+    return _change(article_id, "article.restored", archived_at=None)
 
 
 def open_to_agents(article_id: str, allowed: bool) -> dict[str, Any]:
     """Say whether agents may read and edit this article."""
-    return _change(article_id, "agents_may_read", allowed, "article.agents")
+    return _change(article_id, "article.agents", agents_may_read=allowed)
 
 
 def delete_article(article_id: str) -> None:
@@ -262,6 +316,7 @@ __all__ = [
     "ArticleChanged",
     "ArticleRefused",
     "UnknownArticle",
+    "approve_article",
     "archive_article",
     "article_version",
     "article_versions",
@@ -273,4 +328,5 @@ __all__ = [
     "open_to_agents",
     "restore_article",
     "save_article",
+    "unapprove_article",
 ]

@@ -574,6 +574,20 @@ def _articles_get(article_id: str) -> dict[str, Any]:
         return {"note": _ARTICLE_TEXT, "article": write.get(article_id)}
 
 
+def _articles_check(article_id: str) -> dict[str, Any]:
+    from autonomedia.articles import approval
+
+    with _article_errors():
+        return approval.report(article_id)
+
+
+def _articles_approve(article_id: str, version: int) -> dict[str, Any]:
+    from autonomedia.articles import approval
+
+    with _article_errors():
+        return {"article": approval.approve(article_id, version)}
+
+
 def _articles_create(**fields: Any) -> dict[str, Any]:
     from autonomedia.articles import write
 
@@ -1568,6 +1582,24 @@ for _action in (
         _articles_get,
         (Param("article_id", "str", "the article", required=True),),
         only_reads=True,
+    ),
+    Action(
+        "articles.check",
+        "What an article still needs before the operator can approve it",
+        Permission.ARTICLES,
+        _articles_check,
+        (Param("article_id", "str", "the article", required=True),),
+        only_reads=True,
+    ),
+    Action(
+        "articles.approve",
+        "Approve one version of an article; it is not published by this",
+        Permission.APPROVE,
+        _articles_approve,
+        (
+            Param("article_id", "str", "the article", required=True),
+            Param("version", "int", "the version you read", required=True),
+        ),
     ),
     Action(
         "articles.create",

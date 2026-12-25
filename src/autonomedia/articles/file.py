@@ -11,6 +11,7 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from autonomedia.articles.fields import BadArticle, name_from
@@ -168,8 +169,8 @@ def _quoted(value: str) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def write(article: Mapping[str, Any]) -> str:
-    """The article as a file; without a date, which is the day of publishing."""
+def write(article: Mapping[str, Any], day: date | None = None) -> str:
+    """The article as a file; ``day`` is the day of publishing, once it is known."""
     lines = []
     for key, name in _KEYS.items():
         value = article[name]
@@ -179,6 +180,8 @@ def write(article: Mapping[str, Any]) -> str:
             lines.append(f"{key}: [{', '.join(map(_quoted, value))}]")
         else:
             lines.append(f"{key}: {_quoted(value)}")
+    if day is not None:
+        lines.insert(1, f"date: {_quoted(day.isoformat())}")
     return "\n".join(["---", *lines, "---", "", str(article["body"]), ""])
 
 

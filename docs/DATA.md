@@ -348,10 +348,13 @@ long that was before the answer was added; schema v27). `kind` is also `reply`, 
 `title`, `description`, `lang`, `date` (a year, a month or a day), `section`, `series`, `tags`
 (JSON), `image`, `translation`, `shareable`, `seen_at` (last read that listed it) and `gone_at`
 (it left the list; rows are never deleted). Whether a post is shared follows from
-`ideas.link_url`. The runtime flag `site_read` holds the last read.
+`ideas.link_url`. `categories` (JSON, v30) stays empty while the site's list does not name them.
+The runtime flag `site_read` holds the last read.
 
 `articles` (schema v29): `id`, `source_note_id` (the note it was made from),
-`agents_may_read`, `created_at`, `archived_at`. `article_versions`: every saved text by
+`agents_may_read`, `created_at`, `archived_at`; since v30 `approved_version`, `approved_at` and
+`approved_hash` (the file without its date). It is approved while `approved_version` is the newest.
+`article_versions`: every saved text by
 `article_id` and `number`: `name`, `title`, `description`, `lang`, `section`, `series`,
 `translation_of`, `image`, `categories` and `tags` (JSON), `body` (Markdown), `origin` (who
 saved it) and `saved_at`. The highest number is the article; no text is stored twice. A note

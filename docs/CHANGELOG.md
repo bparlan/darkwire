@@ -1,5 +1,22 @@
 ## [Unreleased]
 
+## [0.55.0] - 2026-12-25
+
+Check, approve and rehearse an article (M43S2). Schema v30 (`articles.approved_*`,
+`site_posts.categories`); the database migrates on the next start, after the automatic backup.
+
+### Added
+- *Before it is published* under every article: what is still needed, and what to look at.
+  Plain rules, compared with the posts on your site; no model.
+- *Approve* one version. Any later change, by you or an agent, needs a new approval.
+- *Rehearse* writes the file as it would be published today, on this computer only.
+- When an agent worked on an article, the numbers, links and brands it added are named.
+- The site's list may name each post's categories; they are then compared too.
+- `/api/articles/{id}/check`, `/approve`, `/unapprove`, `/rehearse`; actions `articles.check`
+  and `articles.approve` (operator only).
+
+Nothing is published from there yet: that is M43S3.
+
 ## [0.54.0] - 2026-12-25
 
 Articles for your website: write, import, export (M43S1). Schema v29 (`articles`,

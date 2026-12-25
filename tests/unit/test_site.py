@@ -44,6 +44,7 @@ def _post(name: str, **more) -> dict:
         "section": "essays",
         "series": None,
         "tags": ["media literacy"],
+        "categories": ["english"],
         "image": None,
         "translation": None,
         "shareable": True,

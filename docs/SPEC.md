@@ -309,6 +309,11 @@ These are requirements, not descriptions; each has a test in
   when it created it or the operator opened it; Chat and the model never do; no event or log holds a word
   of it. Nothing publishes an article yet. An exported file read back is the same article, and header
   fields that are not kept are named (`tests/unit/test_articles.py`).
+- **INV-61 — An approval is for one file (M43S2).** The operator approves the newest version of an
+  article, and only when nothing the site needs is missing. The approval holds that version and the
+  hash of its file; any later save, archiving, or a file with another hash means there is none. Only
+  `articles.approval.approved` gives an article to be written out. A rehearsal stays beside the
+  database (`tests/unit/test_article_approval.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

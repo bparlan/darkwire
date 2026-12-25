@@ -980,6 +980,12 @@ there yet, and nothing leaves this computer.
   meanwhile. Nothing was written over: copy what you need, then **Discard changes**.
 - **Agents may read and edit this article** is off unless an agent started it. An agent can
   never see your other articles. Chat and Darkwire's own model see none.
+- **Before it is published** checks the saved text. *Needed* must be fixed first: a missing
+  description, a name your site already uses, a picture without a description. *Look* is for your
+  eyes only, and never stops you. If it says your site's list was not read, open **Site posts**.
+- **Approve** is for the version you see. Any change after it, also by an agent, needs a new one.
+- **Rehearse** shows the file as it would be published today. It stays on this computer, in
+  `runtime/rehearsals/`.
 - **Archive** puts an article away; only an archived one can be deleted for good.
 
 Import reads titles, lists and quoted text in the file's header. It names the fields it does not

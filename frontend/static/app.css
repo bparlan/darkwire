@@ -800,6 +800,15 @@
         .article-details { margin: 0.5rem 0 1rem; }
         .article-details > summary { cursor: pointer; margin-bottom: 0.5rem; }
         .article-grid { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); }
+        .article-ready { margin: 1rem 0; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 6px; }
+        .article-ready h3 { margin: 0 0 0.4rem; }
+        .article-ready p { color: var(--fg); overflow-wrap: anywhere; }
+        .article-problems { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.4rem; }
+        .article-problems li { color: var(--fg); overflow-wrap: anywhere; }
+        .article-problems strong { color: var(--muted); }
+        .article-problems .must strong { color: var(--warning); }
+        #article-rehearsal { margin-top: 0.75rem; }
+        #article-rehearsal pre { max-height: 20rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
         .article-versions li, .article-versions span { color: var(--fg); }
         .article-versions { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
         .article-agents { display: flex; gap: 0.5rem; align-items: center; }

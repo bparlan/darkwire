@@ -23,6 +23,7 @@ from autonomedia.core.database.articles import (
     ArticleChanged,
     ArticleRefused,
     UnknownArticle,
+    approve_article,
     archive_article,
     article_version,
     article_versions,
@@ -34,6 +35,7 @@ from autonomedia.core.database.articles import (
     open_to_agents,
     restore_article,
     save_article,
+    unapprove_article,
 )
 from autonomedia.core.database.async_api import (
     _to_async,
@@ -381,6 +383,7 @@ __all__ = [
     "ArticleChanged",
     "ArticleRefused",
     "UnknownArticle",
+    "approve_article",
     "archive_article",
     "article_version",
     "article_versions",
@@ -392,6 +395,7 @@ __all__ = [
     "open_to_agents",
     "restore_article",
     "save_article",
+    "unapprove_article",
     "list_site_posts",
     "site_post_at",
     "sync_site_posts",

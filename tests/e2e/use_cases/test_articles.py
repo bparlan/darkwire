@@ -1,4 +1,4 @@
-"""Use-case: an article for the website is written, kept and exported (M43S1)."""
+"""Use-case: an article is written, kept, exported (M43S1), approved (M43S2)."""
 
 from __future__ import annotations
 
@@ -186,3 +186,47 @@ def test_from_a_note_and_archived(page: Page, dashboard_base_url: str) -> None:
     expect(
         view.get_by_role("listitem").filter(has_text="E2E note words")
     ).to_have_count(1)
+
+
+def test_checked_approved_rehearsed_and_changed(
+    page: Page, dashboard_base_url: str
+) -> None:
+    view = _start(page, dashboard_base_url, "E2E approval")
+    ready = view.get_by_role("region", name="Before it is published")
+    approve = ready.get_by_role("button", name="Approve version")
+    expect(ready).to_contain_text("Needed: The article has no text.")
+    expect(approve).to_be_disabled()
+
+    text = view.get_by_label("Text (Markdown)")
+    text.fill("I walked. ![](/cat.webp)")
+    view.get_by_text("For the site:").click()
+    view.get_by_label("Description", exact=True).fill("A walk through one town. " * 3)
+    view.get_by_label("Section").fill("essays")
+    view.get_by_label("Categories, with commas").fill("english")
+    expect(ready).to_contain_text("Save your changes first")
+    text.press("ControlOrMeta+s")
+    expect(ready).to_contain_text("Needed: Describe each picture")
+    expect(approve).to_be_disabled()
+    text.fill("I walked.")
+    text.press("ControlOrMeta+s")
+    expect(ready).to_contain_text("Ready, once you have looked at these.")
+
+    ready.get_by_role("button", name="Approve version 3").click()
+    expect(ready).to_contain_text("You approved this version")
+    ready.get_by_role("button", name="Rehearse").click()
+    expect(ready.get_by_label("The file")).to_contain_text('title: "E2E approval"')
+    expect(ready).to_contain_text("Written on this computer only")
+
+    text.fill("I walked on.")
+    expect(ready.get_by_label("The file")).to_be_hidden()
+    text.press("ControlOrMeta+s")
+    expect(ready).to_contain_text("You approved version 3; this is version 4.")
+    ready.get_by_role("button", name="Approve version 4").click()
+    ready.get_by_role("button", name="Take approval back").click()
+    expect(ready.get_by_role("button", name="Approve version 4")).to_be_enabled()
+
+    ready.get_by_role("button", name="Approve version 4").click()
+    expect(ready).to_contain_text("You approved this version")
+    view.get_by_role("button", name="← Articles").click()
+    row = view.get_by_role("listitem").filter(has_text="E2E approval")
+    expect(row).to_contain_text("Approved")

@@ -105,7 +105,7 @@ vanilla-JS ES-module frontend.
 │   ├── web/             # FastAPI app, guard, routers (/api/...)
 │   ├── cli/             # autonomedia-ideas: commands/<area>.py + main.py
 │   ├── questions/       # one question a day: rules, templates, job; no model (M41S2)
-│   ├── articles/        # texts for the operator's website: fields, the Markdown file, who may read (M43)
+│   ├── articles/        # texts for the operator's website: fields, the Markdown file, checks, approval, rehearsal (M43)
 │   ├── site/            # the operator's website: its posts, read as data, and sharing them (M42)
 │   ├── frequency.py     # posts a week asked against the caps, slower proposals (M35)
 │   ├── review_steps.py  # review one idea at a time: steps, decide, undo (M36)

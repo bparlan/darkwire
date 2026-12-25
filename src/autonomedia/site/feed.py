@@ -22,7 +22,7 @@ TITLE_MAX_CHARS = 300
 DESCRIPTION_MAX_CHARS = 1_000
 LINK_MAX_CHARS = 2_000
 LABEL_MAX_CHARS = 80
-TAGS_MAX = 30
+LABELS_MAX = 30
 
 _NAME = re.compile(r"[\w.-]+")
 _LANG = re.compile(r"[a-z]{2,3}")
@@ -99,6 +99,14 @@ def _link(value: Any, host: str) -> str | None:
     return link if plain and "@" not in parts.netloc and host_of(link) == host else None
 
 
+def _labels(value: Any) -> list[str]:
+    labels = [
+        _text(label, LABEL_MAX_CHARS)
+        for label in (value if isinstance(value, list) else [])
+    ]
+    return list(dict.fromkeys(label for label in labels if label))[:LABELS_MAX]
+
+
 def _post(entry: Any, host: str) -> dict[str, Any] | None:
     if not isinstance(entry, dict):
         return None
@@ -118,10 +126,6 @@ def _post(entry: Any, host: str) -> dict[str, Any] | None:
     )
     if not usable or not url or not title:
         return None
-    tags = entry.get("tags")
-    labels = [
-        _text(tag, LABEL_MAX_CHARS) for tag in (tags if isinstance(tags, list) else [])
-    ]
     return {
         "name": name,
         "url": url,
@@ -132,7 +136,9 @@ def _post(entry: Any, host: str) -> dict[str, Any] | None:
         "date": date,
         "section": _text(entry.get("section"), LABEL_MAX_CHARS),
         "series": _text(entry.get("series"), LABEL_MAX_CHARS) or None,
-        "tags": list(dict.fromkeys(label for label in labels if label))[:TAGS_MAX],
+        "tags": _labels(entry.get("tags")),
+        # A list from before the site named them has none.
+        "categories": _labels(entry.get("categories")),
         "image": _link(entry.get("image"), host),
         "translation": _link(entry.get("translation"), host),
         "shareable": entry.get("shareable") is True,

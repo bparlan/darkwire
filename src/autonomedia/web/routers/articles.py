@@ -1,4 +1,4 @@
-"""``/api/articles``: texts for the operator's website (M43S1).
+"""``/api/articles``: texts for the operator's website (M43).
 
 Everything stays on this computer: no route here publishes or asks a model.
 """
@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from autonomedia.articles import file, write
+from autonomedia.articles import approval, file, write
 from autonomedia.articles.fields import BODY_MAX_CHARS, BadArticle
 from autonomedia.core import database
 from autonomedia.web.routers.notes import note_errors
@@ -58,6 +58,12 @@ class ArticleUpload(BaseModel):
     version: int | None = None
 
 
+class Approval(BaseModel):
+    """``version``: the one the operator read."""
+
+    version: int
+
+
 class ForAgents(BaseModel):
     """Whether agents may read and edit the article."""
 
@@ -79,13 +85,14 @@ def _errors() -> Iterator[None]:
 
 @router.get("")
 def articles(archived: bool = False) -> dict[str, Any]:
-    """The articles without their text, and the sections and series of the site."""
+    """The articles without their text, and what the site already uses."""
     posts = [post for post in database.list_site_posts() if post["gone_at"] is None]
     return {
         "articles": database.list_articles(archived=archived),
         "archived": database.count_archived_articles(),
         "sections": sorted({post["section"] for post in posts if post["section"]}),
         "series": sorted({post["series"] for post in posts if post["series"]}),
+        "categories": sorted({name for post in posts for name in post["categories"]}),
     }
 
 
@@ -132,7 +139,7 @@ def save(article_id: str, payload: SavedArticle) -> dict[str, Any]:
 def delete(article_id: str) -> None:
     """Delete an archived article for good."""
     with _errors():
-        database.delete_article(article_id)
+        approval.delete(article_id)
 
 
 @router.get("/{article_id}/versions")
@@ -160,6 +167,34 @@ def export(article_id: str) -> Response:
         media_type="text/markdown; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )
+
+
+@router.get("/{article_id}/check")
+def check(article_id: str) -> dict[str, Any]:
+    """What the saved text still needs, and what to look at."""
+    with _errors():
+        return approval.report(article_id)
+
+
+@router.post("/{article_id}/approve")
+def approve(article_id: str, payload: Approval) -> dict[str, Any]:
+    """Approve one version; 409 when it is not the newest or something is missing."""
+    with _errors():
+        return approval.approve(article_id, payload.version)
+
+
+@router.post("/{article_id}/unapprove")
+def unapprove(article_id: str) -> dict[str, Any]:
+    """Take the approval back."""
+    with _errors():
+        return database.unapprove_article(article_id)
+
+
+@router.post("/{article_id}/rehearse")
+def rehearse(article_id: str) -> dict[str, Any]:
+    """Write the approved article's file on this machine; nothing is sent."""
+    with _errors():
+        return approval.rehearse(article_id)
 
 
 @router.post("/{article_id}/archive")

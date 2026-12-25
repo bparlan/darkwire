@@ -295,6 +295,8 @@ def test_an_agent_sees_its_own_articles_and_the_opened_ones(client):
 def test_chat_has_no_article_action_and_an_agent_cannot_publish():
     names = [name for name in actions.ACTIONS if name.startswith("articles.")]
     assert sorted(names) == [
+        "articles.approve",
+        "articles.check",
         "articles.create",
         "articles.edit",
         "articles.get",
@@ -306,7 +308,7 @@ def test_chat_has_no_article_action_and_an_agent_cannot_publish():
             actions.run(name, {}, origin="chat")
         assert refused.value.code == "refused"
     hints = {t.name: t.annotations.read_only_hint for t in server.tools()}
-    assert hints["articles_get"] and hints["articles_list"]
+    assert hints["articles_get"] and hints["articles_list"] and hints["articles_check"]
     assert not hints["articles_edit"]
 
 

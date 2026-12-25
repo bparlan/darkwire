@@ -25,6 +25,7 @@ _FIELDS = (
     "section",
     "series",
     "tags",
+    "categories",
     "image",
     "translation",
     "shareable",
@@ -40,7 +41,11 @@ def _host(url: str) -> str:
 
 
 def _stored(post: dict[str, Any]) -> list[Any]:
-    row = {**post, "tags": json.dumps(post["tags"], ensure_ascii=False)}
+    lists = {
+        name: json.dumps(post[name], ensure_ascii=False)
+        for name in ("tags", "categories")
+    }
+    row = {**post, **lists}
     return [row[name] for name in _FIELDS]
 
 
@@ -99,6 +104,7 @@ def list_site_posts() -> list[dict[str, Any]]:
         {
             **dict(row),
             "tags": json.loads(row["tags"]),
+            "categories": json.loads(row["categories"]),
             "shareable": bool(row["shareable"]),
         }
         for row in rows

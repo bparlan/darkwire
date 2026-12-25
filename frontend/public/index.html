@@ -357,7 +357,8 @@
                                 </div>
                                 <div class="article-field">
                                     <label for="article-categories">Categories, with commas</label>
-                                    <input type="text" id="article-categories">
+                                    <input type="text" id="article-categories" aria-describedby="article-categories-known">
+                                    <span id="article-categories-known" class="muted"></span>
                                 </div>
                                 <div class="article-field">
                                     <label for="article-tags">Tags, with commas</label>
@@ -379,6 +380,20 @@
                             </div>
                         </details>
                     </form>
+                    <section class="article-ready" aria-labelledby="article-ready-title">
+                        <h3 id="article-ready-title">Before it is published</h3>
+                        <p id="article-ready-status" class="view-summary" role="status" aria-live="polite"></p>
+                        <ul id="article-problems" class="article-problems" aria-label="Checks"></ul>
+                        <div class="row-actions">
+                            <button id="article-approve" class="primary" type="button">Approve</button>
+                            <button id="article-rehearse" type="button" hidden>Rehearse</button>
+                            <button id="article-unapprove" type="button" hidden>Take approval back</button>
+                        </div>
+                        <div id="article-rehearsal" hidden>
+                            <p id="article-rehearsal-about"></p>
+                            <pre id="article-rehearsal-file" tabindex="0" aria-label="The file"></pre>
+                        </div>
+                    </section>
                     <details id="article-versions-box" class="article-details">
                         <summary>Versions</summary>
                         <ol id="article-versions" class="article-versions" aria-label="Versions"></ol>

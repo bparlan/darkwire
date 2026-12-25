@@ -128,6 +128,9 @@ article only if you created it or the operator ticked *Agents may read this*; an
 - `articles.edit` needs the `version` you read. A `conflict` means someone saved since: read
   the article again and redo your change on the newer text.
 - Every version is kept, so the operator can take yours back.
+- `articles.check` says what is still needed and what to look at. Fix what is needed; never invent
+  a fact to satisfy it. Numbers, links and brands you added are named there, and the operator sees them.
+- Your edit ends an approval. Only the operator approves.
 
 ## Actions
 
@@ -153,6 +156,8 @@ article only if you created it or the operator ticked *Agents may read this*; an
 | `refresh.status` | read | Refreshed texts due before an idea returns, and queued jobs |
 | `articles.list` | articles | Articles for the website, without their text; you see your own and those opened to you |
 | `articles.get` | articles | One article with its text and version |
+| `articles.check` | articles | What an article still needs before the operator can approve it, and what to look at |
+| `articles.approve` | approve | Approve one version of an article; it is not published by this (operator) |
 | `articles.create` | articles | Start an article; it is a draft, never published by this |
 | `articles.edit` | articles | Save an article's next version, based on the version you read; older ones are kept |
 | `brands.list` | read | The Brand Ledger |

@@ -606,6 +606,23 @@ def _v29_articles(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v30_article_approval(conn: sqlite3.Connection) -> None:
+    """The approved version of an article, and the categories of a site post (M43S2)."""
+    wanted = {
+        "articles": {
+            "approved_version": "INTEGER",
+            "approved_at": "TIMESTAMP",
+            "approved_hash": "TEXT",
+        },
+        "site_posts": {"categories": "TEXT NOT NULL DEFAULT '[]'"},
+    }
+    for table, columns in wanted.items():
+        there = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        for column, kind in columns.items():
+            if column not in there:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -638,6 +655,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(27, "questions.note_chars; ideas.post_language", _v27_post_language),
     Migration(28, "the website's posts: site_posts", _v28_site_posts),
     Migration(29, "articles and their versions", _v29_articles),
+    Migration(30, "approved articles; site categories", _v30_article_approval),
 )
 LATEST = MIGRATIONS[-1].version
 

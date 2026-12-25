@@ -50,6 +50,8 @@ async def _posts_refresh(accept_fewer: bool=False) -> dict[str, Any]
 def _article_errors() -> Iterator[None]
 def _articles_list() -> dict[str, Any]
 def _articles_get(article_id: str) -> dict[str, Any]
+def _articles_check(article_id: str) -> dict[str, Any]
+def _articles_approve(article_id: str, version: int) -> dict[str, Any]
 def _articles_create(**fields: Any) -> dict[str, Any]
 def _articles_edit(article_id: str, version: int, **fields: Any) -> dict[str, Any]
 def _media_row(media_id: str) -> dict[str, Any]
@@ -548,6 +550,39 @@ def chunked(items: Sequence[T], size: int) -> Iterator[Sequence[T]]
 ### src/autonomedia/articles/__init__.py
 _Articles for the operator's website: written, kept and exported (M43)._
 
+### src/autonomedia/articles/approval.py
+_Check, approve and rehearse an article (M43S2). Nothing here leaves the machine._
+```python
+def fingerprint(article: Mapping[str, Any]) -> str
+def _own_words(article: Mapping[str, Any]) -> list[str] | None
+def _problems(article: Mapping[str, Any]) -> list[checks.Problem]
+def report(article_id: str) -> dict[str, Any]
+def approve(article_id: str, version: int) -> dict[str, Any]
+def approved(article_id: str) -> dict[str, Any]
+def _folder(article_id: str) -> Path
+def rehearse(article_id: str) -> dict[str, Any]
+def forget_rehearsal(article_id: str) -> None
+def delete(article_id: str) -> None
+```
+
+### src/autonomedia/articles/checks.py
+_What an article still needs before it is approved; plain rules, pure (M43S2)._
+```python
+class Problem
+class Site
+def site_facts(posts: Sequence[Mapping[str, Any]], site: str) -> Site | None
+def _path(link: str) -> str
+def _some(items: Iterable[str]) -> str
+def _prose(body: str) -> str
+def _required(article: Mapping[str, Any]) -> list[Problem]
+def _description(article: Mapping[str, Any]) -> list[Problem]
+def _on_site(article: Mapping[str, Any], site: Site | None, other_names: Iterable[str]) -> list[Problem]
+def _translation(article: Mapping[str, Any], site: Site) -> list[Problem]
+def _links_and_pictures(article: Mapping[str, Any], prose: str, site: Site | None) -> list[Problem]
+def _added(article: Mapping[str, Any], prose: str, said: Sequence[str], ledger: Ledger) -> list[Problem]
+def problems(article: Mapping[str, Any], *, site: Site | None, other_names: Iterable[str]=(), said: Sequence[str] | None=None, ledger: Ledger | None=None) -> list[Problem]
+```
+
 ### src/autonomedia/articles/fields.py
 _An article's fields: their limits and form, and a name from a title; pure (M43S1)._
 ```python
@@ -567,7 +602,7 @@ def _list(value: str) -> list[str]
 def _header(block: str) -> dict[str, str | list[str]]
 def read(text: str, filename: str='') -> ArticleFile
 def _quoted(value: str) -> str
-def write(article: Mapping[str, Any]) -> str
+def write(article: Mapping[str, Any], day: date | None=None) -> str
 def file_name(article: Mapping[str, Any]) -> str
 ```
 
@@ -1290,12 +1325,16 @@ def _find(conn: sqlite3.Connection, article_id: str) -> dict[str, Any]
 def _add_version(conn: sqlite3.Connection, article_id: str, number: int, fields: Mapping[str, Any]) -> None
 def create_article(fields: Mapping[str, Any], *, note_id: str | None=None, agents_may_read: bool) -> dict[str, Any]
 def get_article(article_id: str) -> dict[str, Any]
+def _newest(conn: sqlite3.Connection, article_id: str, seen: int) -> dict[str, Any]
 def save_article(article_id: str, fields: Mapping[str, Any], based_on: int) -> dict[str, Any]
 def list_articles(*, archived: bool=False, for_agents: bool=False) -> list[dict[str, Any]]
 def count_archived_articles() -> int
 def article_versions(article_id: str) -> list[dict[str, Any]]
 def article_version(article_id: str, number: int) -> dict[str, Any]
-def _change(article_id: str, change: str, value: object, event: str) -> dict[str, Any]
+def _set(conn: sqlite3.Connection, article_id: str, event: str, **values: object) -> dict[str, Any]
+def _change(article_id: str, event: str, **values: object) -> dict[str, Any]
+def approve_article(article_id: str, version: int, file_hash: str) -> dict[str, Any]
+def unapprove_article(article_id: str) -> dict[str, Any]
 def archive_article(article_id: str) -> dict[str, Any]
 def restore_article(article_id: str) -> dict[str, Any]
 def open_to_agents(article_id: str, allowed: bool) -> dict[str, Any]
@@ -1750,6 +1789,7 @@ def _v26_questions(conn: sqlite3.Connection) -> None
 def _v27_post_language(conn: sqlite3.Connection) -> None
 def _v28_site_posts(conn: sqlite3.Connection) -> None
 def _v29_articles(conn: sqlite3.Connection) -> None
+def _v30_article_approval(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -2782,6 +2822,7 @@ def host_of(url: str) -> str
 def on_site(url: str | None) -> bool
 def _text(value: Any, limit: int) -> str
 def _link(value: Any, host: str) -> str | None
+def _labels(value: Any) -> list[str]
 def _post(entry: Any, host: str) -> dict[str, Any] | None
 def parse(data: bytes, site: str) -> Listed
 ```
@@ -2907,12 +2948,13 @@ def get_alerts() -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/articles.py
-_``/api/articles``: texts for the operator's website (M43S1)._
+_``/api/articles``: texts for the operator's website (M43)._
 ```python
 class ArticleFields(BaseModel)
 class NewArticle(ArticleFields)
 class SavedArticle(ArticleFields)
 class ArticleUpload(BaseModel)
+class Approval(BaseModel)
 class ForAgents(BaseModel)
 def _errors() -> Iterator[None]
 def articles(archived: bool=False) -> dict[str, Any]
@@ -2924,6 +2966,10 @@ def delete(article_id: str) -> None
 def versions(article_id: str) -> dict[str, Any]
 def version(article_id: str, number: int) -> dict[str, Any]
 def export(article_id: str) -> Response
+def check(article_id: str) -> dict[str, Any]
+def approve(article_id: str, payload: Approval) -> dict[str, Any]
+def unapprove(article_id: str) -> dict[str, Any]
+def rehearse(article_id: str) -> dict[str, Any]
 def archive(article_id: str) -> dict[str, Any]
 def restore(article_id: str) -> dict[str, Any]
 def for_agents(article_id: str, payload: ForAgents) -> dict[str, Any]
