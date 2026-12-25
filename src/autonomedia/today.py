@@ -50,6 +50,8 @@ class Needs:
     crowded: list[dict[str, Any]] = field(default_factory=list)
     #: New ideas whose drafts could not be written (``writing.stuck``).
     unwritten: int = 0
+    #: Articles whose way to the website stopped (``articles.publish``).
+    stuck_articles: int = 0
     suggestions: int = 0
     #: Topics whose ideas could become one campaign (``campaigns.offers``).
     offers: list[dict[str, Any]] = field(default_factory=list)
@@ -183,6 +185,17 @@ def needs(facts: Needs) -> list[Card]:
                 f"{_plural(facts.failed, 'post')} failed",
                 "Retry, or edit the text",
                 "contents",
+                "Open",
+            )
+        )
+    if facts.stuck_articles:
+        found.append(
+            _card(
+                "stuck_articles",
+                alerts.ERROR,
+                f"{_plural(facts.stuck_articles, 'article')} stopped on the way",
+                "Open it to see why, then look again or stop it",
+                "articles",
                 "Open",
             )
         )

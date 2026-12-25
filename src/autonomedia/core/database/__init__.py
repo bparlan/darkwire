@@ -19,6 +19,15 @@ Submodules: ``connection`` (connection and lock), ``schema``, ``ideas``,
 # so ``from autonomedia.core.database import FAILED`` and ``database.settings``
 # worked; keep them.
 from autonomedia.core.config.settings import settings
+from autonomedia.core.database.article_posts import (
+    articles_on_their_way,
+    count_stuck_articles,
+    end_article_post,
+    get_article_post,
+    park_article_post,
+    record_article_step,
+    resume_article_post,
+)
 from autonomedia.core.database.articles import (
     ArticleChanged,
     ArticleRefused,
@@ -35,6 +44,7 @@ from autonomedia.core.database.articles import (
     open_to_agents,
     restore_article,
     save_article,
+    start_article_post,
     unapprove_article,
 )
 from autonomedia.core.database.async_api import (
@@ -356,6 +366,14 @@ from autonomedia.core.status import (
 )
 
 __all__ = [
+    "articles_on_their_way",
+    "count_stuck_articles",
+    "end_article_post",
+    "get_article_post",
+    "park_article_post",
+    "record_article_step",
+    "resume_article_post",
+    "start_article_post",
     "LONG",
     "SHORT",
     "create_text",

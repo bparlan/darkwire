@@ -291,6 +291,16 @@ class Settings:
         return str(registry.get("site_url"))
 
     @property
+    def site_repository(self) -> str:
+        """The website's repository on GitHub, ``owner/name``; empty: none (M43S3)."""
+        return str(registry.get("site_repository"))
+
+    @property
+    def site_github_token(self) -> str:
+        """GitHub token for that repository, ``SITE_GITHUB_TOKEN``; empty if unset."""
+        return os.getenv("SITE_GITHUB_TOKEN", "").strip()
+
+    @property
     def questions_enabled(self) -> bool:
         """Whether Darkwire asks the operator a question a day (M41S2)."""
         return bool(registry.get("questions_enabled"))

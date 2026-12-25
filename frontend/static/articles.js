@@ -2,9 +2,10 @@
 //
 // Library → Articles (M43S1): texts for the operator's website, written here or
 // in any editor through a Markdown file. #articles is the list, #articles/<id>
-// one article. Nothing here publishes, and no model reads an article. What is
+// one article. No model reads an article. What is
 // typed and not saved stays in this page until it is saved or taken back.
-// Checks and approval (M43S2) are for the saved version on screen.
+// Checks and approval (M43S2) are for the saved version on screen. Publish (M43S3)
+// only starts the way: the worker does the steps, and this page asks how far it is.
 
 import { getJSON, sendJSON } from './api.js';
 import { showMarkdown } from './markdown.js';
@@ -14,6 +15,7 @@ import { showUndo } from './undo.js';
 
 const FILE_BYTES_MAX = 800_000; // more than the longest article in any script
 const PREVIEW_WAIT_MS = 250;
+const WAY_WAIT_MS = 3_000; // between two questions how far an article is
 const LINES = ['title', 'name', 'description', 'lang', 'section', 'series', 'translation_of', 'image'];
 const LISTS = ['categories', 'tags'];
 const FIELDS = [...LINES, ...LISTS, 'body'];
@@ -23,7 +25,9 @@ let ticket = 0; // only the newest answer is shown
 let archived = false; // which list is shown
 let open = null; // the article in the editor, as the server has it
 let preview = null; // timer
-let checked = null; // what the open article still needs: { version, ready, problems }
+let checked = null; // what the open article still needs: { version, ready, problems, held }
+let asking = null; // timer
+const WAY_MARKS = { publishing: 'Publishing', stuck: 'Needs you', published: 'Published' };
 const unsaved = new Map(); // article id → { version, fields } typed and not saved
 
 let shown = Promise.resolve(); // settles when the page asked for last is read
@@ -104,7 +108,9 @@ function row(article) {
             button('Delete for good', `Delete for good: ${article.title}`, () => deleteForGood(article)),
         );
     }
-    if (article.approved) marks.append(el('span', 'Approved', 'site-mark'));
+    const way = WAY_MARKS[article.post?.state];
+    if (way) marks.append(el('span', way, 'site-mark'));
+    else if (article.approved) marks.append(el('span', 'Approved', 'site-mark'));
     if (unsaved.has(article.id)) marks.append(el('span', 'Unsaved changes', 'site-mark'));
     if (article.agents_may_read) marks.append(el('span', 'Agents may read this', 'muted'));
     if (marks.childElementCount) item.append(marks);
@@ -143,7 +149,7 @@ async function showList() {
         if (mine !== ticket) return;
         renderFilter(count);
         byId('articles-list').replaceChildren(...articles.map(row));
-        if (articles.length) say('Private: nothing is published from here, and no model reads these.');
+        if (articles.length) say('Private until you publish one; no model reads these.');
         else say(archived ? 'Nothing is archived.' : 'No articles yet. Start one, import a Markdown file, or make one from a note.');
     } catch (err) {
         if (mine === ticket) say(`Could not read the articles: ${err.message}`, 'error');
@@ -212,10 +218,16 @@ function renderSaved() {
 }
 
 // --- checks, approval, rehearsal ---------------------------------------------
+const onItsWay = () => ['publishing', 'stuck'].includes(open.post?.state);
+const isPublished = () => open.post?.state === 'published';
+
 function readyText(waiting) {
+    if (isPublished()) return `Published ${formatAge(open.post.published_at)}. The file on your site is the true one now: change it there.`;
+    if (open.post?.state === 'stuck') return 'It stopped on the way and needs you.';
+    if (onItsWay()) return 'On its way to your website. You can leave this page.';
     if (open.archived_at !== null) return 'Archived. Restore it to approve it.';
     if (waiting) return 'Save your changes first: the checks read the saved text.';
-    if (open.approved) return `You approved this version ${formatAge(open.approved_at)}. A later change needs a new approval. Nothing is published yet.`;
+    if (open.approved) return `You approved this version ${formatAge(open.approved_at)}. A later change needs a new approval. Nothing is published yet.${checked?.held ? ` ${checked.held}` : ''}`;
     if (!checked) return 'Checking…';
     const before = open.approved_version ? `You approved version ${open.approved_version}; this is version ${open.version}. ` : '';
     if (!checked.ready) return `${before}Not ready yet.`;
@@ -230,8 +242,16 @@ function problemRow({ must, text }) {
 
 function renderReady() {
     const waiting = unsaved.has(open.id);
-    const live = open.archived_at === null;
+    const sent = onItsWay() || isPublished();
+    const live = open.archived_at === null && !sent;
     const settled = live && !waiting;
+    byId('article-publish').hidden = !settled || !open.approved;
+    byId('article-publish').disabled = !checked?.ready || Boolean(checked.held);
+    for (const name of FIELDS) field(name).disabled = sent;
+    byId('article-read').disabled = sent;
+    byId('article-archive').disabled = onItsWay();
+    renderWay();
+    byId('article-ready-title').textContent = isPublished() ? 'On your website' : 'Before it is published';
     byId('article-ready-status').textContent = readyText(waiting);
     byId('article-problems').replaceChildren(...(settled && checked ? checked.problems.map(problemRow) : []));
     byId('article-approve').hidden = !live || open.approved;
@@ -266,6 +286,87 @@ async function decide(act, body) {
     if (open?.id !== id) return;
     open = article;
     renderSaved();
+}
+
+// What is done, what is waited for, and the operator's buttons.
+function renderWay() {
+    const { post } = open;
+    byId('article-way').hidden = !post;
+    clearTimeout(asking);
+    if (!post) return;
+    const steps = [
+        ['Sent to GitHub', post.commit_sha],
+        ['Pull request opened', post.pull_number],
+        ['Your site’s check passed, merged', post.merged_at],
+        ['Live on your site', post.published_at],
+    ];
+    const next = steps.findIndex(([, done]) => !done);
+    byId('article-steps').hidden = post.state === 'ended';
+    byId('article-steps').replaceChildren(...steps.map(([text, done], index) => {
+        const item = el('li', `${done ? '✓' : '·'} ${text}`);
+        item.dataset.step = done ? 'done' : 'open';
+        if (index === next && onItsWay()) item.setAttribute('aria-current', 'step');
+        return item;
+    }));
+    const note = post.state === 'ended' ? `Not published: ${post.reason}` : post.reason || post.note || '';
+    byId('article-way-note').textContent = note;
+    byId('article-links').replaceChildren(...[
+        ['Open the page', isPublished() && post.url],
+        ['Pull request', post.pull_url],
+        ['Merge the removal on GitHub', post.removal_url],
+    ].filter(([, url]) => url).map(([text, url]) => {
+        const link = el('a', text);
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        return link;
+    }));
+    byId('article-look-again').hidden = post.state !== 'stuck';
+    byId('article-stop').hidden = !onItsWay() || Boolean(post.merged_at);
+    byId('article-take-back').hidden = !isPublished() || Boolean(post.removal_url);
+    if (post.state === 'publishing') asking = setTimeout(askHowFar, WAY_WAIT_MS);
+}
+
+async function askHowFar() {
+    if (!open) return;
+    const { id } = open;
+    try {
+        const { post } = await getJSON(articleUrl(id, '/post'));
+        if (open?.id !== id || !post) return;
+        if (post.state !== 'ended') {
+            open = { ...open, post };
+            renderReady();
+            return;
+        }
+        await showArticle(id); // the approval is gone with it
+    } catch {
+        if (open?.id === id) asking = setTimeout(askHowFar, WAY_WAIT_MS);
+    }
+}
+
+async function onTheWay(act, body) {
+    const { id } = open;
+    await sendJSON('POST', articleUrl(id, act), body);
+    if (open?.id === id) await showArticle(id);
+}
+
+async function publish() {
+    const { version, title } = open;
+    const sure = await confirmAction({
+        title: 'Publish on your website?',
+        message: `"${title}" goes to your site's public repository and, once its check passes, live. GitHub keeps the text for good, even if you take the page back later.`,
+        confirmLabel: 'Publish',
+    });
+    if (sure) await onTheWay('/publish', { version });
+}
+
+async function takeBack() {
+    const sure = await confirmAction({
+        title: 'Take this article back?',
+        message: 'Darkwire opens a pull request that removes it. The page goes away once you merge that on GitHub, but the text stays in the history there.',
+        confirmLabel: 'Open the pull request',
+    });
+    if (sure) await onTheWay('/take-back');
 }
 
 async function rehearse() {
@@ -479,6 +580,11 @@ export function bindArticles() {
     on('article-discard', discard);
     on('article-archive', archive);
     on('article-rehearse', rehearse);
+    on('article-look-again', () => onTheWay('/look-again'));
+    on('article-stop', () => onTheWay('/stop'));
+    on('article-take-back', takeBack);
+    // Not through press(), as with Approve below.
+    byId('article-publish').addEventListener('click', () => publish().catch((err) => say(err.message, 'error')));
     on('article-unapprove', () => decide('/unapprove'));
     // Not through press(): the button's state is what the checks say.
     byId('article-approve').addEventListener('click', async () => {

@@ -386,8 +386,19 @@
                         <ul id="article-problems" class="article-problems" aria-label="Checks"></ul>
                         <div class="row-actions">
                             <button id="article-approve" class="primary" type="button">Approve</button>
+                            <button id="article-publish" class="primary" type="button" hidden>Publish</button>
                             <button id="article-rehearse" type="button" hidden>Rehearse</button>
                             <button id="article-unapprove" type="button" hidden>Take approval back</button>
+                        </div>
+                        <div id="article-way" hidden>
+                            <ol id="article-steps" class="article-steps" aria-label="The way to your website"></ol>
+                            <p id="article-way-note" role="status" aria-live="polite"></p>
+                            <p id="article-links"></p>
+                            <div class="row-actions">
+                                <button id="article-look-again" type="button">Look again</button>
+                                <button id="article-stop" type="button">Stop</button>
+                                <button id="article-take-back" type="button">Take back</button>
+                            </div>
                         </div>
                         <div id="article-rehearsal" hidden>
                             <p id="article-rehearsal-about"></p>

@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from autonomedia.core.netutil import public_hostname
+from autonomedia.core.netutil import public_hostname, repository_name
 from autonomedia.site.feed import site_address
 
 from .platforms import DEFAULT_MASTODON_INSTANCE, PLATFORM_META, PLATFORMS
@@ -183,6 +183,19 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "",
         env="SITE_URL",
         check=site_address,
+        operator_only=True,
+    ),
+    SettingSpec(
+        "site_repository",
+        "General",
+        "Your website's repository",
+        "On GitHub, as owner/name. Darkwire publishes an article you approved there: "
+        "a pull request with one new file, merged once the site's own check passed. "
+        "It needs SITE_GITHUB_TOKEN in .env, a token for this repository only.",
+        "text",
+        "",
+        env="SITE_REPOSITORY",
+        check=repository_name,
         operator_only=True,
     ),
     SettingSpec(

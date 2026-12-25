@@ -43,7 +43,12 @@ from autonomedia.core.content_state import (
     PAUSED,
     content_state,
 )
-from autonomedia.core.database import list_contents, runtime_flag, schedule_snapshot
+from autonomedia.core.database import (
+    count_stuck_articles,
+    list_contents,
+    runtime_flag,
+    schedule_snapshot,
+)
 from autonomedia.core.status import EXPIRED, GREEN, UNINITIALIZED
 from autonomedia.core.timeutil import heartbeat_is_stale, in_rolling_day, parse_utc
 from autonomedia.engagement import store as engagement_store
@@ -322,6 +327,7 @@ def rail_payload(now: datetime | None = None) -> dict[str, Any]:
             ],
             crowded=[row for row in frequency.fit() if row["over"]],
             unwritten=len(writing.stuck(current)),
+            stuck_articles=count_stuck_articles(),
             offers=campaigns.offers(),
             suggestions=suggestions_open,
             incidents=incidents,

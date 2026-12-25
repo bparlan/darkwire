@@ -13,6 +13,9 @@
 `conftest.py` keeps every test away from the operator: a temp database, no
 `~/.env`, no real platform API or relay, LLM off, windows open.
 
+`fake_github.py` is GitHub in memory for publishing an article; `fake_site_app.py` runs the
+dashboard with it, for the browser tests and for a look by hand.
+
 `unit/test_characterization.py` pins current behaviour (goldens in
 `fixtures/characterization/`). After an intended change, regenerate with
 `CHARACTERIZATION_UPDATE=1` and review the diff.

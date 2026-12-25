@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-25
+
+Publish an article on your website (M43S3). Schema v31 (`article_posts`); the database migrates
+on the next start, after the automatic backup.
+
+### Added
+- *Publish* on an approved article: a pull request with one new file in your site's repository,
+  merged once the site's own check passed on that exact commit, and proven on the live page.
+- The page shows how far it is. *Stop* works until the merge, *Look again* goes on with one that
+  got stuck, *Take back* opens a pull request that removes it. Today says when one needs you.
+- Cut off at any step, it goes on where it was and publishes once.
+- Setting *Your website's repository* and `SITE_GITHUB_TOKEN` in `.env`: `docs/PLAYBOOK.md`,
+  *Publish an article*.
+- `/api/articles/{id}/publish`, `/post`, `/look-again`, `/stop`, `/take-back`; actions
+  `articles.publish` and `articles.take_back` (operator only).
+
 ## [0.55.0] - 2026-12-25
 
 Check, approve and rehearse an article (M43S2). Schema v30 (`articles.approved_*`,

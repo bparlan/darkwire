@@ -301,6 +301,8 @@ def test_chat_has_no_article_action_and_an_agent_cannot_publish():
         "articles.edit",
         "articles.get",
         "articles.list",
+        "articles.publish",
+        "articles.take_back",
     ]
     assert not {entry["name"] for entry in converse.catalog()} & set(names)
     for name in names:

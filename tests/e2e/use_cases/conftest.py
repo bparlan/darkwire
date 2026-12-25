@@ -14,6 +14,7 @@ import sys
 import time
 import urllib.request
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -67,13 +68,13 @@ def _wait_for_health(port: int, timeout: float = 20.0) -> str:
     raise RuntimeError(f"Server did not become healthy on port {port}: {last}")
 
 
-@pytest.fixture(scope="session")
-def dashboard_base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+@contextmanager
+def _server(app: str, log_name: str, profiles: Path) -> Iterator[str]:
     """Launch uvicorn in a subprocess; yield base URL; terminate after."""
     port = _free_port()
     db_path = REPO_ROOT / "runtime" / "tmp" / f"e2e-{port}.db"
-    env = _server_env(tmp_path_factory.mktemp("e2e-profiles"))
-    env["PYTHONPATH"] = str(REPO_ROOT / "src")
+    env = _server_env(profiles)
+    env["PYTHONPATH"] = os.pathsep.join([str(REPO_ROOT / "src"), str(REPO_ROOT)])
     env["AUTONOMEDIA_DB_PATH"] = str(db_path)
     # The session-scoped server starts before function-scoped autouse fixtures,
     # so tests/conftest.py's LLM kill switch never reaches this subprocess.
@@ -81,7 +82,7 @@ def dashboard_base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str
     env["POSTING_WINDOWS"] = "any"  # the queue must not depend on the hour
     # Log to a file, never a pipe: uvicorn's access log would fill an unread
     # pipe and block the server mid-suite.
-    log_path = REPO_ROOT / "runtime" / "tmp" / "e2e-uvicorn.log"
+    log_path = REPO_ROOT / "runtime" / "tmp" / log_name
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_file = log_path.open("w", encoding="utf-8")
     proc = subprocess.Popen(
@@ -89,7 +90,7 @@ def dashboard_base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str
             sys.executable,
             "-m",
             "uvicorn",
-            "autonomedia.web.app:app",
+            app,
             "--host",
             "127.0.0.1",
             "--port",
@@ -115,6 +116,22 @@ def dashboard_base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str
         log_file.close()
         for suffix in ("", "-wal", "-shm"):
             Path(f"{db_path}{suffix}").unlink(missing_ok=True)
+
+
+@pytest.fixture(scope="session")
+def dashboard_base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    """The dashboard, with an empty database."""
+    profiles = tmp_path_factory.mktemp("e2e-profiles")
+    with _server("autonomedia.web.app:app", "e2e-uvicorn.log", profiles) as url:
+        yield url
+
+
+@pytest.fixture(scope="session")
+def publishing_base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    """The dashboard with a pretend GitHub and website (``tests.fake_site_app``)."""
+    profiles = tmp_path_factory.mktemp("e2e-site-profiles")
+    with _server("tests.fake_site_app:app", "e2e-site.log", profiles) as url:
+        yield url
 
 
 @pytest.fixture(scope="session")

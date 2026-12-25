@@ -623,6 +623,20 @@ def _v30_article_approval(conn: sqlite3.Connection) -> None:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
 
+def _v31_article_posts(conn: sqlite3.Connection) -> None:
+    """How far an article is on its way to the website (M43S3)."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS article_posts ("
+        "article_id TEXT PRIMARY KEY REFERENCES articles(id) ON DELETE CASCADE, "
+        "version INTEGER NOT NULL, repository TEXT NOT NULL, branch TEXT NOT NULL, "
+        "path TEXT NOT NULL, file_sha TEXT NOT NULL, url TEXT NOT NULL, "
+        "started_at TIMESTAMP NOT NULL, step_at TIMESTAMP NOT NULL, "
+        "commit_sha TEXT, pull_number INTEGER, pull_url TEXT, merged_at TIMESTAMP, "
+        "published_at TIMESTAMP, stuck_at TIMESTAMP, ended_at TIMESTAMP, "
+        "reason TEXT, note TEXT, removal_url TEXT)"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -656,6 +670,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(28, "the website's posts: site_posts", _v28_site_posts),
     Migration(29, "articles and their versions", _v29_articles),
     Migration(30, "approved articles; site categories", _v30_article_approval),
+    Migration(31, "articles on their way to the website", _v31_article_posts),
 )
 LATEST = MIGRATIONS[-1].version
 

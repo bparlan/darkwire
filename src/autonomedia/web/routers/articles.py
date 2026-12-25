@@ -1,16 +1,18 @@
 """``/api/articles``: texts for the operator's website (M43).
 
-Everything stays on this computer: no route here publishes or asks a model.
+Everything stays on this computer until the operator presses *Publish* on an
+article they approved (M43S3); no route here asks a model.
 """
 
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from autonomedia.articles import approval, file, write
+from autonomedia import worker
+from autonomedia.articles import approval, file, publish, write
 from autonomedia.articles.fields import BODY_MAX_CHARS, BadArticle
 from autonomedia.core import database
 from autonomedia.web.routers.notes import note_errors
@@ -79,7 +81,11 @@ def _errors() -> Iterator[None]:
         raise HTTPException(422, str(exc)) from None
     except database.UnknownArticle as exc:
         raise HTTPException(404, str(exc)) from None
-    except (database.ArticleRefused, database.ArticleChanged) as exc:
+    except (
+        database.ArticleRefused,
+        database.ArticleChanged,
+        publish.NotPublishable,
+    ) as exc:
         raise HTTPException(409, str(exc)) from None
 
 
@@ -171,9 +177,9 @@ def export(article_id: str) -> Response:
 
 @router.get("/{article_id}/check")
 def check(article_id: str) -> dict[str, Any]:
-    """What the saved text still needs, and what to look at."""
+    """What the saved text still needs, what to look at, and what stops publishing."""
     with _errors():
-        return approval.report(article_id)
+        return {**approval.report(article_id), "held": publish.held()}
 
 
 @router.post("/{article_id}/approve")
@@ -195,6 +201,51 @@ def rehearse(article_id: str) -> dict[str, Any]:
     """Write the approved article's file on this machine; nothing is sent."""
     with _errors():
         return approval.rehearse(article_id)
+
+
+def _go_on(tasks: BackgroundTasks) -> None:
+    if worker.running():
+        worker.wake()
+    else:
+        tasks.add_task(worker.run_one, publish.JOB_KIND)
+
+
+@router.get("/{article_id}/post")
+def post(article_id: str) -> dict[str, Any]:
+    """How far the article is on its way to the website."""
+    return {"post": database.get_article_post(article_id)}
+
+
+@router.post("/{article_id}/publish", status_code=202)
+def start(article_id: str, payload: Approval, tasks: BackgroundTasks) -> dict[str, Any]:
+    """Put the approved version on its way; 409 when something stops it."""
+    with _errors():
+        started = publish.start(article_id, payload.version)
+    _go_on(tasks)
+    return {"post": started}
+
+
+@router.post("/{article_id}/look-again", status_code=202)
+def look_again(article_id: str, tasks: BackgroundTasks) -> dict[str, Any]:
+    """Go on with an article that stopped on its way."""
+    with _errors():
+        resumed = publish.look_again(article_id)
+    _go_on(tasks)
+    return {"post": resumed}
+
+
+@router.post("/{article_id}/stop")
+async def stop(article_id: str) -> dict[str, Any]:
+    """Give it up before the merge: close the pull request, drop the branch."""
+    with _errors():
+        return {"post": await publish.stop(article_id)}
+
+
+@router.post("/{article_id}/take-back")
+async def take_back(article_id: str) -> dict[str, Any]:
+    """Open a pull request that removes the published post; you merge it."""
+    with _errors():
+        return {"post": await publish.take_back(article_id)}
 
 
 @router.post("/{article_id}/archive")

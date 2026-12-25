@@ -314,6 +314,12 @@ These are requirements, not descriptions; each has a test in
   hash of its file; any later save, archiving, or a file with another hash means there is none. Only
   `articles.approval.approved` gives an article to be written out. A rehearsal stays beside the
   database (`tests/unit/test_article_approval.py`).
+- **INV-62 — An article is published once, or not (M43S3).** Only an approved file with the approved
+  hash leaves the machine, in a branch that holds nothing else. It is merged only by its exact commit
+  and only after the site's own check passed on it. Every step reads before it writes and is stored
+  when reached, so a stop at any point never publishes twice; nothing is forced or overwritten.
+  *Published* needs the file on the main branch and the text on the live page; otherwise it is parked
+  for the operator (`tests/unit/test_article_publish.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

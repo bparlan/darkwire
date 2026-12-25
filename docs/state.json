@@ -1,9 +1,9 @@
 {
   "active_milestone": "M43",
   "pipeline_stage": "Implementation",
-  "status": "M43S2 implemented 2026-12-25 (v0.55.0): check, approve and rehearse an article",
+  "status": "M43S3 implemented 2026-12-25 (v0.56.0): publish an article through GitHub",
   "last_milestone": "M42",
   "closure_record": "docs/archive/M42-closure.md",
-  "maintenance_tip": "v0.55.0 ships M43S2; evidence in docs/verifications/V-M43S2-01.md, behaviour in docs/CHANGELOG.md [0.55.0]",
-  "next_action": "M43S3 (publish through GitHub; needs a check on pull requests in the site's repository and a token) starts on the operator's yes. Referral repeats in place of shared posts: still the operator's decision"
+  "maintenance_tip": "v0.56.0 ships M43S3; evidence in docs/verifications/V-M43S3-01.md, behaviour in docs/CHANGELOG.md [0.56.0]",
+  "next_action": "The first real article, watched by the operator, proves M43S3. M43S4 (share after publishing) starts on the operator's yes. Referral repeats in place of shared posts: still the operator's decision"
 }

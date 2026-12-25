@@ -56,7 +56,7 @@ Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
 - **M40** Calendar, Inbox, Setup (closed 2026-12-24; v0.45.0 M40S1 the week with movable posts; v0.46.0 M40S2 Inbox, History and Results; v0.47.0 M40S3 Setup).
 - **M41** notes and questions (closed 2026-12-24; v0.48.0 M41S1 notes; v0.50.0 M41S2 one question a day; v0.51.0 M41S3 follow-up, reactions, only what you said). Plan: `plans/2026-12-23_QUESTIONS_AND_SERVER_PLAN.md`.
 - **M42** share site posts (closed 2026-12-25; v0.52.0 M42S1 the website's posts in the Library; v0.53.0 M42S2 share a post). Plan: `plans/2026-12-24_SITE_AND_ARTICLES_PLAN.md`.
-- **M43** articles (active; v0.54.0 M43S1 write, import, export, preview, versions; v0.55.0 M43S2 checks, approval, rehearsal). Next: M43S3 publishing. Plan: `plans/2026-12-24_SITE_AND_ARTICLES_PLAN.md`.
+- **M43** articles (active; v0.54.0 M43S1 write, import, export, preview, versions; v0.55.0 M43S2 checks, approval, rehearsal; v0.56.0 M43S3 publish through GitHub). Next: M43S4 share after publishing. Plan: `plans/2026-12-24_SITE_AND_ARTICLES_PLAN.md`.
 - **Roadmap:** HTTP API with scoped tokens, then an optional UTCP manual.
 
 ## Long-Term Backlog

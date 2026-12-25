@@ -230,3 +230,57 @@ def test_checked_approved_rehearsed_and_changed(
     view.get_by_role("button", name="← Articles").click()
     row = view.get_by_role("listitem").filter(has_text="E2E approval")
     expect(row).to_contain_text("Approved")
+
+
+def _ready_article(page: Page, base: str, title: str) -> None:
+    fields = {
+        "title": title,
+        "description": "A walk through one town, and what it taught me about looking.",
+        "section": "essays",
+        "categories": ["english"],
+        "body": "I walked.",
+    }
+    made = page.request.post(f"{base}/api/articles", data=fields).json()
+    page.goto(f"{base}/#articles/{made['id']}")
+
+
+def test_published_with_progress_and_taken_back(
+    page: Page, publishing_base_url: str
+) -> None:
+    _ready_article(page, publishing_base_url, "E2E goes live")
+    view = _view(page)
+    ready = view.locator(".article-ready")
+    expect(ready.get_by_role("button", name="Publish", exact=True)).to_be_hidden()
+    ready.get_by_role("button", name="Approve version 1").click()
+    ready.get_by_role("button", name="Publish", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_contain_text("GitHub keeps the text for good")
+    dialog.get_by_role("button", name="Publish").click()
+
+    way = ready.get_by_role("list", name="The way to your website")
+    expect(ready).to_contain_text("On its way to your website")
+    expect(view.get_by_label("Text (Markdown)")).to_be_disabled()
+    expect(way.locator('[aria-current="step"]')).to_contain_text("check", timeout=9_000)
+    expect(ready.get_by_role("link", name="Open the page")).to_be_visible(
+        timeout=15_000
+    )
+    expect(ready.get_by_role("heading")).to_have_text("On your website")
+    expect(way.locator('[data-step="done"]')).to_have_count(4)
+    expect(view.get_by_label("Text (Markdown)")).to_be_disabled()
+
+    ready.get_by_role("button", name="Take back").click()
+    page.get_by_role("dialog").get_by_role("button", name="Open the pull").click()
+    expect(ready.get_by_role("link", name="Merge the removal")).to_be_visible()
+    view.get_by_role("button", name="← Articles").click()
+    row = view.get_by_role("listitem").filter(has_text="E2E goes live")
+    expect(row).to_contain_text("Published")
+
+
+def test_publishing_says_what_is_not_set_up(
+    page: Page, dashboard_base_url: str
+) -> None:
+    _ready_article(page, dashboard_base_url, "E2E not set up")
+    ready = _view(page).get_by_role("region", name="Before it is published")
+    ready.get_by_role("button", name="Approve version 1").click()
+    expect(ready).to_contain_text("SITE_GITHUB_TOKEN (.env)")
+    expect(ready.get_by_role("button", name="Publish", exact=True)).to_be_disabled()

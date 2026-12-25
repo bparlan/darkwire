@@ -6,6 +6,8 @@ Official-API clients. Each implements the `Client` protocol in `__init__.py`
 - `mastodon.py`, `bluesky.py`, `threads.py`: their own APIs.
 - `buffer.py`: X, LinkedIn and Facebook Pages through Buffer.
 - `farcaster.py` (Neynar), `nostr.py` (relays), `lens.py` (GraphQL): API only.
+- `github.py`: no platform: the calls that publish an article to the website's
+  repository (M43S3), used by `articles/publish.py`.
 - `token_store.py`: the private token files Threads and Lens renew into.
 - `_http.py`: shared plumbing: bearer headers, `missing_env`, GraphQL
   answers (`graphql_data`), `poll`, bounded concurrent reads

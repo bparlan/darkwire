@@ -588,6 +588,25 @@ def _articles_approve(article_id: str, version: int) -> dict[str, Any]:
         return {"article": approval.approve(article_id, version)}
 
 
+def _articles_publish(article_id: str, version: int) -> dict[str, Any]:
+    from autonomedia.articles import publish
+
+    try:
+        with _article_errors():
+            return {"post": publish.start(article_id, version)}
+    except publish.NotPublishable as exc:
+        raise ActionError("conflict", str(exc)) from None
+
+
+async def _articles_take_back(article_id: str) -> dict[str, Any]:
+    from autonomedia.articles import publish
+
+    try:
+        return {"post": await publish.take_back(article_id)}
+    except publish.NotPublishable as exc:
+        raise ActionError("conflict", str(exc)) from None
+
+
 def _articles_create(**fields: Any) -> dict[str, Any]:
     from autonomedia.articles import write
 
@@ -1600,6 +1619,23 @@ for _action in (
             Param("article_id", "str", "the article", required=True),
             Param("version", "int", "the version you read", required=True),
         ),
+    ),
+    Action(
+        "articles.publish",
+        "Publish an approved article on the website; Darkwire must be running",
+        Permission.APPROVE,
+        _articles_publish,
+        (
+            Param("article_id", "str", "the article", required=True),
+            Param("version", "int", "the version you approved", required=True),
+        ),
+    ),
+    Action(
+        "articles.take_back",
+        "Open a pull request that removes a published article; you merge it",
+        Permission.APPROVE,
+        _articles_take_back,
+        (Param("article_id", "str", "the article", required=True),),
     ),
     Action(
         "articles.create",

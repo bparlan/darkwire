@@ -153,7 +153,7 @@ Publishing needs *Publishing enabled* (`PUBLISH_ENABLED`) and the platform in
 |---|---|
 | Ideas | the Library: one row per campaign, its page, several changed at once |
 | Notes | private thoughts that can become ideas or articles |
-| Articles | texts for your own website: write, import, export, check, approve; every version kept |
+| Articles | texts for your own website: write, import, check, approve, publish on your site; every version kept |
 | Review | one idea at a time: approve, drop, edit, undo |
 | Inbox | replies, mentions and quotes from every API platform; hide a sender |
 | All drafts | every draft and version: edit, approve, pause, publish now |

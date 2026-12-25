@@ -158,6 +158,8 @@ article only if you created it or the operator ticked *Agents may read this*; an
 | `articles.get` | articles | One article with its text and version |
 | `articles.check` | articles | What an article still needs before the operator can approve it, and what to look at |
 | `articles.approve` | approve | Approve one version of an article; it is not published by this (operator) |
+| `articles.publish` | approve | Publish an approved article on the website; Darkwire must be running (operator) |
+| `articles.take_back` | approve | Open a pull request that removes a published article; the operator merges it (operator) |
 | `articles.create` | articles | Start an article; it is a draft, never published by this |
 | `articles.edit` | articles | Save an article's next version, based on the version you read; older ones are kept |
 | `brands.list` | read | The Brand Ledger |

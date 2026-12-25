@@ -52,6 +52,8 @@ def _articles_list() -> dict[str, Any]
 def _articles_get(article_id: str) -> dict[str, Any]
 def _articles_check(article_id: str) -> dict[str, Any]
 def _articles_approve(article_id: str, version: int) -> dict[str, Any]
+def _articles_publish(article_id: str, version: int) -> dict[str, Any]
+async def _articles_take_back(article_id: str) -> dict[str, Any]
 def _articles_create(**fields: Any) -> dict[str, Any]
 def _articles_edit(article_id: str, version: int, **fields: Any) -> dict[str, Any]
 def _media_row(media_id: str) -> dict[str, Any]
@@ -349,6 +351,31 @@ async def register_signer(client: httpx.AsyncClient, signer_uuid: str, app_fid: 
 def _count(value: Any) -> int | None
 ```
 
+### src/autonomedia/apis/github.py
+_The few GitHub calls that publish an article to the website's repository (M43S3)._
+```python
+def blob_sha(data: bytes) -> str
+def _path(path: str) -> str
+class Repository
+    def owner(self) -> str
+    async def _ask(self, method: str, path: str, *, missing_ok: bool=False, body: dict[str, Any] | None=None, params: dict[str, Any] | None=None) -> Any
+    async def main_branch(self) -> str
+    async def head(self, branch: str) -> str | None
+    async def files(self, folder: str, ref: str) -> list[str]
+    async def file_sha(self, path: str, ref: str) -> str | None
+    async def make_branch(self, branch: str, commit: str) -> None
+    async def add_file(self, path: str, data: bytes, branch: str, message: str) -> None
+    async def remove_file(self, path: str, sha: str, branch: str, message: str) -> None
+    async def changed(self, base: str, commit: str) -> list[tuple[str, str, str]]
+    async def pulls(self, branch: str) -> list[dict[str, Any]]
+    async def pull(self, number: int) -> dict[str, Any]
+    async def open_pull(self, branch: str, base: str, title: str, body: str) -> dict[str, Any]
+    async def run(self, workflow: str, commit: str) -> dict[str, Any] | None
+    async def merge(self, number: int, commit: str, title: str) -> None
+    async def close(self, number: int) -> None
+    async def drop_branch(self, branch: str) -> None
+```
+
 ### src/autonomedia/apis/lens.py
 _Lens through its official GraphQL API: post, check the session, read back._
 ```python
@@ -553,6 +580,9 @@ _Articles for the operator's website: written, kept and exported (M43)._
 ### src/autonomedia/articles/approval.py
 _Check, approve and rehearse an article (M43S2). Nothing here leaves the machine._
 ```python
+def today() -> date
+def site_path(article: Mapping[str, Any], day: date) -> str
+def site_address(article: Mapping[str, Any], day: date) -> str
 def fingerprint(article: Mapping[str, Any]) -> str
 def _own_words(article: Mapping[str, Any]) -> list[str] | None
 def _problems(article: Mapping[str, Any]) -> list[checks.Problem]
@@ -604,6 +634,40 @@ def read(text: str, filename: str='') -> ArticleFile
 def _quoted(value: str) -> str
 def write(article: Mapping[str, Any], day: date | None=None) -> str
 def file_name(article: Mapping[str, Any]) -> str
+```
+
+### src/autonomedia/articles/publish.py
+_Publish an approved article through the website's repository (M43S3)._
+```python
+class _Wait(Exception)
+class _Held(Exception)
+class _Stuck(Exception)
+class _Over(Exception)
+class NotPublishable(ValueError)
+def held() -> str | None
+def _switched_off() -> str | None
+def start(article_id: str, version: int) -> dict[str, Any]
+def _repository(client: httpx.AsyncClient, name: str) -> Repository
+def _approved_file(post: dict[str, Any]) -> tuple[dict[str, Any], bytes]
+async def _commit(repo: Repository, post: dict[str, Any]) -> dict[str, Any]
+async def _pull(repo: Repository, post: dict[str, Any]) -> dict[str, Any]
+async def _merge(repo: Repository, post: dict[str, Any]) -> dict[str, Any]
+def _on_the_page(body: str, site: str) -> str
+async def _live(repo: Repository, get: fetch.Getter, post: dict[str, Any]) -> dict[str, Any]
+def _now() -> str
+async def _step(repo: Repository, get: fetch.Getter, post: dict[str, Any]) -> dict[str, Any]
+async def advance(article_id: str, *, get: fetch.Getter | None=None) -> str
+async def _try(client: httpx.AsyncClient, get: fetch.Getter, post: dict[str, Any]) -> tuple[bool, dict[str, Any]]
+async def _is_ours(repo: Repository, post: dict[str, Any]) -> bool
+async def _clean_up(repo: Repository, post: dict[str, Any]) -> str
+async def _tell(client: httpx.AsyncClient, repo: Repository, post: dict[str, Any]) -> dict[str, Any]
+def look_again(article_id: str) -> dict[str, Any]
+async def _with_repository(post: dict[str, Any], work: Callable[[Repository], Awaitable[dict[str, Any]]]) -> dict[str, Any]
+async def stop(article_id: str) -> dict[str, Any]
+async def take_back(article_id: str) -> dict[str, Any]
+def plan() -> dict[str, Any]
+def ready() -> bool
+async def handle(job: dict[str, Any]) -> dict[str, Any]
 ```
 
 ### src/autonomedia/articles/write.py
@@ -1236,6 +1300,8 @@ class Settings
     def show_progress(self) -> bool
     def publish_enabled(self) -> bool
     def site_url(self) -> str
+    def site_repository(self) -> str
+    def site_github_token(self) -> str
     def questions_enabled(self) -> bool
     def question_hour(self) -> int
     def question_language(self) -> str
@@ -1314,6 +1380,22 @@ def content_state(row: Mapping[str, Any], *, eligible: bool=False) -> str
 ### src/autonomedia/core/database/__init__.py
 _SQLite storage for Darkwire: one shared connection, split by table._
 
+### src/autonomedia/core/database/article_posts.py
+_``article_posts``: how far an article is on its way to the website (M43S3)._
+```python
+def _public(row: sqlite3.Row) -> dict[str, Any]
+def post_of(conn: sqlite3.Connection, article_id: str) -> dict[str, Any] | None
+def posts_by_article(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]
+def get_article_post(article_id: str) -> dict[str, Any] | None
+def articles_on_their_way() -> list[str]
+def count_stuck_articles() -> int
+def _update(article_id: str, event: str | None, data: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]
+def record_article_step(article_id: str, **values: object) -> dict[str, Any]
+def park_article_post(article_id: str, reason: str) -> dict[str, Any]
+def resume_article_post(article_id: str) -> dict[str, Any]
+def end_article_post(article_id: str, reason: str) -> dict[str, Any]
+```
+
 ### src/autonomedia/core/database/articles.py
 _``articles`` and ``article_versions``: texts for the operator's website (M43S1)._
 ```python
@@ -1322,6 +1404,7 @@ class ArticleRefused(ValueError)
 class ArticleChanged(ValueError)
 def _public(row: sqlite3.Row) -> dict[str, Any]
 def _find(conn: sqlite3.Connection, article_id: str) -> dict[str, Any]
+def _require_here(article: Mapping[str, Any]) -> None
 def _add_version(conn: sqlite3.Connection, article_id: str, number: int, fields: Mapping[str, Any]) -> None
 def create_article(fields: Mapping[str, Any], *, note_id: str | None=None, agents_may_read: bool) -> dict[str, Any]
 def get_article(article_id: str) -> dict[str, Any]
@@ -1335,6 +1418,7 @@ def _set(conn: sqlite3.Connection, article_id: str, event: str, **values: object
 def _change(article_id: str, event: str, **values: object) -> dict[str, Any]
 def approve_article(article_id: str, version: int, file_hash: str) -> dict[str, Any]
 def unapprove_article(article_id: str) -> dict[str, Any]
+def start_article_post(article_id: str, version: int, *, repository: str, branch: str, path: str, file_sha: str, url: str) -> dict[str, Any]
 def archive_article(article_id: str) -> dict[str, Any]
 def restore_article(article_id: str) -> dict[str, Any]
 def open_to_agents(article_id: str, allowed: bool) -> dict[str, Any]
@@ -1790,6 +1874,7 @@ def _v27_post_language(conn: sqlite3.Connection) -> None
 def _v28_site_posts(conn: sqlite3.Connection) -> None
 def _v29_articles(conn: sqlite3.Connection) -> None
 def _v30_article_approval(conn: sqlite3.Connection) -> None
+def _v31_article_posts(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -1804,6 +1889,7 @@ def _is_ip(text: str) -> bool
 def public_hostname(raw: str) -> str
 def is_web_url(url: str) -> bool
 def check_public_url(url: str) -> str
+def repository_name(raw: str) -> str
 ```
 
 ### src/autonomedia/core/origin.py
@@ -2970,6 +3056,12 @@ def check(article_id: str) -> dict[str, Any]
 def approve(article_id: str, payload: Approval) -> dict[str, Any]
 def unapprove(article_id: str) -> dict[str, Any]
 def rehearse(article_id: str) -> dict[str, Any]
+def _go_on(tasks: BackgroundTasks) -> None
+def post(article_id: str) -> dict[str, Any]
+def start(article_id: str, payload: Approval, tasks: BackgroundTasks) -> dict[str, Any]
+def look_again(article_id: str, tasks: BackgroundTasks) -> dict[str, Any]
+async def stop(article_id: str) -> dict[str, Any]
+async def take_back(article_id: str) -> dict[str, Any]
 def archive(article_id: str) -> dict[str, Any]
 def restore(article_id: str) -> dict[str, Any]
 def for_agents(article_id: str, payload: ForAgents) -> dict[str, Any]

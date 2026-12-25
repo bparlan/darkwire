@@ -136,7 +136,7 @@ def test_without_an_address_it_opens_the_setting(
     view = _view(page)
     expect(view.get_by_role("button", name="Refresh")).to_be_hidden()
     view.get_by_role("button", name="Set the address").click()
-    expect(page.get_by_role("textbox", name="Your website")).to_be_visible()
+    expect(page.get_by_role("textbox", name="Your website", exact=True)).to_be_visible()
 
 
 def test_share_a_post_and_take_it_back(page: Page, site: str) -> None:

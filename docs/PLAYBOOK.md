@@ -965,8 +965,8 @@ your view on something.
 
 ## Articles (M43)
 
-**Library → Articles** is where a text for your website is written. Nothing is published from
-there yet, and nothing leaves this computer.
+**Library → Articles** is where a text for your website is written. Nothing leaves this
+computer until you approve an article and press **Publish**.
 
 - **Start** with a title, with **Import a file** (Markdown), or with **Make an article** on a
   note. The note's words are copied as they are, and the note then counts as used.
@@ -990,6 +990,35 @@ there yet, and nothing leaves this computer.
 
 Import reads titles, lists and quoted text in the file's header. It names the fields it does not
 keep, such as `date`, and says which line it cannot read.
+
+### Publish an article (M43S3)
+
+**Once, before the first one:**
+
+1. On GitHub: your picture → **Settings** → **Developer settings** → **Personal access tokens** →
+   **Fine-grained tokens** → **Generate new token**.
+2. Give it a name and an **Expiration** (90 days is a good length). Under **Repository access**
+   choose **Only select repositories** and pick your website's repository, nothing else.
+3. Under **Permissions**, for the repository: **Contents** read and write, **Pull requests** read
+   and write, **Actions** read-only. **Generate token**.
+4. Put it into Darkwire's `.env` yourself as `SITE_GITHUB_TOKEN=…` and restart Darkwire. Treat it
+   like a password to your site; never paste it into a chat.
+5. **Setup → Settings → Advanced → General → Your website's repository**: `owner/name`.
+
+The repository needs a workflow `.github/workflows/check.yml` that runs on pull requests.
+
+**Then:** approve the article, press **Publish**, confirm. It takes a few minutes, and you can leave
+the page. GitHub keeps the text for good, also when you take the page back.
+
+| It says | What to do |
+|---|---|
+| waiting for your site's check | nothing; it is merged when the check passes |
+| your site's check did not pass | nothing went live. Open the link, correct the article, approve it again |
+| GitHub refused the token | the token expired or lacks a permission: make a new one, restart, **Look again** |
+| the page answers 404 for too long | your site did not build. Look at your hosting, then **Look again** |
+| the pull request was changed on GitHub | look at it there; **Stop** closes it |
+
+**Take back** opens a pull request that removes the page. Merge it on GitHub yourself.
 
 ## Your website's posts (M42)
 

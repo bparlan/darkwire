@@ -360,6 +360,12 @@ The runtime flag `site_read` holds the last read.
 saved it) and `saved_at`. The highest number is the article; no text is stored twice. A note
 with a live article is *used*, as with an idea.
 
+`article_posts` (schema v31): how far an article is on its way to the website, one row per
+`article_id`: `version`, `repository`, `branch`, `path`, `file_sha` (Git's hash of the approved file),
+`url`, `started_at`, `step_at` (when the current step began), then what each step reached: `commit_sha`,
+`pull_number`, `pull_url`, `merged_at`, `published_at`; `stuck_at` or `ended_at` with `reason`; `note`,
+`removal_url`. The state follows from the times: publishing, stuck, ended, published.
+
 `muted_senders` (schema v24): `platform`, `author` (compared without case) and
 `muted_at`: senders the operator hid in the Inbox. Their items stay in
 `inbox_items` and are still collected; they are left out when reading.

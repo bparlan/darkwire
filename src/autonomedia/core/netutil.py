@@ -132,9 +132,24 @@ def check_public_url(url: str) -> str:
     return public_hostname(host)
 
 
+def repository_name(raw: str) -> str:
+    """``raw`` as ``owner/name``; a pasted GitHub address is fine.
+
+    Raises:
+        ValueError: it is no repository on GitHub.
+    """
+    text = str(raw).strip().removeprefix("https://github.com/")
+    text = text.rstrip("/").removesuffix(".git")
+    name = r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}"
+    if not re.fullmatch(f"{name}/{name}", text):
+        raise ValueError("must be a GitHub repository such as owner/name")
+    return text
+
+
 __all__ = [
     "check_public_url",
     "is_public_address",
     "is_web_url",
     "public_hostname",
+    "repository_name",
 ]

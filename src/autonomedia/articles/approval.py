@@ -11,7 +11,7 @@ import shutil
 from collections.abc import Mapping
 from contextlib import suppress
 from dataclasses import asdict
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +24,21 @@ from autonomedia.core.timeutil import local_zone
 
 #: Where the site keeps its posts.
 SITE_FOLDER = "content/blog"
+
+
+def today() -> date:
+    """The day of publishing, in the operator's time zone."""
+    return datetime.now(local_zone()).date()
+
+
+def site_path(article: Mapping[str, Any], day: date) -> str:
+    """The article's file in the site's repository."""
+    return f"{SITE_FOLDER}/{day.isoformat()}-{article['name']}.md"
+
+
+def site_address(article: Mapping[str, Any], day: date) -> str:
+    """The article's address on the site."""
+    return f"/{day:%Y/%m/%d}/{article['name']}/"
 
 
 def fingerprint(article: Mapping[str, Any]) -> str:
@@ -128,8 +143,8 @@ def rehearse(article_id: str) -> dict[str, Any]:
         UnknownArticle, ArticleRefused: as :func:`approved`.
     """
     article = approved(article_id)
-    day = datetime.now(local_zone()).date()
-    path = f"{SITE_FOLDER}/{day.isoformat()}-{article['name']}.md"
+    day = today()
+    path = site_path(article, day)
     text = file.write(article, day)
     forget_rehearsal(article_id)
     target = _folder(article_id) / path
@@ -139,7 +154,7 @@ def rehearse(article_id: str) -> dict[str, Any]:
     return {
         "file": str(target),
         "path": path,
-        "address": f"/{day:%Y/%m/%d}/{article['name']}/",
+        "address": site_address(article, day),
         "text": text,
     }
 
@@ -167,4 +182,7 @@ __all__ = [
     "fingerprint",
     "rehearse",
     "report",
+    "site_address",
+    "site_path",
+    "today",
 ]

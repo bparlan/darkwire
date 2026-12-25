@@ -13,6 +13,14 @@ from collections.abc import Mapping
 from typing import Any
 
 from autonomedia.core import origin as work_origin
+from autonomedia.core.database.article_posts import (
+    ENDED,
+    PUBLISHED,
+    PUBLISHING,
+    STUCK,
+    post_of,
+    posts_by_article,
+)
 from autonomedia.core.database.connection import _db_lock, get_pool
 from autonomedia.core.database.notes import require_open
 from autonomedia.core.database.schema import _sqlite_now
@@ -71,7 +79,18 @@ def _find(conn: sqlite3.Connection, article_id: str) -> dict[str, Any]:
     ).fetchone()
     if row is None:
         raise UnknownArticle(f"no article {article_id}")
-    return _public(row)
+    return {**_public(row), "post": post_of(conn, article_id)}
+
+
+def _require_here(article: Mapping[str, Any]) -> None:
+    """Refuse a change once the article is on its way or on the website."""
+    state = article["post"]["state"] if article["post"] else None
+    if state in (PUBLISHING, STUCK):
+        raise ArticleRefused("this article is being published")
+    if state == PUBLISHED:
+        raise ArticleRefused(
+            "this article is published; its file on your site is the true one now"
+        )
 
 
 def _add_version(
@@ -128,6 +147,7 @@ def _newest(conn: sqlite3.Connection, article_id: str, seen: int) -> dict[str, A
     now = _find(conn, article_id)
     if now["archived_at"] is not None:
         raise ArticleRefused("this article is archived; restore it first")
+    _require_here(now)
     if now["version"] != seen:
         raise ArticleChanged(
             f"version {now['version']} was saved since you opened version "
@@ -169,6 +189,7 @@ def list_articles(
     ``for_agents`` leaves out those that agents may not read.
     """
     with _db_lock:
+        posts = posts_by_article(get_pool())
         rows = (
             get_pool()
             .execute(
@@ -183,7 +204,7 @@ def list_articles(
             )
             .fetchall()
         )
-    return [_public(row) for row in rows]
+    return [{**_public(row), "post": posts.get(row["id"])} for row in rows]
 
 
 def count_archived_articles() -> int:
@@ -276,15 +297,68 @@ def approve_article(article_id: str, version: int, file_hash: str) -> dict[str, 
 
 
 def unapprove_article(article_id: str) -> dict[str, Any]:
-    """Take the approval back."""
-    return _change(article_id, "article.unapproved", **_NOT_APPROVED)
+    """Take the approval back, unless the article is on its way."""
+    with _db_lock:
+        conn = get_pool()
+        _require_here(_find(conn, article_id))
+        return _set(conn, article_id, "article.unapproved", **_NOT_APPROVED)
+
+
+def start_article_post(
+    article_id: str,
+    version: int,
+    *,
+    repository: str,
+    branch: str,
+    path: str,
+    file_sha: str,
+    url: str,
+) -> dict[str, Any]:
+    """Put an approved version on its way to the website, one article at a time.
+
+    Raises:
+        UnknownArticle, ArticleChanged: there is none, or a newer version.
+        ArticleRefused: not approved, archived, published, or another is on its way.
+    """
+    with _db_lock:
+        conn = get_pool()
+        if not _newest(conn, article_id, version)["approved"]:
+            raise ArticleRefused("approve the article first")
+        states = {post["state"] for post in posts_by_article(conn).values()}
+        if states - {ENDED, PUBLISHED}:
+            raise ArticleRefused("another article is being published; wait for it")
+        conn.execute(
+            "INSERT OR REPLACE INTO article_posts (article_id, version, repository, "
+            "branch, path, file_sha, url, started_at, step_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                *(article_id, version, repository, branch, path, file_sha, url),
+                *(_sqlite_now(), _sqlite_now()),
+            ),
+        )
+        _event(conn, "article.publishing", article_id=article_id, version=version)
+        conn.commit()
+        return _find(conn, article_id)["post"]  # type: ignore[no-any-return]
 
 
 def archive_article(article_id: str) -> dict[str, Any]:
-    """Put an article away, unapproved; its note, if any, is open again."""
-    return _change(
-        article_id, "article.archived", archived_at=_sqlite_now(), **_NOT_APPROVED
-    )
+    """Put an article away, unapproved; its note, if any, is open again.
+
+    Raises:
+        UnknownArticle, ArticleRefused: there is none, or it is being published.
+    """
+    with _db_lock:
+        conn = get_pool()
+        post = _find(conn, article_id)["post"]
+        if post and post["state"] in (PUBLISHING, STUCK):
+            raise ArticleRefused("this article is being published")
+        return _set(
+            conn,
+            article_id,
+            "article.archived",
+            archived_at=_sqlite_now(),
+            **_NOT_APPROVED,
+        )
 
 
 def restore_article(article_id: str) -> dict[str, Any]:
@@ -306,6 +380,7 @@ def delete_article(article_id: str) -> None:
         conn = get_pool()
         if _find(conn, article_id)["archived_at"] is None:
             raise ArticleRefused("only an archived article can be deleted")
+        conn.execute("DELETE FROM article_posts WHERE article_id = ?", (article_id,))
         conn.execute("DELETE FROM article_versions WHERE article_id = ?", (article_id,))
         conn.execute("DELETE FROM articles WHERE id = ?", (article_id,))
         _event(conn, "article.deleted", article_id=article_id)
@@ -328,5 +403,6 @@ __all__ = [
     "open_to_agents",
     "restore_article",
     "save_article",
+    "start_article_post",
     "unapprove_article",
 ]
