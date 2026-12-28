@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+## [0.57.1] - 2026-12-28
+
+### Fixed
+- The 7-day preview and the calendar left out every platform connected in the dashboard
+  (Mastodon, Bluesky, Threads) and every draft with an image, because the preview's copy of the
+  database had neither the access files nor the images. The scheduler itself was right.
+
 ## [0.57.0] - 2026-12-28
 
 A closed container for a server (M44S1). No schema change.

@@ -8,11 +8,13 @@ Calendar shows it a week at a time.
 
 from __future__ import annotations
 
+import io
 import os
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from autonomedia import forecast as forecast_module
 from autonomedia import timeline
@@ -25,9 +27,12 @@ from autonomedia.core.database import (
     get_pool,
     init_db,
     save_content,
+    set_idea_media,
+    set_media_alt,
     set_runtime_flag,
     store_idea,
 )
+from autonomedia.media import files
 from autonomedia.web.main import app
 
 START = datetime(2027, 1, 4, 6, 0, tzinfo=UTC)  # 08:00 in Athens, a Monday
@@ -94,6 +99,36 @@ async def test_the_forecast_obeys_windows_spending_and_gaps(db):
     for a, b in zip(times, times[1:], strict=False):
         assert b - a >= timedelta(minutes=90)  # one platform: its minimum gap
     assert result["timezone"] == ZONE and result["days"] == 2
+
+
+async def test_what_lies_beside_the_database_counts_too(db, monkeypatch):
+    """0.57.1: the copy had no access files and no images, so a platform connected
+    in the dashboard, and every draft with an image, were left out."""
+    beside = settings.db_path.parent
+    tokens = beside / "api_tokens"
+    tokens.mkdir()
+    file = tokens / "mastodon.json"
+    file.write_text('{"access_token": "t", "instance": "m.example"}')
+    monkeypatch.delenv("MASTODON_ACCESS_TOKEN", raising=False)
+    registry.save({"api_platforms": ["mastodon"]})
+    set_runtime_flag("api_checked:mastodon", datetime.now(UTC).isoformat())
+    plain = approved(1)
+    out = io.BytesIO()
+    Image.new("RGB", (40, 40), (1, 2, 3)).save(out, "PNG")
+    row = files.ingest(out.getvalue())
+    set_media_alt(row["id"], "A cat", "operator")
+    idea_id = store_idea("With a picture", "Base.", ["mastodon"])
+    set_idea_media(idea_id, row["id"])
+    pictured = save_content(idea_id, "mastodon", "Look at this cat.")["id"]
+    approve_content(pictured)
+    stored = sorted(path.name for path in settings.media_dir.rglob("*"))
+
+    picks = (await forecast_module.forecast(3, start=START))["picks"]
+    assert {pick["content_id"] for pick in picks} == {plain, pictured}
+    # Only read: the real files are as they were.
+    assert file.read_text() == '{"access_token": "t", "instance": "m.example"}'
+    assert [path.name for path in tokens.iterdir()] == ["mastodon.json"]
+    assert sorted(path.name for path in settings.media_dir.rglob("*")) == stored
 
 
 async def test_the_forecast_days_are_clamped(db):

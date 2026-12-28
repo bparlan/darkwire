@@ -23,6 +23,8 @@ import os
 import sqlite3
 import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -44,6 +46,32 @@ def copy_database(target: Path) -> None:
             source.backup(destination)
         finally:
             destination.close()
+
+
+#: What the selector also reads beside the database: which platforms are
+#: connected, and whether a draft's image is there.
+BESIDE = ("api_tokens", "media")
+
+
+@contextmanager
+def _beside(folder: Path) -> Iterator[None]:
+    """Let the copy see the real access files and images; they are only read.
+
+    The links go before the folder does, so clearing it never follows one.
+    """
+    from autonomedia.core.config import settings
+
+    links = []
+    try:
+        for name in BESIDE:
+            real = settings.db_path.resolve().parent / name
+            if real.is_dir():
+                (link := folder / name).symlink_to(real, target_is_directory=True)
+                links.append(link)
+        yield
+    finally:
+        for link in links:
+            link.unlink()
 
 
 def _record(conn: sqlite3.Connection, row: dict[str, Any], at: datetime) -> None:
@@ -133,28 +161,29 @@ async def forecast(
         await asyncio.to_thread(copy_database, copy)
         env = {**os.environ, "AUTONOMEDIA_DB_PATH": str(copy)}
         env.pop("AUTONOMEDIA_LOG_FILE", None)
-        process = await asyncio.create_subprocess_exec(
-            sys.executable,
-            "-m",
-            "autonomedia.forecast",
-            "--start",
-            begin.isoformat(),
-            "--days",
-            str(days),
-            env=env,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        try:
-            out, err = await asyncio.wait_for(
-                process.communicate(), timeout=FORECAST_TIMEOUT_SECONDS
+        with _beside(Path(folder)):
+            process = await asyncio.create_subprocess_exec(
+                sys.executable,
+                "-m",
+                "autonomedia.forecast",
+                "--start",
+                begin.isoformat(),
+                "--days",
+                str(days),
+                env=env,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
             )
-        finally:
-            # Cancelled or timed out: never leave the child running over a
-            # temp folder that is about to be removed (audit v2.0 B12).
-            if process.returncode is None:
-                process.kill()
-                await process.wait()
+            try:
+                out, err = await asyncio.wait_for(
+                    process.communicate(), timeout=FORECAST_TIMEOUT_SECONDS
+                )
+            finally:
+                # Cancelled or timed out: never leave the child running over a
+                # temp folder that is about to be removed (audit v2.0 B12).
+                if process.returncode is None:
+                    process.kill()
+                    await process.wait()
     if process.returncode != 0:
         raise RuntimeError(f"forecast failed: {err.decode(errors='replace')[-500:]}")
     picks = json.loads(out)

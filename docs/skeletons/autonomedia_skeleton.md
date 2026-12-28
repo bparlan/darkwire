@@ -2070,6 +2070,7 @@ def mark_read(item_ids: list[int] | None=None, *, unread: bool=False, platform: 
 _The 7-day forecast (plan P5.4): the real selector on a simulated clock._
 ```python
 def copy_database(target: Path) -> None
+def _beside(folder: Path) -> Iterator[None]
 def _record(conn: sqlite3.Connection, row: dict[str, Any], at: datetime) -> None
 def simulate(start: datetime, days: int) -> list[dict[str, Any]]
 def _switches() -> dict[str, Any]
