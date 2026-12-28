@@ -339,6 +339,8 @@ def rail_payload(now: datetime | None = None) -> dict[str, Any]:
         "now": current.isoformat(),
         "version": __version__,
         "safe_mode": registry.safe_mode(),
+        "moved": registry.moved(),
+        "place": registry.place(),
         "launched_by": runtime_settings.launched_by,
         "timezone": runtime_settings.timezone,
         "mode": {

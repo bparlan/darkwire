@@ -136,6 +136,12 @@
         "--status"
       ]
     },
+    "move-out": {
+      "commands": {},
+      "options": [
+        "--undo"
+      ]
+    },
     "pause": {
       "commands": {},
       "options": [

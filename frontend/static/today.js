@@ -74,13 +74,15 @@ function renderMode() {
     markMode(mode);
     const note = byId('today-mode');
     const blocked = whyNothingPosts();
-    note.textContent = mode === 'live' && blocked ? blocked : MODE_NOTES[mode] || '';
+    const elsewhere = rail.mode?.source === 'other_place' && 'Live was switched on at another machine. Here it is a rehearsal until you go live yourself.';
+    note.textContent = rail.moved ? blocked : elsewhere || (mode === 'live' && blocked ? blocked : MODE_NOTES[mode] || '');
     note.dataset.tone = mode === 'live' && blocked ? 'warn' : MODE_TONES[mode] || 'muted';
 }
 
 // What keeps live mode from posting anything at all, or ''.
 function whyNothingPosts() {
     if (rail?.safe_mode) return 'Safe mode is on (AUTONOMEDIA_SAFE_MODE): nothing is posted.';
+    if (rail?.moved) return 'This copy has moved to another machine: nothing is posted from here.';
     if (rail && !rail.publish_enabled) return 'Publishing is switched off in Settings: nothing is posted.';
     return '';
 }

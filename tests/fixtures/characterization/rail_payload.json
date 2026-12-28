@@ -113,6 +113,7 @@
     "source": "default",
     "value": "off"
   },
+  "moved": false,
   "needs": [
     {
       "action": "Connect",
@@ -142,6 +143,7 @@
     "platform": "mastodon"
   },
   "now": "<ts>",
+  "place": "",
   "platforms": [
     {
       "cap": 50,
@@ -239,7 +241,7 @@
     "tick_seconds": 60.0
   },
   "timezone": "UTC",
-  "version": "0.56.0",
+  "version": "0.57.0",
   "window": {
     "always": true,
     "closes_at": null,

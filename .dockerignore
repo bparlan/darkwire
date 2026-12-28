@@ -1,0 +1,13 @@
+# Only what the Dockerfile names may enter the build: never a secret, the
+# database, profiles or logs.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!.env.example
+!src
+!frontend
+**/__pycache__
+**/*.pyc
+**/.env
+**/*.db

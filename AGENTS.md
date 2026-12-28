@@ -141,6 +141,7 @@ vanilla-JS ES-module frontend.
 | Typecheck | `just typecheck` (strict mypy over all of `src/autonomedia/`) |
 | Format | `just fmt` (`just fmt-check` to verify only) |
 | Code map | `just skeleton` |
+| Server container | `just container-check` (needs Docker) |
 | Full gate | `just verify`: lint, format, mypy, skeleton, collect, unit, 30-day simulation, integration, e2e |
 
 There is no build step: the package installs editable through `uv sync`, and

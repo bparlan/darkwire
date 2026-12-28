@@ -45,6 +45,10 @@ def profile_lock(browser_data_dir: str | Path) -> asyncio.Lock:
     return lock
 
 
+class BrowserMissing(RuntimeError):
+    """No browser is installed on this machine."""
+
+
 class BrowserProvider:
     """Launch one persistent browser context for a platform profile.
 
@@ -128,8 +132,13 @@ class BrowserProvider:
                     "--disable-blink-features=AutomationControlled",
                 ],
             )
-        except Exception:
+        except Exception as exc:
             await self._stop_playwright()
+            if "Executable doesn't exist" in str(exc):
+                raise BrowserMissing(
+                    "no browser is installed here: let this platform post through "
+                    "its API, or use the browser on another machine"
+                ) from None
             raise
         return self.context
 

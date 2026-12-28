@@ -53,7 +53,9 @@ Kind = Literal[
     "list",
     "lines",
 ]
-Source = Literal["safe_mode", "db", "env", "default"]
+#: ``moved``: this copy handed over to another machine. ``other_place``: "live" was
+#: switched on elsewhere, so it is a rehearsal here.
+Source = Literal["safe_mode", "moved", "other_place", "db", "env", "default"]
 #: Where Setup shows a setting: among the everyday ones, on each platform's card,
 #: or behind Advanced (M40S3).
 Place = Literal["everyday", "platforms", "advanced"]
@@ -72,6 +74,11 @@ GROUPS = (
 TRUE_WORDS = frozenset({"1", "true", "yes", "on"})
 FALSE_WORDS = frozenset({"0", "false", "no", "off"})
 SAFE_MODE_ENV = "AUTONOMEDIA_SAFE_MODE"
+#: Names the machine this copy runs on; unset is a name too (M44S1).
+PLACE_ENV = "AUTONOMEDIA_PLACE"
+#: Rows of the settings table that are no settings: no page or action shows them.
+LIVE_PLACE_KEY = "live_place"
+MOVED_KEY = "moved_out"
 
 # Hot-topic sources (plan Phase 7): key -> label. ``research/sources.py`` holds
 # the fetchers; a unit test keeps the two in step.
@@ -1054,8 +1061,47 @@ def safe_mode() -> bool:
     return os.getenv(SAFE_MODE_ENV, "").strip().lower() in TRUE_WORDS
 
 
+def place() -> str:
+    """The name of this machine, from ``AUTONOMEDIA_PLACE``; empty when unset."""
+    return os.getenv(PLACE_ENV, "").strip()
+
+
+def moved() -> bool:
+    """True once ``move-out`` handed this database over to another machine."""
+    from autonomedia.core import database
+
+    return database.read_setting(MOVED_KEY) is not None
+
+
+def set_moved(on: bool) -> None:
+    """Mark this copy as handed over, or take the mark back."""
+    from autonomedia.core import database
+
+    if on:
+        database.write_settings({MOVED_KEY: json.dumps(place())})
+    elif moved():
+        database.delete_setting(MOVED_KEY)
+
+
+def _live_elsewhere() -> bool:
+    """Whether "live" was switched on at another machine than this one."""
+    from autonomedia.core import database
+
+    saved = database.read_setting(LIVE_PLACE_KEY)
+    return (json.loads(saved) if saved is not None else "") != place()
+
+
+def _lock(spec: SettingSpec) -> Source | None:
+    """What holds the setting at off, or ``None``."""
+    if spec.key != "publish_enabled":
+        return None
+    if safe_mode():
+        return "safe_mode"
+    return "moved" if moved() else None
+
+
 def _locked(spec: SettingSpec) -> bool:
-    return spec.key == "publish_enabled" and safe_mode()
+    return _lock(spec) is not None
 
 
 def fallback(key: str) -> tuple[Any, Source]:
@@ -1109,12 +1155,16 @@ def _resolve(key: str) -> tuple[Any, Source]:
     from autonomedia.core import database  # local: database imports config
 
     spec = SPECS[key]
-    if _locked(spec):
-        return False, "safe_mode"
+    if lock := _lock(spec):
+        return False, lock
     saved = database.read_setting(key)
     if saved is not None:
         try:
-            return coerce(spec, json.loads(saved)), "db"
+            value = coerce(spec, json.loads(saved))
+            # A copied database must never post by itself on a new machine.
+            if key == "scheduler_mode" and value == "live" and _live_elsewhere():
+                return "dry", "other_place"
+            return value, "db"
         except (ValueError, TypeError):
             logger.warning("ignoring invalid saved setting", extra={"setting": key})
     return fallback(key)
@@ -1137,8 +1187,12 @@ def validate(values: Mapping[str, Any]) -> dict[str, Any]:
         spec = SPECS.get(key)
         if spec is None:
             errors[key] = "unknown setting"
-        elif _locked(spec):
-            errors[key] = f"locked by {SAFE_MODE_ENV}"
+        elif lock := _lock(spec):
+            errors[key] = (
+                f"locked by {SAFE_MODE_ENV}"
+                if lock == "safe_mode"
+                else "locked: this copy of Darkwire has moved to another machine"
+            )
         else:
             try:
                 clean[key] = coerce(spec, raw)
@@ -1188,10 +1242,10 @@ def save(values: Mapping[str, Any]) -> dict[str, Any]:
         }
         for key, value in clean.items()
     ]
-    database.write_settings(
-        {key: json.dumps(to_json(SPECS[key], value)) for key, value in clean.items()},
-        changes=changes,
-    )
+    rows = {key: json.dumps(to_json(SPECS[key], value)) for key, value in clean.items()}
+    if "scheduler_mode" in clean:
+        rows[LIVE_PLACE_KEY] = json.dumps(place())
+    database.write_settings(rows, changes=changes)
     for change in changes:
         logger.info("setting changed", extra=change)
     return clean

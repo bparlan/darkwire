@@ -65,6 +65,16 @@ class Settings:
         return os.getenv("AUTONOMEDIA_HOST", "127.0.0.1").strip() or "127.0.0.1"
 
     @property
+    def socket_path(self) -> Path | None:
+        """``AUTONOMEDIA_SOCKET``: serve on this Unix socket and on no port.
+
+        For a server that other programs share: only who may open the file's
+        private folder reaches the API, which has no login (M44S1).
+        """
+        raw = os.getenv("AUTONOMEDIA_SOCKET", "").strip()
+        return project_path(raw) if raw else None
+
+    @property
     def allow_remote_bind(self) -> bool:
         """``AUTONOMEDIA_ALLOW_REMOTE_BIND=1``: serve on a non-loopback host.
 

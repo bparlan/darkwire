@@ -1,4 +1,4 @@
-"""Operations commands: init-db, retention, settings, backup."""
+"""Operations commands: init-db, retention, settings, backup, move-out."""
 
 import argparse
 import json
@@ -96,6 +96,33 @@ def cmd_backup(args: argparse.Namespace) -> None:
         print(f"restore refused: {exc}", file=sys.stderr)
         sys.exit(2)
     print(f"restored {args.path}; the previous database is saved as {safety}")
+
+
+def cmd_move_out(args: argparse.Namespace) -> None:
+    """Hand this database over to another machine, or take that back."""
+    try:
+        with instance_lock(role="move-out"):
+            if args.undo:
+                registry.set_moved(False)
+                print("this copy may publish again; its mode is as you left it")
+                return
+            # First the copy, then the mark: what moves does not carry it.
+            path = backup.create("move-out")
+            registry.set_moved(True)
+    except AlreadyRunning as exc:
+        print(f"{exc}; stop it first.", file=sys.stderr)
+        sys.exit(1)
+    print(path)
+    print("Take this file to the other machine. This copy publishes nothing now.")
+
+
+def add_move_out(subparsers: Subparsers) -> None:
+    """Register ``move-out``."""
+    parser = subparsers.add_parser(
+        "move-out", help="Back up for another machine; this copy stops publishing"
+    )
+    parser.add_argument("--undo", action="store_true", help="publish from here again")
+    parser.set_defaults(func=cmd_move_out)
 
 
 def add_init_db(subparsers: Subparsers) -> None:

@@ -1020,6 +1020,17 @@ the page. GitHub keeps the text for good, also when you take the page back.
 
 **Take back** opens a pull request that removes the page. Merge it on GitHub yourself.
 
+## Two copies of Darkwire (M44)
+
+Only one copy may post. Beside the mode, the left panel shows the name of the machine, such as
+*SERVER*, or *MOVED*.
+
+- **"Live was switched on at another machine":** this database came from there. Here it rehearses until
+  you go live yourself. Before that, make sure the other copy is stopped.
+- **MOVED:** `move-out` handed this copy over. It posts nothing. To use it again after all: stop the other
+  copy, then `uv run autonomedia-ideas move-out --undo`.
+- Setting up a server: `docs/deployment_guide.md`.
+
 ## Your website's posts (M42)
 
 **Library → Site posts** lists what is on your website, posts you never shared first.

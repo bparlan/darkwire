@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-28
+
+A closed container for a server (M44S1). No schema change.
+
+### Added
+- `Dockerfile` and `compose.yaml`: no port, no browser, no secret inside, its own user,
+  read-only program files, limits. Publishing is locked off until you unlock it.
+- `AUTONOMEDIA_SOCKET`: serve on a Unix socket in a private folder instead of a port.
+- `AUTONOMEDIA_PLACE` and `autonomedia-ideas move-out`: hand a database over to another machine.
+  The copy left behind publishes nothing. The dashboard shows which copy you look at.
+- `python -m autonomedia.web.ping`, a health check; `just container-check`, also in CI.
+
+### Changed
+- "Live" counts only on the machine where you switched it on. A copied database rehearses.
+- A platform that needs a browser says so where none is installed.
+
 ## [0.56.0] - 2026-12-25
 
 Publish an article on your website (M43S3). Schema v31 (`article_posts`); the database migrates

@@ -714,6 +714,7 @@ async def check_all(*, platforms: Iterable[str] | None=None, provider_factory: P
 _Launch a persistent Chromium context per platform profile, one at a time._
 ```python
 def profile_lock(browser_data_dir: str | Path) -> asyncio.Lock
+class BrowserMissing(RuntimeError)
 class BrowserProvider
     def __init__(self, browser_data_dir: str, task_id: str | None=None, user_agent: str | None=None, viewport: dict[str, int] | None=None, headless: bool | None=None, *, lock_held: bool=False)
     def _descriptor(self) -> dict[str, Any]
@@ -889,13 +890,15 @@ def add_generate(subparsers: Subparsers) -> None
 ```
 
 ### src/autonomedia/cli/commands/ops.py
-_Operations commands: init-db, retention, settings, backup._
+_Operations commands: init-db, retention, settings, backup, move-out._
 ```python
 def cmd_init_db(args: argparse.Namespace) -> None
 def cmd_retention(args: argparse.Namespace) -> None
 def _cli_value(text: str) -> object
 def cmd_settings(args: argparse.Namespace) -> None
 def cmd_backup(args: argparse.Namespace) -> None
+def cmd_move_out(args: argparse.Namespace) -> None
+def add_move_out(subparsers: Subparsers) -> None
 def add_init_db(subparsers: Subparsers) -> None
 def add_retention(subparsers: Subparsers) -> None
 def add_backup(subparsers: Subparsers) -> None
@@ -1247,6 +1250,11 @@ def _entries(items: list[Any] | tuple[Any, ...], max_chars: int) -> tuple[str, .
 def to_json(spec: SettingSpec, value: Any) -> Any
 def _from_env(spec: SettingSpec, text: str) -> Any
 def safe_mode() -> bool
+def place() -> str
+def moved() -> bool
+def set_moved(on: bool) -> None
+def _live_elsewhere() -> bool
+def _lock(spec: SettingSpec) -> Source | None
 def _locked(spec: SettingSpec) -> bool
 def fallback(key: str) -> tuple[Any, Source]
 def snapshot() -> Iterator[None]
@@ -1270,6 +1278,7 @@ def _positive_int(name: str, default: int) -> int
 def project_path(value: str | Path) -> Path
 class Settings
     def host(self) -> str
+    def socket_path(self) -> Path | None
     def allow_remote_bind(self) -> bool
     def api_docs(self) -> bool
     def port(self) -> int
@@ -3024,6 +3033,17 @@ _Entry point for ``autonomedia``: serve the app and run the scheduler loop._
 ```python
 def bind_address() -> tuple[str, int]
 def _is_loopback(host: str) -> bool
+def _private_socket(path: Path) -> str
+def main() -> None
+```
+
+### src/autonomedia/web/ping.py
+_``python -m autonomedia.web.ping``: is the app here alive and its database readable?_
+```python
+class _SocketConnection(http.client.HTTPConnection)
+    def __init__(self, path: str) -> None
+    def connect(self) -> None
+def ping() -> str | None
 def main() -> None
 ```
 

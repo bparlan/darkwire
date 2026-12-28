@@ -41,3 +41,17 @@ jobs:
 
       - name: Full gate
         run: just verify
+
+  container:
+    # The server container, with an empty database and no secret.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build it and prove it is closed
+        run: bash scripts/checks/container_check.sh

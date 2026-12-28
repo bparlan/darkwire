@@ -24,6 +24,7 @@ from autonomedia.cli.commands.ideas import (
 from autonomedia.cli.commands.ops import (
     add_backup,
     add_init_db,
+    add_move_out,
     add_retention,
     add_settings,
 )
@@ -86,6 +87,7 @@ COMMANDS = [
     add_import,
     add_generate,
     add_backup,
+    add_move_out,
     add_settings,
     add_actions,
     add_do,

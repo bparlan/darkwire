@@ -78,6 +78,8 @@ function renderMode(data) {
         badge.title = 'AUTONOMEDIA_SAFE_MODE is set: publishing stays off';
         node.append(' ', badge);
     }
+    // Two copies look the same: say which machine this one runs on.
+    if (data.moved || data.place) node.append(' ', el('span', 'live-badge', data.moved ? 'MOVED' : data.place.toUpperCase()));
     node.title = `${mode === 'dry' ? 'dry mode: nothing is posted; ' : ''}`
         + `mode from ${data.mode?.source || 'default'}; v${data.version}`
         + (data.launched_by === 'launchd' ? '; started at login' : '; started by hand');

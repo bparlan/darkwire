@@ -320,6 +320,11 @@ These are requirements, not descriptions; each has a test in
   when reached, so a stop at any point never publishes twice; nothing is forced or overwritten.
   *Published* needs the file on the main branch and the text on the live page; otherwise it is parked
   for the operator (`tests/unit/test_article_publish.py`).
+- **INV-63 — Live stays behind, and a shared server sees nothing (M44S1).** `live` counts only at the
+  place where the operator saved it; a database under another `AUTONOMEDIA_PLACE` rehearses. After
+  `move-out` the copy left behind cannot publish. With `AUTONOMEDIA_SOCKET` the app listens on no port,
+  and refuses a socket folder others can open (`tests/unit/test_server_copy.py`,
+  `scripts/checks/container_check.sh`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight
@@ -475,7 +480,7 @@ These are requirements, not descriptions; each has a test in
   platform to `PUBLISH_PLATFORMS` after a supervised real post.
 - LLM rewriting in the compose path, presets, moderation calls (the `ai/` layer generates drafts
   once only).
-- Multi-user operation, RBAC, remote database, broker, container deployment.
+- Multi-user operation, RBAC, remote database, broker, more than one running copy.
 - Automatic handle detection from free text, profile-URL verification, or any network check when
   a brand is marked fresh: the ledger is operator-maintained.
 - Analytics beyond reading back each published post's own numbers. `engagement/` reads the

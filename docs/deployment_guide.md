@@ -1,7 +1,7 @@
 # Deployment Guide
 
-Autonomedia runs on one machine from a checkout. There is no server database, no broker, no
-container image, and no secret the code reads at startup.
+Darkwire runs on one machine: from a checkout, or in one container on a server (below). There is no
+server database and no broker. Secrets come from the environment only.
 
 ## Requirements
 
@@ -43,7 +43,6 @@ just init-db                # idempotent schema creation
   `SCHED_GLOBAL_GAP_MINUTES`, `SCHED_LINK_WINDOW_HOURS`, `SCHED_SOFT_POOL`,
   `SCHED_MAX_INTERVAL_DAYS`, `SCHED_PLATFORM_CAPS`
 - Platform URLs: `MASTODON_URL`, `LINKEDIN_URL`, `X_URL`
-- Alerts: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
 
 No `DATABASE_URL`, no `REDIS_URL`. `tests/unit/test_operator_cli.py` asserts
 `.env.example` covers every variable the code consumes.
@@ -53,6 +52,38 @@ No `DATABASE_URL`, no `REDIS_URL`. `tests/unit/test_operator_cli.py` asserts
 - `runtime/` — SQLite database, one Chromium profile per platform (`session.json`), tmp
 - `storage/` — logs, screenshots, exports (gitignored)
 - `.env` — gitignored; never commit it
+
+## On a server that other programs share
+
+`compose.yaml` runs one copy that listens on **no port**. It has no login, so never add `ports:`, a
+domain or a proxy to it. Check the container first, on your own computer: `just container-check`.
+
+**Open the dashboard** from your computer, as a user who may read the volume (root):
+
+```bash
+ssh -N -L 8000:/var/lib/docker/volumes/<project>_socket/_data/darkwire.sock <server>
+```
+
+Then open http://127.0.0.1:8000. Keep 8000 on your side: Bluesky's sign-in is bound to it. Your own copy
+of Darkwire must be stopped, which it should be anyway.
+
+**Move from your computer to the server.** Two copies do not know of each other.
+
+1. Test the container there with its empty database.
+2. Stop your own copy and run `uv run autonomedia-ideas move-out`. It writes a backup and locks itself.
+3. Copy that backup, the `media` folder, and only the token files of platforms that shall post from there.
+   Restore the backup while the app is stopped.
+4. Start it. It rehearses, whatever your computer was set to, and `AUTONOMEDIA_SAFE_MODE` still blocks
+   everything. Compare the queue.
+5. Unlock publishing, then go live on the Today page.
+
+**Back:** stop the server's copy first, bring its newest backup home, restore it, start. It rehearses again.
+
+**Backups:** copy the volumes `backups` and `media` off the server. The volume `data` holds the
+platforms' tokens: leave it out, or encrypt it first. After a loss you connect the accounts again.
+
+**Secrets:** whoever is root there, or controls the panel that starts the containers, can read them. Give
+the server only keys you can replace. The Nostr key is not one, so `compose.yaml` does not pass it on.
 
 ## Verify an install
 

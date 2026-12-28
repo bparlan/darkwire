@@ -29,6 +29,8 @@ const SOURCE_LABELS = {
     env: '.env',
     default: 'default',
     safe_mode: 'safe mode',
+    moved: 'moved away',
+    other_place: 'live elsewhere',
 };
 
 function el(tag, attrs = {}, ...children) {

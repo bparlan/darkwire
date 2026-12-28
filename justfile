@@ -156,3 +156,7 @@ mutate:
 # Hot topics (Phase 7): `run` reads the enabled public feeds now; nothing is posted.
 research action="list" run_id="":
 	@uv run autonomedia-ideas research {{action}} {{run_id}}
+
+# Build the server container and prove it is closed (needs Docker; no secret, no data).
+container-check:
+	@bash scripts/checks/container_check.sh
