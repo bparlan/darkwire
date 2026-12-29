@@ -322,6 +322,77 @@ def test_a_full_note_goes_on_in_a_new_one(talk, connected):
     assert any("full" in m["text"] for m in connected.sent)
 
 
+# --- the bot asked, the next message answers -----------------------------------------
+def test_after_a_question_the_next_message_is_the_answer(talk, connected):
+    """0.58.1: the operator just wrote on, as anyone would, and got two notes."""
+    connected.send("https://ex.com/a")
+    talk.turns()
+    assert "your next message joins" in connected.sent[-1]["text"]
+    connected.send("Worth reading for its last page.")
+    talk.turns()
+    assert _only()["text"] == "https://ex.com/a\n\nWorth reading for its last page."
+    assert connected.sent[-1]["text"] == "Added to the note with the link."
+
+    connected.send("Something else")  # one question, one answer
+    talk.turns()
+    assert len(_notes()) == 2
+
+
+def test_the_answer_can_be_kept_separate(talk, connected):
+    connected.send(CANARY, forward_origin=FRIEND)
+    talk.turns()
+    connected.send("Buy milk")
+    talk.turns()
+    (row,) = connected.sent[-1]["reply_markup"]["inline_keyboard"]
+    card_id = connected.sent[-1]["message_id"]
+    for _ in range(2):  # pressed twice: the same
+        connected.press(row[0]["callback_data"])
+        talk.turns()
+        milk, theirs = _notes()
+        assert (milk["text"], milk["theirs"]) == ("Buy milk", None)
+        assert (theirs["text"], theirs["theirs"]) == ("", CANARY)
+    connected.send("and bread", reply_to_message={"message_id": card_id})
+    talk.turns()
+    assert _notes()[0]["text"] == "Buy milk\n\nand bread"
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"text": "https://ex.com/b"},
+        {"text": "hello", "forward_origin": FRIEND},
+        {"text": LONG},
+        {"text": "much later", "date": 5_000_000_000},
+    ],
+)
+def test_what_does_not_look_like_an_answer_is_a_note_of_its_own(talk, connected, extra):
+    connected.send("https://ex.com/a")
+    talk.turns()
+    connected.send(**extra)
+    talk.turns()
+    assert len(_notes()) == 2
+
+
+def test_two_questions_at_once_take_no_answer_for_granted(talk, connected):
+    connected.send("https://ex.com/a")
+    connected.send("https://ex.com/b")
+    talk.turns()
+    assert all("Reply to this message" in m["text"] for m in connected.sent)
+    connected.send("Good one")
+    talk.turns()
+    assert len(_notes()) == 3
+
+
+def test_an_answer_to_a_dropped_question_is_a_new_note(talk, connected):
+    connected.send("https://ex.com/a")
+    talk.turns()
+    connected.press(f"drop:{_only()['id']}")
+    talk.turns()
+    connected.send("New thought")
+    talk.turns()
+    assert _only()["text"] == "New thought"
+
+
 # --- once, and never lost ------
 def test_a_message_delivered_twice_is_kept_once(talk, connected):
     connected.send("once")
@@ -540,7 +611,7 @@ def test_the_bot_can_only_touch_notes():
         *("ANSWER", "CUT", "MINE", "NEXT", "THEIRS", "BadNote", "Message"),
         *("NoteRefused", "UnknownNote", "add_message", "correct_message"),
         *("drop_note", "get_note", "keep_message", "link_message"),
-        *("note_of_message", "restore_note", "set_whose"),
+        *("note_of_message", "part_message", "restore_note", "set_whose"),
         *("delete_runtime_flag", "runtime_json", "set_runtime_flag"),
     }
     folder = Path(bot.__file__).parent

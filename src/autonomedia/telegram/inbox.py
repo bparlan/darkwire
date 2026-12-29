@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -29,6 +30,7 @@ from autonomedia.core.database import (
     keep_message,
     link_message,
     note_of_message,
+    part_message,
     restore_note,
     set_whose,
 )
@@ -46,11 +48,14 @@ logger = logging.getLogger("autonomedia.telegram")
 SOURCE = "telegram"
 #: More notes than this at once get one answer together.
 CARDS_MAX = 3
-DROP, RESTORE = "drop", "restore"
+DROP, RESTORE, APART = "drop", "restore", "apart"
+#: After the bot asked something, the next message this soon is the answer.
+ANSWER_SECONDS = 10 * 60
 HELP = (
     "Send or forward me a thought, a link or a long text. It becomes a private note "
     "in Darkwire, and nothing is posted.\n\n"
-    "• Answer one of your messages to add to its note.\n"
+    "• When I ask what you think, just write: your next message joins that note.\n"
+    "• Reply to an earlier message to add to its note.\n"
     "• Edit a message to correct it.\n"
     "• Other people's words are kept apart; only your own can become a post.\n\n"
     "Telegram can read bot chats, so send no passwords, keys or clients' secrets."
@@ -73,8 +78,25 @@ def _button(text: str, act: str, note: dict[str, Any]) -> dict[str, str]:
     return {"text": text, "callback_data": f"{act}:{note['id']}"}
 
 
-def card(note: dict[str, Any]) -> tuple[str, Keyboard]:
-    """What the bot says about a note, and its buttons; none of its words."""
+def asks(note: dict[str, Any]) -> bool:
+    """Whether a note waits for the operator's view: a link, or others' words."""
+    if note["state"] != "open" or note["whose_open"]:
+        return False
+    if note["theirs"] is not None:
+        return not note["text"]
+    return only_a_link(note["text"])
+
+
+def card(note: dict[str, Any], *, next_joins: bool = False) -> tuple[str, Keyboard]:
+    """What the bot says about a note, and its buttons; none of its words.
+
+    ``next_joins``: the next message will be taken as the answer to it.
+    """
+    how = (
+        "Just write it: your next message joins this note."
+        if next_joins
+        else "Reply to this message, and your words join the note."
+    )
     drop = _button("Drop", DROP, note)
     mine = _button("Mine", MINE, note)
     theirs = _button("Someone else's", THEIRS, note)
@@ -91,17 +113,23 @@ def card(note: dict[str, Any]) -> tuple[str, Keyboard]:
         if note["text"]:
             return f"{kept} Your own thoughts are with them.", [[mine, drop]]
         return (
-            f"{kept} What do you think of it? Answer this message: only your own words "
-            "can become a post.",
+            f"{kept} What do you think of it? {how} Only your own words can become a "
+            "post.",
             [[mine, drop]],
         )
     if only_a_link(note["text"]):
         return (
-            "Kept the link. What do you think of it? Answer this message, and your "
-            "words join the note.",
+            f"Kept the link. What do you think of it? {how}",
             [[drop]],
         )
     return f"Kept: {len(note['text']):,} characters.", [[theirs, drop]]
+
+
+def joined_card(note: dict[str, Any], message_id: int) -> tuple[str, Keyboard]:
+    """What the bot says when a message was taken as an answer; it can be undone."""
+    about = "someone else's words" if note["theirs"] is not None else "the link"
+    apart = {"text": "Keep it separate", "callback_data": f"{APART}:{message_id}"}
+    return f"Added to the note with {about}.", [[apart]]
 
 
 @dataclass
@@ -111,7 +139,10 @@ class Inbox:
     owner: int
     bot_id: str
     last: tuple[Incoming, str, bool] | None = None
-    waiting: dict[str, None] = field(default_factory=dict)
+    #: Notes to speak about; the number of a message taken as an answer, if any.
+    waiting: dict[str, int | None] = field(default_factory=dict)
+    #: The note the bot asked about last, and when.
+    asked: tuple[str, float] | None = None
     remarks: list[str] = field(default_factory=list)
 
     @property
@@ -163,12 +194,36 @@ class Inbox:
             link=got.link,
             ask=got.ask,
         )
+        joined = None
         note, answered = self._add(got, words)
+        if note is None and self._is_answer(got):
+            note = self._take_as_answer(words)
+            answered, joined = note is not None, got.message_id
         if note is None:
-            note, answered = keep_message(words), False
+            note, answered, joined = keep_message(words), False, None
         if note is not None:  # else: delivered twice
             self.last = (got, note["id"], answered)
-            self.waiting[note["id"]] = None
+            self.waiting[note["id"]] = joined or self.waiting.get(note["id"])
+            self.asked = None
+
+    def _is_answer(self, got: Incoming) -> bool:
+        """Whether a message answers what the bot just asked.
+
+        Not a forwarded text, another link, or a text so long it may be pasted.
+        """
+        return (
+            self.asked is not None
+            and got.answers is None
+            and not (got.forwarded or got.ask or only_a_link(got.text))
+            and abs(got.sent_at - self.asked[1]) <= ANSWER_SECONDS
+        )
+
+    def _take_as_answer(self, words: Message) -> dict[str, Any] | None:
+        assert self.asked is not None
+        try:
+            return add_message(self.asked[0], words, ANSWER)
+        except (NoteRefused, BadNote, UnknownNote):
+            return None  # it went its own way meanwhile: this is a new note
 
     def _add(self, got: Incoming, words: Message) -> tuple[dict[str, Any] | None, bool]:
         """Add to an earlier note; ``None`` when this is a note of its own."""
@@ -204,6 +259,8 @@ class Inbox:
     def _act(self, act: str, note_id: str) -> dict[str, Any]:
         if act == DROP:
             return drop_note(note_id)
+        if act == APART:
+            return part_message(self._ref(int(note_id) if note_id.isdigit() else 0))
         if act == RESTORE:
             return restore_note(note_id)
         if act in (MINE, THEIRS):
@@ -227,6 +284,8 @@ class Inbox:
             )
             shown = (pressed.get("message") or {}).get("message_id")
             if note is not None and shown is not None:
+                # A message kept apart: an answer to the bot belongs to its new note.
+                await asyncio.to_thread(link_message, self._ref(shown), note["id"])
                 text, buttons = card(note)
                 await bot.call(
                     "editMessageText",
@@ -256,7 +315,7 @@ class Inbox:
 
     async def answer(self, bot: Bot) -> None:
         """Say what became of everything since the last answer."""
-        notes, remarks = list(self.waiting), list(self.remarks)
+        notes, remarks = dict(self.waiting), list(self.remarks)
         self.waiting.clear()
         self.remarks.clear()
         for remark in remarks:
@@ -268,13 +327,19 @@ class Inbox:
                 "Answer one of your messages to add your thoughts to it.",
             )
             return
-        for note_id in notes:
+        for note_id, joined in notes.items():
             try:
                 note = await asyncio.to_thread(get_note, note_id)
             except UnknownNote:
                 continue
-            sent = await self._say(bot, *card(note))
+            alone = len(notes) == 1 and asks(note)
+            if joined is not None and note["state"] == "open":
+                sent = await self._say(bot, *joined_card(note, joined))
+            else:
+                sent = await self._say(bot, *card(note, next_joins=alone))
             if sent is not None:
+                if alone:
+                    self.asked = (note_id, time.time())
                 await asyncio.to_thread(link_message, self._ref(sent), note_id)
 
 

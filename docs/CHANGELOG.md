@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+## [0.58.1] - 2026-12-29
+
+### Changed
+- Telegram: when the bot asks what you think of a link or of someone's words, your next message is the
+  answer and joins that note. **Keep it separate** undoes that. It holds for 10 minutes, and not for
+  another link, a forwarded text or a text of 500 characters or more.
+
 ## [0.58.0] - 2026-12-29
 
 The Telegram inbox (M45S1). Schema v32.

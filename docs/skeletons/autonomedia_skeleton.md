@@ -1614,6 +1614,7 @@ def link_message(ref: str, note_id: str) -> None
 def keep_message(message: Message) -> dict[str, Any] | None
 def _joined(before: str, words: str, how: str) -> str
 def add_message(note_id: str, message: Message, how: str) -> dict[str, Any] | None
+def part_message(ref: str) -> dict[str, Any]
 def correct_message(ref: str, words: str) -> dict[str, Any] | None
 ```
 
@@ -3045,13 +3046,17 @@ class Bot
 _Turn the owner's messages into notes, and answer in a few words (M45S1)._
 ```python
 def _button(text: str, act: str, note: dict[str, Any]) -> dict[str, str]
-def card(note: dict[str, Any]) -> tuple[str, Keyboard]
+def asks(note: dict[str, Any]) -> bool
+def card(note: dict[str, Any], *, next_joins: bool=False) -> tuple[str, Keyboard]
+def joined_card(note: dict[str, Any], message_id: int) -> tuple[str, Keyboard]
 class Inbox
     def quiet(self) -> bool
     def _ref(self, message_id: int) -> str
     def _remark(self, text: str) -> None
     async def handle(self, bot: Bot, update: dict[str, Any]) -> None
     def _keep(self, message: dict[str, Any]) -> None
+    def _is_answer(self, got: Incoming) -> bool
+    def _take_as_answer(self, words: Message) -> dict[str, Any] | None
     def _add(self, got: Incoming, words: Message) -> tuple[dict[str, Any] | None, bool]
     def _correct(self, message: dict[str, Any]) -> None
     def _act(self, act: str, note_id: str) -> dict[str, Any]

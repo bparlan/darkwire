@@ -16,6 +16,7 @@ from autonomedia.core.database.notes import (
     NOTE_MAX_CHARS,
     BadNote,
     NoteRefused,
+    UnknownNote,
     find_note,
     insert_note,
     require_open,
@@ -67,9 +68,12 @@ def link_message(ref: str, note_id: str) -> None:
     """Remember a message *about* a note, so that an answer to it finds the note."""
     with _db_lock:
         conn = get_pool()
-        if _note_of(conn, ref) is None:
-            _remember(conn, ref, note_id, None)
-            conn.commit()
+        conn.execute(
+            "INSERT INTO note_messages (ref, note_id) VALUES (?, ?) ON CONFLICT (ref) "
+            "DO UPDATE SET note_id = excluded.note_id WHERE words IS NULL",
+            (ref, note_id),
+        )
+        conn.commit()
 
 
 def keep_message(message: Message) -> dict[str, Any] | None:
@@ -131,6 +135,44 @@ def add_message(note_id: str, message: Message, how: str) -> dict[str, Any] | No
         return find_note(conn, note_id)
 
 
+def part_message(ref: str) -> dict[str, Any]:
+    """Take a message's own words out of its note and make them a note of their own.
+
+    A message that is all its note holds stays as it is.
+
+    Raises:
+        UnknownNote: the message belongs to no note.
+        NoteRefused: the note is used or dropped, or its words were changed since.
+    """
+    with _db_lock:
+        conn = get_pool()
+        row = conn.execute(
+            "SELECT m.note_id, m.words, n.source FROM note_messages m "
+            "JOIN notes n ON n.id = m.note_id WHERE m.ref = ? AND m.words IS NOT NULL",
+            (ref,),
+        ).fetchone()
+        if row is None:
+            raise UnknownNote("no note has this message")
+        note_id, words = str(row["note_id"]), str(row["words"])
+        require_open(conn, note_id)
+        note = find_note(conn, note_id)
+        if note["text"] == words and note["theirs"] is None:
+            return note
+        if str(note["text"]).count(words) != 1:
+            raise NoteRefused("the note was changed in Darkwire since")
+        head, tail = str(note["text"]).split(words)
+        left = [part for part in (head.rstrip("\n"), tail.lstrip("\n")) if part]
+        new_id = insert_note(conn, words, str(row["source"]))
+        conn.execute(
+            "UPDATE notes SET text = ? WHERE id = ?", ("\n\n".join(left), note_id)
+        )
+        conn.execute(
+            "UPDATE note_messages SET note_id = ? WHERE ref = ?", (new_id, ref)
+        )
+        conn.commit()
+        return find_note(conn, new_id)
+
+
 def correct_message(ref: str, words: str) -> dict[str, Any] | None:
     """Put a corrected message in place of the old one; ``None`` if unknown.
 
@@ -178,4 +220,5 @@ __all__ = [
     "keep_message",
     "link_message",
     "note_of_message",
+    "part_message",
 ]

@@ -962,7 +962,9 @@ What you send or forward to your own bot becomes a note. Nothing sent there is e
 | something forwarded from others | theirs, with the name; add your view, then it can become an idea |
 | a text of 500 characters or more | the bot asks: *Mine* or *Someone else's* |
 
-- **Answer** a message (swipe it) to add your thoughts to its note. **Edit** a message to correct it.
+- When the bot asks what you think, **just write**: your next message within 10 minutes joins that
+  note. *Keep it separate* undoes that.
+- **Reply** to an earlier message (swipe it) to add to its note. **Edit** a message to correct it.
 - Forwarded together and written within five minutes by one person: one note. Links stay apart.
 - Pictures, sound and files are not kept yet, only their captions.
 - *Make an idea* on your view of someone's text brings the first link of that text along. Take it out if
