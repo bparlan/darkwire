@@ -3,6 +3,9 @@
 A note is private: nothing here logs its text or puts it in an event. Its
 state is worked out from its ideas and articles, never stored, so undoing a new
 one (which archives it) opens its note again by itself.
+
+``text`` holds the operator's own words, ``theirs`` other people's (M45S1): only
+own words can become an idea or an article.
 """
 
 from __future__ import annotations
@@ -18,7 +21,8 @@ from autonomedia.core.status import ATTEMPTING, NEEDS_REVIEW, POSTED, PUBLISHED
 
 NOTE_MAX_CHARS = 10_000
 #: Where a note was written.
-NOTE_SOURCES = ("dashboard", "cli")
+NOTE_SOURCES = ("dashboard", "cli", "telegram")
+MINE, THEIRS = "mine", "theirs"
 OPEN, USED, DROPPED = "open", "used", "dropped"
 NOTE_STATES = (OPEN, USED, DROPPED)
 
@@ -62,8 +66,10 @@ class UnknownNote(LookupError):
     """There is no such note."""
 
 
-def _checked(text: str) -> str:
+def _checked(text: str, *, may_be_empty: bool = False) -> str:
     if not text.strip():
+        if may_be_empty:
+            return ""
         raise BadNote("the note is empty")
     if len(text) > NOTE_MAX_CHARS:
         raise BadNote(f"a note has at most {NOTE_MAX_CHARS:,} characters")
@@ -96,6 +102,20 @@ def require_open(conn: sqlite3.Connection, note_id: str) -> None:
         raise NoteRefused(f"this note is already the idea {note['idea_topic']!r}")
     if note["state"] == DROPPED:
         raise NoteRefused("this note was dropped; restore it first")
+
+
+def require_own_words(conn: sqlite3.Connection, note_id: str) -> None:
+    """:func:`require_open`, and the operator said something of their own in it.
+
+    Raises:
+        UnknownNote: there is no such note.
+        NoteRefused: it is used or dropped, or holds only someone else's words.
+    """
+    require_open(conn, note_id)
+    if not str(find_note(conn, note_id)["text"]).strip():
+        raise NoteRefused(
+            "this note holds only someone else's words; add your own first"
+        )
 
 
 def insert_note(
@@ -190,7 +210,39 @@ def edit_note(note_id: str, text: str) -> dict[str, Any]:
         require_open(conn, note_id)
         conn.execute(
             "UPDATE notes SET text = ?, edited_at = ? WHERE id = ?",
-            (_checked(text), _sqlite_now(), note_id),
+            (
+                _checked(text, may_be_empty=bool(find_note(conn, note_id)["theirs"])),
+                _sqlite_now(),
+                note_id,
+            ),
+        )
+        conn.commit()
+        return find_note(conn, note_id)
+
+
+def set_whose(note_id: str, whose: str) -> dict[str, Any]:
+    """Say whose words an open note holds: ``mine`` or ``theirs``.
+
+    ``theirs`` puts the text apart; ``mine`` puts it before what the operator
+    added since.
+    """
+    if whose not in (MINE, THEIRS):
+        raise ValueError(f"unknown {whose!r}")
+    with _db_lock:
+        conn = get_pool()
+        require_open(conn, note_id)
+        note = find_note(conn, note_id)
+        text, theirs = str(note["text"]), note["theirs"]
+        by, link = note["theirs_by"], note["theirs_link"]
+        if whose == MINE and theirs is not None:
+            text = _checked("\n\n".join(part for part in (theirs, text) if part))
+            theirs = by = link = None
+        elif whose == THEIRS and theirs is None:
+            text, theirs = "", text
+        conn.execute(
+            "UPDATE notes SET text = ?, theirs = ?, theirs_by = ?, theirs_link = ?, "
+            "whose_open = 0 WHERE id = ?",
+            (text, theirs, by, link, note_id),
         )
         conn.commit()
         return find_note(conn, note_id)
@@ -231,14 +283,17 @@ def delete_note(note_id: str) -> None:
                 f"UPDATE {table} SET source_note_id = NULL WHERE source_note_id = ?",
                 (note_id,),
             )
+        conn.execute("DELETE FROM note_messages WHERE note_id = ?", (note_id,))
         conn.execute("DELETE FROM notes WHERE id = ?", (note_id,))
         _event(conn, "note.deleted", note_id=note_id)
         conn.commit()
 
 
 __all__ = [
+    "MINE",
     "NOTE_MAX_CHARS",
     "NOTE_STATES",
+    "THEIRS",
     "BadNote",
     "NoteRefused",
     "UnknownNote",
@@ -252,6 +307,8 @@ __all__ = [
     "insert_note",
     "list_notes",
     "require_open",
+    "require_own_words",
     "restore_note",
+    "set_whose",
     "shorten_note",
 ]

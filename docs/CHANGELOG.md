@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-29
+
+The Telegram inbox (M45S1). Schema v32.
+
+### Added
+- Your own Telegram bot: what you send or forward to it becomes a private note. **Notes → Connect
+  Telegram** makes a link that works once; nobody else is heard. It needs `TELEGRAM_BOT_TOKEN`.
+- Notes keep other people's words apart from yours, with their name. Only your own words can become an
+  idea or an article. For a long pasted text you say whose it is, in Telegram or on the page.
+- Answer a message to add to its note, edit it to correct the note. Long texts Telegram cut become one
+  note again.
+- An alert on Today when Telegram could not be read for 6 hours.
+
 ## [0.57.2] - 2026-12-29
 
 ### Added

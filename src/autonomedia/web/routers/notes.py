@@ -18,6 +18,7 @@ from autonomedia.core.database import (
     get_note,
     list_notes,
     restore_note,
+    set_whose,
 )
 
 router = APIRouter(prefix="/notes", tags=["notes"])
@@ -27,6 +28,12 @@ class NoteText(BaseModel):
     """A note's text, kept exactly as sent."""
 
     text: str
+
+
+class Whose(BaseModel):
+    """Whose words a note holds."""
+
+    whose: Literal["mine", "theirs"]
 
 
 @contextmanager
@@ -67,6 +74,13 @@ def edit(note_id: str, payload: NoteText) -> dict[str, Any]:
     """Change an open note's text."""
     with note_errors():
         return edit_note(note_id, payload.text)
+
+
+@router.post("/{note_id}/whose")
+def whose(note_id: str, payload: Whose) -> dict[str, Any]:
+    """Say whether an open note holds the operator's own words."""
+    with note_errors():
+        return set_whose(note_id, payload.whose)
 
 
 @router.post("/{note_id}/drop")

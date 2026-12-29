@@ -172,6 +172,7 @@ def _check_overdue(facts: Facts) -> list[Alert]
 def _check_due_soon(facts: Facts) -> list[Alert]
 def _check_runway(facts: Facts) -> list[Alert]
 def _check_backup(facts: Facts) -> list[Alert]
+def _check_telegram(facts: Facts) -> list[Alert]
 def _check_backup_overdue(facts: Facts) -> list[Alert]
 def gather(now: datetime | None=None, *, view: dict[str, Any] | None=None, stats_payload: dict[str, Any] | None=None, states: dict[str, dict[str, Any]] | None=None) -> Facts
 def evaluate(facts: Facts) -> list[Alert]
@@ -1312,6 +1313,7 @@ class Settings
     def publish_enabled(self) -> bool
     def site_url(self) -> str
     def site_repository(self) -> str
+    def telegram_bot_token(self) -> str
     def site_github_token(self) -> str
     def questions_enabled(self) -> bool
     def question_hour(self) -> int
@@ -1601,16 +1603,31 @@ def delete_unreferenced_media(media_ids: list[str], created_before: str) -> list
 def media_paths() -> set[str]
 ```
 
+### src/autonomedia/core/database/note_messages.py
+_The messages a note came from: kept once, added to, corrected (M45S1)._
+```python
+class Message
+def _note_of(conn: sqlite3.Connection, ref: str) -> str | None
+def _remember(conn: sqlite3.Connection, ref: str, note_id: str, words: str | None) -> None
+def note_of_message(ref: str) -> str | None
+def link_message(ref: str, note_id: str) -> None
+def keep_message(message: Message) -> dict[str, Any] | None
+def _joined(before: str, words: str, how: str) -> str
+def add_message(note_id: str, message: Message, how: str) -> dict[str, Any] | None
+def correct_message(ref: str, words: str) -> dict[str, Any] | None
+```
+
 ### src/autonomedia/core/database/notes.py
 _Notes: thoughts kept as typed until they become an idea (M41S1)._
 ```python
 class BadNote(ValueError)
 class NoteRefused(ValueError)
 class UnknownNote(LookupError)
-def _checked(text: str) -> str
+def _checked(text: str, *, may_be_empty: bool=False) -> str
 def _public(row: sqlite3.Row) -> dict[str, Any]
 def find_note(conn: sqlite3.Connection, note_id: str) -> dict[str, Any]
 def require_open(conn: sqlite3.Connection, note_id: str) -> None
+def require_own_words(conn: sqlite3.Connection, note_id: str) -> None
 def insert_note(conn: sqlite3.Connection, text: str, source: str, question_id: str | None=None) -> str
 def extend_note(conn: sqlite3.Connection, note_id: str, text: str) -> int
 def shorten_note(conn: sqlite3.Connection, note_id: str, chars: int, at: str) -> None
@@ -1618,6 +1635,7 @@ def add_note(text: str, source: str='dashboard') -> dict[str, Any]
 def get_note(note_id: str) -> dict[str, Any]
 def list_notes(state: str=OPEN, limit: int=MAX_PAGE_SIZE) -> dict[str, Any]
 def edit_note(note_id: str, text: str) -> dict[str, Any]
+def set_whose(note_id: str, whose: str) -> dict[str, Any]
 def drop_note(note_id: str) -> dict[str, Any]
 def restore_note(note_id: str) -> dict[str, Any]
 def delete_note(note_id: str) -> None
@@ -1886,6 +1904,7 @@ def _v28_site_posts(conn: sqlite3.Connection) -> None
 def _v29_articles(conn: sqlite3.Connection) -> None
 def _v30_article_approval(conn: sqlite3.Connection) -> None
 def _v31_article_posts(conn: sqlite3.Connection) -> None
+def _v32_note_words(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -2986,6 +3005,77 @@ def collect(days: int=DEFAULT_DAYS, now: datetime | None=None, *, view: dict[str
 def rail_counts(payload: dict[str, Any]) -> dict[str, Any]
 ```
 
+### src/autonomedia/telegram/__init__.py
+_The operator's own Telegram bot: what is sent to it becomes a note (M45)._
+
+### src/autonomedia/telegram/bot.py
+_Connect one Telegram account, and read what it sends for as long as we run._
+```python
+def owner() -> dict[str, Any] | None
+def _open_code() -> str | None
+def make_code() -> str
+def disconnect() -> None
+def _pair(message: dict[str, Any]) -> int | None
+async def connect_link() -> str
+def state() -> dict[str, Any]
+def _trouble(text: str | None) -> None
+def _listening() -> tuple[int | None, bool]
+class Reader
+    def __init__(self, bot: Bot) -> None
+    async def turn(self) -> float
+    async def _one(self, update: dict[str, Any]) -> bool
+    async def _handle(self, update: dict[str, Any]) -> None
+    def _inbox(self, who: int) -> Inbox
+async def run_bot(stop: asyncio.Event) -> None
+```
+
+### src/autonomedia/telegram/client.py
+_The few Telegram Bot API calls the inbox needs._
+```python
+class AnotherReader(ApiError)
+class TooMany(ApiError)
+    def __init__(self, seconds: float) -> None
+class Bot
+    async def call(self, method: str, *, held: float=0, **params: Any) -> Any
+    async def me(self) -> dict[str, Any]
+    async def updates(self, after: int | None, seconds: int) -> list[dict[str, Any]]
+```
+
+### src/autonomedia/telegram/inbox.py
+_Turn the owner's messages into notes, and answer in a few words (M45S1)._
+```python
+def _button(text: str, act: str, note: dict[str, Any]) -> dict[str, str]
+def card(note: dict[str, Any]) -> tuple[str, Keyboard]
+class Inbox
+    def quiet(self) -> bool
+    def _ref(self, message_id: int) -> str
+    def _remark(self, text: str) -> None
+    async def handle(self, bot: Bot, update: dict[str, Any]) -> None
+    def _keep(self, message: dict[str, Any]) -> None
+    def _add(self, got: Incoming, words: Message) -> tuple[dict[str, Any] | None, bool]
+    def _correct(self, message: dict[str, Any]) -> None
+    def _act(self, act: str, note_id: str) -> dict[str, Any]
+    async def _press(self, bot: Bot, pressed: dict[str, Any]) -> None
+    async def _say(self, bot: Bot, text: str, buttons: Keyboard | None=None) -> int | None
+    async def answer(self, bot: Bot) -> None
+def is_from(message: dict[str, Any], owner: int) -> bool
+def _command(message: dict[str, Any]) -> bool
+```
+
+### src/autonomedia/telegram/messages.py
+_Read one Telegram message: its words, and whose they are. No I/O._
+```python
+class Incoming
+def _utf16(text: str) -> bytes
+def text_of(message: dict[str, Any]) -> str
+def _name(person: dict[str, Any]) -> str
+def _origin(origin: dict[str, Any], owner: int) -> tuple[str, bool, str | None, str | None]
+def read(message: dict[str, Any], owner: int) -> Incoming
+def was_cut(before: Incoming, after: Incoming) -> bool
+def goes_on(before: Incoming, after: Incoming) -> bool
+def only_a_link(text: str) -> bool
+```
+
 ### src/autonomedia/timeline.py
 _The forecast, kept briefly: what the scheduler would post next (plan P5.4)._
 ```python
@@ -3319,11 +3409,13 @@ def draft_alt(media_id: str) -> Any
 _Notes: private thoughts that can become ideas (M41S1)._
 ```python
 class NoteText(BaseModel)
+class Whose(BaseModel)
 def note_errors(unknown: int=404) -> Iterator[None]
 def notes(show: Literal['open', 'used', 'dropped']='open') -> dict[str, Any]
 def note(note_id: str) -> dict[str, Any]
 def keep(payload: NoteText) -> dict[str, Any]
 def edit(note_id: str, payload: NoteText) -> dict[str, Any]
+def whose(note_id: str, payload: Whose) -> dict[str, Any]
 def drop(note_id: str) -> dict[str, Any]
 def restore(note_id: str) -> dict[str, Any]
 def delete(note_id: str) -> None
@@ -3454,6 +3546,14 @@ def accept_suggestion(card_id: int) -> Any
 def dismiss_suggestion(card_id: int) -> Any
 def progress() -> dict[str, Any]
 def read_now() -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/telegram.py
+_Connect the operator's Telegram account to Notes (M45S1)._
+```python
+def telegram() -> dict[str, Any]
+async def connect() -> dict[str, Any]
+def disconnect() -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/texts.py

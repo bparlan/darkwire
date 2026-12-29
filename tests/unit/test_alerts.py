@@ -87,8 +87,17 @@ def test_every_rule_is_registered_once_with_a_known_level_and_view():
         "runway_low",
         "backup_failed",
         "backup_overdue",
+        "telegram_silent",
     }
-    views = {"settings", "scheduler", "platforms", "results", "review", "contents"}
+    views = {
+        "settings",
+        "scheduler",
+        "platforms",
+        "results",
+        "review",
+        "contents",
+        "notes",
+    }
     for rule in alerts.RULES:
         assert rule.level in (alerts.WARNING, alerts.ERROR)
         assert rule.view in views

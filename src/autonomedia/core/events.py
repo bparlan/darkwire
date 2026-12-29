@@ -170,6 +170,8 @@ _KINDS: tuple[EventKind, ...] = (
     EventKind("note.dropped", INFO, "the operator put a note away"),
     EventKind("note.restored", INFO, "a dropped note is open again"),
     EventKind("note.deleted", INFO, "the operator deleted a dropped note for good"),
+    EventKind("telegram.connected", INFO, "the operator connected a Telegram account"),
+    EventKind("telegram.disconnected", INFO, "the Telegram account was let go"),
     EventKind("question.asked", INFO, "a question waits on Today; no words in data"),
     EventKind("question.answered", INFO, "the operator answered; it is a note"),
     EventKind("question.skipped", INFO, "the operator skipped a question"),

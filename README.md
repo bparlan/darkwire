@@ -268,6 +268,7 @@ to `.env`. The main groups:
 | Maintenance | `AUTONOMEDIA_BACKUPS_KEEP`, `AUTONOMEDIA_SESSION_MAX_AGE_HOURS`, `AUTONOMEDIA_EVENTS_DAYS`, `AUTONOMEDIA_SCREENSHOTS_DAYS` |
 | Drafts and brands | `COMPOSE_HOLD_SECONDS`, `BRAND_STALE_DAYS` |
 | Your website | `SITE_URL`, `SITE_REPOSITORY`, `SITE_GITHUB_TOKEN` (secret; needed to publish articles) |
+| Telegram | `TELEGRAM_BOT_TOKEN` (secret; what you send to your bot becomes a note) |
 | Platform URLs | `MASTODON_URL`, `LINKEDIN_URL`, `X_URL`, `BLUESKY_PDS_URL` |
 | Platform secrets | see [How it posts](#how-it-posts), plus `BUFFER_CHANNELS` and `LENS_APP_ADDRESS` |
 

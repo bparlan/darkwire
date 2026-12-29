@@ -637,6 +637,28 @@ def _v31_article_posts(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v32_note_words(conn: sqlite3.Connection) -> None:
+    """Whose words a note holds, and the messages it came from (M45S1)."""
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(notes)")}
+    for name, kind in (
+        ("theirs", "TEXT"),
+        ("theirs_by", "TEXT"),
+        ("theirs_link", "TEXT"),
+        ("whose_open", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        if name not in existing:
+            conn.execute(f"ALTER TABLE notes ADD COLUMN {name} {kind}")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS note_messages ("
+        "ref TEXT PRIMARY KEY, "
+        "note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE, "
+        "words TEXT)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS note_messages_note ON note_messages (note_id)"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -671,6 +693,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(29, "articles and their versions", _v29_articles),
     Migration(30, "approved articles; site categories", _v30_article_approval),
     Migration(31, "articles on their way to the website", _v31_article_posts),
+    Migration(32, "whose words a note holds; note_messages", _v32_note_words),
 )
 LATEST = MIGRATIONS[-1].version
 

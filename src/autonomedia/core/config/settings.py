@@ -306,6 +306,11 @@ class Settings:
         return str(registry.get("site_repository"))
 
     @property
+    def telegram_bot_token(self) -> str:
+        """The operator's own bot, ``TELEGRAM_BOT_TOKEN``; empty if unset (M45)."""
+        return os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+
+    @property
     def site_github_token(self) -> str:
         """GitHub token for that repository, ``SITE_GITHUB_TOKEN``; empty if unset."""
         return os.getenv("SITE_GITHUB_TOKEN", "").strip()

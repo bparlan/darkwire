@@ -22,7 +22,7 @@ from autonomedia.core.database.article_posts import (
     posts_by_article,
 )
 from autonomedia.core.database.connection import _db_lock, get_pool
-from autonomedia.core.database.notes import require_open
+from autonomedia.core.database.notes import require_own_words
 from autonomedia.core.database.schema import _sqlite_now
 from autonomedia.core.events import insert as _event
 
@@ -124,7 +124,7 @@ def create_article(
     with _db_lock:
         conn = get_pool()
         if note_id is not None:
-            require_open(conn, note_id)
+            require_own_words(conn, note_id)
         conn.execute(
             "INSERT INTO articles (id, source_note_id, agents_may_read, created_at) "
             "VALUES (?, ?, ?, ?)",

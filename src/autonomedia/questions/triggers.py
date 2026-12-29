@@ -150,6 +150,8 @@ def pick(facts: Facts) -> Candidate | None:
         written = parse_utc(note["created_at"])
         if written is None or note["question_id"] is not None:
             continue
+        if not note["text"].strip():  # someone else's words: nothing to ask about
+            continue
         if NOTE_MIN_AGE <= facts.now - written < NOTE_MAX_AGE and rested(
             (A_NOTE, note["id"])
         ):

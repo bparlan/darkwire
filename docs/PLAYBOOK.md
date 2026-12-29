@@ -942,6 +942,37 @@ uv run autonomedia-ideas do notes.add -p 'text=A client asked why vesting takes 
 uv run autonomedia-ideas do notes.list
 ```
 
+### From your phone: Telegram (M45)
+
+What you send or forward to your own bot becomes a note. Nothing sent there is ever posted.
+
+**Set it up once**
+1. In Telegram, open **@BotFather**, send `/newbot`, and choose a name and an address name.
+2. It answers with a token. Whoever has it can read what you send to the bot: put it straight where
+   Darkwire keeps its secrets, as `TELEGRAM_BOT_TOKEN` (on a server: the environment variables of the
+   app; else `.env`), and restart Darkwire.
+3. **Library → Notes → Connect Telegram → Open Telegram**, then press **Start**. The link works once, for
+   10 minutes.
+
+**Whose words**
+
+| You send | Kept as |
+|---|---|
+| a thought, or your own forwarded message | your words |
+| something forwarded from others | theirs, with the name; add your view, then it can become an idea |
+| a text of 500 characters or more | the bot asks: *Mine* or *Someone else's* |
+
+- **Answer** a message (swipe it) to add your thoughts to its note. **Edit** a message to correct it.
+- Forwarded together and written within five minutes by one person: one note. Links stay apart.
+- Pictures, sound and files are not kept yet, only their captions.
+- *Make an idea* on your view of someone's text brings the first link of that text along. Take it out if
+  you do not want it.
+- **Telegram can read bot chats.** Send no passwords, keys or clients' secrets.
+- Only one Darkwire may read a bot. "Another program reads this bot's messages" means a second one runs
+  with the same token.
+- Telegram keeps messages for 24 hours while Darkwire is off. After 6 hours without an answer, Today says so.
+- Lost the phone, or the token? Send `/revoke` to @BotFather and press **Disconnect** on the Notes page.
+
 ### A question a day (M41)
 
 From 17:00, Today may show **A question for you**. It asks what is behind a note you

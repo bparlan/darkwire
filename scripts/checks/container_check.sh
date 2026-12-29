@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 project=darkwire-check
-unset BUFFER_API_KEY NEYNAR_API_KEY NEYNAR_SIGNER_UUID SITE_GITHUB_TOKEN \
+unset BUFFER_API_KEY NEYNAR_API_KEY NEYNAR_SIGNER_UUID SITE_GITHUB_TOKEN TELEGRAM_BOT_TOKEN \
     AUTONOMEDIA_SAFE_MODE AUTONOMEDIA_LLM PUBLISH_ENABLED
 compose() { docker compose --env-file /dev/null -p "$project" -f compose.yaml "$@"; }
 cleanup() { compose down --volumes --rmi local --timeout 10 >/dev/null 2>&1 || true; }

@@ -60,7 +60,7 @@ function noteUrl(note, act = '') {
 
 // The first words, to tell one note's buttons from another's.
 export function firstWords(note) {
-    const words = note.text.trim().replace(/\s+/g, ' ');
+    const words = (note.text || note.theirs || '').trim().replace(/\s+/g, ' ');
     return words.length > 40 ? `${words.slice(0, 40)}…` : words;
 }
 
@@ -118,6 +118,33 @@ function editor(note) {
     return box;
 }
 
+// Whose words a note holds: only the operator's own can become an idea.
+function whoseButton(note, whose, text) {
+    return button(text, async () => {
+        await sendJSON('POST', noteUrl(note, '/whose'), { whose });
+        changed();
+    }, `${text}: ${firstWords(note)}`);
+}
+
+// The address an own thought about someone else's words is about.
+function linkOf(note) {
+    return note.theirs?.match(/https?:\/\/[^\s<>")]+/)?.[0].replace(/[.,;:!?]+$/, '') || note.theirs_link;
+}
+
+function forIdea(note) {
+    const link = linkOf(note);
+    const text = link && !note.text.includes(link) ? `${note.text}\n\n${link}` : note.text;
+    return { ...note, text };
+}
+
+function editButton(note, text) {
+    return button(text, async () => {
+        editing = { id: note.id, text: note.text };
+        await loadNotes();
+        byId('notes-list').querySelector('textarea')?.focus();
+    }, `${text}: ${firstWords(note)}`);
+}
+
 function noteActions(note) {
     const about = firstWords(note);
     if (note.state === 'used' && !note.idea_id) {
@@ -135,18 +162,31 @@ function noteActions(note) {
             button('Delete for good', () => deleteForGood(note), `Delete for good: ${about}`),
         ];
     }
+    if (note.whose_open) {
+        return [
+            el('span', 'Whose words are these?', 'note-whose'),
+            whoseButton(note, 'mine', 'Mine'),
+            whoseButton(note, 'theirs', 'Someone else’s'),
+            button('Drop', () => drop(note), `Drop: ${about}`),
+        ];
+    }
+    if (!note.text.trim()) {
+        const add = editButton(note, 'Add your thoughts');
+        add.className = 'primary';
+        return [
+            add,
+            whoseButton(note, 'mine', 'These are my words'),
+            button('Drop', () => drop(note), `Drop: ${about}`),
+        ];
+    }
     const make = button('Make an idea', () => {
-        document.dispatchEvent(new CustomEvent('autonomedia:use-note', { detail: note }));
+        document.dispatchEvent(new CustomEvent('autonomedia:use-note', { detail: forIdea(note) }));
     }, `Make an idea: ${about}`);
     make.className = 'primary';
     return [
         make,
         button('Make an article', () => makeArticle(note), `Make an article: ${about}`),
-        button('Edit', async () => {
-            editing = { id: note.id, text: note.text };
-            await loadNotes();
-            byId('notes-list').querySelector('textarea')?.focus();
-        }, `Edit: ${about}`),
+        editButton(note, 'Edit'),
         button('Drop', () => drop(note), `Drop: ${about}`),
     ];
 }
@@ -155,18 +195,99 @@ function noteItem(note) {
     const item = el('li', null, 'note-item');
     item.dataset.id = note.id;
     item.tabIndex = -1;
-    const when = el('p', `${formatAge(note.created_at)}${note.edited_at ? ' · edited' : ''}`, 'muted note-when');
+    const from = note.source === 'telegram' ? ' · from Telegram' : '';
+    const when = el('p', `${formatAge(note.created_at)}${from}${note.edited_at ? ' · edited' : ''}`, 'muted note-when');
     when.title = formatWhen(note.created_at);
     if (editing?.id === note.id && note.state === 'open') {
-        item.append(when, editor(note));
+        item.append(when);
+        if (note.theirs) item.append(theirsBlock(note));
+        item.append(editor(note));
         return item;
     }
     const actions = el('div', null, 'row-actions');
     actions.append(...noteActions(note));
     item.append(when);
     if (note.question) item.append(el('p', `Answer to: ${note.question}`, 'muted note-question'));
-    item.append(el('div', note.text, 'note-text'), actions);
+    if (note.theirs) item.append(theirsBlock(note));
+    if (note.text) item.append(el('div', note.text, 'note-text'));
+    item.append(actions);
     return item;
+}
+
+function theirsBlock(note) {
+    const box = el('blockquote', note.theirs, 'note-theirs');
+    const by = note.theirs_by ? ` (${note.theirs_by})` : '';
+    box.setAttribute('aria-label', note.whose_open ? 'A long text' : `Someone else’s words${by}`);
+    if (by) box.prepend(el('p', note.theirs_by, 'note-when'));
+    return box;
+}
+
+// --- Telegram: connect the account whose messages become notes --------------
+const CONNECT_POLL_MS = 2000;
+let waiting = null; // { url, until } while a link is open
+let watching = false;
+
+async function connectTelegram() {
+    const { url, minutes } = await sendJSON('POST', '/api/telegram/connect', {});
+    waiting = { url, until: Date.now() + minutes * 60_000 };
+    await loadTelegram();
+}
+
+async function disconnectTelegram() {
+    const sure = await confirmAction({
+        title: 'Disconnect Telegram?',
+        message: 'What you send to the bot is no longer kept. Your notes stay.',
+        confirmLabel: 'Disconnect',
+    });
+    if (!sure) return;
+    await sendJSON('POST', '/api/telegram/disconnect', {});
+    await loadTelegram();
+}
+
+function watchTelegram() {
+    if (watching) return;
+    watching = true;
+    setTimeout(() => {
+        watching = false;
+        if (!byId('view-notes').hidden) loadTelegram();
+    }, CONNECT_POLL_MS);
+}
+
+async function loadTelegram() {
+    const line = byId('telegram-line');
+    let state;
+    try {
+        state = await getJSON('/api/telegram');
+    } catch {
+        return; // the notes themselves matter more
+    }
+    if (waiting && (state.connected || Date.now() > waiting.until)) waiting = null;
+    line.hidden = !state.ready;
+    if (!state.ready) return;
+    if (waiting) {
+        watchTelegram();
+        if (line.querySelector('a')?.getAttribute('href') === waiting.url) return;
+        const link = el('a', 'Open Telegram');
+        link.href = waiting.url;
+        link.target = '_blank';
+        link.rel = 'noreferrer';
+        line.replaceChildren(
+            link,
+            el('p', 'Press Start there. The link works once, for 10 minutes; share it with nobody.', 'muted'),
+        );
+        return;
+    }
+    if (!state.connected) {
+        line.replaceChildren(
+            button('Connect Telegram', connectTelegram),
+            el('p', 'Then what you send to your bot becomes a note here.', 'muted'),
+        );
+        return;
+    }
+    const said = state.trouble
+        ? `Telegram is connected (${state.connected}), but messages do not arrive: ${state.trouble}`
+        : `Telegram is connected (${state.connected}): what you send to your bot becomes a note.`;
+    line.replaceChildren(el('p', said, 'muted'), button('Disconnect', disconnectTelegram, 'Disconnect Telegram'));
 }
 
 function renderFilters(counts) {
@@ -184,6 +305,7 @@ function renderFilters(counts) {
 // Read the page; `id` (#notes/<id>) opens the filter that note is under.
 export async function loadNotes(id = '') {
     const mine = ++ticket;
+    loadTelegram();
     try {
         if (id) {
             const note = await getJSON(`/api/notes/${encodeURIComponent(id)}`);

@@ -32,7 +32,7 @@ from autonomedia.core import backup, events, sessions
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, registry
 from autonomedia.core.config import settings as runtime_settings
 from autonomedia.core.content_state import APPROVED, ELIGIBLE
-from autonomedia.core.database import runtime_flag
+from autonomedia.core.database import runtime_flag, runtime_json
 from autonomedia.core.status import EXPIRED, UNINITIALIZED
 from autonomedia.core.timeutil import heartbeat_is_stale, parse_utc
 from autonomedia.scheduler import RECURRING_LEAD_DAYS, schedule_view
@@ -67,6 +67,8 @@ class Facts:
     safe_mode: bool
     labels: dict[str, str] = field(default_factory=dict)
     last_backup_at: datetime | None = None
+    #: Since when reading the Telegram inbox fails, and why; empty when it works.
+    telegram: dict[str, Any] = field(default_factory=dict)
 
     @property
     def watched(self) -> list[str]:
@@ -272,6 +274,24 @@ def _check_backup(facts: Facts) -> list[Alert]:
     ]
 
 
+#: Telegram keeps a message for 24 hours: this leaves time to look.
+TELEGRAM_SILENT = timedelta(hours=6)
+
+
+def _check_telegram(facts: Facts) -> list[Alert]:
+    since = parse_utc(facts.telegram.get("since"))
+    if since is None or facts.now - since < TELEGRAM_SILENT:
+        return []
+    return [
+        _alert(
+            "telegram_silent",
+            "Telegram messages do not arrive",
+            detail=f"{facts.telegram.get('text')}. Telegram keeps them for 24 hours",
+            since=since.isoformat(),
+        )
+    ]
+
+
 #: A daily backup is due 20 h after the last one; past this, the loop that
 #: takes it has stopped or keeps failing (audit v2.0 B1).
 BACKUP_OVERDUE = timedelta(hours=26)
@@ -355,6 +375,13 @@ RULES: tuple[AlertRule, ...] = (
         "settings",
         _check_backup_overdue,
     ),
+    AlertRule(
+        "telegram_silent",
+        ERROR,
+        "the Telegram inbox could not be read for 6 hours",
+        "notes",
+        _check_telegram,
+    ),
 )
 RULES_BY_KEY: dict[str, AlertRule] = {rule.key: rule for rule in RULES}
 RULE_FAILED = "alerts.rule_failed"
@@ -407,6 +434,7 @@ def gather(
         last_backup_created=created[0] if created else None,
         safe_mode=registry.safe_mode(),
         last_backup_at=backup.latest_backup_at(),
+        telegram=runtime_json("telegram_trouble"),
     )
 
 

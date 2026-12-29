@@ -20,6 +20,7 @@ from autonomedia.core import backup, events
 from autonomedia.core.config import PROJECT_ROOT
 from autonomedia.core.config import settings as runtime_settings
 from autonomedia.core.database import init_db
+from autonomedia.telegram.bot import run_bot
 from autonomedia.worker import run_worker
 
 from .guard import RequestGuard
@@ -52,6 +53,7 @@ from .routers import (
     site,
     stats,
     suggestions,
+    telegram,
     texts,
     timeline,
     today,
@@ -93,6 +95,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     maintenance = asyncio.create_task(backup.run_maintenance(stop), name="maintenance")
     worker = asyncio.create_task(run_worker(stop), name="worker")
+    inbox = asyncio.create_task(run_bot(stop), name="telegram")
     logger.info("scheduler loop started")
     try:
         yield
@@ -101,9 +104,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         with suppress(Exception):
             await asyncio.wait_for(maintenance, 10)
         # A rewrite in flight is cut off; its job is queued again next start.
-        worker.cancel()
-        with suppress(asyncio.CancelledError, Exception):
-            await worker
+        # A message not kept yet stays at Telegram until it is asked for again.
+        for side_task in (worker, inbox):
+            side_task.cancel()
+            with suppress(asyncio.CancelledError, Exception):
+                await side_task
         try:
             await asyncio.wait_for(asyncio.shield(task), SHUTDOWN_GRACE_SECONDS)
         except TimeoutError:
@@ -170,6 +175,7 @@ app.include_router(health.router, prefix="/api")
 app.include_router(ideas.router, prefix="/api")
 app.include_router(media.router, prefix="/api")
 app.include_router(notes.router, prefix="/api")
+app.include_router(telegram.router, prefix="/api")
 app.include_router(site.router, prefix="/api")
 app.include_router(articles.router, prefix="/api")
 app.include_router(questions.router, prefix="/api")

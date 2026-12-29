@@ -127,6 +127,14 @@ def dashboard_base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str
 
 
 @pytest.fixture(scope="session")
+def telegram_base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    """The dashboard with a pretend Telegram (``tests.fake_telegram_app``)."""
+    profiles = tmp_path_factory.mktemp("e2e-telegram-profiles")
+    with _server("tests.fake_telegram_app:app", "e2e-telegram.log", profiles) as url:
+        yield url
+
+
+@pytest.fixture(scope="session")
 def publishing_base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     """The dashboard with a pretend GitHub and website (``tests.fake_site_app``)."""
     profiles = tmp_path_factory.mktemp("e2e-site-profiles")

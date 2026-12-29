@@ -8,7 +8,7 @@ from typing import Any
 from autonomedia.core import origin as work_origin
 from autonomedia.core.database.categories import follow_category
 from autonomedia.core.database.connection import _db_lock, get_pool
-from autonomedia.core.database.notes import require_open
+from autonomedia.core.database.notes import require_own_words
 from autonomedia.core.database.schema import (
     COLUMNS_STR,
     CONTENT_FACT_COLUMNS,
@@ -80,7 +80,7 @@ def store_idea(
     with _db_lock:
         conn = get_pool()
         if source_note_id is not None:
-            require_open(conn, source_note_id)
+            require_own_words(conn, source_note_id)
         conn.execute(
             f"""
             INSERT INTO ideas (

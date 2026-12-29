@@ -330,11 +330,17 @@ post is one of Darkwire's, `published_at`, `fetched_at` and `read_at`
 (`NULL` while unread). The last read per platform is the runtime flag
 `engagement_sync:<platform>`.
 
-`notes` (schema v25): `id`, `text` (as typed), `source` (`dashboard`, `cli`),
+`notes` (schema v25): `id`, `text` (as typed), `source` (`dashboard`, `cli`, `telegram`),
 `created_at`, `edited_at`, `dropped_at`. `ideas.source_note_id` names the note an idea
 was made from. Whether a note is open, used or dropped is worked out when reading
 (`core/database/notes.py`), never stored. Deleting a note for good clears that column.
 `question_id` (schema v26) names the question a note answers.
+Schema v32: `text` holds the operator's own words and may be empty when `theirs` holds other
+people's, with `theirs_by` (a name) and `theirs_link` (a public post). `whose_open` is 1 until the
+operator said whose words a long text holds.
+
+`note_messages` (schema v32): `ref` (names a message for good), `note_id`, `words` (what that message
+said, so that a correction changes its own part; empty for the bot's answers). It goes with its note.
 
 `questions` (schema v26): `id`, `kind` (`note`, `gap`, `opinion`), `subject_type` and
 `subject_id` (what it is about), `text`, `language`, `status` (`open`, `answered`,

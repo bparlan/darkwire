@@ -765,6 +765,12 @@
         .note-write { display: grid; gap: 0.5rem; justify-items: start; margin-bottom: 1rem; }
         .note-write textarea, .note-edit textarea { width: 100%; }
         .notes-list { list-style: none; margin: 0.75rem 0 0; padding: 0; }
+        .telegram-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; font-size: 0.8rem; }
+        .telegram-line p { margin: 0; font-size: 0.8rem; }
+        .note-whose { color: var(--fg); font-size: 0.85rem; align-self: center; }
+        .note-theirs { margin: 0 0 0.5rem; padding-left: 0.75rem; border-left: 2px solid var(--border); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+        .note-theirs::before, .note-theirs::after { content: none; }
+        .note-theirs .note-when { color: var(--muted); }
         .note-item { padding: 0.75rem 0; border-top: 1px solid var(--border); }
         .note-when { margin: 0 0 0.25rem; font-size: 0.75rem; }
         .site-list { list-style: none; margin: 0.75rem 0 0; padding: 0; }
