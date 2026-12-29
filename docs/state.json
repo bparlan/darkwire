@@ -4,6 +4,6 @@
   "status": "M44S1 implemented 2026-12-28 (v0.57.0): a closed container, and live stays behind when a database moves",
   "last_milestone": "M42",
   "closure_record": "docs/archive/M42-closure.md",
-  "maintenance_tip": "v0.57.0 ships M44S1; evidence in docs/verifications/V-M44S1-01.md, behaviour in docs/CHANGELOG.md [0.57.0]",
+  "maintenance_tip": "v0.57.2 is current; v0.57.0 shipped M44S1; evidence in docs/verifications/V-M44S1-01.md, behaviour in docs/CHANGELOG.md [0.57.0]",
   "next_action": "M44S2 (the move to the server) starts on the operator's yes. Open beside it: M43, whose first real article the operator watches, then M43S4"
 }

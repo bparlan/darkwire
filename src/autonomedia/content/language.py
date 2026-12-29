@@ -11,6 +11,7 @@ LANGUAGES = {ENGLISH: "English", TURKISH: "Turkish"}
 #: may name Ayşe or İstanbul (M42S2).
 _LETTERS = re.compile("[çğıöşüÇĞİÖŞÜ]")
 _WORD = re.compile(r"[^\W\d_]+")
+_NOT_PROSE = re.compile(r"https?://\S+|[@#]\S+")
 _COMMON = {
     TURKISH: frozenset(
         "ve bir bu için çok ama ne neden nasıl değil gibi daha her ben sen biz "
@@ -37,4 +38,12 @@ def language_of(text: str, fallback: str) -> str:
     return TURKISH if turkish > english else ENGLISH
 
 
-__all__ = ["ENGLISH", "LANGUAGES", "TURKISH", "language_of"]
+def post_language(text: str) -> str | None:
+    """The language to tell a platform a post is in; ``None`` when unsure.
+
+    Links, mentions and hashtags are left out: they say nothing about it.
+    """
+    return language_of(_NOT_PROSE.sub(" ", text), "") or None
+
+
+__all__ = ["ENGLISH", "LANGUAGES", "TURKISH", "language_of", "post_language"]

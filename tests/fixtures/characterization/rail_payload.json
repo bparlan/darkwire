@@ -149,7 +149,7 @@
       "cap": 50,
       "label": "Mastodon",
       "platform": "mastodon",
-      "reason": "publishing disabled",
+      "reason": "not connected, publishing is locked",
       "session": "uninitialized",
       "signal": "grey",
       "today": 0
@@ -158,7 +158,7 @@
       "cap": 1,
       "label": "LinkedIn",
       "platform": "linkedin",
-      "reason": "publishing disabled",
+      "reason": "not connected, publishing is locked",
       "session": "uninitialized",
       "signal": "grey",
       "today": 0
@@ -167,7 +167,7 @@
       "cap": 3,
       "label": "X (Twitter)",
       "platform": "x",
-      "reason": "publishing disabled",
+      "reason": "not connected, publishing is locked",
       "session": "uninitialized",
       "signal": "grey",
       "today": 0
@@ -176,7 +176,7 @@
       "cap": 3,
       "label": "Threads",
       "platform": "threads",
-      "reason": "publishing disabled",
+      "reason": "not connected, publishing is locked",
       "session": "uninitialized",
       "signal": "grey",
       "today": 0
@@ -185,7 +185,7 @@
       "cap": 50,
       "label": "Bluesky",
       "platform": "bluesky",
-      "reason": "publishing disabled",
+      "reason": "not connected, publishing is locked",
       "session": "uninitialized",
       "signal": "grey",
       "today": 0
@@ -194,7 +194,7 @@
       "cap": 2,
       "label": "Facebook Pages",
       "platform": "facebook_pages",
-      "reason": "publishing disabled",
+      "reason": "not connected, publishing is locked",
       "session": "uninitialized",
       "signal": "grey",
       "today": 0
@@ -203,7 +203,7 @@
       "cap": 3,
       "label": "Farcaster",
       "platform": "farcaster",
-      "reason": "publishing disabled",
+      "reason": "not connected, publishing is locked",
       "session": "uninitialized",
       "signal": "grey",
       "today": 0
@@ -212,7 +212,7 @@
       "cap": 4,
       "label": "Nostr",
       "platform": "nostr",
-      "reason": "publishing disabled",
+      "reason": "not connected, publishing is locked",
       "session": "uninitialized",
       "signal": "grey",
       "today": 0
@@ -221,7 +221,7 @@
       "cap": 3,
       "label": "Lens",
       "platform": "lens",
-      "reason": "publishing disabled",
+      "reason": "not connected, publishing is locked",
       "session": "uninitialized",
       "signal": "grey",
       "today": 0
@@ -241,7 +241,7 @@
     "tick_seconds": 60.0
   },
   "timezone": "UTC",
-  "version": "0.57.1",
+  "version": "0.57.2",
   "window": {
     "always": true,
     "closes_at": null,

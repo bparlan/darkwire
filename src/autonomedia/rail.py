@@ -119,7 +119,10 @@ def _platform_signal(
 ) -> tuple[str, str]:
     """``(signal, reason)``; the first rule that matches wins."""
     if not runtime_settings.publish_enabled:
-        return "grey", "publishing disabled"
+        connected = state["status"] not in (UNINITIALIZED, EXPIRED)
+        return "grey", (
+            f"{'connected' if connected else 'not connected'}, publishing is locked"
+        )
     if platform not in publishable:
         return "grey", "turned off"
     if paused:

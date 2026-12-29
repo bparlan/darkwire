@@ -30,6 +30,7 @@ from autonomedia.apis import (
     metrics_row,
 )
 from autonomedia.apis._http import bearer, before_send, gather_limited, missing_env
+from autonomedia.content.language import post_language
 from autonomedia.core.config import settings
 from autonomedia.research.sources import clean
 
@@ -51,6 +52,14 @@ def _headers(key: str | None = None) -> dict[str, str]:
     if key:
         headers["Idempotency-Key"] = key
     return headers
+
+
+def _status(text: str) -> dict[str, Any]:
+    """The fields of a new public status, with its language when it is clear."""
+    fields: dict[str, Any] = {"status": text, "visibility": "public"}
+    if language := post_language(text):
+        fields["language"] = language
+    return fields
 
 
 # An image answers 200 once processed (Mastodon 4.0+); a 202 is polled.
@@ -130,7 +139,7 @@ class MastodonClient:
         response = await client.post(
             f"{_base()}/api/v1/statuses",
             headers=_headers(key),
-            json={"status": text, "visibility": "public"},
+            json=_status(text),
         )
         return _posted(check(response, "Mastodon post"))
 
@@ -149,7 +158,7 @@ class MastodonClient:
         response = await client.post(
             f"{_base()}/api/v1/statuses",
             headers=_headers(key),
-            json={"status": text, "visibility": "public", "media_ids": [media_id]},
+            json={**_status(text), "media_ids": [media_id]},
         )
         return _posted(check(response, "Mastodon post"), media_id)
 

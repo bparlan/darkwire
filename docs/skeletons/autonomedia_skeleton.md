@@ -423,6 +423,7 @@ _Mastodon's official API: one access token from the account's own settings._
 ```python
 def _base() -> str
 def _headers(key: str | None=None) -> dict[str, str]
+def _status(text: str) -> dict[str, Any]
 def _posted(status: dict[str, Any], media_id: str | None=None) -> Posted
 def plain(html: str) -> str
 class MastodonClient
@@ -1108,6 +1109,7 @@ def _review(idea_id: str, platform: str, outcome: str, exc: Exception) -> None
 _English or Turkish: told in code from letters and common words (M41S2)._
 ```python
 def language_of(text: str, fallback: str) -> str
+def post_language(text: str) -> str | None
 ```
 
 ### src/autonomedia/content/mentions.py

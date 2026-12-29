@@ -35,6 +35,7 @@ from autonomedia.apis import (
 )
 from autonomedia.apis._http import bearer, before_send, gather_limited, missing_env
 from autonomedia.apis.token_store import chunked
+from autonomedia.content.language import post_language
 from autonomedia.core.config import settings
 
 #: URIs per ``app.bsky.feed.getPosts`` call (the AppView's limit).
@@ -320,6 +321,8 @@ class BlueskyClient:
             "text": text,
             "createdAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         }
+        if language := post_language(text):
+            record["langs"] = [language]
         if rich:
             record["facets"] = rich
         if embed:

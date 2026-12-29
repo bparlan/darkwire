@@ -99,6 +99,28 @@ def test_mastodon_posts_once_with_an_idempotency_key_and_reads_it_back():
 
 
 @pytest.mark.parametrize(
+    ("text", "language"),
+    [
+        ("This is what I learned in the workshop", "en"),
+        ("Bugün atölyede çok şey öğrendim", "tr"),
+        ("Hello world", None),  # unclear: the platform's own default stays
+        ("Yayında https://ex.com/how-to-be-the-a #the @you", "tr"),
+    ],
+)
+def test_mastodon_and_bluesky_are_told_the_language(text, language):
+    """0.57.2: filters and translation go by it."""
+    transport, seen = _mastodon(_ok_mastodon)
+    _publish("mastodon", transport, text)
+    assert json.loads(seen[0].content).get("language") == language
+
+    calls: list[httpx.Request] = []
+    _publish("bluesky", _bluesky_transport(calls), text)
+    create = next(c for c in calls if c.url.path.endswith("createRecord"))
+    langs = json.loads(create.content)["record"].get("langs")
+    assert langs == ([language] if language else None)
+
+
+@pytest.mark.parametrize(
     ("answer", "expected"),
     [
         (httpx.Response(401, json={"error": "invalid token"}), NEEDS_AUTH),
@@ -187,6 +209,7 @@ def test_bluesky_posts_a_record_with_facets_and_builds_the_post_link():
     assert create.headers["Authorization"] == "Bearer jwt"
     body = json.loads(create.content)
     assert body["repo"] == "did:plc:me" and body["record"]["text"] == text
+    assert body["record"]["langs"] == ["en"]
     kinds = [
         f["features"][0]["$type"].rsplit("#", 1)[1] for f in body["record"]["facets"]
     ]

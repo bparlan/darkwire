@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 pytestmark = pytest.mark.e2e
 
@@ -159,3 +159,24 @@ def test_a_platform_icon_opens_its_card(page: Page, dashboard_base_url: str) -> 
     signals.get_by_role("button", name=re.compile("Nostr")).click()
     view = page.get_by_role("region", name="Platforms view")
     expect(view.locator('.platform-card[data-platform="nostr"]')).to_be_in_viewport()
+
+
+def test_a_locked_panel_says_why_the_platforms_are_grey(
+    page: Page, dashboard_base_url: str
+) -> None:
+    """0.57.2: grey for all looked as if the connections were gone."""
+
+    def connect_one(route: Route) -> None:
+        payload = route.fetch().json()
+        payload["platforms"][0].update(
+            session="green", reason="connected, publishing is locked"
+        )
+        route.fulfill(json=payload)
+
+    page.route("**/api/rail", connect_one)
+    page.goto(f"{dashboard_base_url}/")
+    expect(page.get_by_test_id("live-locked")).to_have_text(
+        "1 connected. Grey because publishing is locked."
+    )
+    tile = page.get_by_role("list", name="Platform signals").get_by_role("listitem")
+    expect(tile.first).to_contain_text("not posting, connected, publishing is locked")

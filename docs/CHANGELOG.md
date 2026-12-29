@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+## [0.57.2] - 2026-12-29
+
+### Added
+- Posts to Mastodon and Bluesky say which language they are in, English or Turkish, told in code
+  from the text without its links, mentions and hashtags. When it is unclear, nothing is sent.
+
+### Changed
+- While publishing is locked, the left panel says how many platforms are connected and that they
+  are grey because of the lock. A grey platform reads "not posting" instead of "off".
+
 ## [0.57.1] - 2026-12-28
 
 ### Fixed

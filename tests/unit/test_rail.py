@@ -222,6 +222,26 @@ def test_publishing_disabled_greys_every_platform(monkeypatch):
     assert {item["signal"] for item in payload["platforms"]} == {"grey"}
 
 
+def test_a_locked_platform_still_says_whether_it_is_connected(monkeypatch):
+    """0.57.2: "off" for all looked as if the connections were gone."""
+    monkeypatch.setenv("PUBLISH_ENABLED", "false")
+    state = {"reason": "", "status": sessions.GREEN}
+    locked = {
+        "halt": None,
+        "platform_halt": None,
+        "publishable": set(),
+        "paused": False,
+    }
+    signal = rail._platform_signal("mastodon", **locked, state=state)
+    assert signal == ("grey", "connected, publishing is locked")
+    for status in (sessions.UNINITIALIZED, sessions.EXPIRED):
+        gone = {**state, "status": status}
+        assert rail._platform_signal("mastodon", **locked, state=gone) == (
+            "grey",
+            "not connected, publishing is locked",
+        )
+
+
 def test_today_counts_posts_in_the_last_day_against_the_cap():
     content_id = _content("mastodon")
     now = datetime.now(UTC)

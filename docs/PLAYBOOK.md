@@ -189,7 +189,8 @@ It refreshes every 20 s (paused while the tab is hidden).
 - **Next:** the mode, the next two posts and the posting time. A halt, or a
   scheduler that is not running, is named here.
 - **Platforms:** one icon each: green ready, yellow check, red blocked, grey
-  off, with today's posts against the daily limit. A click opens its card.
+  not posting, with today's posts against the daily limit. A click opens its card.
+  While publishing is locked all are grey; a line below says how many are connected.
 - **Replies:** the two newest new ones; a click opens that one in the Inbox.
 
 The numbers that stood here (*Queue*, *Overdue*, *Runway*) are under **Results**

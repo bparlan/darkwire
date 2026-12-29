@@ -16,7 +16,7 @@ const SCHEDULER_LABELS = {
     stopped: 'The scheduler is stopped',
     never: 'The scheduler has not started',
 };
-const SIGNAL_WORDS = { green: 'ready', amber: 'check', red: 'blocked', grey: 'off' };
+const SIGNAL_WORDS = { green: 'ready', amber: 'check', red: 'blocked', grey: 'not posting' };
 
 let timezone;
 let timer = null;
@@ -178,6 +178,13 @@ function renderReplies(data) {
 function renderPlatforms(data) {
     const list = byId('live-platforms');
     list.replaceChildren();
+    // Locked, every tile is grey whatever its connection: say so in words.
+    const locked = byId('live-locked');
+    const connected = (data.platforms || [])
+        .filter((item) => !['uninitialized', 'expired'].includes(item.session)).length;
+    locked.hidden = data.publish_enabled !== false;
+    locked.textContent = locked.hidden
+        ? '' : `${connected} connected. Grey because publishing is locked.`;
     // One tile per platform: the icon carries the signal colour, the line
     // under it today's posts against the cap; the reason is in the tooltip.
     for (const item of data.platforms || []) {
