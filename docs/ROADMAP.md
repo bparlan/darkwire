@@ -59,32 +59,35 @@ Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
 - **M43** articles (active; v0.54.0 M43S1 write, import, export, preview, versions; v0.55.0 M43S2 checks, approval, rehearsal; v0.56.0 M43S3 publish through GitHub). Next: M43S4 share after publishing. Plan: `plans/2026-12-24_SITE_AND_ARTICLES_PLAN.md`.
 - **M45** Telegram (active; v0.58.0 M45S1 what you send to your bot becomes a note). Next: M45S2 working with notes. Spec: `docs/milestones/M45.md`.
 - **M44** a home on a server (active; v0.57.0 M44S1 a closed container, live stays behind). Next: M44S2 the move. Plan: `plans/2026-12-23_QUESTIONS_AND_SERVER_PLAN.md`.
+- **M46** the preview (v0.58.2): `just preview` runs the real program with sample data and a pretend world.
+- **M47** even days (proposed; spec `docs/specs/M47S1.md` written and tried on 2026-12-29, waits for approval): an idea covers its whole interval, and ideas share the days.
 - **Roadmap:** HTTP API with scoped tokens, then an optional UTCP manual.
 
-## Long-Term Backlog
+## What comes next
 
-The following epics represent future growth areas and are currently **[Speculative / Pending Architectural Evaluation]**:
+In this order; each step starts on the operator's yes.
 
-### Epic: Multi-Tenant Account Isolation
-* **Description:** Add support for multiple user profiles, isolated credential stores, and per-tenant platform tokens.
-* **Status:** Backlog [Speculative / Pending Architectural Evaluation]
+| Order | Step | Where |
+|---|---|---|
+| 1 | Going live, first posts watched | M44S2 |
+| 2 | Even days, best before the remaining networks are switched on | M47S1 |
+| 3 | Working with notes | M45S2 |
+| 4 | *Share this post* after an article is live | M43S4 |
+| 5 | The daily question in Telegram, then approvals there | M45S4, M45S5 |
+| 6 | Explain everything: the large help bar | `docs/ideas/EXPLAIN_EVERYTHING.md` |
+| 7 | Twins in English and Turkish, later Greek | `docs/ideas/TRANSLATED_TWINS.md` |
 
-### Epic: Agent-to-Agent (A2A) Collaboration Protocol
-* **Description:** Enable inter-agent message passing and workflow delegation between specialized agent workers.
-* **Status:** Backlog [Speculative / Pending Architectural Evaluation]
+## Older ideas
 
-### Epic: Extensible Plugin Architecture
-* **Description:** Expose standard extension points for 3rd-party platform handlers, AI rewriting engines, and custom analytics processors.
-* **Status:** Backlog [Speculative / Pending Architectural Evaluation]
+| Epic | Now |
+|---|---|
+| Multi-tenant account isolation, roles | not in this program: one copy is for one person |
+| Agent-to-agent collaboration | MCP first; agents may read, draft and suggest, never approve or publish |
+| Voice and multi-modal | M45S6 for voice notes; audio posts stay an idea |
+| Extensible plugins | an idea; the platform list is already replaceable in code |
+| Social trend awareness | exists as Topics, started by the operator; following feeds is an idea |
 
-### Epic: Multi-User Role Management (RBAC)
-* **Description:** Introduce user identity, session management, and granular permission roles (Creator, Reviewer, Admin).
-* **Status:** Backlog [Speculative / Pending Architectural Evaluation]
+## Rules that keep doors open
 
-### Epic: Voice & Multi-Modal Processing (TTS / STT)
-* **Description:** Integrate local speech-to-text for idea ingestion and text-to-speech for generating audio posts.
-* **Status:** Backlog [Speculative / Pending Architectural Evaluation]
-
-### Epic: Social Trend Awareness & Topic Injection
-* **Description:** Monitor social platforms for real-time trending topics and inject contextual prompts into the idea planner.
-* **Status:** Backlog [Speculative / Pending Architectural Evaluation]
+One person per copy. Every change is an action with a right, and a new caller starts with none. Outside agents never post. What comes
+from outside is data. No foreign AGPL code inside.

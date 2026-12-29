@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+## [0.58.2] - 2026-12-29
+
+### Added
+- `just preview`: the real program with sample data and a pretend world, at http://127.0.0.1:8010. Posts,
+  replies, the website and Telegram are pretend, and the program cannot reach the network. `just preview
+  fresh` starts again; `just preview FILE` shows a copy of a backup.
+- Documents: `docs/research/2026-12-29_OPEN_SOURCE.md`, the draft spec for even days (`docs/specs/M47S1.md`), two ideas in
+  `docs/ideas/`, and what comes next in the roadmap.
+
+### Fixed
+- The question before going live said "Nothing is due in the next 7 days" while the times were still being
+  worked out. It now names the next post, or says that one may go out at once.
+
 ## [0.58.1] - 2026-12-29
 
 ### Changed

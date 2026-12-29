@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The pretend world</title>
+<style>
+  :root { color-scheme: dark; font: 15px/1.5 ui-monospace, Menlo, monospace; }
+  body { margin: 0; background: #0b0b0b; color: #eee; }
+  header { background: #ffd400; color: #000; padding: .6rem 1rem; font-weight: 700; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); gap: 1.5rem; padding: 1rem; }
+  @media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); } }
+  h1 { font-size: 1.1rem; margin: 0 0 .6rem; }
+  .item { border: 1px solid #333; padding: .7rem; margin: 0 0 .7rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .item:target { border-color: #ffd400; }
+  .small { color: #aaa; font-size: .8rem; }
+  .chat .You { background: #14324a; margin-left: 2rem; }
+  .chat .Bot { background: #1d1d1d; margin-right: 2rem; }
+  textarea { width: 100%; box-sizing: border-box; background: #000; color: #eee; border: 1px solid #444; font: inherit; padding: .5rem; }
+  button { background: #222; color: #eee; border: 1px solid #555; font: inherit; padding: .3rem .7rem; margin: .4rem .3rem 0 0; cursor: pointer; }
+  button:hover { background: #333; }
+</style>
+</head>
+<body>
+<header>The pretend world: nothing on this page left your computer.</header>
+<main>
+  <section aria-labelledby="posts-title"><h1 id="posts-title">Posts that went out</h1><div id="posts"></div></section>
+  <section class="chat" aria-labelledby="chat-title">
+    <h1 id="chat-title">Pretend Telegram</h1>
+    <p id="hint" class="small"></p>
+    <div id="chat" aria-live="polite"></div>
+    <label for="text" class="small" id="text-label">Your message</label>
+    <textarea id="text" rows="4"></textarea>
+    <button id="send" type="button">Send</button>
+    <button id="forward" type="button">Send as forwarded from Ada</button>
+  </section>
+</main>
+<script type="module">
+  const byId = (id) => document.getElementById(id);
+  const code = new URLSearchParams(location.search).get('start');
+  let replyTo = null;
+  let shown = '';
+
+  function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+  async function send(body) {
+    await fetch('/pretend/telegram', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    await load();
+  }
+  function button(text, run) {
+    const node = el('button', text);
+    node.type = 'button';
+    node.addEventListener('click', run);
+    return node;
+  }
+  function answer(id) {
+    replyTo = id;
+    byId('text-label').textContent = id ? `Your reply to message ${id}` : 'Your message';
+    byId('text').focus();
+  }
+  function post(item) {
+    const box = el('div', null, 'item');
+    box.id = `post-${item.number}`;
+    const facts = [item.platform, new Date(item.at).toLocaleString(), item.language && `language ${item.language}`, item.picture && 'with a picture'];
+    box.append(
+      el('div', facts.filter(Boolean).join(' · '), 'small'),
+      el('div', item.text),
+      el('div', `${item.likes} likes · ${item.reposts} reposts · ${item.replies} replies · ${item.views} views`, 'small'),
+    );
+    return box;
+  }
+  function line(item) {
+    const box = el('div', null, `item ${item.by === 'Bot' ? 'Bot' : 'You'}`);
+    box.append(el('div', `${item.by} · message ${item.id}`, 'small'), el('div', item.text));
+    for (const { text, callback_data: press } of item.buttons || []) {
+      box.append(button(text, () => send({ press, reply_to: item.id })));
+    }
+    box.append(button('Reply', () => answer(item.id)));
+    return box;
+  }
+  async function load() {
+    const text = await (await fetch('/pretend/state')).text();
+    if (text === shown) return;
+    shown = text;
+    const state = JSON.parse(text);
+    byId('posts').replaceChildren(...(state.posts.length ? state.posts.map(post)
+      : [el('p', 'None yet. Press Publish now on an approved draft, or go Live on Today.', 'small')]));
+    byId('chat').replaceChildren(...state.chat.map(line));
+    byId('hint').textContent = state.connected ? 'Connected. What you send becomes a note.'
+      : 'Not connected. In the preview, open Library, Notes and press Connect Telegram.';
+    if (code && !state.connected) byId('hint').replaceChildren(button('Start', () => send({ text: `/start ${code}` })));
+    if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  }
+  async function say(forwarded) {
+    const text = byId('text').value;
+    if (!text.trim()) return;
+    byId('text').value = '';
+    await send({ text, forwarded, reply_to: forwarded ? null : replyTo });
+    answer(null);
+  }
+  byId('send').addEventListener('click', () => say(false));
+  byId('forward').addEventListener('click', () => say(true));
+  setInterval(load, 1000);
+  load();
+</script>
+</body>
+</html>

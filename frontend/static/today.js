@@ -24,7 +24,7 @@ let rail = null;
 let readAt = 0;
 let loading = false;
 let again = false; // a change asked for a fresh read while one was running
-let ahead = []; // the next posts, as last read
+let ahead = null; // the next posts, as last read; null while they are not known
 let timezone;
 
 function el(tag, text, className) {
@@ -91,8 +91,13 @@ function whyNothingPosts() {
 function whatLiveDoes() {
     const blocked = whyNothingPosts();
     if (blocked) return blocked;
-    if (!ahead.length) return 'Nothing is due in the next 7 days.';
-    const [first] = ahead;
+    // Not worked out yet is not the same as nothing: a post may be due this minute.
+    const next = ahead ?? rail?.next_posts ?? [];
+    if (!next.length) {
+        return ahead ? 'Nothing is due in the next 7 days.'
+            : 'The next posts are still being worked out; one may go out at once.';
+    }
+    const [first] = next;
     const name = PLATFORM_LABELS[first.platform] || first.platform;
     return `First: ${first.idea_topic} on ${name}, ${timeText(first.at, timezone)}.`;
 }
@@ -144,7 +149,7 @@ function pauseButton(pick) {
 function renderPosts(data) {
     const note = byId('today-next-note');
     const picks = data.next || [];
-    ahead = picks;
+    ahead = data.next_error ? null : picks;
     timezone = data.timezone;
     const live = data.mode === 'live' && data.publish_enabled;
     if (data.next_error) note.textContent = data.next_error;

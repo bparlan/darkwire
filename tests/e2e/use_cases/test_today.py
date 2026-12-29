@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 pytestmark = pytest.mark.e2e
 
@@ -51,6 +51,41 @@ def test_nothing_to_do_says_so(page: Page, dashboard_base_url: str) -> None:
     said = re.compile(r"All set until .*08 Jan")
     expect(page.locator("#today-needs")).to_have_text(said)
     expect(page.locator("#live-needs")).to_have_text(said)
+
+
+def test_going_live_never_says_nothing_is_due_before_it_knows(
+    page: Page, dashboard_base_url: str
+) -> None:
+    """0.58.2: the times were still being worked out, and a post was due at once."""
+    due = []
+
+    def switched_on(route: Route) -> None:
+        payload = route.fetch().json()
+        payload.update(publish_enabled=True, safe_mode=False, next_posts=due)
+        route.fulfill(json=payload)
+
+    page.route("**/api/rail", switched_on)
+    page.route("**/api/today*", lambda route: None)  # never answers
+    dialog = page.get_by_role("dialog", name="Switch to live?")
+    live = page.get_by_role("group", name="Scheduler mode").get_by_role(
+        "button", name="Live"
+    )
+    page.goto(f"{dashboard_base_url}/")
+    live.click()
+    expect(dialog).to_contain_text("one may go out at once")
+
+    due.append(
+        {
+            "at": "2027-01-04T07:00:00+00:00",
+            "platform": "bluesky",
+            "idea_id": "1",
+            "idea_topic": "Workshops",
+        }
+    )
+    page.reload()
+    expect(page.get_by_role("region", name="Live status")).to_contain_text("Workshops")
+    live.click()
+    expect(dialog).to_contain_text("First: Workshops on Bluesky")
 
 
 def test_the_mode_has_one_switch(page: Page, dashboard_base_url: str) -> None:

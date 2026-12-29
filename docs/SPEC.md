@@ -307,7 +307,7 @@ These are requirements, not descriptions; each has a test in
 - **INV-60 — An article is private and never written over (M43S1).** Every saved text is kept; a save
   names the version it changes and is refused when another one came since. An agent gets an article only
   when it created it or the operator opened it; Chat and the model never do; no event or log holds a word
-  of it. Nothing publishes an article yet. An exported file read back is the same article, and header
+  of it. Publishing is INV-62's business. An exported file read back is the same article, and header
   fields that are not kept are named (`tests/unit/test_articles.py`).
 - **INV-61 — An approval is for one file (M43S2).** The operator approves the newest version of an
   article, and only when nothing the site needs is missing. The approval holds that version and the

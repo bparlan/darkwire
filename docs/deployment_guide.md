@@ -85,6 +85,18 @@ platforms' tokens: leave it out, or encrypt it first. After a loss you connect t
 **Secrets:** whoever is root there, or controls the panel that starts the containers, can read them. Give
 the server only keys you can replace. The Nostr key is not one, so `compose.yaml` does not pass it on.
 
+## Try a version before it is installed
+
+```bash
+just preview
+```
+
+opens http://127.0.0.1:8010 with sample data. Everything around Darkwire is pretend: posts land on
+http://127.0.0.1:8010/pretend, where you also find a pretend Telegram. It has no key, cannot reach the
+network, and touches no other copy's data. `just preview fresh` starts again. `just preview FILE` shows a
+copy of a backup, with the real ideas and notes in it, so treat that folder (`runtime/preview/`) like the backup.
+Not pretend yet: Nostr, Lens, AI texts, and pictures on Threads, X, LinkedIn, Facebook and Farcaster.
+
 ## Verify an install
 
 ```bash

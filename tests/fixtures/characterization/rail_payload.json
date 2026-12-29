@@ -241,7 +241,7 @@
     "tick_seconds": 60.0
   },
   "timezone": "UTC",
-  "version": "0.58.1",
+  "version": "0.58.2",
   "window": {
     "always": true,
     "closes_at": null,

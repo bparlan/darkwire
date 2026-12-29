@@ -133,6 +133,7 @@ vanilla-JS ES-module frontend.
 | --- | --- |
 | Install / sync | `uv sync` then `uv run playwright install chromium` |
 | Run (dashboard + scheduler) | `just start` → http://127.0.0.1:8000 |
+| Preview (sample data, pretend world, port 8010) | `just preview`, `just preview fresh`, `just preview FILE` |
 | Scheduler only | `just run-scheduler` |
 | CLI | `uv run autonomedia-ideas --help` |
 | Agent surface | `uv run autonomedia-ideas actions --json`, then `do <action> --agent` (see `docs/AGENT_GUIDE.md`) |

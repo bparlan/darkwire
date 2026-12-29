@@ -57,6 +57,12 @@ start:
 
 alias serve := start
 
+# Try things: the real program, sample data, a pretend world. It cannot reach an
+# account or the network. `just preview fresh` starts again, `just preview FILE`
+# shows a copy of a backup.
+preview data="":
+	@uv run python -m scripts.preview {{data}}
+
 run-scheduler:
 	@uv run autonomedia-scheduler
 
