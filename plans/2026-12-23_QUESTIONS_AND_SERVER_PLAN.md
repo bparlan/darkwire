@@ -2,6 +2,8 @@
 
 Date: 2026-12-23
 Status: **phase A agreed 2026-12-24 as the next milestone (M41); A1 shipped as v0.48.0, A2 as v0.50.0, A3 as v0.51.0.**
+**B1 shipped as v0.57.0, C1 as v0.58.0. Phases C to E were reviewed on 2026-12-29: section 12 holds
+where it differs from the sections before it.**
 Checked against v0.47.0 (M40 closed, schema v24). Each slice starts on operator
 confirmation. A1 is described in `docs/specs/M41S1.md`, A2 in
 `docs/specs/M41S2.md`, A3 in `docs/specs/M41S3.md`; where they differ from this plan,
@@ -237,7 +239,7 @@ Mini App, a readers' or people list, Paragraph.
 | 3 | When does the daily question appear? | late afternoon |
 | 4 | Language of the posts from a Turkish answer | ask each time at first |
 | 5 | Should the repository stay public, and under which licence? | **answered: public, AGPLv3** (2026-12-23) |
-| 6 | Newsletter language | decide before D1 |
+| 6 | Newsletter language | **answered 2026-12-29: English** |
 
 ## 10. Not verified
 
@@ -255,3 +257,60 @@ Mini App, a readers' or people list, Paragraph.
 - Coolify [rolling updates](https://coolify.io/docs/applications/deployments/rolling-updates):
   not used for Compose apps.
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp): memory per model.
+
+## 12. Review of 2026-12-29
+
+Checked against v0.58.0. Nothing here is being built; each slice starts on the operator's yes.
+
+### Decided by the operator
+
+| Question | Answer |
+| --- | --- |
+| May the bot show things, not only take them in? | **yes, both ways:** the operator's own notes, questions and drafts may appear in the chat |
+| Newsletter | Darkwire only prepares the issue, in **English**; the email tool is chosen later |
+| Import of an exported Telegram chat | **dropped:** nothing worth importing |
+| Who reacted to something | a **name and a link** are enough; no screenshots for now |
+
+The first answer replaces "the bot repeats none of their words" (`docs/milestones/M45.md`, Decisions)
+for the operator's **own** words. Proposed limits, to settle in the spec of M45S4:
+
+- Other people's words are never sent to the chat; the bot names the note and links to nothing.
+- Text goes only to the connected owner, in the private chat, and never into a log or an event.
+- The bot says once more, before it first shows a text, that Telegram can read bot chats.
+- Showing is not acting: a right to approve comes only with M45S5, on a yes of its own.
+
+### What is left
+
+| Order | Slice | Scope now | Was |
+| --- | --- | --- | --- |
+| 1 | M44S2 | going live, first posts watched | B2 |
+| 2 | M45S2 | notes: search, tags, merge, split; **where it was said and who reacted** (name, link); questions answered and what became of them, as numbers | new |
+| 3 | M43S4 | *Share this post* after an article is live | other plan, B4 |
+| 4 | M45S4 | the daily question in Telegram, answered there; `/call` after a meeting; alerts | C2 |
+| 5 | M45S5 | approve or reject one draft at a time, with undo | C3 |
+| 6 | D1 | the monthly issue: the month's posts, articles and answers, as English text to copy | D1 |
+
+- **One question a day stays the limit.** "One old note a day" (M45S4) is left out: the daily
+  question already asks about notes.
+- **`/call`** was missing from M45S4. Calls are the best source of questions (section 4.3).
+- **Where and who:** the operator's strong comments on Instagram, X and Facebook can be sent to the bot,
+  but the note does not say where they stood or who answered. Only what the operator sends is kept; nothing is
+  collected from those platforms.
+- **Numbers for the stop-or-go check** (section 5) are shown nowhere yet, so it cannot be judged.
+- D1 is not blocked by the others and touches few of their files.
+
+### Dropped, shrunk or parked
+
+| Slice | Now | Why |
+| --- | --- | --- |
+| M45S3, chat import | dropped | the operator's answer |
+| D2, drafts in Mailchimp | parked | the email tool is not chosen |
+| E1, voice notes | parked | transcription may need more memory than the container has; test first. Phone dictation works today |
+| E2, link list | shrunk: an end date and a warning for a broken link | the rest exists as categories and referral links |
+| E3, reaction screenshots | dropped for now | name and link in M45S2 |
+
+### Open
+
+- **AI on the server.** `compose.yaml` turns the model off. Drafts are then the operator's own text, unchanged:
+  nothing is refreshed, and an English post from a Turkish note is not translated. Proposed: after going live,
+  in a small release of its own.

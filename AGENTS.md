@@ -67,6 +67,7 @@ vanilla-JS ES-module frontend.
 │   ├── FRAMEWORK.md     # Design principles & stack rules
 │   ├── DATA.md          # DB schema & storage
 │   ├── PLAYBOOK.md      # Operator guide & failure modes
+│   ├── BRAND.md         # Name (ownwire), tagline, voice, look, rename guide: read before any user-facing text
 │   ├── CHANGELOG.md     # Version history
 │   ├── WORKFLOW.md      # Operational cadence
 │   ├── state.json       # Active lifecycle state
