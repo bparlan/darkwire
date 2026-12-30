@@ -1,14 +1,14 @@
 ---
 name: darkwire
-description: Drive the Darkwire social publishing tool from a shell: list ideas, queue and stats, add ideas and generate drafts for the operator to review. Use when the user asks you to plan, draft or check social posts with Darkwire.
+description: Drive the ownwire social publishing tool from a shell: list ideas, queue and stats, add ideas and generate drafts for the operator to review. Use when the user asks you to plan, draft or check social posts with ownwire.
 ---
 
-# Darkwire
+# ownwire
 
-Darkwire turns ideas into one draft per platform; the operator approves drafts
+ownwire turns ideas into one draft per platform; the operator approves drafts
 and its scheduler publishes them. You draft, the operator approves.
 
-1. Read `docs/AGENT_GUIDE.md` in the Darkwire repository once.
+1. Read `docs/AGENT_GUIDE.md` in the ownwire repository once.
 2. List what you can do:
    `uv run autonomedia-ideas actions --json`
 3. Run actions, always as the agent, and read the JSON on stdout:

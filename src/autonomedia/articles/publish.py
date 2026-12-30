@@ -41,7 +41,7 @@ INDEXNOW = "https://api.indexnow.org/indexnow"
 KEY_FOLDER = "public"
 _KEY_FILE = re.compile(r"([0-9a-f]{32})\.txt")
 _PULL_TEXT = (
-    "One new post, approved by the operator and sent with Darkwire. It is merged "
+    "One new post, approved by the operator and sent with ownwire. It is merged "
     "once the check passes."
 )
 
@@ -82,7 +82,7 @@ def held() -> str | None:
         if not value
     ]
     if missing:
-        return f"Darkwire needs {', '.join(missing)} first."
+        return f"ownwire needs {', '.join(missing)} first."
     return _switched_off()
 
 

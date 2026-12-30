@@ -501,7 +501,7 @@ async def _lens_start(
             ],
             "note": (
                 "This wallet has several Lens accounts. Start again with "
-                "account=@name to pick the one Darkwire posts to."
+                "account=@name to pick the one ownwire posts to."
             ),
         }
     account = found[0]
@@ -750,7 +750,7 @@ async def _mastodon_start(
         **flow,
         "step": OPEN_URL,
         "url": url,
-        "note": f"Open the page, authorize Darkwire on {instance}, paste the code.",
+        "note": f"Open the page, authorize ownwire on {instance}, paste the code.",
     }
 
 
@@ -802,7 +802,7 @@ def _threads_start(params: dict[str, Any]) -> dict[str, Any]:
             "invalid",
             "THREADS_APP_ID and THREADS_APP_SECRET are not both set",
             "add them to .env from your Meta app (Use cases > Threads > Settings), "
-            "then restart Darkwire",
+            "then restart ownwire",
         )
     redirect = str(params.get("redirect_uri") or settings.threads_redirect_uri).strip()
     if not redirect.startswith("https://"):
@@ -826,7 +826,7 @@ def _threads_start(params: dict[str, Any]) -> dict[str, Any]:
         "step": OPEN_URL,
         "url": url,
         "note": (
-            "Open the page and allow Darkwire. Meta then opens your redirect "
+            "Open the page and allow ownwire. Meta then opens your redirect "
             "address with ?code=... : paste that code, or the whole address."
         ),
     }
@@ -944,8 +944,8 @@ def _nostr_start(method: str, params: dict[str, Any]) -> dict[str, Any]:
             **flow,
             "step": APPROVE_IN_APP,
             "note": (
-                "Press Finish, then approve Darkwire in your signer app when it "
-                f"asks (Darkwire waits {nip46.APPROVAL_WAIT_SECONDS} s)."
+                "Press Finish, then approve ownwire in your signer app when it "
+                f"asks (ownwire waits {nip46.APPROVAL_WAIT_SECONDS} s)."
             ),
         }
     secret = secrets.token_hex(8)
@@ -968,7 +968,7 @@ def _nostr_start(method: str, params: dict[str, Any]) -> dict[str, Any]:
         "qr_svg": segno.make(uri).svg_inline(scale=QR_SCALE),
         "note": (
             "Scan the code with your signer app (or paste the address into it); "
-            f"Darkwire waits {nip46.APPROVAL_WAIT_SECONDS} s."
+            f"ownwire waits {nip46.APPROVAL_WAIT_SECONDS} s."
         ),
     }
 
@@ -1022,8 +1022,8 @@ async def _bluesky_start(
         "url": url,
         "redirects": True,
         "note": (
-            "Open the page and approve Darkwire. Bluesky then sends you back to "
-            "your Darkwire app, which finishes by itself: there is no code to copy."
+            "Open the page and approve ownwire. Bluesky then sends you back to "
+            "your ownwire app, which finishes by itself: there is no code to copy."
         ),
     }
 

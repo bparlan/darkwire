@@ -1,6 +1,6 @@
 """The Delegated band: auto-approve, offered, vetoable, demoted (M31S2).
 
-The first place Darkwire approves a draft without an operator click, so every
+The first place ownwire approves a draft without an operator click, so every
 rule fails closed:
 
 - **Offer:** a scope (origin × platform × idea kind) is offered Delegated only

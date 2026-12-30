@@ -9,13 +9,16 @@ from autonomedia.core.status import (
     NEEDS_REVIEW,
 )
 
+#: Recent publishes: the link window, the gaps, and the last week's share (M47).
+RECENT_HOURS = 9 * 24.0
+
 
 def schedule_snapshot(now: datetime | None = None) -> dict[str, Any]:
     """Return one consistent read of the pacing inputs.
 
     Approved contents carry their two pause scopes, their own published count
     (a published variant is spent) and their idea × platform published count
-    and last publish (repeat pacing); recent publishes (72h) carry the idea
+    and last publish (repeat pacing); recent publishes (9 days) carry the idea
     link for the link window and the timestamps for the platform/global gaps.
     The clock is
     injected so schedule decisions are testable.
@@ -24,7 +27,7 @@ def schedule_snapshot(now: datetime | None = None) -> dict[str, Any]:
     # planner picks ix_post_history_pacing(status, ...) and scans every
     # published row once per approved draft (O(drafts x publishes)).
     current = now or datetime.now(UTC)
-    horizon_hours = max(72.0, settings.sched_link_window_hours)
+    horizon_hours = max(RECENT_HOURS, settings.sched_link_window_hours)
     cutoff = (current - timedelta(hours=horizon_hours)).isoformat()
     with _db_lock:
         conn = get_pool()
@@ -38,6 +41,7 @@ def schedule_snapshot(now: datetime | None = None) -> dict[str, Any]:
                        i.topic AS idea_topic,
                        i.link_url, i.cooldown_hours, i.lifetime_days,
                        i.kind AS idea_kind, i.max_gap_days, i.campaign_id,
+                       i.right_away,
                        i.paused_at AS idea_paused_at,
                        EXISTS (SELECT 1 FROM site_posts s
                         WHERE s.url = i.link_url AND s.gone_at IS NOT NULL)
@@ -114,7 +118,8 @@ def schedule_snapshot(now: datetime | None = None) -> dict[str, Any]:
             for row in conn.execute(
                 """
                 SELECT p.id, p.content_id, p.idea_id, p.platform,
-                       p.last_posted_at, p.published_url, i.link_url
+                       p.last_posted_at, p.published_url, i.link_url,
+                       i.kind AS idea_kind
                 FROM post_history p
                 LEFT JOIN ideas i ON i.id = p.idea_id
                 WHERE p.status = 'published'

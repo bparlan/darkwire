@@ -53,7 +53,7 @@ DROP, RESTORE, APART = "drop", "restore", "apart"
 ANSWER_SECONDS = 10 * 60
 HELP = (
     "Send or forward me a thought, a link or a long text. It becomes a private note "
-    "in Darkwire, and nothing is posted.\n\n"
+    "in ownwire, and nothing is posted.\n\n"
     "• When I ask what you think, just write: your next message joins that note.\n"
     "• Reply to an earlier message to add to its note.\n"
     "• Edit a message to correct it.\n"
@@ -103,7 +103,7 @@ def card(note: dict[str, Any], *, next_joins: bool = False) -> tuple[str, Keyboa
     if note["state"] == "dropped":
         return "Dropped.", [[_button("Bring it back", RESTORE, note)]]
     if note["state"] == "used":
-        return "This note is already used in Darkwire.", []
+        return "This note is already used in ownwire.", []
     if note["whose_open"]:
         kept = f"Kept: {len(note['theirs']):,} characters. Whose words are these?"
         return kept, [[mine, theirs], [drop]]
@@ -323,7 +323,7 @@ class Inbox:
         if len(notes) > CARDS_MAX:
             await self._say(
                 bot,
-                f"Kept {len(notes)} notes. They wait in Darkwire under Library, Notes. "
+                f"Kept {len(notes)} notes. They wait in ownwire under Library, Notes. "
                 "Answer one of your messages to add your thoughts to it.",
             )
             return

@@ -19,7 +19,7 @@ export function everyText(days) {
 }
 
 export function rhythmText(row) {
-    if (row.kind !== 'recurring') return 'once';
+    if (row.kind !== 'recurring') return row.right_away ? 'once, right away' : 'once';
     const days = (row.cooldown_hours ?? 168) / HOURS_PER_DAY;
     const stop = row.lifetime_days ? `, for ${row.lifetime_days} days` : '';
     return `${everyText(days)}${stop}`;
@@ -75,7 +75,8 @@ export function frequencyField(container, prefix, { platforms, onCategory, keep 
         const follow = row ? `As ${row.label}: ${rhythmText(row)}` : 'As the category';
         repeats.replaceChildren(
             new Option(follow, 'follow'),
-            new Option('Once', 'once'),
+            new Option('Once, over a week', 'once'),
+            new Option('Once, right away', 'now'),
             ...PRESETS.map((n) => new Option(everyText(n).replace(/^e/, 'E'), String(n))),
             new Option('Other…', 'custom'),
         );
@@ -84,7 +85,7 @@ export function frequencyField(container, prefix, { platforms, onCategory, keep 
     }
 
     function everyDays() {
-        if (['keep', 'once'].includes(repeats.value)) return null;
+        if (['keep', 'once', 'now'].includes(repeats.value)) return null;
         if (repeats.value === 'custom') return Number(days.value) || null;
         if (repeats.value !== 'follow') return Number(repeats.value);
         const row = chosen();
@@ -116,7 +117,7 @@ export function frequencyField(container, prefix, { platforms, onCategory, keep 
 
     function sync() {
         daysGroup.hidden = repeats.value !== 'custom';
-        stopGroup.hidden = ['keep', 'follow', 'once'].includes(repeats.value);
+        stopGroup.hidden = ['keep', 'follow', 'once', 'now'].includes(repeats.value);
         clearTimeout(timer);
         timer = setTimeout(checkFit, FIT_DELAY_MS);
     }
@@ -145,7 +146,7 @@ export function frequencyField(container, prefix, { platforms, onCategory, keep 
             const every = (idea?.cooldown_hours ?? 168) / HOURS_PER_DAY;
             let value = keep ? 'keep' : 'follow';
             if (idea && !idea.follows_category) {
-                if (idea.kind !== 'recurring') value = 'once';
+                if (idea.kind !== 'recurring') value = idea.right_away ? 'now' : 'once';
                 else value = PRESETS.includes(every) ? String(every) : 'custom';
             }
             fillRepeats(value);
@@ -181,6 +182,7 @@ export function frequencyField(container, prefix, { platforms, onCategory, keep 
             if (repeats.value === 'keep') return chosenCategory;
             if (repeats.value === 'follow') return { ...chosenCategory, frequency: { follow: true } };
             if (repeats.value === 'once') return { ...chosenCategory, frequency: { kind: 'one_shot' } };
+            if (repeats.value === 'now') return { ...chosenCategory, frequency: { kind: 'one_shot', right_away: true } };
             const frequency = { kind: 'recurring', every_days: everyDays() };
             if (stop.value.trim()) frequency.lifetime_days = Number(stop.value);
             return { ...chosenCategory, frequency };

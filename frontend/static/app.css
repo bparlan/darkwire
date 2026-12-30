@@ -1,6 +1,6 @@
 @layer app {
         :root {
-            /* Darkwire: white on near-black, red for action; green, yellow and
+            /* ownwire: white on near-black, red for action; green, yellow and
                red stay for state (ok, check, blocked). */
             --bg: #0a0a0a;
             --surface: #1a1a1a;
@@ -86,6 +86,15 @@
             color: #fff;
             white-space: nowrap;
             width: max-content;
+        }
+        /* The logo's weights (docs/BRAND.md): never swap them. */
+        .brand-own {
+            font-weight: 900;
+            letter-spacing: -0.02em;
+        }
+        .brand-wire {
+            font-weight: 100;
+            letter-spacing: -0.03em;
         }
         .rail-subtitle {
             display: block;

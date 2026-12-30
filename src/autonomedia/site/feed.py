@@ -162,7 +162,7 @@ def parse(data: bytes, site: str) -> Listed:
     if type(version) is not int or version != KNOWN_VERSION:
         raise BadList(
             f"the list has version {_text(str(version), LABEL_MAX_CHARS)}; "
-            f"this Darkwire reads version {KNOWN_VERSION}"
+            f"this ownwire reads version {KNOWN_VERSION}"
         )
     if len(entries) > POSTS_MAX:
         raise BadList(f"the list has more than {POSTS_MAX:,} posts")

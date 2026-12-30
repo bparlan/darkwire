@@ -1622,7 +1622,7 @@ for _action in (
     ),
     Action(
         "articles.publish",
-        "Publish an approved article on the website; Darkwire must be running",
+        "Publish an approved article on the website; ownwire must be running",
         Permission.APPROVE,
         _articles_publish,
         (

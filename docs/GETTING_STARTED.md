@@ -1,6 +1,6 @@
 # Getting started: from an empty dashboard to a live channel
 
-This guide takes one pass through Darkwire: connect every platform, write
+This guide takes one pass through ownwire: connect every platform, write
 one idea, review its drafts, watch the first post go out on each platform,
 and hand the rest to the scheduler. At the end each platform is **live**: it
 is connected, checked and confirmed, and the scheduler may post there on its
@@ -32,7 +32,7 @@ The interactive version of the publish path is
    `live` posts. Manual **Publish now** works in every mode, as long as
    publishing is enabled.
 3. **Know the two publishing switches:**
-   - *Publishing enabled* (`publish_enabled`, in Setup → Settings): no post leaves Darkwire
+   - *Publishing enabled* (`publish_enabled`, in Setup → Settings): no post leaves ownwire
      without it.
    - the switch on each card in Setup → Platforms (`publishable_platforms`):
      the platforms the scheduler and **Publish now** may post to.
@@ -44,7 +44,7 @@ The interactive version of the publish path is
 
    | Step | Unlocks |
    |---|---|
-   | Connected | Darkwire can read your posts and numbers there |
+   | Connected | ownwire can read your posts and numbers there |
    | Checked | drafts for that platform can be trusted to post |
    | First post confirmed | the scheduler may publish there |
    | Reserve full | recurring posts never wait for a rewrite |
@@ -59,14 +59,14 @@ The interactive version of the publish path is
 ## 1. Connect the platforms
 
 Go to **Platforms**. Each card shows its route and what is missing. Prefer
-the **Connect** button: it asks for no key, and Darkwire stores the
+the **Connect** button: it asks for no key, and ownwire stores the
 credential in `runtime/api_tokens/<platform>.json`, readable by you only. A
 value in `.env` still wins over a stored one. After editing `.env`, restart
 the app.
 
 | Platform | Easiest route | What you do |
 |---|---|---|
-| Mastodon | **Connect Mastodon** (OAuth) | enter your handle (`@you@mastodon.social`) or server, approve Darkwire on its page, paste the code |
+| Mastodon | **Connect Mastodon** (OAuth) | enter your handle (`@you@mastodon.social`) or server, approve ownwire on its page, paste the code |
 | Bluesky | **Connect Bluesky** (OAuth) | enter your handle, approve on Bluesky's page; the dialog then shows you as connected, no code to paste |
 | Threads | **Connect Threads** (OAuth) | the dialog lists the Meta app steps; put `THREADS_APP_ID`, `THREADS_APP_SECRET` and `THREADS_REDIRECT_URI` in `.env` and restart; allow on Meta's page, paste the code or the whole address |
 | Farcaster | **Connect Farcaster** | needs `NEYNAR_API_KEY` in `.env`; sign the signer request in the wallet holding your custody address, scan the QR code, approve in the Farcaster app |
@@ -79,7 +79,7 @@ Notes:
 - **Lens without your main wallet:** in your Lens app, add a fresh, empty
   wallet as an *account manager* (token transfers off) and sign in with that
   one. The CLI form is `uv run autonomedia-ideas lens-login --external`. The
-  session renews itself while Darkwire runs; after a week off, sign in again.
+  session renews itself while ownwire runs; after a week off, sign in again.
 - **Nostr with a raw key:** `NOSTR_SECRET_KEY` in `.env` also works and wins
   over a signer app. That key *is* your identity and cannot be rotated.
 - **Buffer's free plan** has three channels: spend them on X, LinkedIn and
@@ -106,20 +106,21 @@ connects the platform, the dialog says so.
 **Brands** view: add every account you mention, with its handle on each
 platform. In an idea, `{{brand:key}}` then becomes the right handle per
 platform, or a hashtag where none is recorded. An unknown brand blocks
-publishing until you add it, so Darkwire never guesses a handle.
+publishing until you add it, so ownwire never guesses a handle.
 
 ## 3. Write the first idea
 
-Press `n`, paste your text and press `Enter`: Darkwire reads link, hashtags,
+Press `n`, paste your text and press `Enter`: ownwire reads link, hashtags,
 category and platforms from it and shows them first. For the first round, press
 **More…** to see and choose everything:
 
 - **Topic:** a short name (only you see it).
 - **Content:** what you want to say, with the link, using **Insert brand**
   for mentions.
-- **Category and Repeats:** *One-shots* post once per platform. *Own work* and
+- **Category and Repeats:** *One-shots* post once per platform, over a week
+  (or *Once, right away*). *Own work* and
   *Referral links* repeat (every 4 weeks unless you change it) and fill in
-  their platforms. Start with a one-shot for your first round.
+  their platforms. Start with *Once, right away* for your first round.
 - **Target platforms:** **Select all** for the first round, since each
   platform needs its own confirmed first post.
 
@@ -129,7 +130,7 @@ in `.env`); otherwise a deterministic template renders it. Either way, each
 draft stays within its platform's limits.
 
 **Optional: an image.** Choose it under **Image** in the full form, so the
-drafts carry it (JPEG, PNG or WebP). Darkwire strips its metadata and fits it to each
+drafts carry it (JPEG, PNG or WebP). ownwire strips its metadata and fits it to each
 platform. Write the alt text, or press **Draft alt text with AI** and edit
 it, then **Save alt text**. Save it before you approve: a draft carries the
 alt text that was saved when it was approved, and a draft without one is
@@ -179,7 +180,7 @@ If the result is not *Published*:
 | refused (`409`) | a gate failed, nothing was sent | the message names the gate: approval, brand, platform not publishable… |
 | too soon (`429`) | inside the minimum publish interval | wait |
 
-Darkwire never retries an unclear result on its own.
+ownwire never retries an unclear result on its own.
 
 ## 6. Hand over to the scheduler
 
@@ -205,19 +206,19 @@ Darkwire never retries an unclear result on its own.
   nothing changes without your click.
 - **Trust, step by step:** as you approve a scope's drafts unchanged, its
   band rises: *Familiar* sorts its passing drafts first, and *Trusted* offers
-  "approve all passing". After enough clean days at Trusted, Darkwire offers
+  "approve all passing". After enough clean days at Trusted, ownwire offers
   **Delegated** (auto-approve). You switch it on, and it is capped per day.
   It never covers a first post, a new link or handle, an edited idea or an
   image draft, and each automatically approved draft waits out a veto window
   before it can post.
 - **Inbox:** replies, mentions and quotes from the API platforms. Open one
-  to read it, then answer it where it lives; Darkwire never replies for you.
+  to read it, then answer it where it lives; ownwire never replies for you.
   *Not interested* hides a sender.
 - **Notes:** keep a thought before it is an idea; no model or agent reads it.
-- **Articles:** write a text for your website, or make one from a note; every version is kept. Darkwire checks it, you approve it, and **Publish** puts it on your site (set-up: `docs/PLAYBOOK.md`, *Publish an article*).
+- **Articles:** write a text for your website, or make one from a note; every version is kept. ownwire checks it, you approve it, and **Publish** puts it on your site (set-up: `docs/PLAYBOOK.md`, *Publish an article*).
 - **Site posts:** your website's posts in the Library, once you set *Your website* in Settings; **Share** one from there.
 - **A question for you:** once a day on Today; your answer becomes a note. Skip it freely.
-- **Topics:** on request, Darkwire reads public feeds for your watch terms;
+- **Topics:** on request, ownwire reads public feeds for your watch terms;
   **Use topic** starts an idea from one.
 
 ## You are done when

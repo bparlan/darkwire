@@ -60,7 +60,7 @@ Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
 - **M45** Telegram (active; v0.58.0 M45S1 what you send to your bot becomes a note). Next: M45S2 working with notes. Spec: `docs/milestones/M45.md`.
 - **M44** a home on a server (active; v0.57.0 M44S1 a closed container, live stays behind). Next: M44S2 the move. Plan: `plans/2026-12-23_QUESTIONS_AND_SERVER_PLAN.md`.
 - **M46** the preview (v0.58.2): `just preview` runs the real program with sample data and a pretend world.
-- **M47** even days (proposed; spec `docs/specs/M47S1.md` written and tried on 2026-12-29, waits for approval): an idea covers its whole interval, and ideas share the days.
+- **M47** even days (v0.59.0; M47S1 an idea covers its whole interval and ideas share the days, M47S2 one-shot ideas over a week or right away).
 - **Roadmap:** HTTP API with scoped tokens, then an optional UTCP manual.
 
 ## What comes next
@@ -70,12 +70,11 @@ In this order; each step starts on the operator's yes.
 | Order | Step | Where |
 |---|---|---|
 | 1 | Going live, first posts watched | M44S2 |
-| 2 | Even days, best before the remaining networks are switched on | M47S1 |
-| 3 | Working with notes | M45S2 |
-| 4 | *Share this post* after an article is live | M43S4 |
-| 5 | The daily question in Telegram, then approvals there | M45S4, M45S5 |
-| 6 | Explain everything: the large help bar | `docs/ideas/EXPLAIN_EVERYTHING.md` |
-| 7 | Twins in English and Turkish, later Greek | `docs/ideas/TRANSLATED_TWINS.md` |
+| 2 | Working with notes | M45S2 |
+| 3 | *Share this post* after an article is live | M43S4 |
+| 4 | The daily question in Telegram, then approvals there | M45S4, M45S5 |
+| 5 | Explain everything: the large help bar | `docs/ideas/EXPLAIN_EVERYTHING.md` |
+| 6 | Twins in English and Turkish, later Greek | `docs/ideas/TRANSLATED_TWINS.md` |
 
 ## Older ideas
 

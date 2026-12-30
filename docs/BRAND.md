@@ -9,8 +9,8 @@ domains, servers and accounts out of it.
 ## Status
 
 - **own**wire is the chosen working name. It replaces **Darkwire**.
-- The rename has **not** happened yet in the app, the docs, the repository or
-  the server. The product page already uses the new name.
+- Since v0.59.0 the app and its documents say ownwire (step 1 of the rename guide
+  below). What other services see, the repository and the server keep the old name.
 - This file does not order a rename. Do each step below only when the operator
   asks for it.
 - Older names: `Darkwire` (product, repository, container) and `autonomedia`

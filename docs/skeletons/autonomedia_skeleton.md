@@ -456,7 +456,7 @@ def decrypt(payload: str, conv_key: bytes) -> str
 ```
 
 ### src/autonomedia/apis/nip46.py
-_NIP-46 remote signing: Darkwire asks the operator's signer app to sign (M28S2)._
+_NIP-46 remote signing: ownwire asks the operator's signer app to sign (M28S2)._
 ```python
 class Nip46Error(RuntimeError)
 class AuthChallenge(Nip46Error)
@@ -1391,7 +1391,7 @@ def content_state(row: Mapping[str, Any], *, eligible: bool=False) -> str
 ```
 
 ### src/autonomedia/core/database/__init__.py
-_SQLite storage for Darkwire: one shared connection, split by table._
+_SQLite storage for ownwire: one shared connection, split by table._
 
 ### src/autonomedia/core/database/article_posts.py
 _``article_posts``: how far an article is on its way to the website (M43S3)._
@@ -1566,10 +1566,10 @@ def last_posts(idea_ids: Collection[str]) -> dict[tuple[str, str], dict[str, Any
 _Ideas: create, edit, target platforms, approve, archive, status._
 ```python
 def _verified_platforms(raw: str | None) -> set[str]
-def store_idea(topic: str, base_content: str, platforms: list[str], cooldown_hours: float=168.0, lifetime_days: float | None=None, kind: str=ONE_SHOT, max_gap_days: float | None=None, source_topic_id: int | None=None, *, category: str=DEFAULT_CATEGORY, follow: bool=False, link_url: str | None=None, hashtags: list[str] | None=None, source_note_id: str | None=None, post_language: str | None=None) -> str
+def store_idea(topic: str, base_content: str, platforms: list[str], cooldown_hours: float=168.0, lifetime_days: float | None=None, kind: str=ONE_SHOT, max_gap_days: float | None=None, source_topic_id: int | None=None, *, category: str=DEFAULT_CATEGORY, follow: bool=False, link_url: str | None=None, hashtags: list[str] | None=None, source_note_id: str | None=None, post_language: str | None=None, right_away: bool=False) -> str
 def set_idea_policy(idea_id: str, cooldown_hours: float, lifetime_days: float | None) -> dict[str, Any] | None
 def follow_category_rhythm(idea_id: str) -> dict[str, Any] | None
-def set_idea_kind(idea_id: str, kind: str, max_gap_days: float | None=_UNCHANGED) -> dict[str, Any] | None
+def set_idea_kind(idea_id: str, kind: str, max_gap_days: float | None=_UNCHANGED, *, right_away: bool=False) -> dict[str, Any] | None
 def upsert_imported_idea(idea_id: str, topic: str, base_content: str, platforms: list[str], *, idea_type: str, batch_id: str, link_url: str | None=None, hashtags: list[str] | None=None, mentions: list[str] | None=None, status: str=PENDING_REWRITE, cooldown_hours: float=168.0, follow: bool=False) -> bool
 def idea_origin(idea_id: str) -> str
 def get_idea(idea_id: str) -> dict[str, Any] | None
@@ -1696,7 +1696,7 @@ def mark_stale_attempts(stale_minutes: int=STALE_ATTEMPT_MINUTES) -> int
 ```
 
 ### src/autonomedia/core/database/questions.py
-_Questions Darkwire asked the operator, and what became of them (M41S2)._
+_Questions ownwire asked the operator, and what became of them (M41S2)._
 ```python
 class QuestionRefused(ValueError)
 class UnknownQuestion(LookupError)
@@ -1905,6 +1905,7 @@ def _v28_site_posts(conn: sqlite3.Connection) -> None
 def _v29_articles(conn: sqlite3.Connection) -> None
 def _v30_article_approval(conn: sqlite3.Connection) -> None
 def _v31_article_posts(conn: sqlite3.Connection) -> None
+def _v33_right_away(conn: sqlite3.Connection) -> None
 def _v32_note_words(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
@@ -2104,7 +2105,7 @@ def main(argv: list[str] | None=None) -> None
 _How often ideas ask to post, and whether the platforms can take it (M35)._
 ```python
 def longest_gap(days: float) -> float | None
-def own_rhythm(kind: str, every_days: float | None, lifetime_days: float | None=None) -> dict[str, Any]
+def own_rhythm(kind: str, every_days: float | None, lifetime_days: float | None=None, right_away: bool=False) -> dict[str, Any]
 def _recurring_ideas() -> list[dict[str, Any]]
 def _per_week(cooldown_hours: float | None) -> float
 def _rows(ideas: list[dict[str, Any]], every: dict[str, float] | None=None) -> list[dict[str, Any]]
@@ -2865,8 +2866,14 @@ _Pacing rules per draft: repeat intervals, due times, lifetimes, gaps._
 def _parse_timestamp(value: str | None) -> datetime | None
 def _jitter_seconds(content_id: str) -> int
 def reuse_from(platform: str, posted_at: str | None) -> datetime | None
+def recurring_pairs_in(contents: list[dict[str, Any]]) -> dict[tuple[str, str], dict[str, Any]]
+def platforms_with_room(contents: list[dict[str, Any]], caps: dict[str, int]) -> set[str]
+def posts_needed(contents: list[dict[str, Any]], pools: dict[str, int]) -> float
+def day_is_full(need: float, today: int, last_days: int | None) -> bool
+def _spread_days(step: float) -> float
 def campaign_waits(content: dict[str, Any], interval_days: float, now: datetime) -> dict[str, datetime]
 def pool_sizes(contents: list[dict[str, Any]]) -> dict[str, int]
+def _base_days(content: dict[str, Any]) -> float
 def repeat_interval_days(content: dict[str, Any], pool_size: int) -> float
 def next_due(content: dict[str, Any], now: datetime) -> datetime
 def lifetime_expires_at(content: dict[str, Any]) -> datetime | None
@@ -2913,6 +2920,8 @@ def schedule_view(now: datetime | None=None, *, health: dict[str, bool] | None=N
 class ViewFacts
 class RowVerdict
 def _gather_facts(current: datetime, *, health: dict[str, bool] | None, check_session: bool, mode: str | None) -> ViewFacts
+def _can_post(facts: ViewFacts, platform: str, paused_at: str | None) -> bool
+def _plan_days(facts: ViewFacts) -> None
 def _stepping_aside(current: datetime) -> dict[str, datetime]
 def _reuse_hold(content: dict[str, Any], current: datetime) -> tuple[str, datetime | None] | None
 def _claims_link(facts: ViewFacts, publish: dict[str, Any], content: dict[str, Any]) -> bool
@@ -2996,6 +3005,7 @@ def _parse(value: Any) -> datetime | None
 def _published_rows(since: datetime) -> list[dict[str, Any]]
 def published_rows(since: datetime) -> list[dict[str, Any]]
 def _last_recurring_publishes() -> list[dict[str, Any]]
+def _first_approvals() -> dict[tuple[str, str], datetime]
 def _recurring_ideas() -> list[dict[str, Any]]
 def _daily(published: list[dict[str, Any]], days: int, now: datetime) -> dict[str, Any]
 def _outcomes(since: datetime) -> tuple[dict[str, Counter[str]], dict[str, list[float]]]

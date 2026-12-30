@@ -1,23 +1,23 @@
-# Darkwire
+# **own**wire
 
-**Stay on the wire, stay off the grind.**
+**Your ideas never log off.**
 
 [![CI](https://github.com/bparlan/darkwire/actions/workflows/ci.yml/badge.svg)](https://github.com/bparlan/darkwire/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
-Darkwire is a local-first social publishing tool for one person. Write an idea
-once, review a draft for each platform, and it posts the approved ones for you,
-one at a time, at a pace you set.
+**own**wire is an open-source publishing agent for one person. It drafts from your
+ideas, waits for your approval, then schedules, posts and brings ideas back across
+your networks.
 
 It posts to **Mastodon, Bluesky, Threads, Nostr, Farcaster and Lens** through
 their own APIs, and to **X, LinkedIn and Facebook Pages** through Buffer.
 
-![The Review page: one idea, with a short text for Mastodon, Bluesky and Nostr, and buttons to approve, edit or drop it](docs/images/review.png)
+![The Review page: one sample idea, with its texts for Mastodon and Threads, and buttons to approve, edit or drop them](docs/images/review.png)
 
 - **You approve the text.** What you approved is posted word for word. Automatic
   approval exists, but it is off until you switch it on.
-- **It runs on your computer.** One process and one SQLite file, with no
-  Darkwire account and no hosted service.
+- **It runs on your computer, or on your own server** in a closed container. One process and
+  one SQLite file, with no ownwire account and no hosted service.
 - **It proves every post.** A post counts only with the platform's own link. If
   the result is unclear, that platform stops until you look.
 - **AI is optional.** A model can adapt your text; without one, templates do.
@@ -26,12 +26,12 @@ their own APIs, and to **X, LinkedIn and Facebook Pages** through Buffer.
 [How it posts](#how-it-posts) · [Safety model](#safety-model) ·
 [Documentation](#documentation)
 
-_Independent open-source project · 2026 – present._ Formerly Autonomedia: the
-Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
+_Independent open-source project · 2026 – present._ Formerly Darkwire, and
+Autonomedia before that: the repository is still called `darkwire`, and the Python package, the commands (`autonomedia`, `autonomedia-ideas`) and the
 `AUTONOMEDIA_*` settings keep that name for now.
 
 > [!WARNING]
-> Darkwire is a personal tool under active development. Schemas, settings and
+> ownwire is a personal tool under active development. Schemas, settings and
 > platform adapters still change. Run it supervised, and read
 > [Use with caution](#use-with-caution-browser-automation) before turning on
 > browser-based publishing.
@@ -45,7 +45,7 @@ no login, so keep it on your own machine and never expose it to the internet.
 
 ## What it does
 
-- **Ideas to drafts.** Write an idea once; Darkwire drafts it for each target
+- **Ideas to drafts.** Write an idea once; ownwire drafts it for each target
   platform within that platform's limits (a language model rewrites when one is
   configured, a deterministic template otherwise). A category sets how often
   its ideas post; an idea can have its own frequency. Ideas are one-shot or
@@ -61,30 +61,31 @@ no login, so keep it on your own machine and never expose it to the internet.
   platform has no recorded handle. Unknown brands block publishing.
 - **A scheduler that explains itself.** Approved drafts are picked one at a
   time, most overdue first, under daily caps, per-platform and global gaps, a
-  link-reuse window and growing repeat intervals. The Calendar and
+  link-reuse window and the interval you chose. An idea covers its whole interval,
+  and several ideas share the days. The Calendar and
   Scheduler show what is next, what was posted and why anything is blocked.
 - **Publish with proof, or stop.** Every post is proven by the platform's own
   link and kept with evidence. Anything unclear parks the draft and halts that
   platform until you look; nothing is retried behind your back.
-- **Notes.** Keep a thought as you typed it and make it an idea later. No model or
-  agent reads a note.
+- **Notes.** Keep a thought as you typed it, or send it to your own Telegram bot, and make it
+  an idea later. No model or agent reads a note.
 - **Your website's posts.** The Library lists them from the site's public list; *Share* makes
   up to three drafts to review, from the description, a passage or a question.
-- **Articles for your website.** Write in Markdown or start from a note. Darkwire checks
+- **Articles for your website.** Write in Markdown or start from a note. ownwire checks
   the article, you approve it, and *Publish* sends it to your site's GitHub repository as a
   pull request, merged once the site's own check passes.
 - **One question a day.** Today asks about a post that struck a chord, a note, a quiet
   topic or your view; the answer is a note. Fixed rules, no model, easy to switch off.
 - **Only what you said.** In a draft made from your note, Review marks numbers, links and
   brands you did not write.
-- **Hot topics.** On request, Darkwire reads public feeds (news, trends,
+- **Hot topics.** On request, ownwire reads public feeds (news, trends,
   Hacker News, Reddit, Mastodon and Bluesky trends) for your watch terms and
   brands, and groups them into topics that cite their sources. **Use topic**
   starts a new idea from one.
 - **Engagement and inbox.** Likes, reposts, replies, quotes and views of your
   recent posts, and one inbox of replies, mentions and quotes across
   platforms, read through the official APIs. Open an item to answer it where
-  it lives; Darkwire never replies for you. Hide senders you do not care about.
+  it lives; ownwire never replies for you. Hide senders you do not care about.
 - **Results.** Which posts, ideas and platforms got a reaction; posts per day,
   outcomes, queue runway and recurring coverage under Details.
 - **Connect without pasting keys.** OAuth for Mastodon, Bluesky and Threads,
@@ -104,13 +105,13 @@ no login, so keep it on your own machine and never expose it to the internet.
   proposes changes as cards you confirm. Agents (any MCP client) may read,
   draft and suggest through `autonomedia-mcp`; they never approve or publish.
 
-Your data stays in one SQLite file on your machine. Darkwire goes online only for
+Your data stays in one SQLite file on your machine. ownwire goes online only for
 what you use: the platforms and Buffer, the drafting model, public feeds for hot
 topics, and your own website.
 
 ## How it posts
 
-Darkwire prefers each platform's official route. The browser is a fallback,
+ownwire prefers each platform's official route. The browser is a fallback,
 and the composer check (it types a draft, you press Post) never submits.
 
 | Platform | Route | Connect button | Or in `.env` |
@@ -237,7 +238,7 @@ Operator settings live under **Setup** and are stored in the database: what
 belongs to one platform (on or off, posts a day, API or browser, notes for the
 model) on its card, the rest under **Settings**, everyday ones first; `.env` can set their starting values, and a value
 saved on the Settings page wins over it. Secrets live only in env files and
-are never shown in the dashboard. Darkwire reads the project's `.env`, then
+are never shown in the dashboard. ownwire reads the project's `.env`, then
 your home `~/.env` for the names `.env.example` documents (other keys there are
 ignored); a variable already set in the environment wins over both.
 
@@ -298,7 +299,7 @@ Settings page (or `autonomedia-ideas settings set KEY VALUE`) wins.
 
 ## Use with caution: browser automation
 
-Darkwire is an independent, local-first tool for managing and publishing
+ownwire is an independent, local-first tool for managing and publishing
 content. Its browser-based publishing may break a platform's Terms of Service,
 automation policy or developer rules. Platforms may detect automated activity,
 limit features, remove content, or suspend or permanently disable an account.
@@ -307,7 +308,7 @@ By turning on browser-based publishing for a platform, you accept that:
 
 - you are responsible for knowing and following that platform's current rules;
 - you are responsible for the accounts, sessions and credentials you use with
-  Darkwire;
+  ownwire;
 - you take on the risks of automation the platform has not authorised;
 - nothing guarantees that browser-based posting will keep working, stay
   permitted or go unnoticed;
@@ -315,16 +316,16 @@ By turning on browser-based publishing for a platform, you accept that:
 
 Some platforms forbid browser-based posting outright. X's automation rules, for
 example, ban scripting its website; for X, post through Buffer's API ("X via
-Buffer") or use the composer check (Darkwire types the draft, you press Post).
+Buffer") or use the composer check (ownwire types the draft, you press Post).
 
-Darkwire is provided as is. Its maintainers do not guarantee account safety
+ownwire is provided as is. Its maintainers do not guarantee account safety
 and accept no responsibility for platform enforcement that results from its
 use.
 
 **On platform economics.** Social networks are commercial platforms whose
 business often depends on advertising, engagement and control over
 distribution. Independent publishing tools push against the line between
-platform-controlled distribution and a publisher's own autonomy. Darkwire aims
+platform-controlled distribution and a publisher's own autonomy. ownwire aims
 to give publishers more control over their content and how it is distributed,
 while respecting each platform's rules.
 
@@ -440,4 +441,5 @@ You can use, study, change and share this code, also commercially. If you share 
 
 Third-party parts keep their own licenses: WebTUI in `frontend/static/vendor/webtui` and the JetBrains Mono font embedded in some documents.
 
-Contributions are welcome and are accepted under the same license.
+Contributions are welcome and are accepted under the same license: see
+[CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem as [SECURITY.md](SECURITY.md) says.

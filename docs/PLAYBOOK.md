@@ -168,10 +168,10 @@ stays while you change pages. *Enter* sends. An answer can take a minute;
 after 90 seconds Chat gives up and you ask again. What
 it proposes waits in the drawer until you press *Confirm*. *Esc* closes it.
 
-A proposal's title and lines are written by Darkwire from the change itself, and
+A proposal's title and lines are written by ownwire from the change itself, and
 every part of the change is listed; *Chat's reason* is the model's own text. Two
 ideas with the same name are told apart by their first words. "An idea that no
-longer exists" means the model named an idea Darkwire does not have: dismiss it.
+longer exists" means the model named an idea ownwire does not have: dismiss it.
 
 ## Undo
 
@@ -204,7 +204,7 @@ refused the session or is not connected; green when it was verified within the
 check interval; yellow when that is older (it is checked again before a post).
 
 **Turning a platform off.** Each Platforms card has an on/off switch, the same
-setting as *Platforms allowed to publish*. Off, Darkwire never posts there,
+setting as *Platforms allowed to publish*. Off, ownwire never posts there,
 raises no alerts or problems for it and writes no reserve drafts; its sign-in
 and drafts stay, and Undo turns it on again. Turning it on asks first, and the scheduler still waits for a
 confirmed first post.
@@ -214,7 +214,7 @@ confirmed first post.
 *Calendar → Results* starts with **what worked**: the five best posts of the
 period, then every platform and idea with its reactions (likes, reposts, replies
 and quotes together) per post. Only posts whose numbers could be read count
-toward a rate; a dash means no number, not zero. Darkwire reads numbers for
+toward a rate; a dash means no number, not zero. ownwire reads numbers for
 posts of the last `engagement_window_days`, so older posts keep their last ones.
 
 **Details** (or `uv run autonomedia-ideas stats`, `--json` for everything)
@@ -227,7 +227,7 @@ answers "how is posting going":
 - **Fresh / runway**: approved drafts never published, and how many days of the
   daily cap they cover. A low runway means approve more drafts.
 - **Recurring overdue**: every RefLink or SelfPromotion idea that has not reached
-  a platform it targets in 30 days. The overdue and runway numbers of `GET /api/rail` are
+  a platform it targets in 30 days, counted from the approval for a first post. The overdue and runway numbers of `GET /api/rail` are
   the same numbers, limited to publishing platforms.
 
 ## Retention
@@ -458,7 +458,7 @@ the arrow turns to the seven after.
   sign-in. If one of them stops a post, *Cannot go out at the set time* says so.
 - **Bring something forward:** the approved texts that wait are below the week.
   Drag one up, or press **+** in an empty window.
-- **Give it back:** open the post, *Let Darkwire choose*.
+- **Give it back:** open the post, *Let ownwire choose*.
 - **Computer asleep at that time?** It still goes out if you wake it within two
   hours. After that it follows its rhythm again; the Calendar notes the miss.
 
@@ -477,7 +477,7 @@ What comes next is in *Calendar → Week* and on Today: the forecast. It runs th
 real scheduler on a simulated clock over a throwaway copy of the database, so
 nothing is posted and the live data is not changed. It assumes the app runs
 throughout, sessions stay as they are, and nothing new is approved; in Rehearsal
-it shows what would go out once Darkwire is live. It is reused for two minutes.
+it shows what would go out once ownwire is live. It is reused for two minutes.
 
 ```bash
 uv run autonomedia-ideas forecast            # next 7 days
@@ -550,13 +550,13 @@ ordinary Buffer use, and X's paid API costs you nothing.
    permissions). Generate a token for your account and put it in `.env` as
    `THREADS_ACCESS_TOKEN=`. If it is a one-hour token, also set
    `THREADS_APP_SECRET=` (App settings → Basic → Threads app secret) and
-   Darkwire exchanges it once for a 60-day token. Darkwire refreshes the token
+   ownwire exchanges it once for a 60-day token. ownwire refreshes the token
    weekly and keeps the current one in `runtime/api_tokens/threads.json`;
    putting a new token in `.env` replaces it. Threads posts are limited to 500
    characters, 5 links and 250 posts a day.
 4. **Farcaster (through Neynar; always the API, there is no browser path):**
    create a free account at dev.neynar.com and put its API key in `.env` as
-   `NEYNAR_API_KEY=`. Then make the signer Darkwire casts with, once:
+   `NEYNAR_API_KEY=`. Then make the signer ownwire casts with, once:
 
    ```bash
    uv run autonomedia-ideas farcaster-signer --app-fid <your fid>
@@ -576,12 +576,12 @@ ordinary Buffer use, and X's paid API costs you nothing.
    no company):** put your account's secret key in `.env` as
    `NOSTR_SECRET_KEY=` (`nsec1…` from your Nostr client's key export, or hex).
    That key *is* your Nostr identity: whoever holds it can post as you, and it
-   cannot be rotated, so keep it only in `.env`. Darkwire never stores, logs or
+   cannot be rotated, so keep it only in `.env`. ownwire never stores, logs or
    shows it. Optionally list relays in `NOSTR_RELAYS=` (comma-separated
    `wss://` URLs; the default is relay.damus.io, nos.lol and relay.primal.net).
    A note is published when at least one relay confirms it; the link opens on
    njump.me. **Check** reads your profile name from the relays. If you would
-   rather not use your main key, make a separate Nostr account for Darkwire.
+   rather not use your main key, make a separate Nostr account for ownwire.
 **Connect without pasting keys (dashboard or CLI).** On the Platforms page,
 Lens, Farcaster (and Mastodon once it posts through its API) have a **Connect**
 button. It opens a dialog that asks only for a wallet address, an fid or your
@@ -596,21 +596,21 @@ server's name:
   account's custody address, then scan the QR code with your phone and approve
   in the Farcaster app. `NEYNAR_API_KEY` must be in `.env` first.
 - **Mastodon:** enter your handle (`@you@mastodon.social`), profile address or
-  server, open the authorize page, approve Darkwire, paste the code.
+  server, open the authorize page, approve ownwire, paste the code.
 - **Threads:** the dialog lists the steps to make your Meta app and find these
   values. With `THREADS_APP_ID`, `THREADS_APP_SECRET` (and
   `THREADS_REDIRECT_URI`, the https address registered in your Meta app) in
-  `.env`, allow Darkwire on Meta's page, then paste the code (or the whole
-  address) it redirects to. Darkwire keeps the 60-day token fresh.
-- **Bluesky:** enter your handle, approve Darkwire on Bluesky's own page; it
-  sends you back to your Darkwire app (`http://127.0.0.1:8000`), which
+  `.env`, allow ownwire on Meta's page, then paste the code (or the whole
+  address) it redirects to. ownwire keeps the 60-day token fresh.
+- **Bluesky:** enter your handle, approve ownwire on Bluesky's own page; it
+  sends you back to your ownwire app (`http://127.0.0.1:8000`), which
   finishes by itself; the dialog notices and shows the account, with no code
   to paste. No app password is needed; if `BLUESKY_HANDLE` and
   `BLUESKY_APP_PASSWORD` are in `.env`, they still win.
 - **Nostr:** keep your key in a signer app (nsec.app, Amber, nsecBunker):
   paste its `bunker://` address and approve, or show the QR code and scan it
-  with the app. Darkwire then asks the app to sign every post, so the app
-  must be reachable (or set to approve Darkwire automatically) when the
+  with the app. ownwire then asks the app to sign every post, so the app
+  must be reachable (or set to approve ownwire automatically) when the
   scheduler posts. `NOSTR_SECRET_KEY` in `.env` still wins.
 
 The same steps run from the CLI as the operator: `uv run autonomedia-ideas do
@@ -632,7 +632,7 @@ settings; Farcaster: the signer in the Farcaster app).
 6. **Lens (always the Lens API; there is no browser path):** first turn on
    *signless* for your account in your Lens app (on Hey: settings, signless
    transactions). Signless lets the Lens API sign and send your posts, so
-   Darkwire never needs your wallet after sign-in. **Signless is not enough:**
+   ownwire never needs your wallet after sign-in. **Signless is not enough:**
    the Lens app you sign in through must also pay the network fee
    (sponsorship). Lens's public app, the default, sponsored nothing on
    2026-12-22, so posting needs `LENS_APP_ADDRESS` set to an app that sponsors
@@ -645,7 +645,7 @@ settings; Farcaster: the signer in the Farcaster app).
    It asks only for your wallet address, finds the Lens account it owns or
    manages, and prints Lens's sign-in message. Sign that message in your own
    wallet ("Sign message"; it cannot move funds or approve anything) and paste
-   the signature back. Darkwire checks the signature comes from that address
+   the signature back. ownwire checks the signature comes from that address
    before sending it, and you type no secret here. Sign within a few minutes:
    Lens's message expires.
 
@@ -659,7 +659,7 @@ settings; Farcaster: the signer in the Farcaster app).
    once in memory and never stored, logged or sent. Never type the phrase of a
    wallet that holds funds. What is kept is the session, in
    `runtime/api_tokens/lens.json` (readable by you only). It renews itself
-   while Darkwire runs. If Darkwire was off for over a week, run `lens-login`
+   while ownwire runs. If ownwire was off for over a week, run `lens-login`
    again. `--account @name` picks one of several accounts; `--status` shows
    the session and whether it can post. A post that would need a wallet
    signature (signless off, or not sponsored) is refused before anything is
@@ -678,9 +678,9 @@ settings; Farcaster: the signer in the Farcaster app).
     green with your handle. The card now says "posts through the official API"
     (or "posts through Buffer").
 
-Through Buffer, a post is sent at once (*share now*): Darkwire's scheduler
+Through Buffer, a post is sent at once (*share now*): ownwire's scheduler
 still decides when, and Buffer's queue (10 scheduled posts per channel on the
-free plan) never fills. Darkwire waits up to about 45 s for Buffer to report
+free plan) never fills. ownwire waits up to about 45 s for Buffer to report
 the post sent and records the post's own link. If Buffer reports an error
 (for example X refusing a duplicate), nothing was posted. If it is still
 sending after the wait, the result is *needs review*: look at Buffer's Sent
@@ -710,7 +710,7 @@ numbers every* in Settings, default 120; 0 stops it) the worker reads:
 In the Inbox:
 
 - Click a line to read it. That marks it read; *Mark as new* takes it back.
-  *Answer on …* opens it on its platform: Darkwire never replies, likes or
+  *Answer on …* opens it on its platform: ownwire never replies, likes or
   posts from here.
 - **Replies to my posts** (quotes too), **Mentions** and **Everything** say how
   many are new. *Mark all read* covers what is shown, and can be undone.
@@ -791,8 +791,8 @@ page that fixes it. Errors come first.
 | `runway_low` | warning | under 7 days of fresh approved posts at the daily cap | All drafts / Review |
 
 Only platforms that publish and are not paused are watched. Before go-live,
-expect `recurring_overdue` (*N never posted*) and `runway_low` on every
-platform: they are true until the first posts go out. On Today these three are
+expect `runway_low` on every platform, and `recurring_overdue` (*N never posted*)
+for drafts approved longer ago than their longest gap. On Today these three are
 one card: the ideas to review. Warning and error events of the last day are a
 card of their own (*problems in 24 hours*); those are history.
 
@@ -853,10 +853,10 @@ uv run autonomedia-ideas approve-passing <idea_id>
 
 ### When an idea returns (M36S3)
 
-Four days before a recurring idea returns, Darkwire writes one refreshed text
+Four days before a recurring idea returns, ownwire writes one refreshed text
 and leaves it in Review: the text that went out on the left, the new one on the
-right, changed words underlined. Platforms that return within the next two
-weeks share it.
+right, changed words underlined. Platforms that return within the idea's
+interval (at least two weeks) share it.
 
 - `Enter` takes the new text, `e` edits it, `k` keeps the old one.
 - An unread refresh never posts, and no bulk or automatic approval takes it.
@@ -880,17 +880,26 @@ Ideas on one topic can be one **campaign**. Its texts then take turns:
 - **On one platform** they alternate. Two texts that each repeat every 28 days
   post 14 days apart, and none posts twice while the other has an approved text
   waiting.
-- **Across platforms** a topic posts about once a day, not everywhere at once.
-  This holds for every recurring idea, also one without a campaign; but two
-  ideas on one topic count apart until you join them. A one-shot idea still goes
-  out everywhere together.
-- A text close to its longest gap goes anyway, and **Publish now** ignores both
-  rules.
+- **Across platforms** a topic covers its whole interval: every 4 weeks on nine
+  platforms is a post about every third day, not nine days in a row. This holds
+  for every recurring idea, also one without a campaign; but two ideas on one
+  topic count apart until you join them.
+- **Across ideas** the days are shared: a day takes as many recurring posts as
+  your ideas need on average, and one more when the last week fell behind (a
+  closed computer, say).
+- **A new idea** is on all its platforms within about four weeks, also when it repeats
+  more slowly. Until its longest gap has passed since the approval, it is not overdue.
+- **A one-shot idea** goes out over a week. For news, choose *Once, right away*
+  under *Repeats*: then only the usual gaps between posts hold it back.
+- **The interval you choose stays**, as long as a platform's ideas ask for no more
+  than 85% of its daily limit. On a fuller platform it grows, as before.
+- A text close to its longest gap goes anyway, and a set time and **Publish now**
+  ignore all of this.
 
 **Library → Ideas** lists topics that several ideas share. **Join** makes them a
 campaign, **Not now** hides the offer; both can be undone. An idea leaves again
 with **Leave campaign** on its page. Drafts, approvals and history never
-change. Darkwire only offers, it never joins by itself.
+change. ownwire only offers, it never joins by itself.
 
 ```bash
 uv run autonomedia-ideas do campaigns.list
@@ -899,7 +908,7 @@ uv run autonomedia-ideas do campaigns.join -p 'idea_ids=["006","015"]'
 
 ## A new idea (M39)
 
-Press `n` on any page, paste a text, press `Enter`. Darkwire reads it in code, no
+Press `n` on any page, paste a text, press `Enter`. ownwire reads it in code, no
 model, and shows on one line what it found:
 
 - a **link** and **#tags** go to their own fields. They leave the text when they
@@ -949,8 +958,8 @@ What you send or forward to your own bot becomes a note. Nothing sent there is e
 **Set it up once**
 1. In Telegram, open **@BotFather**, send `/newbot`, and choose a name and an address name.
 2. It answers with a token. Whoever has it can read what you send to the bot: put it straight where
-   Darkwire keeps its secrets, as `TELEGRAM_BOT_TOKEN` (on a server: the environment variables of the
-   app; else `.env`), and restart Darkwire.
+   ownwire keeps its secrets, as `TELEGRAM_BOT_TOKEN` (on a server: the environment variables of the
+   app; else `.env`), and restart ownwire.
 3. **Library → Notes → Connect Telegram → Open Telegram**, then press **Start**. The link works once, for
    10 minutes.
 
@@ -970,9 +979,9 @@ What you send or forward to your own bot becomes a note. Nothing sent there is e
 - *Make an idea* on your view of someone's text brings the first link of that text along. Take it out if
   you do not want it.
 - **Telegram can read bot chats.** Send no passwords, keys or clients' secrets.
-- Only one Darkwire may read a bot. "Another program reads this bot's messages" means a second one runs
+- Only one ownwire may read a bot. "Another program reads this bot's messages" means a second one runs
   with the same token.
-- Telegram keeps messages for 24 hours while Darkwire is off. After 6 hours without an answer, Today says so.
+- Telegram keeps messages for 24 hours while ownwire is off. After 6 hours without an answer, Today says so.
 - Lost the phone, or the token? Send `/revoke` to @BotFather and press **Disconnect** on the Notes page.
 
 ### A question a day (M41)
@@ -992,10 +1001,10 @@ your view on something.
   answer is added to the same note. **That is all** goes on without it.
 - Posts come first: one of the last 7 days that someone answered at length, or that got
   at least 5 reactions and 3 times the platform's usual number.
-- Darkwire picks the question by fixed rules; no model writes or reads it.
+- ownwire picks the question by fixed rules; no model writes or reads it.
 - **Setup → Settings → Advanced → Questions**: switch it off, change the hour or the
   language (`en`, `tr`), or write your own questions, one per line. Yours replace
-  Darkwire's list.
+  ownwire's list.
 
 ## Articles (M43)
 
@@ -1005,7 +1014,7 @@ computer until you approve an article and press **Publish**.
 - **Start** with a title, with **Import a file** (Markdown), or with **Make an article** on a
   note. The note's words are copied as they are, and the note then counts as used.
 - **Write** on the left; the preview is on the right. Save with the button or ⌘S. Unsaved text
-  stays while you move through Darkwire, but not when you close the page: the browser asks first.
+  stays while you move through ownwire, but not when you close the page: the browser asks first.
 - **Your own editor:** press **Export**, change the file, then **Read a file**. That becomes the
   next version. The address name stays, whatever the file is called.
 - **Versions** keeps every saved text. **Open in the editor** brings an old one back; it counts
@@ -1013,7 +1022,7 @@ computer until you approve an article and press **Publish**.
 - "Version 4 was saved since you opened version 3" means an agent or another window saved
   meanwhile. Nothing was written over: copy what you need, then **Discard changes**.
 - **Agents may read and edit this article** is off unless an agent started it. An agent can
-  never see your other articles. Chat and Darkwire's own model see none.
+  never see your other articles. Chat and ownwire's own model see none.
 - **Before it is published** checks the saved text. *Needed* must be fixed first: a missing
   description, a name your site already uses, a picture without a description. *Look* is for your
   eyes only, and never stops you. If it says your site's list was not read, open **Site posts**.
@@ -1035,7 +1044,7 @@ keep, such as `date`, and says which line it cannot read.
    choose **Only select repositories** and pick your website's repository, nothing else.
 3. Under **Permissions**, for the repository: **Contents** read and write, **Pull requests** read
    and write, **Actions** read-only. **Generate token**.
-4. Put it into Darkwire's `.env` yourself as `SITE_GITHUB_TOKEN=…` and restart Darkwire. Treat it
+4. Put it into ownwire's `.env` yourself as `SITE_GITHUB_TOKEN=…` and restart ownwire. Treat it
    like a password to your site; never paste it into a chat.
 5. **Setup → Settings → Advanced → General → Your website's repository**: `owner/name`.
 
@@ -1054,7 +1063,7 @@ the page. GitHub keeps the text for good, also when you take the page back.
 
 **Take back** opens a pull request that removes the page. Merge it on GitHub yourself.
 
-## Two copies of Darkwire (M44)
+## Two copies of ownwire (M44)
 
 Only one copy may post. Beside the mode, the left panel shows the name of the machine, such as
 *SERVER*, or *MOVED*.
@@ -1075,7 +1084,7 @@ must offer its list at `/blog.json` (version 1).
   search in titles, texts and tags.
 - **Shared as …** opens the idea that has the post's link. **Not for sharing** is what the
   site says about it.
-- Darkwire reads the list once a day, and when you press **Refresh**. When a read fails, the
+- ownwire reads the list once a day, and when you press **Refresh**. When a read fails, the
   posts stay as they were and the page says why; it tries again after 6 hours.
 - A list that lacks more than half of the known posts is taken for a mistake. If you did
   remove them, press **Use the new list**.
@@ -1182,7 +1191,7 @@ waits for review again.
 
 - **New idea** and **Edit idea** have one row for it: *Category* and *Repeats*.
   *As the category* follows it: change the category later and the idea changes
-  too. Any other choice (once, weekly, every 2, 4 or 8 weeks, other) is the
+  too. Any other choice (once over a week, once right away, weekly, every 2, 4 or 8 weeks, other) is the
   idea's own and stays.
 - A line below warns when a platform is asked for more regular posts a week
   than its daily limit allows. **Setup → Categories** shows the whole table
@@ -1199,8 +1208,8 @@ curl -s -X POST http://localhost:8000/api/ideas/{id}/policy \
 ```
 
 `cooldown_hours` defaults to `168` and is a floor per idea and platform (a
-fresh rewrite counts from its spent predecessor's post): the pool stretch can multiply
-it up to `SCHED_MAX_INTERVAL_DAYS`. `0` posts on the next tick and is distinct
+fresh rewrite counts from its spent predecessor's post): a full platform or the pool
+stretch can multiply it up to `SCHED_MAX_INTERVAL_DAYS`. `0` posts on the next tick and is distinct
 from an absent value — only a cleared field falls back to the weekly default.
 Empty `lifetime_days` means evergreen; a number retires the idea that many days
 after its **first published** post, not from creation. A retired row stays
@@ -1222,9 +1231,9 @@ uv run autonomedia-ideas kind <idea_id> recurring --default-gap
 uv run autonomedia-ideas kind <idea_id> one_shot
 ```
 
-The dashboard sets this with *Repeats* in Edit idea (*Once* is one-shot).
+The dashboard sets this with *Repeats* in Edit idea (both *Once* choices are one-shot).
 Results (Details) and the overdue alert measure recurring ideas against their own
-gap. The scheduler does not prioritise overdue recurring ideas yet (plan P5.2).
+gap. The scheduler takes overdue ones first.
 
 ## Backups and restore
 

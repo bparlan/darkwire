@@ -1,7 +1,7 @@
 """Farcaster through Neynar's API: cast, check the signer, read back and engage.
 
 Two values in ``.env``: ``NEYNAR_API_KEY`` (dev.neynar.com, free plan) and
-``NEYNAR_SIGNER_UUID``, the signer Darkwire posts with. The signer is made once
+``NEYNAR_SIGNER_UUID``, the signer ownwire posts with. The signer is made once
 with ``autonomedia-ideas farcaster-signer``: Neynar creates a key, the request
 is signed by the custody key of a Farcaster account (yours, or a separate app
 account) from its recovery phrase, typed into a hidden prompt and never stored,

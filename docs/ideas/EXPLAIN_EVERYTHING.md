@@ -1,6 +1,6 @@
 # Explain everything
 
-**Wish of the operator, 2026-12-29.** Darkwire should feel finished before friends use it: nobody should wonder what a button does.
+**Wish of the operator, 2026-12-29.** ownwire should feel finished before friends use it: nobody should wonder what a button does.
 
 ## The idea
 

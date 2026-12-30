@@ -225,7 +225,7 @@ def test_what_is_not_set_up_is_named(github, monkeypatch, key):
         monkeypatch.delenv(key)
     else:
         registry.reset(key)
-    with pytest.raises(publish.NotPublishable, match="Darkwire needs"):
+    with pytest.raises(publish.NotPublishable, match="ownwire needs"):
         publish.start(article["id"], 1)
 
 

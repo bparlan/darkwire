@@ -326,7 +326,7 @@ Engagement read through the official APIs (`src/autonomedia/engagement/`).
 `inbox_items` holds each reply, mention or quote once per (`platform`,
 `external_id`): `kind`, `author`, `author_name`, `text`, `url`, `parent_id`
 (the platform id of the account's post it answers), `history_id` when that
-post is one of Darkwire's, `published_at`, `fetched_at` and `read_at`
+post is one of ownwire's, `published_at`, `fetched_at` and `read_at`
 (`NULL` while unread). The last read per platform is the runtime flag
 `engagement_sync:<platform>`.
 
@@ -347,7 +347,8 @@ said, so that a correction changes its own part; empty for the bot's answers). I
 `skipped`, `expired`; one open at most), `asked_at`, `later_until`, `closed_at`, and
 `parent_id` (a follow-up's first question; its subject is the note, and `note_chars` how
 long that was before the answer was added; schema v27). `kind` is also `reply`, `reaction`
-(subject: a `post_history` id) or `follow_up`. `ideas.post_language` (schema v27) is `en`,
+(subject: a `post_history` id) or `follow_up`. `ideas.right_away` (schema v33) is 1 for a
+one-shot idea that is not spread over a week. `ideas.post_language` (schema v27) is `en`,
 `tr` or empty: as the text.
 
 `site_posts` (schema v28): the posts of the operator's website, by `name`: `url`, `text_url`,

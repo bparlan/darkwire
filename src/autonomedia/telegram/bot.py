@@ -1,6 +1,6 @@
 """Connect one Telegram account, and read what it sends for as long as we run.
 
-Darkwire asks Telegram for messages; nothing can call in. Whoever opens the link
+ownwire asks Telegram for messages; nothing can call in. Whoever opens the link
 the dashboard made, once and within ten minutes, is the owner.
 """
 

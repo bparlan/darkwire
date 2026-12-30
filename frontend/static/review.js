@@ -119,7 +119,7 @@ function scopeItem(scope) {
             if (turningOn) {
                 const ok = await confirmAction({
                     title: `Auto-approve ${name}?`,
-                    message: `Darkwire will approve up to ${scope.daily_cap} passing drafts of this scope a day. `
+                    message: `ownwire will approve up to ${scope.daily_cap} passing drafts of this scope a day. `
                         + `Each waits ${scope.veto_hours} h before it can post; reject it there to veto. Never for a `
                         + 'first post, a new link or handle, or an idea you edited. Any rejection, edit, '
                         + 'needs-review, halt or drop in engagement turns this off.',

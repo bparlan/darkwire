@@ -158,7 +158,7 @@ def test_a_time_is_written_or_given_back_without_a_mouse(
     page.get_by_role("button", name="Quokka on Mastodon").press("Enter")
     dialog = page.get_by_role("dialog", name="Quokka on Mastodon")
     expect(dialog).to_contain_text("Words of Quokka.")
-    expect(dialog.get_by_role("button", name="Let Darkwire choose")).to_be_hidden()
+    expect(dialog.get_by_role("button", name="Let ownwire choose")).to_be_hidden()
     wanted = _at(2, 12).strftime("%Y-%m-%dT%H:%M")
     dialog.get_by_label("Goes out").fill(wanted)
     dialog.get_by_role("button", name="Set time").click()
@@ -168,7 +168,7 @@ def test_a_time_is_written_or_given_back_without_a_mouse(
     # Noon is in no posting window: it has a row of its own.
     expect(page.get_by_role("row", name="Other times")).to_contain_text("Quokka")
     page.get_by_role("button", name="Quokka on Mastodon").click()
-    dialog.get_by_role("button", name="Let Darkwire choose").click()
+    dialog.get_by_role("button", name="Let ownwire choose").click()
     expect(page.get_by_role("row", name="Other times")).to_have_count(0)
     assert server.sent[1] == {"id": "a", "at": None}
 

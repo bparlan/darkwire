@@ -231,7 +231,7 @@ def posts_with_metrics(days: int, platform: str | None = None) -> list[dict[str,
 
 
 def replies_to_posts(days: int) -> list[dict[str, Any]]:
-    """Replies to and quotes of Darkwire's own posts within ``days``, oldest first.
+    """Replies to and quotes of ownwire's own posts within ``days``, oldest first.
 
     Hidden senders are left out.
     """

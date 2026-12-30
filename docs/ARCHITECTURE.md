@@ -1,4 +1,4 @@
-# Darkwire architecture
+# ownwire architecture
 
 How the pieces fit, how a post travels through them, and why it is built this
 way. The binding contract (invariants with their tests) is [SPEC.md](SPEC.md);
@@ -128,7 +128,7 @@ sequenceDiagram
 ## Key decisions and why
 
 - **Local-first: one process, one SQLite file, no broker.**
-  - Darkwire is a personal tool on one machine. A file database and a
+  - ownwire is a personal tool on one machine. A file database and a
     single-table job queue are enough, and they leave nothing to host.
   - A file lock (`core/instance.py`) keeps it to one scheduler per database.
   - Shutdown waits for the current tick (60 s grace) and never stops a publish

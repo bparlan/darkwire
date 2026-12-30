@@ -23,7 +23,7 @@ LABELS = {
     "runway": f"Runway {RUNWAY_GOAL_DAYS:.0f} days",
 }
 UNLOCKS = {
-    "connected": "Darkwire can read your posts and numbers here.",
+    "connected": "ownwire can read your posts and numbers here.",
     "checked": "Drafts for this platform can be trusted to post.",
     "confirmed": "The scheduler may publish here.",
     "reserve": "Recurring posts never wait for a rewrite.",

@@ -76,7 +76,7 @@ async function setTime(post, at) {
     const path = `/api/contents/${encodeURIComponent(post.content_id)}/time`;
     const result = await sendJSON('POST', path, { at });
     showUndo(
-        at ? `${nameOf(post)}: ${dayAndClock(result.pinned_at)}` : `${nameOf(post)}: Darkwire chooses the time`,
+        at ? `${nameOf(post)}: ${dayAndClock(result.pinned_at)}` : `${nameOf(post)}: ownwire chooses the time`,
         async () => {
             await sendJSON('POST', path, { at: result.before, undo: true });
             await changed();

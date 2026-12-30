@@ -1,4 +1,4 @@
-"""SQLite storage for Darkwire: one shared connection, split by table.
+"""SQLite storage for ownwire: one shared connection, split by table.
 
 The schema has a single source of truth (``schema.INIT_SCHEMA`` plus the
 numbered migrations in ``core/migrations.py``). The posting state model:

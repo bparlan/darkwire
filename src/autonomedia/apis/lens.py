@@ -9,8 +9,8 @@ and signs the message itself. Either way it keeps the session tokens in
 ``runtime/api_tokens/lens.json``
 (0600, never in git). The access token lasts 10 minutes and is renewed here
 with the refresh token, which lasts 7 days and is replaced on every renewal:
-while Darkwire runs (engagement reads every couple of hours), it never
-expires. After a week with Darkwire off, run ``lens-login`` again.
+while ownwire runs (engagement reads every couple of hours), it never
+expires. After a week with ownwire off, run ``lens-login`` again.
 
 Posting needs Lens's *signless* mode on the account (the Lens API as an
 account manager, with gas sponsored): then a post is signed and sent by the
@@ -82,7 +82,7 @@ EARLY = timedelta(seconds=60)
 WAIT_INTERVAL = 2.0
 WAIT_TRIES = 20
 LOGIN_HINT = "run `autonomedia-ideas lens-login`"
-# Lens's sign-in asks where a request comes from; Darkwire runs on this machine.
+# Lens's sign-in asks where a request comes from; ownwire runs on this machine.
 ORIGIN = "http://localhost"
 # GraphQL error codes that say the operation was refused before it ran.
 AUTH_CODES = frozenset({"UNAUTHENTICATED", "FORBIDDEN"})
@@ -540,7 +540,7 @@ class LensClient:
         if not me.get("isSponsored"):
             raise AuthError(
                 f"Lens {name}: signed in, but posts are not sponsored: the Lens app "
-                f"it signs in through ({app_address()}) pays no fees, and Darkwire "
+                f"it signs in through ({app_address()}) pays no fees, and ownwire "
                 "cannot pay them. Signing in again does not help"
             )
         update_private_json(

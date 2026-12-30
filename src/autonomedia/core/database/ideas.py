@@ -61,6 +61,7 @@ def store_idea(
     hashtags: list[str] | None = None,
     source_note_id: str | None = None,
     post_language: str | None = None,
+    right_away: bool = False,
 ) -> str:
     """Store a new idea and return its ID.
 
@@ -74,7 +75,8 @@ def store_idea(
     ``source_note_id`` names the open note it is made from (M41); any other
     note raises ``NoteRefused`` or ``UnknownNote`` and stores nothing.
     ``post_language`` (``en``, ``tr``) is what its posts are written in; ``None``
-    keeps the language of the text.
+    keeps the language of the text. ``right_away`` sends a one-time idea
+    everywhere at once instead of over a week (M47S2).
     """
     idea_id = str(uuid.uuid4())
     with _db_lock:
@@ -86,9 +88,11 @@ def store_idea(
             INSERT INTO ideas (
                 id, topic, base_content, platforms, cooldown_hours,
                 lifetime_days, kind, max_gap_days, source_topic_id, type, status,
-                origin, link_url, hashtags, source_note_id, post_language
+                origin, link_url, hashtags, source_note_id, post_language,
+                right_away
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, {PENDING_REWRITE!r}, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, {PENDING_REWRITE!r},
+                    ?, ?, ?, ?, ?, ?)
             """,
             (
                 idea_id,
@@ -106,6 +110,7 @@ def store_idea(
                 json.dumps(hashtags or []),
                 source_note_id,
                 post_language,
+                int(right_away),
             ),
         )
         if follow:
@@ -154,8 +159,12 @@ def set_idea_kind(
     idea_id: str,
     kind: str,
     max_gap_days: float | None = _UNCHANGED,
+    *,
+    right_away: bool = False,
 ) -> dict[str, Any] | None:
     """Set one idea's kind and, when given, its longest gap (``None`` = setting).
+
+    ``right_away`` is for a one-time idea: everywhere at once, not over a week.
 
     Forward-looking like the policy: approvals, drafts and history stay.
     Returns the updated idea, or ``None`` when the idea does not exist.
@@ -166,14 +175,15 @@ def set_idea_kind(
         conn = get_pool()
         if max_gap_days is _UNCHANGED:
             cursor = conn.execute(
-                "UPDATE ideas SET kind = ?, own_frequency = 1 WHERE id = ?",
-                (kind, idea_id),
+                "UPDATE ideas SET kind = ?, right_away = ?, own_frequency = 1 "
+                "WHERE id = ?",
+                (kind, int(right_away), idea_id),
             )
         else:
             cursor = conn.execute(
-                "UPDATE ideas SET kind = ?, max_gap_days = ?, own_frequency = 1 "
-                "WHERE id = ?",
-                (kind, max_gap_days, idea_id),
+                "UPDATE ideas SET kind = ?, max_gap_days = ?, right_away = ?, "
+                "own_frequency = 1 WHERE id = ?",
+                (kind, max_gap_days, int(right_away), idea_id),
             )
         conn.commit()
         if cursor.rowcount == 0:

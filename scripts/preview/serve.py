@@ -1,4 +1,4 @@
-"""Put the pretend world around Darkwire and start it."""
+"""Put the pretend world around ownwire and start it."""
 
 from __future__ import annotations
 
@@ -111,7 +111,7 @@ def _own_folders(folder: Path) -> None:
 
 
 def surround(world: World) -> None:
-    """Every way out of Darkwire leads into the pretend world."""
+    """Every way out of ownwire leads into the pretend world."""
 
     def client(transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
         return httpx.AsyncClient(transport=transport or world.transport())
@@ -140,7 +140,7 @@ async def _check_in() -> None:
 
 def run(folder: Path, address: str) -> None:
     """Fill an empty database, then serve until Ctrl-C."""
-    # ``.env`` holds real keys: tell Darkwire it was read already.
+    # ``.env`` holds real keys: tell ownwire it was read already.
     sys.modules[type(config).__module__]._loaded = True  # type: ignore[attr-defined]
     world = World(address, folder / "world.json")
     _own_folders(folder)

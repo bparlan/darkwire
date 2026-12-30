@@ -39,7 +39,7 @@ _FORMATS: dict[str, tuple[str, str]] = {
 
 
 class MediaRefused(ValueError):
-    """The file is not an image Darkwire accepts; the message says why."""
+    """The file is not an image ownwire accepts; the message says why."""
 
 
 @dataclass(frozen=True)

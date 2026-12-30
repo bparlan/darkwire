@@ -141,13 +141,13 @@ def test_platforms_returning_soon_after_share_the_text_by_size():
     idea_id = idea(("mastodon", "x", "bluesky", "linkedin"))
     first = posted(idea_id, "mastodon", REST_DAYS)
     second = posted(idea_id, "x", REST_DAYS - 12)
-    posted(idea_id, "bluesky", 1)  # returns in four weeks: too early to write
+    third = posted(idea_id, "bluesky", 1)  # M47: one text serves the whole round
     long = posted(idea_id, "linkedin", REST_DAYS)
 
     found = {row["size"]: row["posted"] for row in refresh.due()}
 
     assert found == {
-        "short": {"mastodon": first, "x": second},
+        "short": {"mastodon": first, "x": second, "bluesky": third},
         "long": {"linkedin": long},
     }
 

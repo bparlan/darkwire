@@ -1,4 +1,4 @@
-# One copy of Darkwire on a server that other programs share.
+# One copy of ownwire on a server that other programs share.
 # It listens on no port. The dashboard is a Unix socket in the volume `socket`,
 # reached through SSH: docs/deployment_guide.md.
 

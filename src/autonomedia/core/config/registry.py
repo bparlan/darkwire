@@ -183,7 +183,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "site_url",
         "General",
         "Your website",
-        "Its https address, such as https://example.com. Darkwire reads the public "
+        "Its https address, such as https://example.com. ownwire reads the public "
         "list of posts there (/blog.json) once a day for Library, Site posts. Only "
         "for your own site: its links are treated as yours. Reset stops it.",
         "text",
@@ -196,7 +196,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "site_repository",
         "General",
         "Your website's repository",
-        "On GitHub, as owner/name. Darkwire publishes an article you approved there: "
+        "On GitHub, as owner/name. ownwire publishes an article you approved there: "
         "a pull request with one new file, merged once the site's own check passed. "
         "It needs SITE_GITHUB_TOKEN in .env, a token for this repository only.",
         "text",
@@ -671,7 +671,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Questions",
         "Your own questions",
         "One per line. Asked when no note or campaign gives a better one. Empty: "
-        "Darkwire's own list.",
+        "ownwire's own list.",
         "lines",
         (),
     ),
@@ -1191,7 +1191,7 @@ def validate(values: Mapping[str, Any]) -> dict[str, Any]:
             errors[key] = (
                 f"locked by {SAFE_MODE_ENV}"
                 if lock == "safe_mode"
-                else "locked: this copy of Darkwire has moved to another machine"
+                else "locked: this copy of ownwire has moved to another machine"
             )
         else:
             try:

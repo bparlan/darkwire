@@ -1,6 +1,6 @@
 # `autonomedia` package
 
-Darkwire's runtime: ideas become per-platform drafts, the operator approves
+ownwire's runtime: ideas become per-platform drafts, the operator approves
 them, and the scheduler publishes at most one approved draft per tick.
 
 | Folder / module | What it owns |

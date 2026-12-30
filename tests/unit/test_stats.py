@@ -229,6 +229,9 @@ def test_the_rail_counts_overdue_and_runway_from_the_same_numbers(monkeypatch):
     idea_id = _idea(["mastodon", "linkedin"], kind="RefLink")
     _approved(idea_id, "mastodon")
     _approved(_idea(["bluesky"]), "bluesky")
+    assert rail.rail_payload()["counts"]["recurring_overdue"] == 0  # M47: planned
+    get_pool().execute("UPDATE contents SET approved_at = datetime('now', '-40 days')")
+    get_pool().commit()
 
     counts = rail.rail_payload()["counts"]
 

@@ -1,6 +1,6 @@
-"""The pretend world: every service Darkwire posts through, in memory.
+"""The pretend world: every service ownwire posts through, in memory.
 
-Each one answers the calls Darkwire's own clients make, in the shape the real
+Each one answers the calls ownwire's own clients make, in the shape the real
 service uses. A post gets a number, likes that grow with time and now and then a
 reply, so that Results and the Inbox have something to show.
 """

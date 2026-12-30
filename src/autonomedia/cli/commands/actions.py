@@ -1,7 +1,7 @@
 """Agent commands: ``actions`` lists the action registry, ``do`` runs one action.
 
 ``do`` never prompts and prints exactly one JSON document on stdout, so an agent
-with a shell can drive Darkwire (see ``docs/AGENT_GUIDE.md``). Logs go to
+with a shell can drive ownwire (see ``docs/AGENT_GUIDE.md``). Logs go to
 stderr. Exit codes follow ``EXIT_CODES``.
 """
 

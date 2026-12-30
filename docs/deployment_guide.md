@@ -1,6 +1,6 @@
 # Deployment Guide
 
-Darkwire runs on one machine: from a checkout, or in one container on a server (below). There is no
+ownwire runs on one machine: from a checkout, or in one container on a server (below). There is no
 server database and no broker. Secrets come from the environment only.
 
 ## Requirements
@@ -65,7 +65,7 @@ ssh -N -L 8000:/var/lib/docker/volumes/<project>_socket/_data/darkwire.sock <ser
 ```
 
 Then open http://127.0.0.1:8000. Keep 8000 on your side: Bluesky's sign-in is bound to it. Your own copy
-of Darkwire must be stopped, which it should be anyway.
+of ownwire must be stopped, which it should be anyway.
 
 **Move from your computer to the server.** Two copies do not know of each other.
 
@@ -91,7 +91,7 @@ the server only keys you can replace. The Nostr key is not one, so `compose.yaml
 just preview
 ```
 
-opens http://127.0.0.1:8010 with sample data. Everything around Darkwire is pretend: posts land on
+opens http://127.0.0.1:8010 with sample data. Everything around ownwire is pretend: posts land on
 http://127.0.0.1:8010/pretend, where you also find a pretend Telegram. It has no key, cannot reach the
 network, and touches no other copy's data. `just preview fresh` starts again. `just preview FILE` shows a
 copy of a backup, with the real ideas and notes in it, so treat that folder (`runtime/preview/`) like the backup.

@@ -22,13 +22,13 @@ export function actionButton(row, action, text, extraClass) {
     return button;
 }
 
-// Turn a platform on or off: whether Darkwire may publish there (the
+// Turn a platform on or off: whether ownwire may publish there (the
 // `publishable_platforms` setting). Turning on asks first, since a live
 // scheduler acts; false when the operator said no.
 export async function switchPlatform(platform, name, on) {
     if (on && !await confirmAction({
         title: `Turn ${name} on?`,
-        message: `Darkwire may then publish approved drafts to ${name} when the scheduler is live, once its first post is confirmed.`,
+        message: `ownwire may then publish approved drafts to ${name} when the scheduler is live, once its first post is confirmed.`,
         confirmLabel: 'Turn on',
     })) return false;
     const send = async (value) => {
@@ -299,7 +299,7 @@ export async function refreshPlatform(platform, button) {
 export async function removePlatform(platform, button) {
     const ok = await confirmAction({
         title: `Remove ${platform}?`,
-        message: `This wipes its local browser profile and recorded account, and deletes the API credentials Darkwire stored for it (a token or signer from Connect). Credentials set in .env stay until you remove them there. The platform can be connected again later.`,
+        message: `This wipes its local browser profile and recorded account, and deletes the API credentials ownwire stored for it (a token or signer from Connect). Credentials set in .env stay until you remove them there. The platform can be connected again later.`,
         confirmLabel: 'Remove platform',
         danger: true,
     });

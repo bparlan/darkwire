@@ -1,9 +1,9 @@
 {
-  "active_milestone": "M45",
+  "active_milestone": "M47",
   "pipeline_stage": "Implementation",
-  "status": "M45S1 implemented 2026-12-29 (v0.58.0): what the operator sends to their own Telegram bot becomes a note, and whose words it holds is kept",
+  "status": "M47S1 and M47S2 implemented 2026-12-30 (v0.59.0): ideas cover their interval and share the days; one-shot ideas over a week. The app says ownwire",
   "last_milestone": "M42",
   "closure_record": "docs/archive/M42-closure.md",
-  "maintenance_tip": "v0.58.2 is current; v0.58.0 shipped M45S1; evidence in docs/verifications/V-M45S1-01.md, behaviour in docs/CHANGELOG.md [0.58.0]",
-  "next_action": "The operator says when to go live (M44S2) and answers the three questions in docs/specs/M47S1.md (even days). Then M45S2 (working with notes) on their yes. Open beside it: M43, whose first real article the operator watches"
+  "maintenance_tip": "v0.59.0 is current; evidence in docs/verifications/V-M47-01.md, behaviour in docs/CHANGELOG.md [0.59.0]",
+  "next_action": "The operator says when to go live (M44S2). Then M45S2 (working with notes) on their yes. Open beside it: M43, whose first real article the operator watches"
 }

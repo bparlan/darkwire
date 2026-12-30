@@ -45,6 +45,7 @@ _FIELDS = (
     "lifetime_days",
     "max_gap_days",
     "own_frequency",
+    "right_away",
     "platforms",
     "paused_at",
     "archived_at",
@@ -95,7 +96,12 @@ def _apply(
         get_pool().commit()
     elif rhythm is not None:
         set_idea_policy(idea_id, rhythm["cooldown_hours"], rhythm["lifetime_days"])
-        set_idea_kind(idea_id, rhythm["kind"], rhythm["max_gap_days"])
+        set_idea_kind(
+            idea_id,
+            rhythm["kind"],
+            rhythm["max_gap_days"],
+            right_away=rhythm["right_away"],
+        )
     for platform in add_platforms:
         add_idea_platform(idea_id, platform)
     for platform in remove_platforms:

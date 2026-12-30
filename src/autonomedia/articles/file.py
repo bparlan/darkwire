@@ -53,7 +53,7 @@ class ArticleFile:
 
     #: Only the fields the file has.
     fields: dict[str, Any]
-    #: Header fields Darkwire does not keep, as the file names them.
+    #: Header fields ownwire does not keep, as the file names them.
     not_kept: list[str] = field(default_factory=list)
 
 

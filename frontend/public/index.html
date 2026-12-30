@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
-    <title>Darkwire</title>
+    <title>ownwire</title>
     <link rel="stylesheet" href="/static/vendor/webtui/layers.css">
     <link rel="stylesheet" href="/static/vendor/webtui/base.css">
     <link rel="stylesheet" href="/static/vendor/webtui/theme-neon/theme-neon.css">
@@ -31,7 +31,7 @@
         <aside id="sidebar" class="sidebar">
             <h1 class="rail-title" title="A quiet, local-first wire that surfaces what matters and keeps your channels alive on every platform.">
                 <span class="rail-subtitle">Stay on the wire, stay off the grind.</span>
-                <span class="rail-brand">Darkwire</span>
+                <span class="rail-brand"><span class="brand-own">own</span><span class="brand-wire">wire</span></span>
             </h1>
 
             <div class="rail-new">
@@ -422,7 +422,7 @@
                         <button id="site-refresh" type="button" hidden>Refresh</button>
                     </div>
                     <div id="site-none" hidden>
-                        <p>The posts of your own website, to share them again. Darkwire needs its address once.</p>
+                        <p>The posts of your own website, to share them again. ownwire needs its address once.</p>
                         <button id="site-set" class="primary" type="button">Set the address</button>
                     </div>
                     <div id="site-posts" hidden>
@@ -681,8 +681,8 @@
             <section id="view-platforms" class="view" role="region" aria-label="Platforms view" hidden>
                 <div class="card">
                     <h2 class="page-title">Platforms</h2>
-                    <p class="muted">Everything about a platform is on its card; a change is saved at once. The switch turns it on or off. Off: Darkwire never posts there and raises no alerts for it; the sign-in and drafts stay. Card border: <span class="legend-key legend-key--ok">green</span> connected, <span class="legend-key legend-key--warn">yellow</span> needs a check, <span class="legend-key legend-key--bad">red</span> not connected or refused, <span class="legend-key">grey</span> off.</p>
-                    <p class="automation-caution" role="note"><strong>⚠️ Use with caution.</strong> Posting through the browser may break a platform's terms; platforms can restrict or suspend accounts, and you are responsible for yours. Prefer the official API or Buffer where a card offers it. X bans scripting its website: post to X through Buffer, or let Darkwire type the draft and press Post yourself. See README, “Use With Caution”.</p>
+                    <p class="muted">Everything about a platform is on its card; a change is saved at once. The switch turns it on or off. Off: ownwire never posts there and raises no alerts for it; the sign-in and drafts stay. Card border: <span class="legend-key legend-key--ok">green</span> connected, <span class="legend-key legend-key--warn">yellow</span> needs a check, <span class="legend-key legend-key--bad">red</span> not connected or refused, <span class="legend-key">grey</span> off.</p>
+                    <p class="automation-caution" role="note"><strong>⚠️ Use with caution.</strong> Posting through the browser may break a platform's terms; platforms can restrict or suspend accounts, and you are responsible for yours. Prefer the official API or Buffer where a card offers it. X bans scripting its website: post to X through Buffer, or let ownwire type the draft and press Post yourself. See README, “Use With Caution”.</p>
                     <div class="grid" id="platform-grid" aria-live="polite">
                         <p class="muted">Loading platforms…</p>
                     </div>
@@ -714,7 +714,7 @@
                     </details>
                     <details class="inbox-fold">
                         <summary id="inbox-sources-title">Last read</summary>
-                        <p class="muted">Read through each connected platform's official API. Darkwire never replies for you.</p>
+                        <p class="muted">Read through each connected platform's official API. ownwire never replies for you.</p>
                         <ul id="inbox-sources" class="engagement-sources"></ul>
                     </details>
                 </div>
@@ -729,7 +729,7 @@
                         </div>
                     </div>
                     <p id="suggestions-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
-                    <p class="muted">Darkwire reads your own posts of the last 90 days through each platform's official API, once a week, and proposes changes that fit how you already post. Accept runs exactly the change shown; Dismiss hides a card until its data changes. Nothing is posted or approved from here.</p>
+                    <p class="muted">ownwire reads your own posts of the last 90 days through each platform's official API, once a week, and proposes changes that fit how you already post. Accept runs exactly the change shown; Dismiss hides a card until its data changes. Nothing is posted or approved from here.</p>
                     <ul id="suggestions-sources" class="engagement-sources"></ul>
                 </div>
                 <div class="card">
@@ -1007,7 +1007,7 @@
                 <button id="chat-close" type="button">Close</button>
             </div>
             <div id="chat-scroll" class="chat-scroll">
-                <p id="chat-about" class="muted">Ask about your queue, posts and numbers. The model reads Darkwire's data and can only propose changes; each one runs when you confirm it. It never proposes to approve a draft or connect a platform.</p>
+                <p id="chat-about" class="muted">Ask about your queue, posts and numbers. The model reads ownwire's data and can only propose changes; each one runs when you confirm it. It never proposes to approve a draft or connect a platform.</p>
                 <ol id="chat-thread" class="chat-thread" aria-label="Conversation" aria-live="polite"></ol>
                 <section id="chat-waiting" hidden>
                     <h3>Proposals waiting</h3>
@@ -1042,7 +1042,7 @@
             <p id="post-time-status" class="composer-note error" role="status" aria-live="polite"></p>
             <div class="dialog-actions">
                 <button id="post-time-idea" type="button">Open idea</button>
-                <button id="post-time-clear" type="button">Let Darkwire choose</button>
+                <button id="post-time-clear" type="button">Let ownwire choose</button>
                 <button id="post-time-cancel" type="button">Cancel</button>
                 <button id="post-time-save" type="submit" class="primary">Set time</button>
             </div>

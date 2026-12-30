@@ -1,6 +1,6 @@
 """atproto OAuth for Bluesky: PAR, PKCE and DPoP-bound tokens (M28S2).
 
-Darkwire is a *loopback* public client: its ``client_id`` is
+ownwire is a *loopback* public client: its ``client_id`` is
 ``http://localhost?redirect_uri=...&scope=...`` (no hosted metadata), and the
 authorization server sends the browser back to ``http://127.0.0.1:<port>/...``,
 the operator's own app. Every request carries a DPoP proof (an ES256 JWT over
@@ -204,7 +204,7 @@ def _public_https(url: str, what: str) -> str:
     """``url`` when it is ``https://`` on a public host; refused otherwise.
 
     Discovery reads URLs from documents a handle's owner controls: a hostile
-    one must not aim Darkwire's requests at the operator's own machine or
+    one must not aim ownwire's requests at the operator's own machine or
     network, nor turn the dialog's link into plain http (audit v3.0 C6).
     """
     if not url.lower().startswith("https://"):

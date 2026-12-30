@@ -363,7 +363,7 @@ async function publish() {
 async function takeBack() {
     const sure = await confirmAction({
         title: 'Take this article back?',
-        message: 'Darkwire opens a pull request that removes it. The page goes away once you merge that on GitHub, but the text stays in the history there.',
+        message: 'ownwire opens a pull request that removes it. The page goes away once you merge that on GitHub, but the text stays in the history there.',
         confirmLabel: 'Open the pull request',
     });
     if (sure) await onTheWay('/take-back');

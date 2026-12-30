@@ -19,8 +19,8 @@ pytestmark = pytest.mark.e2e
 def test_dashboard_loads_with_rail_status(page: Page, dashboard_base_url: str) -> None:
     page.goto(f"{dashboard_base_url}/")
 
-    expect(page).to_have_title("Darkwire")
-    expect(page.get_by_role("heading", name=re.compile(r"Darkwire$"))).to_be_visible()
+    expect(page).to_have_title("ownwire")
+    expect(page.get_by_role("heading", name=re.compile(r"ownwire$"))).to_be_visible()
 
     expect(menu(page)).to_be_visible()
 

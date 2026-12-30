@@ -2,7 +2,7 @@
 
 * One owner, connected by a link that works once; nobody else is heard.
 * Own words and other people's are kept apart; only own words become an idea.
-* A message is kept once, whatever Telegram or Darkwire repeats.
+* A message is kept once, whatever Telegram or ownwire repeats.
 * No answer, log, event or error holds a word of a note, or the token.
 """
 
@@ -463,7 +463,7 @@ def test_an_edited_message_corrects_its_part(talk, connected):
     connected.deliver("edited_message", {**sent, "text": "again"})
     talk.turns()
     assert _only()["text"] == "my own version"
-    assert "changed in Darkwire" in connected.sent[-1]["text"]
+    assert "changed in ownwire" in connected.sent[-1]["text"]
 
 
 def test_drop_and_bring_back(talk, connected):

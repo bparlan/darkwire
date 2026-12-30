@@ -64,7 +64,7 @@ def test_write_save_and_go_back_to_an_old_version(
     expect(view.get_by_role("region", name="Preview")).to_contain_text("First text")
     expect(view.locator("#article-status")).to_have_text("Unsaved changes.")
 
-    # Unsaved text survives a walk through Darkwire.
+    # Unsaved text survives a walk through ownwire.
     open_view(page, "Notes")
     open_view(page, "Articles")
     row = view.get_by_role("listitem").filter(has_text="E2E article one")

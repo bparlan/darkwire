@@ -124,6 +124,8 @@ class Rhythm(BaseModel):
     kind: Literal["one_shot", "recurring"] = RECURRING
     every_days: float | None = Field(default=None, gt=0, le=365)
     lifetime_days: float | None = Field(default=None, gt=0, le=LIFETIME_DAYS_LIMIT)
+    #: A one-time idea: everywhere at once, not over a week (M47S2).
+    right_away: bool = False
 
     @model_validator(mode="after")
     def _complete(self) -> Self:
@@ -325,7 +327,9 @@ async def _category(key: str | None) -> dict[str, Any] | None:
 
 def _own_rhythm(rhythm: Rhythm) -> dict[str, Any]:
     """An idea's own rhythm as the table's columns."""
-    return frequency.own_rhythm(rhythm.kind, rhythm.every_days, rhythm.lifetime_days)
+    return frequency.own_rhythm(
+        rhythm.kind, rhythm.every_days, rhythm.lifetime_days, rhythm.right_away
+    )
 
 
 @router.post("", status_code=201)
@@ -675,7 +679,12 @@ def _apply_edit(
         else:
             own = _own_rhythm(payload.frequency)
             set_idea_policy(idea_id, own["cooldown_hours"], own["lifetime_days"])
-            set_idea_kind(idea_id, own["kind"], own["max_gap_days"])
+            set_idea_kind(
+                idea_id,
+                own["kind"],
+                own["max_gap_days"],
+                right_away=own["right_away"],
+            )
         changed = [*changed, "frequency"]
     if payload.platforms is not None:
         targets = set(idea_targets(before["platforms"]))

@@ -55,7 +55,7 @@ def test_a_tab_has_an_address_and_back_works(
     page.goto(f"{dashboard_base_url}/")
     open_view(page, "History")
     expect(page).to_have_url(re.compile("#history$"))
-    expect(page).to_have_title("History · Darkwire")
+    expect(page).to_have_title("History · ownwire")
     open_view(page, "Settings")
 
     page.go_back()  # Platforms, the first tab of Setup

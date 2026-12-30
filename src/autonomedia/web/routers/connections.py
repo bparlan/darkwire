@@ -164,7 +164,7 @@ async def refresh_platform(platform: str) -> dict[str, Any]:
 
 @router.post("/{platform}/switch")
 def switch_platform(platform: str, request: SwitchRequest) -> dict[str, Any]:
-    """Turn a platform on or off: whether Darkwire may publish there.
+    """Turn a platform on or off: whether ownwire may publish there.
 
     Off, it never posts, raises no alerts and gets no reserve rewrites; its
     sign-in and drafts stay. On still needs a confirmed first post.

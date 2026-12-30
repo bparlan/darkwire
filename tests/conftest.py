@@ -17,7 +17,7 @@ from autonomedia.core.database import close_connection
 @pytest.fixture(autouse=True)
 def _clean_operator_environment(monkeypatch):
     # Runs first: the shell that starts pytest may export the operator's own
-    # settings (PUBLISH_PLATFORMS, SCHEDULER_MODE, ...). Every variable Darkwire
+    # settings (PUBLISH_PLATFORMS, SCHEDULER_MODE, ...). Every variable ownwire
     # documents starts unset; fixtures and tests below set what they need.
     from autonomedia.core.config.settings import documented_names
 

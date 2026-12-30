@@ -9,7 +9,7 @@ The operator's own bot: what they send it becomes a private note (M45).
 | `inbox.py` | messages into notes, the answers and buttons |
 | `bot.py` | connecting one account, and the reading loop |
 
-- Darkwire asks for messages (long polling). There is no webhook and no public address.
+- ownwire asks for messages (long polling). There is no webhook and no public address.
 - One owner, in a private chat. Anyone else is ignored and nothing of theirs is stored.
 - The bot can only touch notes. It imports nothing that approves, publishes or changes a setting
   (`tests/unit/test_telegram.py` checks that).

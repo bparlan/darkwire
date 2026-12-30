@@ -3,7 +3,7 @@
 // The Inbox (M40S2): one line per reply, mention or quote; opening one marks it
 // read and shows the whole text. "New" is the server's word (engagement/store.py):
 // unread, not older than two weeks, sender not hidden. Items open on their
-// platform: Darkwire never replies for you.
+// platform: ownwire never replies for you.
 
 import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';

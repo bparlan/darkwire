@@ -1,7 +1,7 @@
 """Keep a process to itself: no network, no other program, none of your settings.
 
 Everything the preview talks to is pretend and lives in memory. This is the
-second lock: should a part of Darkwire be forgotten there, its connection is
+second lock: should a part of ownwire be forgotten there, its connection is
 refused by Python itself. An audit hook cannot be taken away again.
 """
 
@@ -15,7 +15,7 @@ from typing import Any
 KEEP = ("PATH", "HOME", "USER", "LANG", "LC_ALL", "TERM", "TMPDIR", "VIRTUAL_ENV", "TZ")
 _OWN = {None, "", "localhost", "127.0.0.1", "::1", b"localhost", b"127.0.0.1"}
 
-#: The one program Darkwire starts by itself: it works out the next days on a copy of
+#: The one program ownwire starts by itself: it works out the next days on a copy of
 #: the data, sends nothing, and inherits the pretend settings.
 FORECAST = [sys.executable, "-m", "autonomedia.forecast"]
 

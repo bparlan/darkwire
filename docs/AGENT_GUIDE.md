@@ -1,7 +1,7 @@
-# Driving Darkwire from an agent
+# Driving ownwire from an agent
 
 This guide is for an AI agent (Claude Code, ohmypi, or your own) that has a
-shell on the machine where Darkwire runs. It covers the agent surface added in
+shell on the machine where ownwire runs. It covers the agent surface added in
 M26: two commands that list and run typed actions and always answer in JSON.
 
 An MCP client can use the same actions through the local MCP server instead
@@ -11,7 +11,7 @@ An MCP client can use the same actions through the local MCP server instead
 
 - **You draft; the operator approves.** As an agent you may read, draft and
   suggest. Approving drafts, connecting platforms and changing settings belong
-  to the operator. Darkwire publishes only drafts the operator approved.
+  to the operator. ownwire publishes only drafts the operator approved.
 - **Always pass `--agent`** (or set `AUTONOMEDIA_AGENT=1` in your
   environment). Your actions are then checked against the agent's grant and
   recorded with origin `agent`. In a shell this is honesty, not a lock: the MCP
@@ -30,7 +30,7 @@ the agent: operator-only actions are not listed, and calling one by name is
 refused. Each tool answers the same envelope as `do`, as text and as structured
 content; a failed call is an error result.
 
-Claude Code (run from anywhere; the path is the Darkwire checkout):
+Claude Code (run from anywhere; the path is the ownwire checkout):
 
 ```bash
 claude mcp add darkwire -- uv run --directory /path/to/darkwire autonomedia-mcp
@@ -158,7 +158,7 @@ article only if you created it or the operator ticked *Agents may read this*; an
 | `articles.get` | articles | One article with its text and version |
 | `articles.check` | articles | What an article still needs before the operator can approve it, and what to look at |
 | `articles.approve` | approve | Approve one version of an article; it is not published by this (operator) |
-| `articles.publish` | approve | Publish an approved article on the website; Darkwire must be running (operator) |
+| `articles.publish` | approve | Publish an approved article on the website; ownwire must be running (operator) |
 | `articles.take_back` | approve | Open a pull request that removes a published article; the operator merges it (operator) |
 | `articles.create` | articles | Start an article; it is a draft, never published by this |
 | `articles.edit` | articles | Save an article's next version, based on the version you read; older ones are kept |

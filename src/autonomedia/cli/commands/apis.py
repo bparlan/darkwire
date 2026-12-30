@@ -90,7 +90,7 @@ async def _farcaster_signer(args: argparse.Namespace) -> None:
 
 
 def cmd_farcaster_signer(args: argparse.Namespace) -> None:
-    """Create and approve the Farcaster signer Darkwire posts with (once)."""
+    """Create and approve the Farcaster signer ownwire posts with (once)."""
     asyncio.run(_farcaster_signer(args))
 
 
@@ -162,7 +162,7 @@ async def _lens_pick_account(
 async def _lens_login_external(client: Any, args: argparse.Namespace) -> None:
     """Sign in with a signature made in the operator's own wallet app.
 
-    No recovery phrase or private key is typed into Darkwire: it prints Lens's
+    No recovery phrase or private key is typed into ownwire: it prints Lens's
     sign-in message, the wallet signs it ("Sign message", EIP-191
     ``personal_sign``), and the pasted signature is checked against the
     address before it is sent.
@@ -226,7 +226,7 @@ async def _lens_login_with_secret(client: Any, args: argparse.Namespace) -> None
 
 
 def cmd_lens_login(args: argparse.Namespace) -> None:
-    """Sign in to Lens once; Darkwire keeps the session renewed."""
+    """Sign in to Lens once; ownwire keeps the session renewed."""
     asyncio.run(_lens_login(args))
 
 
@@ -234,7 +234,7 @@ def add_farcaster_signer(subparsers: Subparsers) -> None:
     """Register ``farcaster-signer``."""
     signer_parser = subparsers.add_parser(
         "farcaster-signer",
-        help="Create and approve the Farcaster signer Darkwire posts with (once)",
+        help="Create and approve the Farcaster signer ownwire posts with (once)",
     )
     signer_parser.add_argument(
         "--app-fid", type=int, help="FID whose custody key signs (default: asked)"

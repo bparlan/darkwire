@@ -184,8 +184,8 @@ These are requirements, not descriptions; each has a test in
 - **INV-24 — A variant posts once per platform (P3.3, D3).** A content row with a published post is
   spent: the scheduler blocks it (`variant spent; a repeat needs a fresh rewrite`) and every
   publish trigger refuses it with `409 already published`; only `autonomedia-ideas publish
-  --repost` forces the same text again. Repeat pacing (`cooldown_hours`, the pool stretch and the
-  doubling) runs per idea and platform, so a fresh rewrite waits out the cadence its predecessor
+  --repost` forces the same text again. Repeat pacing (`cooldown_hours`, the pool stretch and, on a
+  platform without room, the doubling) runs per idea and platform, so a fresh rewrite waits out the cadence its predecessor
   started (`tests/unit/test_scheduler_retry.py`).
 - **INV-25 — Nothing deletes an idea (P3.3, D9).** `POST /api/ideas/{id}/archive` sets
   `ideas.archived_at` (schema v4) and keeps every draft and posting-history row; an archived idea
@@ -247,8 +247,8 @@ These are requirements, not descriptions; each has a test in
 - **INV-45 — A campaign's texts take turns (M38S1).** `ideas.campaign_id` (schema v22) groups ideas; joining
   changes nothing else and is undone exactly (`campaigns.restore`). For recurring ideas the schedule holds a
   row while another text of its campaign has its turn on that platform (its share of the interval, or a
-  sibling that waited longer and only needs time), and for `SPREAD_HOURS` after the topic posted on another
-  platform. Neither holds a pair near its longest gap, a one-shot idea or a manual publish
+  sibling that waited longer and only needs time), and for a while after the topic posted on another
+  platform (INV-65). Neither holds a pair near its longest gap or a manual publish
   (`tests/unit/test_campaigns.py`; the 30-day simulation asserts that no text and no topic posts twice in a row).
 - **INV-46 — A bulk change is undone exactly, once (M38S2).** `POST /api/ideas/bulk` (action `ideas.change`)
   changes several ideas or none. What it replaced stays on the server; `POST /api/ideas/bulk/undo` puts back
@@ -330,6 +330,13 @@ These are requirements, not descriptions; each has a test in
   Anyone else is ignored. Other people's words are stored apart and never become an idea or article. A
   message is kept once. No answer, event, log or error holds a word of a note or the token
   (`tests/unit/test_telegram.py`).
+- **INV-65 — Ideas share the days (M47).** After a post, a recurring idea's next platform waits `STEP_PART` of the
+  even step: its share of the interval (at most `FIRST_ROUND_DAYS` for a pair never shown) over its platforms that
+  can post now. A local day takes the average number of recurring posts the queue needs, rounded up, and one more
+  when the last 7 days fell `CATCH_UP_POSTS` short. A chosen interval does not grow on a platform with room
+  (`ROOM_PART` of its cap). A one-shot idea spreads over `ONE_SHOT_DAYS` unless `ideas.right_away`. A set time, a manual publish
+  and a pair near its longest gap wait for none of it. A pair never shown is overdue only when its longest gap
+  has passed since its first approval (`tests/simulation/test_even_days.py`, `test_thirty_days.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight
@@ -453,7 +460,7 @@ These are requirements, not descriptions; each has a test in
   post; and it stores each reply, mention and quote once per platform and id in the inbox. A
   platform's first read stores the inbox it finds as read (the backlog); later reads add unread
   items. A failing read is recorded with its reason and never changes a session, halts publishing or
-  retries early. Nothing is posted, liked or replied from Darkwire; the inbox links to the item
+  retries early. Nothing is posted, liked or replied from ownwire; the inbox links to the item
   on its platform (`tests/unit/test_engagement.py`).
 - **INV-19 — One session truth.** Whether a platform can be used is answered only by
   `core/sessions.session_state()`, from the newest verification (connect or a definite probe).

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Darkwire architecture",
+    "title": "ownwire architecture",
     "output": "architecture.html",
     "quality_profile": "showcase",
     "repository": {

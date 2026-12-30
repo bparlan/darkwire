@@ -650,10 +650,8 @@ def test_never_published_content_is_due_and_first_repeat_waits_19_6_days(
     assert scheduler.next_due(late, now) < now
 
 
-def test_schedule_snapshot_keeps_publishes_inside_a_window_wider_than_72h(
-    db, monkeypatch
-):
-    """A 96 h-old publish is visible only when the configured window exceeds 72 h."""
+def test_schedule_snapshot_keeps_publishes_inside_a_wider_link_window(db, monkeypatch):
+    """A 12-day-old publish is visible only when the link window is wider still."""
     idea_id = store_idea("topic", "Base content.", ["mastodon"])
     content_id = save_content(idea_id, "mastodon", "Draft body.")["id"]
     approve_content(content_id)
@@ -662,11 +660,11 @@ def test_schedule_snapshot_keeps_publishes_inside_a_window_wider_than_72h(
         "INSERT INTO post_history "
         "(idea_id, platform, status, content_id, last_posted_at) "
         "VALUES (?, 'mastodon', ?, ?, ?)",
-        (idea_id, PUBLISHED, content_id, (now - timedelta(hours=96)).isoformat()),
+        (idea_id, PUBLISHED, content_id, (now - timedelta(days=12)).isoformat()),
     )
     db.commit()
 
-    monkeypatch.setenv("SCHED_LINK_WINDOW_HOURS", "120")
+    monkeypatch.setenv("SCHED_LINK_WINDOW_HOURS", "336")
     wide = schedule_snapshot(now)
     assert [row["content_id"] for row in wide["publishes"]] == [content_id]
 

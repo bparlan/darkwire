@@ -4,12 +4,12 @@ Buffer is an approved partner of those networks and posts through their
 official APIs, so the account sees ordinary Buffer use, not automation. Buffer's
 personal API key works on every plan, the free one included (3 channels):
 create it under Settings > API (publish.buffer.com/settings/api) and put it in
-``.env`` as ``BUFFER_API_KEY``. Each Darkwire platform maps to the Buffer
+``.env`` as ``BUFFER_API_KEY``. Each ownwire platform maps to the Buffer
 channel of its network; when the account has more than one such channel, name
 the one to use in ``BUFFER_CHANNELS`` (``x=<channel id>,linkedin=<channel id>``).
 
 A post is sent with ``mode: shareNow``, so Buffer's queue (10 scheduled posts
-per channel on the free plan) never fills: Darkwire's scheduler keeps deciding
+per channel on the free plan) never fills: ownwire's scheduler keeps deciding
 when. Buffer sends it in the background; :meth:`BufferClient.publish` waits for
 the post to become ``sent`` and reads the network's own post link. A post still
 ``sending`` after the wait is unclear, never retried blindly.
@@ -50,7 +50,7 @@ from autonomedia.core.config import settings
 SENT_POST_PAGES = 4
 
 ENDPOINT = "https://api.buffer.com"
-# Darkwire platform -> Buffer ``Service`` enum value.
+# ownwire platform -> Buffer ``Service`` enum value.
 SERVICES = {
     "x": "twitter",
     "linkedin": "linkedin",
@@ -104,7 +104,7 @@ query Inbox($input: EngagementInboxByChannelIdsInput!) {
     } }
   }
 }"""
-# Buffer's normalised metric types -> Darkwire's names (first match wins).
+# Buffer's normalised metric types -> ownwire's names (first match wins).
 METRIC_TYPES = {
     "likes": ("reactions", "likes"),
     "reposts": ("reposts", "shares"),
@@ -378,7 +378,7 @@ class BufferClient:
                 or the network's own refusal), or the answer was unclear (status
                 ``None``: an unknown answer, or still not ``sent`` after the wait).
         """
-        # Buffer has no idempotency key; ``key`` stays in Darkwire's own record.
+        # Buffer has no idempotency key; ``key`` stays in ownwire's own record.
         with before_send("Buffer channel lookup"):
             channel = await self.channel(client)
             asset_id = await self._asset(client, channel, image) if image else None
@@ -567,7 +567,7 @@ class BufferClient:
 
 
 def to_metrics(entries: list[dict[str, Any]]) -> Metrics:
-    """Buffer's ``{type, value}`` metric list as a Darkwire metrics row."""
+    """Buffer's ``{type, value}`` metric list as an ownwire metrics row."""
     by_type = {str(e.get("type")): e.get("value") for e in entries}
     values: dict[str, Any] = {}
     for name, types in METRIC_TYPES.items():

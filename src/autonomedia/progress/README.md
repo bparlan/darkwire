@@ -17,7 +17,7 @@ The setup quest line, quests and the read-only scorecard (M29S2; plan
   scorecard with thresholds from settings (`confidence_*`); Familiar sorts a
   scope's passing drafts first in review, Trusted offers "approve all
   passing" for the scope (an operator action, `review.approve_scope`).
-- Delegated (M31S2) is the only place Darkwire approves without a click: it
+- Delegated (M31S2) is the only place ownwire approves without a click: it
   is offered after `confidence_delegated_days` clean at Trusted, switched on
   by the operator (`confidence.delegate`), capped per day, never for a first
   post, a new link or handle, or an edited idea, and every auto-approved

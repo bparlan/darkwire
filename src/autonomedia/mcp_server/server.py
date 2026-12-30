@@ -37,7 +37,7 @@ SCHEMA_TYPES: dict[str, dict[str, Any]] = {
 }
 
 INSTRUCTIONS = (
-    "Darkwire turns ideas into one draft per social platform; the operator "
+    "ownwire turns ideas into one draft per social platform; the operator "
     "approves drafts and its scheduler publishes them. You may read, add ideas "
     "and generate drafts. You cannot approve, connect platforms or change "
     "settings: tell the operator when drafts are ready for review in the "

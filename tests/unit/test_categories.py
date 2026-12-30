@@ -384,3 +384,14 @@ def test_the_longest_gap_leaves_two_weeks_of_slack(db):
     assert frequency.longest_gap(7) is None  # the 30-day setting is longer
     assert frequency.longest_gap(28) == 42
     assert frequency.longest_gap(365) == 365
+
+
+def test_a_one_time_idea_may_go_out_right_away(client):
+    news = _create(client, frequency={"kind": "one_shot", "right_away": True})
+    assert get_idea(news["idea_id"])["right_away"] == 1
+    path = f"/api/ideas/{news['idea_id']}"
+    client.patch(path, json={"frequency": {"kind": "one_shot"}})
+    assert get_idea(news["idea_id"])["right_away"] == 0
+    client.patch(path, json={"frequency": {"kind": "one_shot", "right_away": True}})
+    client.patch(path, json={"frequency": {"follow": True}})
+    assert get_idea(news["idea_id"])["right_away"] == 0

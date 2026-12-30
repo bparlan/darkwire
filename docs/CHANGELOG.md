@@ -1,5 +1,25 @@
 ## [Unreleased]
 
+## [0.59.0] - 2026-12-30
+
+Even days (M47), and the new name. Schema v33 (`ideas.right_away`); the database migrates on the next start,
+after the automatic backup.
+
+### Added
+- *Repeats* has two choices for a one-shot idea: *Once, over a week* and *Once, right away*.
+- `SECURITY.md` and `CONTRIBUTING.md`.
+
+### Changed
+- An idea covers its whole interval: nine posts in four weeks are one about every third day, not nine days in a
+  row. Several ideas share the days. Set times and **Publish now** work as before.
+- An interval you chose no longer grows, as long as the platform has room for what its ideas ask.
+- An idea is on all its platforms within about four weeks, also when it repeats more slowly.
+- One-shot ideas go out over a week, also those approved before this version.
+- A new idea is no longer overdue at once: its longest gap counts from the approval.
+- One refreshed text serves all platforms of its length for the whole interval.
+- The program and its documents say **ownwire** instead of Darkwire. The repository, the container, the commands
+  and what other services see keep their names for now.
+
 ## [0.58.2] - 2026-12-29
 
 ### Added

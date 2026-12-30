@@ -106,6 +106,25 @@ def _last_recurring_publishes() -> list[dict[str, Any]]:
     ]
 
 
+def _first_approvals() -> dict[tuple[str, str], datetime]:
+    """When each idea x platform pair got its first approved draft."""
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                "SELECT idea_id, platform, MIN(approved_at) AS approved_at "
+                "FROM contents WHERE approved_at IS NOT NULL "
+                "AND rejected_at IS NULL GROUP BY idea_id, platform"
+            )
+            .fetchall()
+        )
+    return {
+        (row["idea_id"], row["platform"]): at
+        for row in rows
+        if (at := _parse(row["approved_at"])) is not None
+    }
+
+
 def _recurring_ideas() -> list[dict[str, Any]]:
     with _db_lock:
         rows = (
@@ -175,8 +194,10 @@ def recurring_pairs(
 ) -> list[dict[str, Any]]:
     """Every recurring idea × targeted platform: when it last went out, when due.
 
-    ``due_at`` is when the gap closes (``None`` if it never went out, which is
-    already overdue); ``within`` says it posted inside its gap.
+    ``due_at`` is when the gap closes. A pair that never went out has its gap
+    from its first approval on (M47: a first round is spread over weeks), and
+    without an approved draft it is overdue at once (``None``). ``within`` says
+    the gap is still open.
     """
     last: dict[tuple[str, str], datetime] = {}
     for publish in published:
@@ -184,11 +205,13 @@ def recurring_pairs(
         key = (publish["idea_id"], publish["platform"])
         if at is not None and (key not in last or at > last[key]):
             last[key] = at
+    approved = _first_approvals()
     pairs: list[dict[str, Any]] = []
     for idea in _recurring_ideas():
         window = timedelta(days=idea["gap_days"])
         for platform in idea["targets"]:
             seen = last.get((idea["id"], platform))
+            start = seen or approved.get((idea["id"], platform))
             pairs.append(
                 {
                     "idea_id": idea["id"],
@@ -197,9 +220,9 @@ def recurring_pairs(
                     "platform": platform,
                     "gap_days": idea["gap_days"],
                     "last_posted_at": seen.isoformat() if seen else None,
-                    "due_at": (seen + window).isoformat() if seen else None,
+                    "due_at": (start + window).isoformat() if start else None,
                     "days_since": (now - seen).days if seen else None,
-                    "within": seen is not None and now - seen <= window,
+                    "within": start is not None and now - start <= window,
                 }
             )
     return pairs

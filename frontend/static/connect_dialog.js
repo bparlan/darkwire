@@ -237,7 +237,7 @@ function qrImage(svg, alt) {
     return img;
 }
 
-// Nostr: the dialog waits while the signer app approves (Darkwire listens).
+// Nostr: the dialog waits while the signer app approves (ownwire listens).
 async function waitForSigner(platform, step, status, button) {
     if (button) button.disabled = true;
     status.textContent = 'Waiting for your signer app (up to two minutes)...';
@@ -269,7 +269,7 @@ function scanStep(platform, step) {
     waitForSigner(platform, step, status, null);
 }
 
-// The platform sends the browser back to Darkwire, which finishes the flow
+// The platform sends the browser back to ownwire, which finishes the flow
 // there: wait for that, for as long as this step is on screen.
 async function waitForFlow(platform, step, status) {
     while (dialog.open && status.isConnected) {
@@ -316,7 +316,7 @@ function urlStep(platform, step) {
             note(step.note || ''),
             el('p', {}, [link]),
             status,
-            el('details', {}, [el('summary', { text: 'The page did not come back to Darkwire?' }), code.row, submit]),
+            el('details', {}, [el('summary', { text: 'The page did not come back to ownwire?' }), code.row, submit]),
         ], []);
         waitForFlow(platform, step, status);
         return;
@@ -335,7 +335,7 @@ function accountStep(platform, method, step) {
         return el('label', { className: 'connect-account' }, [radio, el('span', { text: `${account.handle || account.address} (${role})` })]);
     });
     const list = el('fieldset', { className: 'connect-accounts' }, [
-        el('legend', { text: 'Which account should Darkwire post to?' }),
+        el('legend', { text: 'Which account should ownwire post to?' }),
         ...options,
     ]);
     next.addEventListener('click', async () => {
@@ -372,7 +372,7 @@ function threadsGuide() {
             ['On the same use case, open Settings. Copy the Threads app ID and the Threads app secret (not the Meta app ID at the top of the page). If they are not there, look in App settings, Basic.'],
             ['There, add a redirect callback URL: an https page you control, such as your own website. It needs no code: Meta only opens it with ?code=... at the end. If Meta also asks for deauthorize and deletion URLs, the same address will do. Save.'],
             ['Open App roles, Roles, Add People, Threads Tester, and enter your Threads username. Then accept the invitation in ', external('https://www.threads.com/settings/account', 'Threads account settings'), ', under Website permissions. The app can stay unpublished.'],
-            ['Put the three values in the .env file in the Darkwire folder, restart Darkwire, and press Connect Threads again:', env],
+            ['Put the three values in the .env file in the ownwire folder, restart ownwire, and press Connect Threads again:', env],
         ]),
         el('p', {}, ['Meta\'s own guide: ', external('https://developers.facebook.com/docs/development/create-an-app/threads-use-case', 'Threads use case'), '.']),
     ]);
@@ -451,10 +451,10 @@ function firstStep(platform) {
     const intro = {
         lens: 'No recovery phrase: you sign Lens\'s sign-in message in your wallet.',
         farcaster: 'No recovery phrase: you sign the signer request in your wallet, then approve it in the Farcaster app.',
-        mastodon: 'No token to paste: you authorize Darkwire on your server and paste the code it shows.',
-        threads: 'No token to paste: you allow Darkwire in Meta\'s page, then paste the address it opens. Meta requires your own (free) developer app for this.',
-        bluesky: 'No app password: you approve Darkwire on Bluesky\'s own page, and it sends you back to this app.',
-        nostr: 'Your key stays in your signer app (nsec.app, Amber, ...): Darkwire asks it to sign each post.',
+        mastodon: 'No token to paste: you authorize ownwire on your server and paste the code it shows.',
+        threads: 'No token to paste: you allow ownwire in Meta\'s page, then paste the address it opens. Meta requires your own (free) developer app for this.',
+        bluesky: 'No app password: you approve ownwire on Bluesky\'s own page, and it sends you back to this app.',
+        nostr: 'Your key stays in your signer app (nsec.app, Amber, ...): ownwire asks it to sign each post.',
     }[platform];
     const guide = platform === 'threads' ? threadsGuide() : null;
     render(TITLES[platform], [note(intro), ...(guide ? [guide] : []), input.row, status], buttons);

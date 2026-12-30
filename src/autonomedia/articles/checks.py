@@ -259,7 +259,7 @@ def _links_and_pictures(
         found.append(
             Problem(
                 "image",
-                "Darkwire does not upload pictures. These must be on your site "
+                "ownwire does not upload pictures. These must be on your site "
                 f"already: {_some(here)}.",
             )
         )
@@ -300,7 +300,7 @@ def problems(
     Args:
         article: all its fields.
         site: what is known about the site.
-        other_names: address names of the other articles in Darkwire.
+        other_names: address names of the other articles in ownwire.
         said: the operator's own words, when an agent worked on the article.
         ledger: the Brand Ledger, needed with ``said``.
     """

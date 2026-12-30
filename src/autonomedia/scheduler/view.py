@@ -1,7 +1,7 @@
 """The schedule view: every approved draft with its gates, state and rank."""
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
 from autonomedia.content.checks import publish_blocker
@@ -20,18 +20,23 @@ from autonomedia.core.status import (
     NEEDS_REVIEW,
     UNINITIALIZED,
 )
+from autonomedia.core.timeutil import local_zone
 from autonomedia.media.gate import media_blocker
 from autonomedia.scheduler.pacing import (
+    CATCH_UP_DAYS,
     RECURRING_LEAD_DAYS,
     REUSE_AFTER_DAYS,
     _in_window,
     _json_days,
     _parse_timestamp,
     campaign_waits,
+    day_is_full,
     lifetime_expires_at,
     next_due,
     overdue_days,
+    platforms_with_room,
     pool_sizes,
+    posts_needed,
     repeat_interval_days,
     reuse_from,
     slack_days,
@@ -61,6 +66,7 @@ NO_REUSE_REASON = "platform does not allow the same text twice"
 CAMPAIGN_REASONS = {
     "turn": "another text of this campaign has its turn",
     "spread": "this topic posted elsewhere recently",
+    "share": "today already has its share of posts",
 }
 
 
@@ -114,7 +120,8 @@ _REASON_ACTIONS: tuple[tuple[str, str], ...] = (
     (NO_REUSE_REASON, "Approve a text with new words for this platform."),
     (REUSE_REASON, "Wait, or approve a text with new words."),
     (CAMPAIGN_REASONS["turn"], "Wait; the texts of a campaign alternate."),
-    (CAMPAIGN_REASONS["spread"], "Wait; a topic posts about once a day."),
+    (CAMPAIGN_REASONS["spread"], "Wait; an idea spreads over its whole interval."),
+    (CAMPAIGN_REASONS["share"], "Wait; the ideas share the days."),
     (PIN_REASON, "Wait for its time, or change it in Calendar."),
     (KEPT_FREE_REASON, "Wait; the post with a set time goes first."),
     ("variant spent", "Write and approve a fresh rewrite for the next repeat."),
@@ -234,6 +241,8 @@ class ViewFacts:
     recent_by_link: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     holders: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     stepping_aside: dict[str, datetime] = field(default_factory=dict)
+    #: M47: until when recurring posts wait because today has its share.
+    full_until: datetime | None = None
 
 
 @dataclass
@@ -297,6 +306,7 @@ def _gather_facts(
         sessions.all_states(current) if health is None and check_session else {}
     )
     facts.publishable = settings.publishable_platforms
+    _plan_days(facts)
     # One read of the Brand Ledger for every row's body check (A3).
     facts.ledger = Ledger() if facts.contents else None
     facts.link_hours = settings.sched_link_window_hours
@@ -337,6 +347,70 @@ def _gather_facts(
         ):
             facts.holders.setdefault(link, []).append(content)
     return facts
+
+
+def _can_post(facts: ViewFacts, platform: str, paused_at: str | None) -> bool:
+    """Whether the platform takes automatic posts at all right now."""
+    if (
+        paused_at is not None
+        or platform not in facts.publishable
+        or platform not in facts.trusted
+        or platform in facts.halted_platforms
+    ):
+        return False
+    if facts.health is not None:
+        return facts.health.get(platform) is True
+    if not facts.check_session:
+        return True
+    status = facts.states.get(platform, {}).get("status", UNINITIALIZED)
+    return status not in (UNINITIALIZED, EXPIRED)
+
+
+def _plan_days(facts: ViewFacts) -> None:
+    """How the recurring ideas share the days (M47): steps, rhythm, today's share.
+
+    Only platforms that can post count: one that is switched off or signed out
+    must neither slow an idea's steps nor ask for posts it cannot take.
+    """
+    posting = [
+        content
+        for content in facts.contents
+        if _can_post(facts, content["platform"], content["platform_paused_at"])
+    ]
+    room = platforms_with_room(posting, facts.caps)
+    reached: dict[str, set[str]] = {}
+    for content in posting:
+        if content["paused_at"] is None and content["idea_paused_at"] is None:
+            topic = content["campaign_id"] or content["idea_id"]
+            reached.setdefault(topic, set()).add(content["platform"])
+    for content in facts.contents:
+        content["has_room"] = content["platform"] in room
+        platforms = reached.get(content["campaign_id"] or content["idea_id"])
+        if platforms:
+            content["campaign_platforms"] = len(platforms)
+
+    zone = local_zone()
+    today = facts.current.astimezone(zone).date()
+    ages = [
+        (today - at.astimezone(zone).date()).days
+        for publish in facts.publishes
+        if publish["idea_kind"] == RECURRING
+        and (at := _parse_timestamp(publish["last_posted_at"])) is not None
+    ]
+    started = min(
+        (
+            at
+            for content in facts.contents
+            if (at := _parse_timestamp(content["idea_first_published_at"])) is not None
+        ),
+        default=facts.current,
+    )
+    settled = facts.current - started >= timedelta(days=CATCH_UP_DAYS)
+    need = posts_needed(posting, facts.pools)
+    last_days = sum(1 <= age <= CATCH_UP_DAYS for age in ages) if settled else None
+    if day_is_full(need, ages.count(0), last_days):
+        midnight = datetime.combine(today + timedelta(days=1), time.min, zone)
+        facts.full_until = midnight.astimezone(UTC)
 
 
 def _stepping_aside(current: datetime) -> dict[str, datetime]:
@@ -517,6 +591,14 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
         next_eligible = max(next_eligible, reuse[1] or next_eligible)
     interval = repeat_interval_days(enriched, int(enriched["pool_size"]))
     waits = {} if timed else campaign_waits(content, interval, current)
+    slack = slack_days(content, current)
+    if (
+        facts.full_until is not None
+        and not timed
+        and content.get("idea_kind") == RECURRING
+        and (slack is None or slack > RECURRING_LEAD_DAYS)
+    ):
+        waits["share"] = facts.full_until
     for name, until in waits.items():
         reasons.append(CAMPAIGN_REASONS[name])
         next_eligible = max(next_eligible, until)

@@ -2,8 +2,8 @@
 
 A published text is spent on its platform, so a recurring idea needs new words
 for every return. A few days before that (``refresh_lead_days``) this job asks
-the model for one text, shared by the platforms of a size that return around
-the same time (``content/texts.py``), and leaves it in review next to the text
+the model for one text, shared by the platforms of a size that return within
+the idea's interval (``content/texts.py``), and leaves it in review next to the text
 that went out. Never earlier, and never a second one: ``contents.refreshes``
 names the posted draft a refresh follows, and a posted draft is refreshed once.
 
@@ -29,10 +29,17 @@ from autonomedia.core.database import (
     schedule_snapshot,
 )
 from autonomedia.core.targets import idea_targets
-from autonomedia.scheduler.pacing import lifetime_expires_at, next_due, pool_sizes
+from autonomedia.scheduler.pacing import (
+    lifetime_expires_at,
+    next_due,
+    platforms_with_room,
+    pool_sizes,
+    repeat_interval_days,
+)
 
 JOB_KIND = "refresh"
-#: Platforms of a size returning this soon after the first one share its text.
+#: Platforms of a size returning this soon after the first one share its text;
+#: with a longer interval, all that return within that interval do (M47).
 GROUP_DAYS = 14
 #: After a job gave up, how long before the same text is tried again.
 RETRY_AFTER = timedelta(days=1)
@@ -40,7 +47,9 @@ RETRY_AFTER = timedelta(days=1)
 
 def _returns(now: datetime, idea_id: str | None = None) -> list[dict[str, Any]]:
     """Every pair that needs a refresh for its next return, with that date."""
-    pools = pool_sizes(schedule_snapshot(now)["contents"])
+    contents = schedule_snapshot(now)["contents"]
+    pools = pool_sizes(contents)
+    room = platforms_with_room(contents, settings.sched_platform_caps)
     found = []
     for row in posted_pairs(idea_id):
         platform = row["platform"]
@@ -49,11 +58,17 @@ def _returns(now: datetime, idea_id: str | None = None) -> list[dict[str, Any]]:
             or platform not in idea_targets(row["platforms"])
         ):
             continue
-        facts = {**row, "id": row["content_id"], "pool_size": pools.get(platform, 0)}
+        facts = {
+            **row,
+            "id": row["content_id"],
+            "pool_size": pools.get(platform, 0),
+            "has_room": platform in room,
+        }
         at = next_due(facts, now)
         ends = lifetime_expires_at(facts)
         if ends is None or at < ends:
-            found.append({**row, "at": at})
+            every = repeat_interval_days(facts, facts["pool_size"])
+            found.append({**row, "at": at, "every_days": every})
     return found
 
 
@@ -78,7 +93,8 @@ def due(
         first = min(row["at"] for row in rows)
         if first > trigger:
             continue
-        together = trigger + timedelta(days=GROUP_DAYS)
+        every = max(row["every_days"] for row in rows)
+        together = trigger + timedelta(days=max(GROUP_DAYS, every))
         found.append(
             {
                 "idea_id": owner,

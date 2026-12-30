@@ -1,6 +1,7 @@
 """Pacing rules per draft: repeat intervals, due times, lifetimes, gaps."""
 
 import hashlib
+import math
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -53,30 +54,120 @@ def reuse_from(platform: str, posted_at: str | None) -> datetime | None:
     return last + timedelta(days=REUSE_AFTER_DAYS)
 
 
-# M38: after a campaign posted, its next post on another platform waits this
-# long: one posting day, with room for the windows to move.
+# M38: a fast rhythm's posts on other platforms wait at most this long: one
+# posting day, with room for the windows to move.
 SPREAD_HOURS = 20.0
+# M47: a slower rhythm waits this part of the even step between two platforms;
+# the rest is room for windows, nights and other ideas.
+STEP_PART = 0.85
+#: M47: an idea's first round over its platforms takes at most this long.
+FIRST_ROUND_DAYS = 28.0
+#: M47S2: a one-time idea reaches its platforms over this many days.
+ONE_SHOT_DAYS = 7.0
+#: M47: a platform whose ideas ask for no more than this part of its daily cap
+#: has room, so a chosen interval stays as chosen there.
+ROOM_PART = 0.85
+#: M47: this much above a whole number of posts a day adds no further post.
+NEED_SLACK = 0.05
+#: M47: a day takes one more post when the last days fell this many short.
+CATCH_UP_DAYS = 7
+CATCH_UP_POSTS = 1.5
+
+
+def recurring_pairs_in(
+    contents: list[dict[str, Any]],
+) -> dict[tuple[str, str], dict[str, Any]]:
+    """One active draft per recurring idea and platform: they share a rhythm."""
+    return {
+        (content["idea_id"], content["platform"]): content
+        for content in contents
+        if content["idea_kind"] == RECURRING
+        and content["paused_at"] is None
+        and content["idea_paused_at"] is None
+    }
+
+
+def platforms_with_room(
+    contents: list[dict[str, Any]], caps: dict[str, int]
+) -> set[str]:
+    """Platforms that can hold every chosen interval without stretching it."""
+    asked: dict[str, float] = {}
+    for (_, platform), content in recurring_pairs_in(contents).items():
+        every = max(_base_days(content), 1 / 24)
+        asked[platform] = asked.get(platform, 0.0) + 1 / every
+    return {
+        platform
+        for platform, posts in asked.items()
+        if platform not in caps or posts <= ROOM_PART * caps[platform]
+    }
+
+
+def posts_needed(contents: list[dict[str, Any]], pools: dict[str, int]) -> float:
+    """Recurring posts a day that keep every pair in its rhythm (M47).
+
+    A pair never shown counts with the first round's pace. ``contents`` carry
+    ``has_room`` (see :func:`repeat_interval_days`).
+    """
+    need = 0.0
+    for (_, platform), content in recurring_pairs_in(contents).items():
+        count = int(content["pair_published_count"] or 0)
+        facts = {**content, "published_count": min(1, count)}
+        every = repeat_interval_days(facts, pools.get(platform, 0))
+        if not count:
+            every = min(every, FIRST_ROUND_DAYS)
+        need += 1 / max(every, 1 / 24)
+    return need
+
+
+def day_is_full(need: float, today: int, last_days: int | None) -> bool:
+    """Whether today already took its share of recurring posts (M47).
+
+    ``last_days`` counts the posts of the ``CATCH_UP_DAYS`` before today, or is
+    ``None`` while posting is younger than that.
+    """
+    limit = max(1, math.ceil(need - NEED_SLACK))
+    if last_days is not None and last_days < need * CATCH_UP_DAYS - CATCH_UP_POSTS:
+        limit += 1
+    return today >= limit
+
+
+def _spread_days(step: float) -> float:
+    """How long the next platform waits when the even step is ``step`` days."""
+    wait = step * STEP_PART
+    return wait if wait > SPREAD_HOURS / 24 else min(SPREAD_HOURS / 24, step / 2)
 
 
 def campaign_waits(
     content: dict[str, Any], interval_days: float, now: datetime
 ) -> dict[str, datetime]:
-    """Until when a campaign holds a recurring row back: ``turn``, ``spread``.
+    """Until when an idea or its campaign holds a row back: ``turn``, ``spread``.
 
     *Turn*: after another text of the campaign posted on this platform, this one
     waits its share of the interval. *Spread*: after a post on any other
-    platform it waits ``SPREAD_HOURS``, or half the time a fast rhythm leaves
-    per post. A pair close to its longest gap waits for neither: the promise
+    platform it waits most of the even step between its platforms (M47), or,
+    when that is under ``SPREAD_HOURS``, half the step and at most those hours.
+    A pair never shown waits as if the interval were ``FIRST_ROUND_DAYS`` at
+    most. A pair close to its longest gap waits for neither: the promise
     comes first. Only waits still running are returned.
     """
+    platforms = max(1, int(content.get("campaign_platforms") or 1))
     if content.get("idea_kind") != RECURRING:
-        return {}
+        # A one-time idea has no turns: it only spreads (M47S2), inside its own
+        # lifetime when that is shorter.
+        last = _parse_timestamp(content.get("spread_posted_at"))
+        if content.get("right_away") or last is None:
+            return {}
+        lifetime = content.get("lifetime_days")
+        span = min(ONE_SHOT_DAYS, lifetime if lifetime is not None else ONE_SHOT_DAYS)
+        until = last + timedelta(days=_spread_days(span / platforms))
+        return {"spread": until} if now < until else {}
     slack = slack_days(content, now)
     if slack is not None and slack <= RECURRING_LEAD_DAYS:
         return {}
     share = interval_days / max(1, int(content.get("campaign_texts") or 1))
-    platforms = max(1, int(content.get("campaign_platforms") or 1))
-    spread = min(SPREAD_HOURS / 24, share / platforms / 2)
+    first = content.get("pair_last_published_at") is None
+    step = (min(share, FIRST_ROUND_DAYS) if first else share) / platforms
+    spread = _spread_days(step)
     waits = {}
     for name, column, days in (
         ("turn", "turn_posted_at", share),
@@ -102,16 +193,25 @@ def pool_sizes(contents: list[dict[str, Any]]) -> dict[str, int]:
     return {platform: len(found) for platform, found in ideas.items()}
 
 
-def repeat_interval_days(content: dict[str, Any], pool_size: int) -> float:
-    """Return the repeat interval for one content at its current cycle count."""
+def _base_days(content: dict[str, Any]) -> float:
+    """The interval the operator chose, in days."""
     # ``or`` would turn an explicit 0 into a week; 0 means due next tick.
-    cooldown_hours = content.get("cooldown_hours")
-    base = (
-        DEFAULT_COOLDOWN_HOURS if cooldown_hours is None else float(cooldown_hours)
-    ) / 24
+    hours = content.get("cooldown_hours")
+    return (DEFAULT_COOLDOWN_HOURS if hours is None else float(hours)) / 24
+
+
+def repeat_interval_days(content: dict[str, Any], pool_size: int) -> float:
+    """Return the repeat interval for one content at its current cycle count.
+
+    With ``has_room`` (M47) a recurring idea's interval does not grow with the
+    number of times it went out.
+    """
+    base = _base_days(content)
     soft_pool = float(settings.sched_soft_pool)
     stretch = max(1.0, pool_size / soft_pool)
     cycles = max(1, int(content.get("published_count") or 0))
+    if content.get("has_room") and content.get("idea_kind") == RECURRING:
+        cycles = 1
     interval = base * stretch * (2 ** min(cycles - 1, 4))
     interval = min(interval, settings.sched_max_interval_days)
     gap = effective_max_gap_days(

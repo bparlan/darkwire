@@ -76,7 +76,9 @@ def _follow(conn: sqlite3.Connection, where: str, params: tuple[Any, ...]) -> in
 
 def follow_category(conn: sqlite3.Connection, idea_id: str) -> None:
     """Give one idea its category's rhythm; the caller commits."""
-    conn.execute("UPDATE ideas SET own_frequency = 0 WHERE id = ?", (idea_id,))
+    conn.execute(
+        "UPDATE ideas SET own_frequency = 0, right_away = 0 WHERE id = ?", (idea_id,)
+    )
     _follow(conn, "id = ?", (idea_id,))
 
 

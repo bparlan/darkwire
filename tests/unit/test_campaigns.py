@@ -32,6 +32,7 @@ from autonomedia.core.database import (
     pause_idea,
     restore_campaigns,
     save_content,
+    set_idea_kind,
     store_idea,
 )
 from autonomedia.publish.preflight import _ignore_manual_blocks
@@ -196,14 +197,19 @@ def test_a_topic_spreads_over_the_platforms():
     posted(one, "x", 0.1)
     same, other = text(one, "mastodon"), text(two, "mastodon")
     for held in (same, other):
-        assert SPREAD in blocks(held) and SPREAD not in blocks(held, days=0.8)
+        # M47: 28 days for two texts on two platforms are steps of 7 days.
+        assert SPREAD in blocks(held, days=5) and SPREAD not in blocks(held, days=6)
 
     alone = idea("Alone")
     posted(alone, "x", 0.1)
     assert SPREAD in blocks(text(alone, "mastodon"))
     news = idea("News", kind="one_shot")
     posted(news, "x", 0.1)
-    assert SPREAD not in blocks(text(news, "mastodon"))
+    # M47S2: a one-time idea reaches two platforms 3 days apart, or all at once.
+    later = text(news, "mastodon")
+    assert SPREAD in blocks(later, days=2) and SPREAD not in blocks(later, days=3)
+    set_idea_kind(news, "one_shot", right_away=True)
+    assert SPREAD not in blocks(later)
 
 
 def test_a_promise_and_the_operator_come_first():

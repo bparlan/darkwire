@@ -1,16 +1,16 @@
-"""NIP-46 remote signing: Darkwire asks the operator's signer app to sign (M28S2).
+"""NIP-46 remote signing: ownwire asks the operator's signer app to sign (M28S2).
 
 The operator's key stays in their signer app (a "bunker": nsec.app, Amber,
-nsecBunker, ...). Darkwire holds only a disposable *client* key. Requests and
+nsecBunker, ...). ownwire holds only a disposable *client* key. Requests and
 answers are kind 24133 events, NIP-44 encrypted between the client key and the
 signer's key, sent over relays. Those events are ephemeral (relays need not
-keep them), so Darkwire always subscribes before it sends and waits for the
+keep them), so ownwire always subscribes before it sends and waits for the
 answer on the same connection.
 
 Two ways to connect:
 - ``bunker://<signer-pubkey>?relay=wss://...&secret=...``: the signer app shows
-  this; Darkwire sends ``connect``.
-- ``nostrconnect://<client-pubkey>?relay=...&secret=...``: Darkwire shows it
+  this; ownwire sends ``connect``.
+- ``nostrconnect://<client-pubkey>?relay=...&secret=...``: ownwire shows it
   (as a QR code); the signer app scans it and answers with the secret.
 """
 
@@ -34,7 +34,7 @@ APPROVAL_WAIT_SECONDS = 120
 SIGN_WAIT_SECONDS = 60
 #: Look back this far when subscribing, to tolerate clock skew.
 SINCE_SKEW_SECONDS = 10
-#: What Darkwire asks the signer to allow: signing kind 1 notes.
+#: What ownwire asks the signer to allow: signing kind 1 notes.
 PERMS = "sign_event:1"
 CLIENT_NAME = "Darkwire"
 
@@ -47,7 +47,7 @@ class AuthChallenge(Nip46Error):
     """The signer wants the operator to approve at a URL first."""
 
     def __init__(self, url: str) -> None:
-        super().__init__(f"approve Darkwire in your signer first: {url}")
+        super().__init__(f"approve ownwire in your signer first: {url}")
         self.url = url
 
 

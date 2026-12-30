@@ -1,7 +1,7 @@
 """Campaigns as the dashboard reads them, and offers to join ideas (M38).
 
 An offer is made in code: ideas with the same topic that are not in one
-campaign. Darkwire never joins by itself; the operator accepts, or says *not
+campaign. ownwire never joins by itself; the operator accepts, or says *not
 now* and the offer stays away.
 """
 

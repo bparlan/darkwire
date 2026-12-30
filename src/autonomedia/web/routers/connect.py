@@ -85,9 +85,9 @@ def connect_finish(payload: FinishRequest) -> Any:
 callback_router = APIRouter(tags=["connect"])
 
 _PAGE = (
-    "<!doctype html><meta charset=utf-8><title>Darkwire</title>"
+    "<!doctype html><meta charset=utf-8><title>ownwire</title>"
     "<body style='font-family:system-ui;padding:3rem'>"
-    "<h1>{title}</h1><p>{detail}</p><p><a href='/'>Back to Darkwire</a></p>"
+    "<h1>{title}</h1><p>{detail}</p><p><a href='/'>Back to ownwire</a></p>"
 )
 
 

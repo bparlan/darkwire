@@ -79,7 +79,7 @@ def catalog() -> list[dict[str, Any]]:
 def system_prompt() -> str:
     """Who the model is talking for, the rules, the catalog and the reply format."""
     return (
-        "You are the assistant inside Darkwire, the operator's personal social "
+        "You are the assistant inside ownwire, the operator's personal social "
         "publishing tool. Ideas become one draft per platform; the operator "
         "approves drafts and the scheduler publishes at most one approved draft "
         "per tick.\n\n"

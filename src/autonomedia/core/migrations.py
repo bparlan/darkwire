@@ -637,6 +637,15 @@ def _v31_article_posts(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v33_right_away(conn: sqlite3.Connection) -> None:
+    """``ideas.right_away``: a one-time idea not spread over a week (M47S2)."""
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(ideas)")}
+    if "right_away" not in existing:
+        conn.execute(
+            "ALTER TABLE ideas ADD COLUMN right_away INTEGER NOT NULL DEFAULT 0"
+        )
+
+
 def _v32_note_words(conn: sqlite3.Connection) -> None:
     """Whose words a note holds, and the messages it came from (M45S1)."""
     existing = {row[1] for row in conn.execute("PRAGMA table_info(notes)")}
@@ -694,6 +703,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(30, "approved articles; site categories", _v30_article_approval),
     Migration(31, "articles on their way to the website", _v31_article_posts),
     Migration(32, "whose words a note holds; note_messages", _v32_note_words),
+    Migration(33, "one-time ideas that go out at once", _v33_right_away),
 )
 LATEST = MIGRATIONS[-1].version
 

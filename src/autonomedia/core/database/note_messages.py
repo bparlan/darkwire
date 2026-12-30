@@ -159,7 +159,7 @@ def part_message(ref: str) -> dict[str, Any]:
         if note["text"] == words and note["theirs"] is None:
             return note
         if str(note["text"]).count(words) != 1:
-            raise NoteRefused("the note was changed in Darkwire since")
+            raise NoteRefused("the note was changed in ownwire since")
         head, tail = str(note["text"]).split(words)
         left = [part for part in (head.rstrip("\n"), tail.lstrip("\n")) if part]
         new_id = insert_note(conn, words, str(row["source"]))
@@ -207,7 +207,7 @@ def correct_message(ref: str, words: str) -> dict[str, Any] | None:
             )
             conn.commit()
             return find_note(conn, note_id)
-        raise NoteRefused("the note was changed in Darkwire since")
+        raise NoteRefused("the note was changed in ownwire since")
 
 
 __all__ = [

@@ -1,8 +1,8 @@
-"""``just preview``: Darkwire with sample data and a pretend world.
+"""``just preview``: ownwire with sample data and a pretend world.
 
 * ``just preview``: go on where the preview was left.
 * ``just preview fresh``: start again with new sample data.
-* ``just preview FILE``: look at a copy of a Darkwire backup.
+* ``just preview FILE``: look at a copy of an ownwire backup.
 
 Nothing here can reach an account or the network (``fence.py``), and nothing it
 does touches another copy's data.
@@ -105,7 +105,7 @@ def main(wish: str = "") -> None:
         _empty(folder)
     fence.close(_settings(folder))
 
-    # Only now: Darkwire reads its settings from the environment.
+    # Only now: ownwire reads its settings from the environment.
     from scripts.preview import serve
 
     serve.run(folder, ADDRESS)

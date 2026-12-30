@@ -6,7 +6,7 @@
 
 Local-first autonomous publishing runtime. Deterministic. Modular. Browser-first. Async-native.
 
-Darkwire (package `autonomedia`) is the operator's personal social publishing
+ownwire (package `autonomedia`) is the operator's personal social publishing
 tool. Ideas become a short and a long text, stored as one draft per platform. The operator approves drafts,
 and the scheduler publishes at most one approved draft per tick. It publishes
 to 9 platforms:

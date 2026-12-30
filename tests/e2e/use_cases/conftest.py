@@ -25,7 +25,7 @@ from autonomedia.core.config.settings import documented_names
 # a non-root conftest is rejected by pytest 9.
 REPO_ROOT = Path(__file__).resolve().parents[3]
 # Never inherited from the shell that runs pytest (audit v2.0 F1): anything
-# that looks like a credential, besides every documented Darkwire setting.
+# that looks like a credential, besides every documented ownwire setting.
 SECRET_MARKERS = ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "SIGNER")
 
 

@@ -18,7 +18,7 @@ from scripts.preview import __main__ as preview
 
 ESCAPES = {
     "an address": "socket.socket().connect(('93.184.216.34', 443))",
-    "the real Darkwire on this computer": (
+    "the real ownwire on this computer": (
         "socket.socket().connect(('127.0.0.1', 8000))"
     ),
     "a name": "socket.getaddrinfo('api.telegram.org', 443)",

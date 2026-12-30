@@ -1,4 +1,4 @@
-"""Questions Darkwire asked the operator, and what became of them (M41S2).
+"""Questions ownwire asked the operator, and what became of them (M41S2).
 
 At most one question is open. An answer is a note with ``question_id``, stored
 in one step with closing the question. Nothing here logs a question's or an

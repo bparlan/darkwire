@@ -5,7 +5,7 @@ settings resolve through ``registry`` (saved > environment > default).
 
 ``load_settings()`` is the single dotenv bootstrap: process entrypoints call it
 once and everything else reads the ``settings`` singleton. It reads the
-project's ``.env``, then the operator's home ``~/.env`` for the names Darkwire
+project's ``.env``, then the operator's home ``~/.env`` for the names ownwire
 documents in ``.env.example`` only (other keys there stay out of the process).
 A value already in the environment wins, then the project file, then home.
 Values are resolved lazily, so tests can change the environment without
@@ -317,7 +317,7 @@ class Settings:
 
     @property
     def questions_enabled(self) -> bool:
-        """Whether Darkwire asks the operator a question a day (M41S2)."""
+        """Whether ownwire asks the operator a question a day (M41S2)."""
         return bool(registry.get("questions_enabled"))
 
     @property
@@ -332,7 +332,7 @@ class Settings:
 
     @property
     def question_opinions(self) -> tuple[str, ...]:
-        """The operator's own questions; empty means Darkwire's list."""
+        """The operator's own questions; empty means ownwire's list."""
         return tuple(registry.get("question_opinions"))
 
     @property

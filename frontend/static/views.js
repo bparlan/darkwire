@@ -91,7 +91,7 @@ function show(address) {
         mark(tab, tab.dataset.view === view);
     }
     const tab = tabs.querySelector(`[data-view="${view}"] .nav-label`)?.textContent;
-    document.title = view === START ? 'Darkwire' : `${tab || 'Inbox'} · Darkwire`;
+    document.title = view === START ? 'ownwire' : `${tab || 'Inbox'} · ownwire`;
     document.body.classList.remove('nav-open');
     document.getElementById('nav-toggle').setAttribute('aria-expanded', 'false');
     const moved = shown !== address;
