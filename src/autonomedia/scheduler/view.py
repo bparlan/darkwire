@@ -243,6 +243,8 @@ class ViewFacts:
     stepping_aside: dict[str, datetime] = field(default_factory=dict)
     #: M47: until when recurring posts wait because today has its share.
     full_until: datetime | None = None
+    #: Recurring posts a day each platform needs to keep its ideas in rhythm.
+    daily_need: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -406,7 +408,8 @@ def _plan_days(facts: ViewFacts) -> None:
         default=facts.current,
     )
     settled = facts.current - started >= timedelta(days=CATCH_UP_DAYS)
-    need = posts_needed(posting, facts.pools)
+    facts.daily_need = posts_needed(facts.contents, facts.pools)
+    need = sum(posts_needed(posting, facts.pools).values())
     last_days = sum(1 <= age <= CATCH_UP_DAYS for age in ages) if settled else None
     if day_is_full(need, ages.count(0), last_days):
         midnight = datetime.combine(today + timedelta(days=1), time.min, zone)
@@ -784,6 +787,10 @@ def _summarize(facts: ViewFacts, rows: list[dict[str, Any]]) -> dict[str, Any]:
         "halted": facts.halt,
         "platform_halts": facts.halted_platforms,
         "window": _window_view(facts.window),
+        "daily_need": {
+            platform: round(posts, 3)
+            for platform, posts in sorted(facts.daily_need.items())
+        },
         "rows": rows,
         "counts": {**facts.snapshot_counts, **row_counts},
     }

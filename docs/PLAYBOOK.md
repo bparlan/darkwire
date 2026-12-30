@@ -224,8 +224,9 @@ answers "how is posting going":
 - **Outcomes, proof time, probe refusals** come from the event log, so they
   start at the events upgrade (schema v2). *Ambiguous* = needs review or an
   interrupted attempt: each one halted publishing.
-- **Fresh / runway**: approved drafts never published, and how many days of the
-  daily cap they cover. A low runway means approve more drafts.
+- **Fresh / runway**: approved drafts never published, and how many days they
+  last at the pace the ideas really go out, at most the daily cap. A low runway
+  means approve more drafts.
 - **Recurring overdue**: every RefLink or SelfPromotion idea that has not reached
   a platform it targets in 30 days, counted from the approval for a first post. The overdue and runway numbers of `GET /api/rail` are
   the same numbers, limited to publishing platforms.
@@ -788,10 +789,10 @@ page that fixes it. Errors come first.
 | `safe_mode` | warning | `AUTONOMEDIA_SAFE_MODE` is set, so nothing publishes | unset it and restart |
 | `recurring_overdue` | warning | recurring ideas are past their maximum gap (one line per platform) | Results |
 | `recurring_due_unready` | warning | a recurring idea is due within 3 days with no approved fresh variant | Review (approve one) |
-| `runway_low` | warning | under 7 days of fresh approved posts at the daily cap | All drafts / Review |
+| `runway_low` | warning | under 7 days of fresh approved posts at the real pace | All drafts / Review |
 
 Only platforms that publish and are not paused are watched. Before go-live,
-expect `runway_low` on every platform, and `recurring_overdue` (*N never posted*)
+expect `runway_low` on platforms without approved texts, and `recurring_overdue` (*N never posted*)
 for drafts approved longer ago than their longest gap. On Today these three are
 one card: the ideas to review. Warning and error events of the last day are a
 card of their own (*problems in 24 hours*); those are history.

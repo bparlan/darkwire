@@ -2868,7 +2868,7 @@ def _jitter_seconds(content_id: str) -> int
 def reuse_from(platform: str, posted_at: str | None) -> datetime | None
 def recurring_pairs_in(contents: list[dict[str, Any]]) -> dict[tuple[str, str], dict[str, Any]]
 def platforms_with_room(contents: list[dict[str, Any]], caps: dict[str, int]) -> set[str]
-def posts_needed(contents: list[dict[str, Any]], pools: dict[str, int]) -> float
+def posts_needed(contents: list[dict[str, Any]], pools: dict[str, int]) -> dict[str, float]
 def day_is_full(need: float, today: int, last_days: int | None) -> bool
 def _spread_days(step: float) -> float
 def campaign_waits(content: dict[str, Any], interval_days: float, now: datetime) -> dict[str, datetime]
@@ -3012,6 +3012,7 @@ def _outcomes(since: datetime) -> tuple[dict[str, Counter[str]], dict[str, list[
 def recurring_pairs(published: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]
 def recurring_due(now: datetime | None=None) -> list[dict[str, Any]]
 def _recurring(published: list[dict[str, Any]], now: datetime) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]
+def runway_days(fresh: int, fresh_recurring: int, need: float, cap: int | None) -> float | None
 def collect(days: int=DEFAULT_DAYS, now: datetime | None=None, *, view: dict[str, Any] | None=None) -> dict[str, Any]
 def rail_counts(payload: dict[str, Any]) -> dict[str, Any]
 ```

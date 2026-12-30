@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+## [0.59.1] - 2026-12-30
+
+### Fixed
+- *Fresh posts left* counts at the pace your ideas really go out (M47), not at the daily cap: nine texts that last a
+  month no longer show as a day and a half.
+
 ## [0.59.0] - 2026-12-30
 
 Even days (M47), and the new name. Schema v33 (`ideas.right_away`); the database migrates on the next start,

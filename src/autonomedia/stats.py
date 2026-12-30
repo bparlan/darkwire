@@ -267,6 +267,23 @@ def _recurring(
     return overdue, per_platform
 
 
+def runway_days(
+    fresh: int, fresh_recurring: int, need: float, cap: int | None
+) -> float | None:
+    """How many days the fresh texts of a platform last; ``None`` without a cap.
+
+    Recurring ideas go out at their own pace (M47), so their texts last
+    ``need`` posts a day, never more than the cap. One-shot texts only add to
+    that: together, all of them cannot go out faster than the cap allows.
+    """
+    if not cap:
+        return None
+    days = fresh / cap
+    if need > 0:
+        days = max(days, fresh_recurring / min(need, cap))
+    return round(days, 1)
+
+
 def collect(
     days: int = DEFAULT_DAYS,
     now: datetime | None = None,
@@ -297,12 +314,14 @@ def collect(
     view = view if view is not None else schedule_view(current)
     queue: Counter[str] = Counter()
     fresh: Counter[str] = Counter()
+    fresh_recurring: Counter[str] = Counter()
     for row in view["rows"]:
         if row["paused"]:
             continue
         queue[row["platform"]] += 1
         if not row["published_count"]:
             fresh[row["platform"]] += 1
+            fresh_recurring[row["platform"]] += row["idea_kind"] == RECURRING
     caps = runtime_settings.sched_platform_caps
     publishable = set(runtime_settings.publishable_platforms)
     overdue, recurring = _recurring(_last_recurring_publishes(), current)
@@ -335,7 +354,12 @@ def collect(
                 "queue": queue[platform],
                 "fresh": fresh[platform],
                 "cap": cap,
-                "runway_days": round(fresh[platform] / cap, 1) if cap else None,
+                "runway_days": runway_days(
+                    fresh[platform],
+                    fresh_recurring[platform],
+                    view["daily_need"].get(platform, 0.0),
+                    cap,
+                ),
                 "recurring": recurring.get(
                     platform, {"targets": 0, "within": 0, "compliance_pct": None}
                 ),

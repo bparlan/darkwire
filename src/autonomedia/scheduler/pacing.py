@@ -102,20 +102,22 @@ def platforms_with_room(
     }
 
 
-def posts_needed(contents: list[dict[str, Any]], pools: dict[str, int]) -> float:
-    """Recurring posts a day that keep every pair in its rhythm (M47).
+def posts_needed(
+    contents: list[dict[str, Any]], pools: dict[str, int]
+) -> dict[str, float]:
+    """Recurring posts a day per platform that keep every pair in rhythm (M47).
 
     A pair never shown counts with the first round's pace. ``contents`` carry
     ``has_room`` (see :func:`repeat_interval_days`).
     """
-    need = 0.0
+    need: dict[str, float] = {}
     for (_, platform), content in recurring_pairs_in(contents).items():
         count = int(content["pair_published_count"] or 0)
         facts = {**content, "published_count": min(1, count)}
         every = repeat_interval_days(facts, pools.get(platform, 0))
         if not count:
             every = min(every, FIRST_ROUND_DAYS)
-        need += 1 / max(every, 1 / 24)
+        need[platform] = need.get(platform, 0.0) + 1 / max(every, 1 / 24)
     return need
 
 

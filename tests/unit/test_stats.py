@@ -2,7 +2,7 @@
 
 * Posts per platform per local day, from ``post_history`` (it predates events).
 * Publish outcomes, click-to-proof time and probe failures, from ``events``.
-* Queue depth, fresh runway (approved, never published / daily cap) and
+* Queue depth, fresh runway (approved, never published, at the real pace) and
   recurring compliance (recurring ideas must reach each
   targeted platform at least once in 30 days).
 * The same numbers feed the CLI, ``GET /api/stats`` and the rail's counts.
@@ -154,6 +154,36 @@ def test_queue_and_fresh_runway_per_platform(monkeypatch):
     assert row["runway_days"] == 2.0
 
 
+def test_the_runway_of_recurring_ideas_follows_their_pace(monkeypatch):
+    """M47: four ideas once in 28 days last 28 days, not four posts at the cap."""
+    monkeypatch.setenv("SCHED_PLATFORM_CAPS", '{"mastodon": 4}')
+    for index in range(4):
+        idea_id = _idea(["mastodon"], kind="RefLink", topic=f"T{index}")
+        _approved(idea_id, "mastodon")
+    get_pool().execute("UPDATE ideas SET cooldown_hours = 672, max_gap_days = 45")
+    get_pool().commit()
+
+    row = _platform(stats.collect(now=NOW), "mastodon")
+
+    assert row["fresh"] == 4
+    assert row["runway_days"] == 28.0
+
+
+@pytest.mark.parametrize(
+    ("fresh", "recurring", "need", "cap", "days"),
+    [
+        (4, 0, 0.0, 2, 2.0),  # one-shot texts only: the cap is the pace
+        (4, 4, 0.25, 4, 16.0),  # recurring: their own pace
+        (4, 4, 9.0, 2, 2.0),  # more asked than allowed: the cap
+        (0, 0, 0.25, 4, 0.0),  # everything posted
+        (30, 1, 0.5, 2, 15.0),  # many one-shot texts outlast the recurring one
+        (4, 4, 0.25, 0, None),
+    ],
+)
+def test_runway_days(fresh, recurring, need, cap, days):
+    assert stats.runway_days(fresh, recurring, need, cap) == days
+
+
 def test_runway_is_unknown_without_a_cap(monkeypatch):
     monkeypatch.setenv("SCHED_PLATFORM_CAPS", '{"mastodon": 0}')
     _approved(_idea(["mastodon"]), "mastodon")
@@ -237,7 +267,7 @@ def test_the_rail_counts_overdue_and_runway_from_the_same_numbers(monkeypatch):
 
     # linkedin is compose-only: its overdue target is not an operator alert.
     assert counts["recurring_overdue"] == 1
-    assert counts["runway_days"] == 0.5  # the shortest publishable runway
+    assert counts["runway_days"] == 1.0  # bluesky, the shortest publishable runway
 
 
 def test_stats_endpoint_validates_days():
