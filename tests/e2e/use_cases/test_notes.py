@@ -140,3 +140,38 @@ def test_the_command_box_opens_a_new_note(page: Page, dashboard_base_url: str) -
     page.keyboard.type("new note")
     page.keyboard.press("Enter")
     expect(_view(page).get_by_label("New note")).to_be_focused()
+
+
+def test_find_notes_by_word_and_tag(page: Page, dashboard_base_url: str) -> None:
+    base = dashboard_base_url
+    _keep(page, base, "E2E Dune has no story left, says İstanbul")
+    _keep(page, base, "E2E vesting explained")
+    page.goto(base)
+    open_view(page, "Notes")
+    dune, vesting = _note(page, "E2E Dune"), _note(page, "E2E vesting")
+
+    dune.get_by_role("button", name="Add tags").click()
+    field = _view(page).get_by_label("Tags, separated by commas")
+    expect(field).to_be_focused()
+    field.fill("#Film, essays")
+    field.press("Enter")
+    expect(dune.get_by_role("button", name="Notes tagged Film")).to_be_visible()
+
+    search = _view(page).get_by_label("Search notes")
+    search.fill("istanbul")
+    expect(vesting).to_have_count(0)
+    expect(dune).to_be_visible()
+    search.fill("nothing like this")
+    expect(_view(page).get_by_role("status")).to_contain_text("Nothing found")
+    search.fill("")
+    expect(vesting).to_be_visible()
+
+    tags = _view(page).get_by_role("group", name="Tags", exact=True)
+    tags.get_by_role("button", name="Notes tagged Film").click()
+    expect(vesting).to_have_count(0)
+    # Taking away a tag's last note shows every note again.
+    dune.get_by_role("button", name="Change tags").click()
+    field.fill("")
+    _view(page).get_by_role("button", name="Save tags").click()
+    expect(vesting).to_be_visible()
+    expect(tags).to_be_hidden()

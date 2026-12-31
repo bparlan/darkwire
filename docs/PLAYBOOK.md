@@ -146,6 +146,12 @@ the left panel starts an idea from any page.
 
 *Rehearsal* is the scheduler's `dry` mode: it picks posts and posts nothing.
 
+## What does this button do? (M48)
+
+The large line at the bottom says how things stand: the mode, and the next post. Point at a button, or reach it
+with the Tab key, and it says what the button does and whether you can undo it. A running job and an error have
+their own line below, so an explanation never hides them. Today and Review are explained; the other pages follow.
+
 ## Find anything (M39)
 
 `Cmd K` (`Ctrl K` on Windows and Linux), or **Find** in the left panel, opens one
@@ -414,7 +420,15 @@ Outside a window the queue shows `outside the posting windows` and the next
 due time is when the next window opens. A window missed while the laptop
 slept is not made up: when the scheduler wakes it logs `scheduler.woke`
 (with how many windows were missed), posts nothing on that pass, and checks
-the session again before the next post. The rail's *Window* line shows
+the session again before the next post.
+
+**Irregular times (v0.60.0).** A post does not go out on the dot. Each platform starts up to
+*Irregular times* (Setup → Settings → Advanced, 40 minutes) after a window opens, at most half the window, and the
+pause between two posts is up to twice its minimum. The minute is worked out from the day and the
+platform, so the Calendar shows the real one. A platform that needs more than half of what its windows and
+daily cap allow starts when the window opens, as does an idea close to its longest gap.
+
+The rail's *Window* line shows
 "open until …" or "opens …". **Publish now** is your call and ignores windows.
 
 ## Who posts next (P5.2)
@@ -944,12 +958,15 @@ In *New idea*, **Keep as note** does the same with what you have written so far.
 - Review shows your words beside the draft. Numbers, links and brands you did not say are
   underlined, and the draft **needs a look**: edit it, ask for a new version, or press
   *Approve anyway*. A claim made up without any of these is not found, so read it.
+- **Search** needs every word you type, in the note, its author or its tags. Case and accents do not matter.
+- **Add tags** on a note, separated by commas (at most 10, 30 characters each). Press a tag to see only its
+  notes, and again to see all. A tag is gone when its last note loses it.
 - Notes are private: no model, agent or Chat reads them. The idea made from one is
   like any other: AI writing gets its text, and agents may read it.
 
 ```bash
 uv run autonomedia-ideas do notes.add -p 'text=A client asked why vesting takes so long'
-uv run autonomedia-ideas do notes.list
+uv run autonomedia-ideas do notes.list -p q=vesting
 ```
 
 ### From your phone: Telegram (M45)

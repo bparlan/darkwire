@@ -181,6 +181,7 @@
   "PUT /api/contents/{idea_id}/{platform}",
   "PUT /api/ideas/{idea_id}/platforms/{platform}",
   "PUT /api/media/{media_id}/alt",
+  "PUT /api/notes/{note_id}/tags",
   "PUT /api/settings",
   "PUT /api/texts"
 ]

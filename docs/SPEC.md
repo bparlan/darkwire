@@ -344,7 +344,10 @@ These are requirements, not descriptions; each has a test in
   a timing reason) until the next window opens; a manual publish is not held to windows. A
   scheduler pass gap over twice the tick is a wake: it records `scheduler.woke` with the gap and the
   windows missed, publishes nothing that pass, and stamps `woke_at` so the next publish re-checks
-  its session. Missed windows are never made up. `GET /api/schedule` and `/api/rail` carry
+  its session. Missed windows are never made up. **Irregular times** (`scheduler/timing.py`,
+  `sched_spread_minutes`): a platform starts a seeded time into the window, and the global gap is a seeded
+  amount longer; never for a set time, a pair within `RECURRING_LEAD_DAYS` of its longest gap, or a platform that
+  is not `calm_day` (`tests/unit/test_timing.py`). `GET /api/schedule` and `/api/rail` carry
   `window` (`tests/unit/test_windows.py`).
 - **INV-31 — Who posts next (P5.2, D4).** Among the rows caps, gaps and windows allow,
   `scheduler.rank_eligible()` puts overdue recurring pairs first (past their longest gap; never

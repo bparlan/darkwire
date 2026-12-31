@@ -6,6 +6,7 @@
 // After a short answer the server may ask one more question (M41S3); its answer
 // joins the same note.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { changed as notesChanged, firstWords } from './notes.js';
 import { PLATFORM_LABELS, openView } from './shared.js';
@@ -75,14 +76,15 @@ function answered(note, question, what, typed) {
         hide();
     });
     make.className = 'primary';
+    helped(make, 'question.idea');
     const actions = el('div', null, 'row-actions');
     actions.append(
         make,
-        button('Open note', () => {
+        helped(button('Open note', () => {
             hide();
             openView('notes', { item: note.id });
-        }),
-        button('Close', hide),
+        }), 'question.note'),
+        helped(button('Close', hide), 'question.close'),
     );
     box().replaceChildren(title, el('p', firstWords(note), 'muted'), actions);
     title.focus();
@@ -123,6 +125,7 @@ function ask(question, text = '') {
     input.maxLength = 10000;
     input.value = text;
     input.setAttribute('aria-label', 'Your answer');
+    helped(input, 'question.answer');
     input.setAttribute('aria-describedby', words.id);
 
     const keep = button('Keep answer', async () => {
@@ -144,6 +147,7 @@ function ask(question, text = '') {
         }
     }, say);
     keep.className = 'primary';
+    helped(keep, 'question.keep');
     input.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' || event.isComposing || !(event.metaKey || event.ctrlKey)) return;
         event.preventDefault();
@@ -167,11 +171,11 @@ function ask(question, text = '') {
     const actions = el('div', null, 'row-actions');
     actions.append(keep);
     if (more) {
-        actions.append(button('That is all', enough, say));
+        actions.append(helped(button('That is all', enough, say), 'question.enough'));
     } else {
         actions.append(
-            button('Later', close('later', 'Question put off'), say),
-            button('Skip', close('skip', 'Question skipped'), say),
+            helped(button('Later', close('later', 'Question put off'), say), 'question.later'),
+            helped(button('Skip', close('skip', 'Question skipped'), say), 'question.skip'),
         );
     }
     const parts = [heading(more ? 'Kept. One more, if you like' : 'A question for you'), words, ...about(question)];

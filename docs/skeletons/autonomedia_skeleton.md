@@ -30,7 +30,8 @@ def _drafts_set_time(content_id: str, at: str) -> dict[str, Any]
 def _drafts_clear_time(content_id: str) -> dict[str, Any]
 def _timed(content_id: str, at: str | None) -> dict[str, Any]
 def _notes(call: Callable[[], Any]) -> Any
-def _notes_list(state: str='open') -> dict[str, Any]
+def _notes_list(state: str='open', q: str='', tag: str='') -> dict[str, Any]
+def _notes_tag(note_id: str, tags: list[str] | None=None) -> dict[str, Any]
 def _notes_add(text: str) -> dict[str, Any]
 def _notes_edit(note_id: str, text: str) -> dict[str, Any]
 def _notes_drop(note_id: str) -> dict[str, Any]
@@ -1298,6 +1299,7 @@ class Settings
     def profile_dir(self, platform: str) -> Path
     def timezone(self) -> str
     def posting_windows(self) -> str
+    def sched_spread_minutes(self) -> float
     def confidence_familiar_reviewed(self) -> int
     def confidence_familiar_unchanged_pct(self) -> int
     def confidence_trusted_reviewed(self) -> int
@@ -1626,6 +1628,9 @@ class NoteRefused(ValueError)
 class UnknownNote(LookupError)
 def _checked(text: str, *, may_be_empty: bool=False) -> str
 def _public(row: sqlite3.Row) -> dict[str, Any]
+def folded(text: str) -> str
+def clean_tags(tags: list[str]) -> list[str]
+def _has_words(note: dict[str, Any], words: list[str]) -> bool
 def find_note(conn: sqlite3.Connection, note_id: str) -> dict[str, Any]
 def require_open(conn: sqlite3.Connection, note_id: str) -> None
 def require_own_words(conn: sqlite3.Connection, note_id: str) -> None
@@ -1634,7 +1639,8 @@ def extend_note(conn: sqlite3.Connection, note_id: str, text: str) -> int
 def shorten_note(conn: sqlite3.Connection, note_id: str, chars: int, at: str) -> None
 def add_note(text: str, source: str='dashboard') -> dict[str, Any]
 def get_note(note_id: str) -> dict[str, Any]
-def list_notes(state: str=OPEN, limit: int=MAX_PAGE_SIZE) -> dict[str, Any]
+def list_notes(state: str=OPEN, limit: int=MAX_PAGE_SIZE, *, q: str='', tag: str='') -> dict[str, Any]
+def set_tags(note_id: str, tags: list[str]) -> dict[str, Any]
 def edit_note(note_id: str, text: str) -> dict[str, Any]
 def set_whose(note_id: str, whose: str) -> dict[str, Any]
 def drop_note(note_id: str) -> dict[str, Any]
@@ -1907,6 +1913,7 @@ def _v30_article_approval(conn: sqlite3.Connection) -> None
 def _v31_article_posts(conn: sqlite3.Connection) -> None
 def _v33_right_away(conn: sqlite3.Connection) -> None
 def _v32_note_words(conn: sqlite3.Connection) -> None
+def _v34_note_tags(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -2911,6 +2918,16 @@ def _pass_over(selected: dict[str, Any], outcome: str, error: Any, current: date
 def _apply_failure_policy(selected: dict[str, Any], outcome: Any, current: datetime) -> None
 ```
 
+### src/autonomedia/scheduler/timing.py
+_Irregular posting times: a post never goes out on the dot (v0.60.0)._
+```python
+def calm_day(need: float, cap: int | None, windows: int) -> bool
+def _part(seed: str) -> float
+def _whole_seconds(span: timedelta) -> timedelta
+def starts_at(platform: str, opens: datetime, closes: datetime, spread: timedelta) -> datetime
+def pause_after(last_post: datetime, gap: timedelta, spread: timedelta) -> timedelta
+```
+
 ### src/autonomedia/scheduler/view.py
 _The schedule view: every approved draft with its gates, state and rank._
 ```python
@@ -3428,12 +3445,14 @@ def draft_alt(media_id: str) -> Any
 _Notes: private thoughts that can become ideas (M41S1)._
 ```python
 class NoteText(BaseModel)
+class NoteTags(BaseModel)
 class Whose(BaseModel)
 def note_errors(unknown: int=404) -> Iterator[None]
-def notes(show: Literal['open', 'used', 'dropped']='open') -> dict[str, Any]
+def notes(show: Literal['open', 'used', 'dropped']='open', q: str='', tag: str='') -> dict[str, Any]
 def note(note_id: str) -> dict[str, Any]
 def keep(payload: NoteText) -> dict[str, Any]
 def edit(note_id: str, payload: NoteText) -> dict[str, Any]
+def tags(note_id: str, payload: NoteTags) -> dict[str, Any]
 def whose(note_id: str, payload: Whose) -> dict[str, Any]
 def drop(note_id: str) -> dict[str, Any]
 def restore(note_id: str) -> dict[str, Any]

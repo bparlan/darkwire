@@ -245,6 +245,8 @@ from autonomedia.core.database.notes import (
     MINE,
     NOTE_MAX_CHARS,
     NOTE_STATES,
+    TAG_MAX_CHARS,
+    TAGS_MAX,
     THEIRS,
     BadNote,
     NoteRefused,
@@ -256,6 +258,7 @@ from autonomedia.core.database.notes import (
     get_note,
     list_notes,
     restore_note,
+    set_tags,
     set_whose,
 )
 from autonomedia.core.database.observations import (
@@ -408,6 +411,8 @@ __all__ = [
     "UnknownIdea",
     "NOTE_MAX_CHARS",
     "NOTE_STATES",
+    "TAGS_MAX",
+    "TAG_MAX_CHARS",
     "BadNote",
     "NoteRefused",
     "UnknownNote",
@@ -454,6 +459,7 @@ __all__ = [
     "get_note",
     "list_notes",
     "restore_note",
+    "set_tags",
     "set_whose",
     "MINE",
     "THEIRS",

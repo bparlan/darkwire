@@ -14,6 +14,7 @@
 // The page has the same two rows for every idea: short above, long below. In a
 // row the current text is on the left and its update, if any, on the right.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { altEditor, imagePreview } from './media.js';
@@ -467,6 +468,7 @@ function editorFor(card, label, topic) {
     area.value = shared ? current().texts[card.key] : (draft || card.drafts[0]).body;
     area.rows = Math.min(18, Math.max(6, area.value.split('\n').length + 3));
     area.setAttribute('aria-label', `Text of the ${label} for ${topic}`);
+    helped(area, 'review.text');
     area.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
             event.preventDefault();
@@ -485,8 +487,8 @@ function editorFor(card, label, topic) {
     }
     const row = el('div', null, 'row-actions');
     row.append(
-        button('Save', `Save the ${label} for ${topic}`, () => saveEdit(card, area.value), 'primary'),
-        button('Cancel', `Cancel editing the ${label}`, () => closeEditor(card)),
+        helped(button('Save', `Save the ${label} for ${topic}`, () => saveEdit(card, area.value), 'primary'), 'review.save'),
+        helped(button('Cancel', `Cancel editing the ${label}`, () => closeEditor(card)), 'review.cancel'),
         el('span', 'Ctrl or Cmd + Enter saves · Esc cancels', 'muted'),
     );
     box.append(row);
@@ -504,6 +506,7 @@ function wishBox(card, label, topic) {
     const name = el('label', 'What should change? Leave it empty for other wording.');
     name.append(input);
     input.setAttribute('aria-label', `What to change in the ${label} for ${topic}`);
+    helped(input, 'review.wish');
     input.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
         event.preventDefault();
@@ -511,8 +514,9 @@ function wishBox(card, label, topic) {
     });
     const write = el('button', 'Write it', 'primary');
     write.type = 'submit';
+    helped(write, 'review.write');
     const row = el('div', null, 'row-actions');
-    row.append(write, button('Cancel', `Cancel the new ${label}`, () => closeEditor(card)));
+    row.append(write, helped(button('Cancel', `Cancel the new ${label}`, () => closeEditor(card)), 'review.cancel'));
     form.append(name, row);
     form.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -554,6 +558,7 @@ function platformTabs(card, topic) {
     const bar = el('div', null, 'review-tabs');
     bar.setAttribute('role', 'group');
     bar.setAttribute('aria-label', `Platforms of this text for ${topic}`);
+    helped(bar, 'review.platform');
     for (const draft of card.drafts) {
         const name = platformName(draft.platform);
         const choice = choiceOf(draft);
@@ -579,9 +584,9 @@ function onlyHere(card, topic) {
     const dropped = choiceOf(draft) === DROP;
     row.append(
         el('span', `Only ${name}:`, 'muted'),
-        button('Edit', `Edit the ${name} post for ${topic} only`, () => openEditor(card, draft)),
-        button(dropped ? 'Keep' : 'Drop', `${dropped ? 'Keep' : 'Drop'} the ${name} post for ${topic} only`,
-            () => choose([draft], dropped ? null : DROP)),
+        helped(button('Edit', `Edit the ${name} post for ${topic} only`, () => openEditor(card, draft)), 'review.edit'),
+        helped(button(dropped ? 'Keep' : 'Drop', `${dropped ? 'Keep' : 'Drop'} the ${name} post for ${topic} only`,
+            () => choose([draft], dropped ? null : DROP)), dropped ? 'review.keep' : 'review.drop'),
     );
     return row;
 }
@@ -590,7 +595,7 @@ function moreAbout(draft) {
     const box = el('details', null, 'review-more');
     const bits = ['Details'];
     if (draft.older.length) bits.push(plural(draft.older.length, 'older version'));
-    box.append(el('summary', bits.join(' · ')));
+    box.append(helped(el('summary', bits.join(' · ')), 'review.details'));
     box.append(el('p', `Version ${draft.spec_id.replace(/^v/, '')}, written by ${draft.provider}`, 'muted'));
     const checks = el('ul', null, 'review-checks');
     for (const check of draft.checks) {
@@ -715,6 +720,7 @@ function cardNode(card, number, topic) {
     node.tabIndex = 0;
     node.dataset.ids = card.drafts.map((item) => item.id).join(' ');
     node.dataset.choice = choice;
+    helped(node, 'review.card');
     node.setAttribute('aria-label', `${label} for ${topic}: ${CHOICE_TEXT[choice].toLowerCase()}`);
 
     const head = el('header', null, 'review-card-head');
@@ -746,7 +752,7 @@ function cardNode(card, number, topic) {
     const problems = problemList(card);
     if (problems) node.append(problems);
     if (draft.media) {
-        const image = el('div', null, 'review-image');
+        const image = helped(el('div', null, 'review-image'), 'review.alt');
         image.append(
             imagePreview(draft.media.id, draft.media.alt_text, 'media-thumb'),
             altEditor(draft.media, topic, async () => {
@@ -764,25 +770,25 @@ function cardNode(card, number, topic) {
     }
     const actions = el('div', null, 'row-actions');
     if (choice === DROP) {
-        actions.append(button('Keep', `Keep the ${label} for ${topic}`, () => toggle(card)));
+        actions.append(helped(button('Keep', `Keep the ${label} for ${topic}`, () => toggle(card)), 'review.keep'));
     } else {
         const waiting = card.drafts.filter((item) => choiceOf(item) === LATER);
         if (waiting.length) {
             const where = card.shared ? ` on ${names(waiting)}` : '';
-            actions.append(button(`Approve${where} anyway`, `Approve the ${label} for ${topic}${where} anyway`,
-                () => choose(waiting, APPROVE)));
+            actions.append(helped(button(`Approve${where} anyway`, `Approve the ${label} for ${topic}${where} anyway`,
+                () => choose(waiting, APPROVE)), 'review.approve'));
         }
-        actions.append(button('Drop', `Drop the ${label} for ${topic}`, () => toggle(card)));
+        actions.append(helped(button('Drop', `Drop the ${label} for ${topic}`, () => toggle(card)), 'review.drop'));
         if (keepable(card).length) {
             const keeping = choice === KEEP;
-            actions.append(button(keeping ? 'Use the new text' : 'Keep the old text',
+            actions.append(helped(button(keeping ? 'Use the new text' : 'Keep the old text',
                 keeping ? `Use the new ${label} for ${topic}` : `Keep the old ${label} for ${topic}`,
-                () => toggleKeep(card)));
+                () => toggleKeep(card)), 'review.old'));
         }
     }
     actions.append(
-        button('Edit', `Edit the ${label} for ${topic}`, () => openEditor(card)),
-        button('New version', `Write a new ${label} for ${topic}`, () => newVersion(card)),
+        helped(button('Edit', `Edit the ${label} for ${topic}`, () => openEditor(card)), 'review.edit'),
+        helped(button('New version', `Write a new ${label} for ${topic}`, () => newVersion(card)), 'review.new'),
     );
     node.append(actions);
     if (card.shared && card.drafts.length > 1) node.append(onlyHere(card, topic));
@@ -816,14 +822,14 @@ function platformsOf(idea, size) {
             const when = state === 'posted' && row.at ? ` (${formatWhen(row.at)})` : '';
             name.append(platformIcon(row.platform), platformName(row.platform) + when);
             if (state === 'unused') {
-                name.append(button('Add', `Add ${platformName(row.platform)} to ${idea.topic}`,
-                    () => addTexts(idea, [row.platform])));
+                name.append(helped(button('Add', `Add ${platformName(row.platform)} to ${idea.topic}`,
+                    () => addTexts(idea, [row.platform])), 'review.add'));
             }
             item.append(name);
         }
         if (state === 'none') {
-            item.append(button('Write', `Write the missing ${size} texts for ${idea.topic}`,
-                () => addTexts(idea, rows.map((row) => row.platform))));
+            item.append(helped(button('Write', `Write the missing ${size} texts for ${idea.topic}`,
+                () => addTexts(idea, rows.map((row) => row.platform))), 'review.missing'));
         }
         list.append(item);
     }
@@ -858,12 +864,13 @@ function stepBar(idea) {
     const bar = el('div', null, 'review-bar');
     const step = button(`${stepLabel(picked(idea))} (Enter)`, null, takeStep, 'primary');
     step.id = 'review-step';
+    helped(step, 'review.step');
     bar.append(
         step,
-        button('← Back', 'Previous idea', () => go(index - 1)),
-        button('Skip →', 'Skip this idea for now', () => go(index + 1)),
+        helped(button('← Back', 'Previous idea', () => go(index - 1)), 'review.back'),
+        helped(button('Skip →', 'Skip this idea for now', () => go(index + 1)), 'review.skip'),
     );
-    if (history.length) bar.append(button('Undo (z)', 'Undo the last step', undoStep));
+    if (history.length) bar.append(helped(button('Undo (z)', 'Undo the last step', undoStep), 'review.undo'));
     return bar;
 }
 
@@ -873,11 +880,11 @@ function ideaHead(idea) {
     facts.push(idea.due_at ? `next post from ${formatWhen(idea.due_at)}` : 'can post right away');
     head.append(el('h3', idea.topic), el('span', facts.filter(Boolean).join(' · '), 'muted'));
     if (settled.has(idea.idea_id)) head.append(el('span', 'decided', 'muted'));
-    head.append(button('Open the idea', `Open ${idea.topic}: text, platforms, all drafts`, () => openIdeaPage(idea.idea_id, 'drafts')));
+    head.append(helped(button('Open the idea', `Open ${idea.topic}: text, platforms, all drafts`, () => openIdeaPage(idea.idea_id, 'drafts')), 'review.open'));
     if (idea.link_url) head.append(el('span', idea.link_url, 'muted review-link'));
     if (idea.source_text.trim()) {
         const own = el('details', null, 'review-more');
-        own.append(el('summary', 'Your own text'), el('div', idea.source_text, 'draft-body'));
+        own.append(helped(el('summary', 'Your own text'), 'review.own'), el('div', idea.source_text, 'draft-body'));
         head.append(own);
     }
     if (idea.shareable.length) {
@@ -886,8 +893,8 @@ function ideaHead(idea) {
         const drafts = idea.drafts.filter((draft) => idea.shareable.includes(draft.id));
         const handmade = drafts.filter((draft) => draft.provider === 'operator').length;
         offer.append(
-            button('Write shared texts', `Write shared texts for ${idea.topic}`,
-                () => writeTexts(drafts, { fill: true }, 'Shared texts')),
+            helped(button('Write shared texts', `Write shared texts for ${idea.topic}`,
+                () => writeTexts(drafts, { fill: true }, 'Shared texts')), 'review.shared'),
             el('span', `Writes at most one short and one long text in place of these ${drafts.length} drafts`
                 + `${handmade ? `, ${handmade} of them saved by hand` : ''}. Can be undone.`, 'muted'),
         );
@@ -906,9 +913,9 @@ function finished() {
     const actions = el('div', null, 'row-actions');
     if (open) {
         box.append(el('p', `${plural(open, 'idea')} still ${open === 1 ? 'has' : 'have'} texts to decide.`));
-        actions.append(button('Go through them', null, () => go(nextOpen(0)), 'primary'));
+        actions.append(helped(button('Go through them', null, () => go(nextOpen(0)), 'primary'), 'review.rest'));
     }
-    if (history.length) actions.append(button('Undo (z)', 'Undo the last step', undoStep));
+    if (history.length) actions.append(helped(button('Undo (z)', 'Undo the last step', undoStep), 'review.undo'));
     box.append(actions);
     return box;
 }

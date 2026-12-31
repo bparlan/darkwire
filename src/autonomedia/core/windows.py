@@ -79,11 +79,20 @@ def _spans(
 def state(now: datetime, text: str, timezone: str) -> dict[str, Any]:
     """Whether a window is open at ``now``, when it closes, when the next opens.
 
-    With no windows it is always open (``always``). Instants are aware UTC.
+    With no windows it is always open (``always``). ``span`` is the open window,
+    or else the next one, from start to end; ``per_day`` counts the windows.
+    Instants are aware UTC.
     """
     windows = parse(text)
     if not windows:
-        return {"always": True, "open": True, "closes_at": None, "opens_at": None}
+        return {
+            "always": True,
+            "open": True,
+            "closes_at": None,
+            "opens_at": None,
+            "span": None,
+            "per_day": 0,
+        }
     zone = _zone(timezone)
     local_day = now.astimezone(zone).date()
     spans = sorted(
@@ -98,6 +107,8 @@ def state(now: datetime, text: str, timezone: str) -> dict[str, Any]:
         "open": current is not None,
         "closes_at": current[1] if current else None,
         "opens_at": upcoming[0],
+        "span": current or upcoming,
+        "per_day": len(windows),
     }
 
 

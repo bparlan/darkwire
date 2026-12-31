@@ -51,6 +51,7 @@ from autonomedia.scheduler.pins import (
     pin_time,
 )
 from autonomedia.scheduler.ranking import rank_eligible
+from autonomedia.scheduler.timing import calm_day, pause_after, starts_at
 from autonomedia.site.feed import on_site
 
 # D3: a published variant is spent on its platform; it never posts again.
@@ -72,6 +73,8 @@ CAMPAIGN_REASONS = {
 
 # D5 (P5.1): outside every posting window nothing is due; it is not made up.
 WINDOW_REASON = "outside the posting windows"
+#: The window is open, but this platform starts a little later in it.
+START_REASON = "starts a little later in this window"
 
 
 # Audit A1: the latest attempt clicked Publish but proved nothing (or was
@@ -131,6 +134,7 @@ _REASON_ACTIONS: tuple[tuple[str, str], ...] = (
     ),
     (PASSED_OVER_REASON, "Wait; it is tried again when the hold ends."),
     (WINDOW_REASON, "Wait for the next posting window."),
+    (START_REASON, "Wait a few minutes; posts do not go out on the dot."),
     ("link used within the window", "Wait for the link window or change the link."),
     ("stored draft is empty", "Redraft it in All drafts."),
     ("unresolved brand token", "Fix the handle in Brands, then re-render the draft."),
@@ -149,6 +153,7 @@ def _next_action(reasons: list[str]) -> str | None:
 
 _TIMING_REASON_PREFIXES: tuple[str, ...] = (
     WINDOW_REASON,
+    START_REASON,
     "platform minimum gap",
     "global minimum gap",
     "daily cap reached",
@@ -499,7 +504,21 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
     # M40S1: a set time stands above the rhythm (due, turns, link, windows);
     # caps, gaps, halts and every safety rule below still hold it.
     timed = phase in (AHEAD, NOW)
+    # Irregular times are for a platform with a calm day: a late start costs
+    # room in the window, and the daily cap counts 24 hours back. A pair close
+    # to its longest gap does without them too.
+    slack = slack_days(content, current)
+    hurried = (slack is not None and slack <= RECURRING_LEAD_DAYS) or not calm_day(
+        facts.daily_need.get(platform, 0.0),
+        facts.caps.get(platform),
+        facts.window["per_day"],
+    )
+    spread = timedelta(minutes=0 if hurried else settings.sched_spread_minutes)
+    # The minutes a post went out late do not count for the next one: without
+    # this every late start would push the rhythm later, until it skips a day.
     due = current if timed else next_due(enriched, current)
+    if due > current:
+        due = max(current, due - spread)
     next_eligible = due
     expires = lifetime_expires_at(content)
     retired = expires is not None and current >= expires
@@ -512,9 +531,14 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
     if phase == AHEAD:
         reasons.append(PIN_REASON)
         next_eligible = max(next_eligible, pin_time(content) or next_eligible)
-    if not facts.window["open"] and not timed:
-        reasons.append(WINDOW_REASON)
-        next_eligible = max(next_eligible, facts.window["opens_at"])
+    if facts.window["span"] is not None and not timed:
+        opens, closes = facts.window["span"]
+        start = starts_at(platform, opens, closes, spread)
+        if not facts.window["open"]:
+            reasons.append(WINDOW_REASON)
+        elif current < start:
+            reasons.append(START_REASON)
+        next_eligible = max(next_eligible, start)
     if facts.halt:
         reasons.append(f"halted: {facts.halt}")
     if platform in facts.halted_platforms:
@@ -567,15 +591,18 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
             next_eligible = max(next_eligible, cap_until)
     last_platform = facts.platform_last.get(platform)
     if last_platform:
-        gap_until = last_platform + timedelta(minutes=settings.sched_min_gap_minutes)
-        if current < gap_until:
+        # A gap of 0 is no gap, also when the clock was set back a little.
+        gap = timedelta(minutes=settings.sched_min_gap_minutes)
+        gap_until = last_platform + gap
+        if gap and current < gap_until:
             reasons.append("platform minimum gap")
             next_eligible = max(next_eligible, gap_until)
     if facts.global_last:
-        global_until = facts.global_last + timedelta(
-            minutes=settings.sched_global_gap_minutes
-        )
-        if current < global_until:
+        gap = timedelta(minutes=settings.sched_global_gap_minutes)
+        if not timed and not facts.window["always"]:
+            gap = pause_after(facts.global_last, gap, spread)
+        global_until = facts.global_last + gap
+        if gap and current < global_until:
             reasons.append("global minimum gap")
             next_eligible = max(next_eligible, global_until)
     if retired:
@@ -593,8 +620,8 @@ def _evaluate_row(facts: ViewFacts, content: dict[str, Any]) -> RowVerdict:
         reasons.append(reuse[0])
         next_eligible = max(next_eligible, reuse[1] or next_eligible)
     interval = repeat_interval_days(enriched, int(enriched["pool_size"]))
-    waits = {} if timed else campaign_waits(content, interval, current)
-    slack = slack_days(content, current)
+    waits = {} if timed else campaign_waits(content, interval, current + spread)
+    waits = {name: until - spread for name, until in waits.items()}
     if (
         facts.full_until is not None
         and not timed

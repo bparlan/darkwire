@@ -132,6 +132,7 @@ export const SCHEDULER_TIMING_REASONS = [
     'global minimum gap',
     'daily cap reached',
     'repeat not due',
+    'starts a little later in this window',
     'link used within the window',
 ];
 
@@ -160,7 +161,8 @@ export function schedulerGateCell(entry) {
         rank.title = `turn order ${entry.rank}; seed ${entry.turn_seed}`;
         cell.appendChild(rank);
     }
-    if (entry.overdue_days != null) {
+    // Owed only where it can go out: not while paused or on a platform that is off.
+    if (entry.overdue_days != null && !['paused', 'blocked'].includes(entry.state)) {
         const owed = entry.overdue_days === 'never shown'
             ? 'owes first post'
             : `overdue ${Math.ceil(entry.overdue_days)} d`;

@@ -339,6 +339,9 @@ Schema v32: `text` holds the operator's own words and may be empty when `theirs`
 people's, with `theirs_by` (a name) and `theirs_link` (a public post). `whose_open` is 1 until the
 operator said whose words a long text holds.
 
+`note_tags` (schema v34): `note_id`, `tag` as the operator spelled it first; compared without case and
+accents (`notes.folded`). It goes with its note.
+
 `note_messages` (schema v32): `ref` (names a message for good), `note_id`, `words` (what that message
 said, so that a correction changes its own part; empty for the bot's answers). It goes with its note.
 

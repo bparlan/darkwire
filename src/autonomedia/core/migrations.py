@@ -668,6 +668,16 @@ def _v32_note_words(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v34_note_tags(conn: sqlite3.Connection) -> None:
+    """The operator's own tags on a note (M45S2)."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS note_tags ("
+        "note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE, "
+        "tag TEXT NOT NULL, "
+        "PRIMARY KEY (note_id, tag))"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -704,6 +714,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(31, "articles on their way to the website", _v31_article_posts),
     Migration(32, "whose words a note holds; note_messages", _v32_note_words),
     Migration(33, "one-time ideas that go out at once", _v33_right_away),
+    Migration(34, "tags on notes: note_tags", _v34_note_tags),
 )
 LATEST = MIGRATIONS[-1].version
 

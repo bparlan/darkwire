@@ -173,6 +173,7 @@ article only if you created it or the operator ticked *Agents may read this*; an
 | `media.draft_alt` | draft | Propose alt text with the vision model (operator only: agents and chat are refused); nothing is saved |
 | `ideas.change` | settings | Change several ideas at once: category, rhythm, platforms, pause, archive; only the operator may change whether they carry `#ad` |
 | `notes.list` | private | The operator's private notes in one state (operator only) |
+| `notes.tag` | private | Give a note these tags (operator only) |
 | `notes.add` | private | Keep a private note as typed (operator only) |
 | `notes.edit` | private | Change an open note's text (operator only) |
 | `notes.drop` | private | Put an open note away (operator only) |

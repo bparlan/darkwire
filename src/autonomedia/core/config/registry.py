@@ -360,6 +360,21 @@ REGISTRY: tuple[SettingSpec, ...] = (
         place="everyday",
     ),
     SettingSpec(
+        "sched_spread_minutes",
+        "Pacing",
+        "Irregular times",
+        "Posts do not go out on the dot: each platform starts up to this long "
+        "after a window opens, and the pauses between posts vary too. 0 turns "
+        "it off. A post with a set time keeps its time, and a platform with "
+        "many posts a day starts when the window opens.",
+        "float",
+        40.0,
+        env="SCHED_SPREAD_MINUTES",
+        minimum=0,
+        maximum=240,
+        unit="minutes",
+    ),
+    SettingSpec(
         "sched_max_interval_days",
         "Pacing",
         "Longest repeat interval",

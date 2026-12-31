@@ -232,6 +232,7 @@
   "set_pinned_at",
   "set_platform_publish_state",
   "set_runtime_flag",
+  "set_tags",
   "set_verification",
   "set_whose",
   "site_post_at",

@@ -359,7 +359,7 @@ def _notes(call: Callable[[], Any]) -> Any:
         raise ActionError("not_found", str(exc)) from None
 
 
-def _notes_list(state: str = "open") -> dict[str, Any]:
+def _notes_list(state: str = "open", q: str = "", tag: str = "") -> dict[str, Any]:
     from autonomedia.core.database import NOTE_STATES, list_notes
 
     if state not in NOTE_STATES:
@@ -368,7 +368,13 @@ def _notes_list(state: str = "open") -> dict[str, Any]:
             f"unknown state {state!r}",
             f"use any of {', '.join(NOTE_STATES)}",
         )
-    return list_notes(state)
+    return list_notes(state, q=q, tag=tag)
+
+
+def _notes_tag(note_id: str, tags: list[str] | None = None) -> dict[str, Any]:
+    from autonomedia.core.database import set_tags
+
+    return {"note": _notes(lambda: set_tags(note_id, tags or []))}
 
 
 def _notes_add(text: str) -> dict[str, Any]:
@@ -1422,7 +1428,21 @@ for _action in (
         "The operator's private notes in one state, newest first (operator only)",
         Permission.PRIVATE,
         _notes_list,
-        (Param("state", "str", "open, used or dropped", default="open"),),
+        (
+            Param("state", "str", "open, used or dropped", default="open"),
+            Param("q", "str", "words the note must hold", default=""),
+            Param("tag", "str", "only notes with this tag", default=""),
+        ),
+    ),
+    Action(
+        "notes.tag",
+        "Give a note these tags instead of the ones it has (operator only)",
+        Permission.PRIVATE,
+        _notes_tag,
+        (
+            Param("note_id", "str", "the note", required=True),
+            Param("tags", "list[str]", "all its tags; none takes them away"),
+        ),
     ),
     Action(
         "notes.add",

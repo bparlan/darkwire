@@ -23,9 +23,9 @@
     <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-    <a class="skip-link" href="#main-content">Skip to content</a>
+    <a class="skip-link" data-help="frame.skip" href="#main-content">Skip to content</a>
     <p id="app-announcer" class="sr-only" role="status" aria-live="polite"></p>
-    <button id="nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="sidebar">☰ Menu</button>
+    <button id="nav-toggle" data-help="frame.menu" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="sidebar">☰ Menu</button>
 
     <div class="layout">
         <aside id="sidebar" class="sidebar">
@@ -35,26 +35,26 @@
             </h1>
 
             <div class="rail-new">
-                <button type="button" id="rail-new-idea" aria-label="New idea, key n">+ New idea <kbd>n</kbd></button>
-                <button type="button" id="open-command" aria-label="Find a page, campaign or command">Find <kbd id="open-command-key">⌘K</kbd></button>
-                <button type="button" id="open-chat" aria-label="Chat, key c" aria-expanded="false" aria-controls="chat-drawer" hidden>Chat <kbd>c</kbd></button>
+                <button type="button" id="rail-new-idea" data-help="frame.new" aria-label="New idea, key n">+ New idea <kbd>n</kbd></button>
+                <button type="button" id="open-command" data-help="frame.find" aria-label="Find a page, campaign or command">Find <kbd id="open-command-key">⌘K</kbd></button>
+                <button type="button" id="open-chat" data-help="frame.chat" aria-label="Chat, key c" aria-expanded="false" aria-controls="chat-drawer" hidden>Chat <kbd>c</kbd></button>
             </div>
             <nav class="rail-nav" aria-label="Main navigation">
-                <button type="button" class="nav-item" data-open="today" aria-current="page" aria-label="Today" aria-describedby="nav-today-status">
+                <button type="button" class="nav-item" data-open="today" data-help="menu.today" aria-current="page" aria-label="Today" aria-describedby="nav-today-status">
                     <span class="nav-label">Today</span>
                     <span class="nav-metric" id="nav-today-status"><span class="sr-only">Needs you </span><span class="status-value" id="status-today" data-tone="muted">—</span></span>
                 </button>
-                <button type="button" class="nav-item" data-open="library" aria-label="Library">
+                <button type="button" class="nav-item" data-open="library" data-help="menu.library" aria-label="Library">
                     <span class="nav-label">Library</span>
                 </button>
-                <button type="button" class="nav-item" data-open="calendar" aria-label="Calendar">
+                <button type="button" class="nav-item" data-open="calendar" data-help="menu.calendar" aria-label="Calendar">
                     <span class="nav-label">Calendar</span>
                 </button>
-                <button type="button" class="nav-item" data-open="inbox" aria-label="Inbox" aria-describedby="nav-inbox-status">
+                <button type="button" class="nav-item" data-open="inbox" data-help="menu.inbox" aria-label="Inbox" aria-describedby="nav-inbox-status">
                     <span class="nav-label">Inbox</span>
                     <span class="nav-metric" id="nav-inbox-status"><span class="sr-only">Unread </span><span class="status-value" id="status-inbox" data-tone="muted">—</span></span>
                 </button>
-                <button type="button" class="nav-item" data-open="setup" aria-label="Setup">
+                <button type="button" class="nav-item" data-open="setup" data-help="menu.setup" aria-label="Setup">
                     <span class="nav-label">Setup</span>
                 </button>
             </nav>
@@ -62,12 +62,12 @@
             <section id="rail-live" class="rail-live" aria-label="Live status">
                 <div class="live-box live-box--needs">
                     <span class="live-key">Needs you</span>
-                    <ul class="live-events live-needs" id="live-needs" aria-label="Needs you"></ul>
+                    <ul class="live-events live-needs" id="live-needs" data-help="panel.needs" aria-label="Needs you"></ul>
                 </div>
                 <div class="live-box live-box--status">
                     <div class="live-head">
                         <span class="live-key">Next</span>
-                        <span class="live-value" data-testid="live-mode" id="live-mode">—</span>
+                        <span class="live-value" data-testid="live-mode" data-help="panel.mode" id="live-mode">—</span>
                     </div>
                     <p class="live-halt" data-testid="live-halt" id="live-halt" hidden></p>
                     <p class="live-note" data-testid="live-scheduler" id="live-scheduler" hidden></p>
@@ -76,46 +76,49 @@
                 </div>
                 <div class="live-box">
                     <span class="live-key">Platforms</span>
-                    <ul class="live-platforms" id="live-platforms" aria-label="Platform signals"></ul>
+                    <ul class="live-platforms" id="live-platforms" data-help="panel.platform" aria-label="Platform signals"></ul>
                     <p class="live-note" data-testid="live-locked" id="live-locked" hidden></p>
                 </div>
                 <div class="live-box" id="live-replies-block" hidden>
                     <span class="live-key">Replies</span>
-                    <ul class="live-events" id="live-replies" aria-label="New replies"></ul>
+                    <ul class="live-events" id="live-replies" data-help="panel.reply" aria-label="New replies"></ul>
                 </div>
                 <p class="live-note" data-testid="live-updated" id="live-updated">Loading…</p>
             </section>
 
             <div class="rail-footer">
                 <div class="status-version" role="status" aria-label="Version"><span class="status-key">v</span><span class="status-value" id="status-version" data-tone="muted">-</span></div>
-                <p class="rail-credit">developed by <a href="https://www.bparlan.com" target="_blank" rel="noopener noreferrer">@bparlan</a></p>
+                <p class="rail-credit" data-help="frame.credit">developed by <a href="https://www.bparlan.com" target="_blank" rel="noopener noreferrer">@bparlan</a></p>
             </div>
         </aside>
 
-        <div class="activity-bar" id="activity-bar" role="status" aria-live="polite" aria-label="Activity">
-            <span class="activity-now" id="activity-now" data-tone="idle">Ready</span>
-            <span class="activity-background" id="activity-background"></span>
+        <div class="bottom-bar">
+            <p id="help-line" class="help-line" data-kind="state">Loading…</p>
+            <div class="activity-bar" id="activity-bar" role="status" aria-live="polite" aria-label="Activity">
+                <span class="activity-now" id="activity-now" data-tone="idle">Ready</span>
+                <span class="activity-background" id="activity-background"></span>
+            </div>
         </div>
 
         <main class="main" id="main-content" tabindex="-1">
             <div id="halt-banner" class="halt-banner" role="alert" hidden>
                 <strong>Scheduler halted:</strong>
                 <span id="halt-reason">an interrupted publish attempt needs review</span>
-                <button id="clear-halt-btn" type="button" aria-label="Clear halt">Clear halt</button>
+                <button id="clear-halt-btn" data-help="frame.clear-halt" type="button" aria-label="Clear halt">Clear halt</button>
             </div>
             <div id="platform-halts" class="halt-banner platform-halts" role="alert" aria-label="Halted platforms" hidden>
                 <strong>Halted platforms</strong> (the others keep publishing):
-                <ul id="platform-halt-list" class="platform-halt-list"></ul>
+                <ul id="platform-halt-list" data-help="frame.clear-halt" class="platform-halt-list"></ul>
             </div>
             <nav id="page-tabs" class="page-tabs" aria-label="Page tabs">
-                <button type="button" class="nav-item" data-page="today" data-view="today" aria-current="page" aria-label="Overview">
+                <button type="button" class="nav-item" data-page="today" data-view="today" data-help="tab.today" aria-current="page" aria-label="Overview">
                     <span class="nav-label">Overview</span>
                 </button>
-                <button type="button" class="nav-item" data-page="today" data-view="review" aria-label="Review" aria-describedby="nav-review-status">
+                <button type="button" class="nav-item" data-page="today" data-view="review" data-help="tab.review" aria-label="Review" aria-describedby="nav-review-status">
                     <span class="nav-label">Review</span>
                     <span class="nav-metric" id="nav-review-status"><span class="sr-only">Ideas waiting </span><span class="status-value" id="status-reviewq" data-tone="muted">—</span></span>
                 </button>
-                <button type="button" class="nav-item" data-page="today" data-view="suggestions" aria-label="Suggestions" aria-describedby="nav-suggestions-status">
+                <button type="button" class="nav-item" data-page="today" data-view="suggestions" data-help="tab.suggestions" aria-label="Suggestions" aria-describedby="nav-suggestions-status">
                     <span class="nav-label">Suggestions</span>
                     <span class="nav-metric" id="nav-suggestions-status"><span class="sr-only">Open </span><span class="status-value" id="status-suggestions" data-tone="muted">—</span></span>
                 </button>
@@ -174,26 +177,26 @@
                 <div class="view-head">
                     <h2 class="page-title">Today</h2>
                     <div class="mode-switch" role="group" aria-label="Scheduler mode">
-                        <button type="button" data-scheduler-mode="off" aria-pressed="false">Off</button>
-                        <button type="button" data-scheduler-mode="dry" aria-pressed="false">Rehearsal</button>
-                        <button type="button" data-scheduler-mode="live" aria-pressed="false">Live</button>
+                        <button type="button" data-scheduler-mode="off" data-help="mode.off" aria-pressed="false">Off</button>
+                        <button type="button" data-scheduler-mode="dry" data-help="mode.dry" aria-pressed="false">Rehearsal</button>
+                        <button type="button" data-scheduler-mode="live" data-help="mode.live" aria-pressed="false">Live</button>
                     </div>
                 </div>
                 <p id="today-mode" class="today-mode" data-tone="muted" role="status"></p>
                 <section class="card" aria-label="Needs you">
                     <h3>Needs you</h3>
-                    <ol id="today-needs" class="today-needs"><li class="muted">Loading…</li></ol>
+                    <ol id="today-needs" data-help="today.need" class="today-needs"><li class="muted">Loading…</li></ol>
                 </section>
                 <section id="today-question" class="card question" aria-label="A question for you" hidden></section>
                 <div class="today-grid">
                     <section class="card" aria-label="Next posts">
                         <h3>Next posts</h3>
                         <p id="today-next-note" class="muted" role="status" aria-live="polite">Working out the times…</p>
-                        <ol id="today-next" class="timeline-list"></ol>
+                        <ol id="today-next" data-help="today.pause" class="timeline-list"></ol>
                     </section>
                     <section class="card" aria-label="Posted in the last 24 hours">
                         <h3>Posted in the last 24 hours</h3>
-                        <ol id="today-posted" class="timeline-list"></ol>
+                        <ol id="today-posted" data-help="today.post" class="timeline-list"></ol>
                     </section>
                 </div>
             </section>
@@ -285,7 +288,13 @@
                         <button id="note-keep" class="primary" type="button">Keep note</button>
                     </div>
                     <div id="telegram-line" class="telegram-line" role="group" aria-label="Telegram" hidden></div>
-                    <div id="notes-filters" class="inbox-filters" role="group" aria-label="Show"></div>
+                    <div class="notes-find">
+                        <label for="notes-search" class="sr-only">Search notes</label>
+                        <input type="search" id="notes-search" placeholder="Search notes" autocomplete="off">
+                        <div id="notes-filters" class="inbox-filters" role="group" aria-label="Show"></div>
+                    </div>
+                    <div id="notes-tags" class="notes-tags" role="group" aria-label="Tags" hidden></div>
+                    <datalist id="notes-known-tags"></datalist>
                     <p id="notes-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
                     <ol id="notes-list" class="notes-list" aria-label="Notes"></ol>
                 </div>
@@ -533,7 +542,7 @@
                 <div class="card">
                     <div class="view-head">
                         <h2 class="page-title">Review</h2>
-                        <button id="review-refresh-btn" type="button">Refresh</button>
+                        <button id="review-refresh-btn" data-help="review.refresh" type="button">Refresh</button>
                     </div>
                     <p id="review-summary" class="view-summary">Loading…</p>
                     <p id="review-off" class="muted" hidden></p>
@@ -542,11 +551,11 @@
                 </div>
                 <div id="review-list" class="review-list"></div>
                 <div id="review-trust" class="card" hidden>
-                    <ul id="review-scopes" class="engagement-sources" aria-label="Trusted scopes"></ul>
+                    <ul id="review-scopes" data-help="review.scope" class="engagement-sources" aria-label="Trusted scopes"></ul>
                     <section id="review-confidence" class="review-confidence" aria-label="Auto-approve" hidden>
                         <h3>Auto-approve</h3>
                         <p class="muted">Offered per scope after a clean record at Trusted; you turn it on. Each auto-approved draft waits out a veto window before it can post; reject it there to veto. Any rejection, edit, needs-review, halt or drop in engagement turns it off again.</p>
-                        <ul id="confidence-scopes" class="inbox-list" aria-label="Scopes and their auto-approve offer"></ul>
+                        <ul id="confidence-scopes" data-help="review.auto" class="inbox-list" aria-label="Scopes and their auto-approve offer"></ul>
                         <h4>Waiting out the veto window</h4>
                         <ul id="confidence-waiting" class="inbox-list" aria-label="Auto-approved drafts in their veto window"></ul>
                     </section>
@@ -1235,8 +1244,8 @@
 
     <div id="undo-note" class="undo-note" role="region" aria-label="Undo" hidden>
         <span id="undo-text" role="status" aria-live="polite"></span>
-        <button type="button" id="undo-button">Undo <kbd>z</kbd></button>
-        <button type="button" id="undo-close" class="link-button" aria-label="Close the note">✕</button>
+        <button type="button" id="undo-button" data-help="frame.undo">Undo <kbd>z</kbd></button>
+        <button type="button" id="undo-close" data-help="frame.undo-close" class="link-button" aria-label="Close the note">✕</button>
     </div>
 
     <dialog id="draft-dialog" class="app-dialog wide" aria-labelledby="draft-dialog-title">

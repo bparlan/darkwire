@@ -1,0 +1,96 @@
+// frontend/static/help.js
+//
+// The large line of the bottom bar. It says how things stand; while the mouse
+// or the keyboard is on a control, it says what that control does. What runs
+// and what failed has its own line below (activity.js), so neither hides the
+// other. The texts are in help_texts.js.
+
+import { HELP } from './help_texts.js';
+import { PLATFORM_LABELS } from './shared.js';
+
+const CONTROLS = 'button, a[href], input, select, textarea, summary, [tabindex="0"]';
+
+let state = 'Loading…';
+let shown = null; // the control being explained
+
+function line() {
+    return document.getElementById('help-line');
+}
+
+// Name a control's explanation while building it.
+export function helped(node, key) {
+    node.dataset.help = key;
+    return node;
+}
+
+export function helpFor(node) {
+    const control = node.closest?.(CONTROLS);
+    const key = control?.closest('[data-help]')?.dataset.help;
+    return (key && HELP[key]) || '';
+}
+
+function render() {
+    const text = shown?.isConnected ? helpFor(shown) : '';
+    if (!text) shown = null;
+    line().textContent = text || state;
+    line().dataset.kind = text ? 'help' : 'state';
+}
+
+function describe(node, on) {
+    const ids = (node.getAttribute('aria-describedby') || '').split(' ').filter((id) => id && id !== 'help-line');
+    if (on) ids.push('help-line');
+    if (ids.length) node.setAttribute('aria-describedby', ids.join(' '));
+    else node.removeAttribute('aria-describedby');
+}
+
+function show(node) {
+    const control = node?.closest?.(CONTROLS) || null;
+    shown = control;
+    render();
+}
+
+function when(iso, timeZone) {
+    const at = new Date(iso);
+    const parts = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false };
+    try {
+        return new Intl.DateTimeFormat('en-GB', { ...parts, timeZone }).format(at);
+    } catch {
+        return new Intl.DateTimeFormat('en-GB', parts).format(at); // unknown zone
+    }
+}
+
+// How things stand, in one sentence or two.
+export function stateText(data) {
+    if (data.scheduler?.halted) return 'Posting has stopped. Look at the message at the top of the page.';
+    if (data.moved) return 'This copy has moved to another machine. Nothing is posted from here.';
+    const mode = data.mode?.value || 'off';
+    if (mode === 'off') return 'Automatic posting is off. Approved texts wait.';
+    if (mode === 'dry') return 'Rehearsal: nothing is posted.';
+    if (data.safe_mode || data.publish_enabled === false) return 'Live, but locked: nothing is posted. Settings says what unlocks it.';
+    const next = data.next_posts?.[0];
+    if (!next) return 'Live. Nothing is due.';
+    const platform = PLATFORM_LABELS[next.platform] || next.platform;
+    return `Live. Next: ${next.idea_topic || next.idea_id} on ${platform}, ${when(next.at, data.timezone)}.`;
+}
+
+export function installHelp() {
+    document.addEventListener('pointerover', (event) => {
+        if (event.pointerType === 'mouse') show(event.target);
+    });
+    document.documentElement.addEventListener('pointerleave', () => show(null));
+    document.addEventListener('focusin', (event) => {
+        // Only the keyboard: a click has shown its explanation already.
+        if (!event.target.matches(':focus-visible')) return;
+        show(event.target);
+        if (shown && helpFor(shown)) describe(shown, true);
+    });
+    document.addEventListener('focusout', (event) => {
+        if (event.target.getAttribute?.('aria-describedby')?.includes('help-line')) describe(event.target, false);
+        if (shown === event.target) show(null);
+    });
+    document.addEventListener('autonomedia:rail', (event) => {
+        state = stateText(event.detail);
+        render();
+    });
+    render();
+}

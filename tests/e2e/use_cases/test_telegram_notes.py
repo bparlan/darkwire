@@ -28,13 +28,11 @@ def _note(page: Page, words: str) -> Locator:
 
 def _wait_for(page: Page, base: str, words: str) -> Locator:
     """Read the page again until the message has become a note."""
-    page.wait_for_function(
-        """async ([url, words]) => {
-            const { notes } = await (await fetch(url)).json();
-            return notes.some((n) => `${n.text}${n.theirs}`.includes(words));
-        }""",
-        arg=[f"{base}/api/notes", words],
-    )
+    for _ in range(100):
+        notes = page.request.get(f"{base}/api/notes").json()["notes"]
+        if any(words in f"{note['text']}{note['theirs']}" for note in notes):
+            break
+        page.wait_for_timeout(100)
     open_view(page, "Today")
     open_view(page, "Notes")
     return _note(page, words)

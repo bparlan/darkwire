@@ -19,6 +19,7 @@ export const SETTING_WORDS = {
     posting_windows: 'hours quiet times',
     sched_min_gap_minutes: 'pause between posts',
     sched_global_gap_minutes: 'pause between posts',
+    sched_spread_minutes: 'random time timing exact minute',
     engagement_interval_minutes: 'engagement likes inbox',
     recurring_max_gap_days: 'repeat overdue',
     site_url: 'blog website address posts',

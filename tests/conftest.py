@@ -192,6 +192,8 @@ def _any_time(_clean_operator_environment, monkeypatch):
     # Posting windows (P5.1) depend on the clock; tests that are not about them
     # must not pass or fail by the hour they run. Window tests set their own.
     monkeypatch.setenv("POSTING_WINDOWS", "any")
+    # Irregular times (v0.60.0) too: only their own tests ask for them.
+    monkeypatch.setenv("SCHED_SPREAD_MINUTES", "0")
 
 
 @pytest.fixture(autouse=True)

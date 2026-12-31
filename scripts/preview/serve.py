@@ -36,7 +36,7 @@ from tests.fake_github import REPOSITORY
 
 PAGE = Path(__file__).with_name("pretend.html")
 BANNER = (
-    '<a href="/pretend" target="_blank" style="position:fixed;bottom:3rem;right:1rem;'
+    '<a href="/pretend" target="_blank" style="position:fixed;bottom:5rem;right:1rem;'
     "z-index:99;background:#ffd400;color:#000;padding:.4rem .7rem;font:bold 13px "
     'monospace;text-decoration:none">PREVIEW: nothing here is real. See the pretend '
     "world ↗</a>"

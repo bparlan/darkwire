@@ -4,6 +4,7 @@
 // screen (review_steps.js), with the trusted scopes and auto-approve below it
 // (M31). Nothing here publishes.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { startRound } from './review_steps.js';
 import { confirmAction, noticeAction } from './ui.js';
@@ -153,9 +154,11 @@ function waitingItem(row) {
     const veto = el('button', 'Veto');
     veto.type = 'button';
     veto.setAttribute('aria-label', `Veto the auto-approved ${platform} draft for ${row.idea_topic}`);
+    helped(veto, 'review.veto');
     veto.addEventListener('click', () => act(row, 'reject'));
     const now = el('button', 'Approve now');
     now.type = 'button';
+    helped(now, 'review.now');
     now.addEventListener('click', () => act(row, 'approve'));
     actions.append(veto, now);
     item.append(actions);

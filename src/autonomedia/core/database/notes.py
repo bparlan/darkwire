@@ -10,16 +10,22 @@ own words can become an idea or an article.
 
 from __future__ import annotations
 
+import json
+import re
 import sqlite3
+import unicodedata
 import uuid
+from collections import Counter
 from typing import Any
 
 from autonomedia.core.database.connection import _db_lock, get_pool
-from autonomedia.core.database.schema import MAX_PAGE_SIZE, _page_clause, _sqlite_now
+from autonomedia.core.database.schema import MAX_PAGE_SIZE, _sqlite_now
 from autonomedia.core.events import insert as _event
 from autonomedia.core.status import ATTEMPTING, NEEDS_REVIEW, POSTED, PUBLISHED
 
 NOTE_MAX_CHARS = 10_000
+TAG_MAX_CHARS = 30
+TAGS_MAX = 10
 #: Where a note was written.
 NOTE_SOURCES = ("dashboard", "cli", "telegram")
 MINE, THEIRS = "mine", "theirs"
@@ -48,7 +54,8 @@ _NOTES = f"""
            CASE WHEN COALESCE(x.idea_id, x.article_id) IS NOT NULL THEN '{USED}'
                 WHEN x.dropped_at IS NOT NULL THEN '{DROPPED}'
                 ELSE '{OPEN}' END AS state,
-           (SELECT text FROM questions WHERE id = x.question_id) AS question
+           (SELECT text FROM questions WHERE id = x.question_id) AS question,
+           (SELECT json_group_array(tag) FROM note_tags WHERE note_id = x.id) AS tags
     FROM (SELECT n.rowid AS position, n.*, {_IDEA} AS idea_id,
           {_ARTICLE} AS article_id FROM notes n) x
 """
@@ -77,7 +84,39 @@ def _checked(text: str, *, may_be_empty: bool = False) -> str:
 
 
 def _public(row: sqlite3.Row) -> dict[str, Any]:
-    return {key: row[key] for key in row.keys() if key != "position"}  # noqa: SIM118
+    note = {key: row[key] for key in row.keys() if key != "position"}  # noqa: SIM118
+    return {**note, "tags": sorted(json.loads(note["tags"]), key=folded)}
+
+
+def folded(text: str) -> str:
+    """The text for comparing: no case, no accents, the Turkish i's alike."""
+    plain = unicodedata.normalize("NFKD", text.casefold().replace("ı", "i"))
+    return "".join(char for char in plain if not unicodedata.combining(char))
+
+
+def clean_tags(tags: list[str]) -> list[str]:
+    """Tags as stored: no ``#``, single spaces, each once whatever its case.
+
+    Raises:
+        BadNote: a tag is too long, or there are too many.
+    """
+    kept: dict[str, str] = {}
+    for raw in tags:
+        tag = " ".join(re.sub(r"[#,]", " ", raw).split())
+        if len(tag) > TAG_MAX_CHARS:
+            raise BadNote(f"a tag has at most {TAG_MAX_CHARS} characters")
+        if tag:
+            kept.setdefault(folded(tag), tag)
+    if len(kept) > TAGS_MAX:
+        raise BadNote(f"a note has at most {TAGS_MAX} tags")
+    return list(kept.values())
+
+
+def _has_words(note: dict[str, Any], words: list[str]) -> bool:
+    """Whether every word is somewhere in the note, its author or its tags."""
+    parts = (note["text"], note["theirs"], note["theirs_by"], *note["tags"])
+    text = folded("\n".join(part for part in parts if part))
+    return all(word in text for word in words)
 
 
 def find_note(conn: sqlite3.Connection, note_id: str) -> dict[str, Any]:
@@ -183,24 +222,64 @@ def get_note(note_id: str) -> dict[str, Any]:
         return find_note(get_pool(), note_id)
 
 
-def list_notes(state: str = OPEN, limit: int = MAX_PAGE_SIZE) -> dict[str, Any]:
-    """The notes in one state, newest first, and how many each state has."""
+def list_notes(
+    state: str = OPEN, limit: int = MAX_PAGE_SIZE, *, q: str = "", tag: str = ""
+) -> dict[str, Any]:
+    """The notes in one state, newest first, and how many each state has.
+
+    ``q`` keeps the notes that hold every one of its words and ``tag`` those with
+    that tag; the counts follow both. ``tags`` names every tag in use with its
+    number of notes, whatever is searched for.
+    """
     if state not in NOTE_STATES:
         raise ValueError(f"unknown note state {state!r}")
-    params: list[object] = [state]
-    page = _page_clause(limit, 0, params)
+    with _db_lock:
+        rows = (
+            get_pool()
+            .execute(
+                f"SELECT * FROM ({_NOTES}) ORDER BY created_at DESC, position DESC"
+            )
+            .fetchall()
+        )
+    notes = [_public(row) for row in rows]
+    used = Counter(name for note in notes for name in note["tags"])
+    words, wanted = folded(q).split(), folded(tag.strip())
+    found = [
+        note
+        for note in notes
+        if _has_words(note, words)
+        and (not wanted or wanted in map(folded, note["tags"]))
+    ]
+    counts = Counter(note["state"] for note in found)
+    return {
+        "notes": [note for note in found if note["state"] == state][:limit],
+        "counts": {name: counts[name] for name in NOTE_STATES},
+        "tags": [
+            {"tag": name, "notes": used[name]} for name in sorted(used, key=folded)
+        ],
+    }
+
+
+def set_tags(note_id: str, tags: list[str]) -> dict[str, Any]:
+    """Give a note exactly these tags, whatever its state.
+
+    A tag already in use elsewhere keeps its spelling: *Dune* and *dune* are one.
+    """
+    wanted = clean_tags(tags)
     with _db_lock:
         conn = get_pool()
-        rows = conn.execute(
-            f"SELECT * FROM ({_NOTES}) WHERE state = ? "
-            f"ORDER BY created_at DESC, position DESC{page}",
-            params,
-        ).fetchall()
-        found = conn.execute(
-            f"SELECT state, COUNT(*) FROM ({_NOTES}) GROUP BY state"
-        ).fetchall()
-    counts = dict.fromkeys(NOTE_STATES, 0) | {row[0]: row[1] for row in found}
-    return {"notes": [_public(row) for row in rows], "counts": counts}
+        find_note(conn, note_id)
+        conn.execute("DELETE FROM note_tags WHERE note_id = ?", (note_id,))
+        known = {
+            folded(row[0]): row[0]
+            for row in conn.execute("SELECT DISTINCT tag FROM note_tags")
+        }
+        conn.executemany(
+            "INSERT INTO note_tags (note_id, tag) VALUES (?, ?)",
+            [(note_id, known.get(folded(tag), tag)) for tag in wanted],
+        )
+        conn.commit()
+        return find_note(conn, note_id)
 
 
 def edit_note(note_id: str, text: str) -> dict[str, Any]:
@@ -283,7 +362,8 @@ def delete_note(note_id: str) -> None:
                 f"UPDATE {table} SET source_note_id = NULL WHERE source_note_id = ?",
                 (note_id,),
             )
-        conn.execute("DELETE FROM note_messages WHERE note_id = ?", (note_id,))
+        for table in ("note_messages", "note_tags"):
+            conn.execute(f"DELETE FROM {table} WHERE note_id = ?", (note_id,))
         conn.execute("DELETE FROM notes WHERE id = ?", (note_id,))
         _event(conn, "note.deleted", note_id=note_id)
         conn.commit()
@@ -293,6 +373,8 @@ __all__ = [
     "MINE",
     "NOTE_MAX_CHARS",
     "NOTE_STATES",
+    "TAGS_MAX",
+    "TAG_MAX_CHARS",
     "THEIRS",
     "BadNote",
     "NoteRefused",
@@ -309,6 +391,7 @@ __all__ = [
     "require_open",
     "require_own_words",
     "restore_note",
+    "set_tags",
     "set_whose",
     "shorten_note",
 ]

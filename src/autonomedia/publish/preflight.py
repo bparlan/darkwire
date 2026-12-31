@@ -29,6 +29,7 @@ from autonomedia.scheduler import (
     PASSED_OVER_REASON,
     PIN_REASON,
     SPENT_REASON,
+    START_REASON,
     WINDOW_REASON,
     schedule_view,
 )
@@ -72,6 +73,7 @@ def _ignore_manual_blocks(block: str, *, retry_review: bool = False) -> bool:
             SPENT_REASON,  # the already-published check below names the CLI override
             PIN_REASON,  # "post now" is newer than the time set earlier (M40S1)
             KEPT_FREE_REASON,
+            START_REASON,
             WINDOW_REASON,  # windows pace the loop; an operator posts when they choose
             *CAMPAIGN_REASONS.values(),  # turns pace the loop too (M38)
         )

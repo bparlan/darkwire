@@ -57,10 +57,11 @@ Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
 - **M41** notes and questions (closed 2026-12-24; v0.48.0 M41S1 notes; v0.50.0 M41S2 one question a day; v0.51.0 M41S3 follow-up, reactions, only what you said). Plan: `plans/2026-12-23_QUESTIONS_AND_SERVER_PLAN.md`.
 - **M42** share site posts (closed 2026-12-25; v0.52.0 M42S1 the website's posts in the Library; v0.53.0 M42S2 share a post). Plan: `plans/2026-12-24_SITE_AND_ARTICLES_PLAN.md`.
 - **M43** articles (active; v0.54.0 M43S1 write, import, export, preview, versions; v0.55.0 M43S2 checks, approval, rehearsal; v0.56.0 M43S3 publish through GitHub). Next: M43S4 share after publishing. Plan: `plans/2026-12-24_SITE_AND_ARTICLES_PLAN.md`.
-- **M45** Telegram (active; v0.58.0 M45S1 what you send to your bot becomes a note). Next: M45S2 working with notes. Spec: `docs/milestones/M45.md`.
+- **M45** Telegram (active; v0.58.0 M45S1 what you send to your bot becomes a note). v0.60.0 M45S2 search and tags for notes. Next: M45S4 on a yes. Spec: `docs/milestones/M45.md`.
 - **M44** a home on a server (active; v0.57.0 M44S1 a closed container, live stays behind). Next: M44S2 the move. Plan: `plans/2026-12-23_QUESTIONS_AND_SERVER_PLAN.md`.
 - **M46** the preview (v0.58.2): `just preview` runs the real program with sample data and a pretend world.
 - **M47** even days (v0.59.0; M47S1 an idea covers its whole interval and ideas share the days, M47S2 one-shot ideas over a week or right away).
+- **M48** explain everything (active; v0.60.0 M48S1 the help bar on Today and Review). Next: M48S2 the other pages. Spec: `docs/milestones/M48.md`.
 - **Roadmap:** HTTP API with scoped tokens, then an optional UTCP manual.
 
 ## What comes next
@@ -70,11 +71,12 @@ In this order; each step starts on the operator's yes.
 | Order | Step | Where |
 |---|---|---|
 | 1 | Going live, first posts watched | M44S2 |
-| 2 | Working with notes | M45S2 |
+| 2 | Working with notes: search and tags are done; merge, split and the look for private data are open | M45S2 |
 | 3 | *Share this post* after an article is live | M43S4 |
 | 4 | The daily question in Telegram, then approvals there | M45S4, M45S5 |
-| 5 | Explain everything: the large help bar | `docs/ideas/EXPLAIN_EVERYTHING.md` |
+| 5 | Explain everything: the pages after Today and Review | M48S2 |
 | 6 | Twins in English and Turkish, later Greek | `docs/ideas/TRANSLATED_TWINS.md` |
+| 7 | An audience for each platform: nine researched, editable audience prompts, so each rewrite speaks to that platform's readers | M49 |
 
 ## Older ideas
 

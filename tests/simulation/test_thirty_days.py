@@ -80,6 +80,7 @@ def world(tmp_path, monkeypatch):
     close_connection()
     monkeypatch.setenv("AUTONOMEDIA_DB_PATH", str(tmp_path / "sim.db"))
     monkeypatch.setenv("POSTING_WINDOWS", windows.DEFAULT)
+    monkeypatch.setenv("SCHED_SPREAD_MINUTES", "40")
     monkeypatch.setenv("PUBLISH_ENABLED", "true")
     monkeypatch.setenv("PUBLISH_PLATFORMS", ",".join(ALL))
     monkeypatch.setenv("SCHED_TICK_SECONDS", str(int(TICK.total_seconds())))

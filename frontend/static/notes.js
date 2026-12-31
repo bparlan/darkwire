@@ -19,6 +19,10 @@ const EMPTY = {
 };
 
 let show = 'open'; // the filter in use
+let query = ''; // the words searched for
+let tag = ''; // the tag in use as a filter
+let tagging = null; // { id, text } of the note whose tags are being changed
+const SEARCH_WAIT_MS = 200;
 let editing = null; // { id, text } of the note being changed; kept over a reload
 let ticket = 0; // only the newest answer is shown
 
@@ -145,6 +149,80 @@ function editButton(note, text) {
     }, `${text}: ${firstWords(note)}`);
 }
 
+// A tag shows its notes; pressed again it shows all.
+function tagButton(name, count) {
+    const node = button(count ? `#${name} · ${count}` : `#${name}`, async () => {
+        tag = tag === name ? '' : name;
+        await loadNotes();
+        const group = byId('notes-tags');
+        (group.querySelector('[aria-pressed="true"]') || group.querySelector('button'))?.focus();
+    }, `Notes tagged ${name}`);
+    node.classList.add('note-tag');
+    node.setAttribute('aria-pressed', String(tag === name));
+    return node;
+}
+
+function tagEditor(note) {
+    const form = el('form', null, 'note-tag-form');
+    const input = el('input');
+    input.type = 'text';
+    input.value = tagging.text;
+    input.placeholder = 'film, clients, Turkish';
+    input.setAttribute('aria-label', 'Tags, separated by commas');
+    input.setAttribute('list', 'notes-known-tags');
+    input.addEventListener('input', () => {
+        tagging.text = input.value;
+    });
+    const stop = async () => {
+        tagging = null;
+        await loadNotes();
+        byId('notes-list').querySelector(`[data-id="${CSS.escape(note.id)}"]`)?.focus();
+    };
+    input.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        stop();
+    });
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        try {
+            await sendJSON('PUT', noteUrl(note, '/tags'), { tags: tagging.text.split(',') });
+            await stop();
+        } catch (err) {
+            say(err.message, 'error');
+        }
+    });
+    const save = el('button', 'Save tags', 'primary');
+    save.type = 'submit';
+    form.append(input, save, button('Cancel', stop, 'Cancel changing the tags'));
+    return form;
+}
+
+function tagLine(note) {
+    if (tagging?.id === note.id) return tagEditor(note);
+    const line = el('div', null, 'note-tags');
+    line.append(...note.tags.map((name) => tagButton(name)));
+    const change = button(note.tags.length ? 'Change tags' : 'Add tags', async () => {
+        tagging = { id: note.id, text: note.tags.join(', ') };
+        await loadNotes();
+        byId('notes-list').querySelector('.note-tag-form input')?.focus();
+    }, `${note.tags.length ? 'Change tags' : 'Add tags'}: ${firstWords(note)}`);
+    change.classList.add('note-tag');
+    line.append(change);
+    return line;
+}
+
+function renderTags(tags) {
+    // A tag nobody has any more is no filter.
+    byId('notes-tags').hidden = !tags.length;
+    byId('notes-tags').replaceChildren(...tags.map((item) => tagButton(item.tag, item.notes)));
+    byId('notes-known-tags').replaceChildren(...tags.map((item) => {
+        const option = el('option');
+        option.value = item.tag;
+        return option;
+    }));
+}
+
 function noteActions(note) {
     const about = firstWords(note);
     if (note.state === 'used' && !note.idea_id) {
@@ -210,7 +288,7 @@ function noteItem(note) {
     if (note.question) item.append(el('p', `Answer to: ${note.question}`, 'muted note-question'));
     if (note.theirs) item.append(theirsBlock(note));
     if (note.text) item.append(el('div', note.text, 'note-text'));
-    item.append(actions);
+    item.append(tagLine(note), actions);
     return item;
 }
 
@@ -302,6 +380,13 @@ function renderFilters(counts) {
     }));
 }
 
+// What a search found, and where else there is something.
+function foundText(count, counts) {
+    const others = Object.keys(FILTERS).filter((name) => name !== show && counts[name]);
+    const here = count ? `${count} found.` : `Nothing found under ${FILTERS[show]}.`;
+    return others.length ? `${here} Also: ${others.map((name) => `${FILTERS[name]} ${counts[name]}`).join(', ')}.` : here;
+}
+
 // Read the page; `id` (#notes/<id>) opens the filter that note is under.
 export async function loadNotes(id = '') {
     const mine = ++ticket;
@@ -311,13 +396,22 @@ export async function loadNotes(id = '') {
             const note = await getJSON(`/api/notes/${encodeURIComponent(id)}`);
             if (mine !== ticket) return;
             show = note.state;
+            query = tag = byId('notes-search').value = '';
         }
-        const { notes, counts } = await getJSON(`/api/notes?show=${show}`);
+        const asked = new URLSearchParams({ show, q: query, tag });
+        const { notes, counts, tags } = await getJSON(`/api/notes?${asked}`);
         if (mine !== ticket) return;
+        if (tag && !tags.some((item) => item.tag === tag)) {
+            tag = ''; // its last note lost it
+            await loadNotes();
+            return;
+        }
+        renderTags(tags);
         renderFilters(counts);
         byId('notes-list').replaceChildren(...notes.map(noteItem));
         const hidden = counts[show] - notes.length;
         if (hidden > 0) say(`The newest ${notes.length}; ${hidden} older ones are not shown.`);
+        else if (query.trim() || tag) say(foundText(notes.length, counts));
         else say(notes.length ? 'Private: no model or agent reads these.' : EMPTY[show]);
         if (id) {
             const item = [...byId('notes-list').children].find((node) => node.dataset.id === id);
@@ -344,6 +438,8 @@ async function keepFromPage() {
         input.focus();
         return;
     }
+    show = 'open';
+    query = tag = byId('notes-search').value = ''; // so the new note shows
     await keepNote(text);
     // Typed on while it was being saved: keep what is there now.
     if (input.value === text) input.value = '';
@@ -363,6 +459,14 @@ export function bindNotes() {
         keep.disabled = false;
     };
     keep.addEventListener('click', press);
+    let typed = null;
+    byId('notes-search').addEventListener('input', (event) => {
+        clearTimeout(typed);
+        typed = setTimeout(() => {
+            query = event.target.value;
+            loadNotes();
+        }, SEARCH_WAIT_MS);
+    });
     byId('note-input').addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' || event.isComposing || !(event.metaKey || event.ctrlKey)) return;
         event.preventDefault();

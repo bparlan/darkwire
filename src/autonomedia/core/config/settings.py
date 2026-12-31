@@ -231,6 +231,11 @@ class Settings:
         return str(registry.get("posting_windows"))
 
     @property
+    def sched_spread_minutes(self) -> float:
+        """How irregular posting times are; ``SCHED_SPREAD_MINUTES``, default 40."""
+        return float(registry.get("sched_spread_minutes"))
+
+    @property
     def confidence_familiar_reviewed(self) -> int:
         """Confidence band threshold ``confidence_familiar_reviewed`` (M31S1)."""
         return int(registry.get("confidence_familiar_reviewed"))

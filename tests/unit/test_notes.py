@@ -175,7 +175,7 @@ NOTE_ACTIONS = {name for name in actions.ACTIONS if name.startswith("notes.")}
 def test_only_the_operator_may_run_a_note_action(client):
     note = _keep(client, SECRET)
     assert {
-        f"notes.{act}" for act in ("list", "add", "edit", "drop", "restore")
+        f"notes.{act}" for act in ("list", "add", "edit", "tag", "drop", "restore")
     } == NOTE_ACTIONS
     for name in NOTE_ACTIONS:
         assert actions.ACTIONS[name].cls is Permission.PRIVATE

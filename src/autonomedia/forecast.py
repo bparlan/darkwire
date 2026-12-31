@@ -110,8 +110,7 @@ def simulate(start: datetime, days: int) -> list[dict[str, Any]]:
         waiting = any(row["pin"] == pins.NOW for row in view["rows"])
         if not window["open"] and window["opens_at"] and not waiting:
             # Nothing else is due outside a window: skip to the next opening.
-            opens = max(now + TICK, datetime.fromisoformat(window["opens_at"]))
-            now = min([opens, *times])
+            now = min([datetime.fromisoformat(window["opens_at"]), *times])
             continue
         selected = scheduler.select_next(view)
         if selected is not None:
@@ -131,7 +130,14 @@ def simulate(start: datetime, days: int) -> list[dict[str, Any]]:
                     "pinned": selected["pin"] == pins.NOW,
                 }
             )
-        now = min([now + TICK, *times])
+        # The scheduler looks every minute: stop where the next post is due.
+        due = [
+            datetime.fromisoformat(row["next_due"])
+            for row in view["rows"]
+            if row["state"] == "waiting" and row["next_due"]
+        ]
+        due = [at for at in due if at > now]
+        now = min([now + TICK, *times, *due])
     return picks
 
 

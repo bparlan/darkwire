@@ -18,6 +18,7 @@ from autonomedia.core.database import (
     get_note,
     list_notes,
     restore_note,
+    set_tags,
     set_whose,
 )
 
@@ -28,6 +29,12 @@ class NoteText(BaseModel):
     """A note's text, kept exactly as sent."""
 
     text: str
+
+
+class NoteTags(BaseModel):
+    """All the tags a note is to have."""
+
+    tags: list[str]
 
 
 class Whose(BaseModel):
@@ -50,9 +57,11 @@ def note_errors(unknown: int = 404) -> Iterator[None]:
 
 
 @router.get("")
-def notes(show: Literal["open", "used", "dropped"] = "open") -> dict[str, Any]:
-    """The notes in one state, newest first, with how many each state has."""
-    return list_notes(show)
+def notes(
+    show: Literal["open", "used", "dropped"] = "open", q: str = "", tag: str = ""
+) -> dict[str, Any]:
+    """The notes in one state, newest first; ``q`` searches them, ``tag`` filters."""
+    return list_notes(show, q=q, tag=tag)
 
 
 @router.get("/{note_id}")
@@ -74,6 +83,13 @@ def edit(note_id: str, payload: NoteText) -> dict[str, Any]:
     """Change an open note's text."""
     with note_errors():
         return edit_note(note_id, payload.text)
+
+
+@router.put("/{note_id}/tags")
+def tags(note_id: str, payload: NoteTags) -> dict[str, Any]:
+    """Give a note these tags instead of the ones it has."""
+    with note_errors():
+        return set_tags(note_id, payload.tags)
 
 
 @router.post("/{note_id}/whose")

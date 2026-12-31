@@ -2,6 +2,7 @@
 // Dashboard entry: wires the page's buttons and dialogs, then starts polling.
 
 import { installActivityTracking } from './activity.js';
+import { installHelp } from './help.js';
 import { bindCategories } from './categories.js';
 import { bindBrandInserter, bindIdeaEditor } from './idea_edit.js';
 import { fitWordmark, startRail } from './rail.js';
@@ -125,6 +126,7 @@ bindSuggestions();
 bindChat();
 bindCommandBox();
 installActivityTracking();
+installHelp();
 bindBrandInserter('content-input', 'create-brand', 'create-brands');
 document.getElementById('close-idea-dialog')?.addEventListener('click', closeIdeaDialog);
 document.getElementById('idea-dialog')?.addEventListener('close', () => {

@@ -1,5 +1,23 @@
 ## [Unreleased]
 
+## [0.60.0] - 2026-12-31
+
+Irregular times, notes you can find again, and a bar that explains the buttons. Schema v34 (`note_tags`); the
+database migrates on the next start, after the automatic backup.
+
+### Added
+- **Irregular times:** posts no longer go out on the dot. Each platform starts up to 40 minutes into a posting window,
+  another minute every day, and the pauses between posts vary too. The Calendar and *Next posts* name the real
+  minute. *Irregular times* in Settings, under *Advanced*, changes it; 0 turns it off. A post with a set time keeps its time.
+- **Notes:** search by words (*istanbul* finds *İstanbul*), and your own tags to filter by. `notes.tag` on the command line.
+- **The help bar:** the large line at the bottom says how things stand. Point at a button, or reach it with the
+  keyboard, and it says what the button does. Today and Review are explained; the other pages follow.
+
+### Fixed
+- *Owes first post* in the Scheduler shows only where the text can go out, not on paused texts or platforms that are off.
+- A gap of 0 between posts is no gap, also when the computer's clock was set back a little.
+- The forecast looks at the minute a post is due, not every 15 minutes.
+
 ## [0.59.2] - 2026-12-30
 
 ### Fixed
