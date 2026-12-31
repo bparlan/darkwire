@@ -58,10 +58,11 @@ SUGGESTIONS: dict[str, Suggestion] = {
     "mastodon": Suggestion(
         "a member of the community",
         "Readers: people who value openness, independence and care. Speak as a "
-        "member, not as a brand. Say why it matters to me and what others can "
-        "use, only where the notes say it; add no thought or feeling of mine "
-        "that is not there. Complete sentences. Write hashtags exactly as they "
-        "are given, each once. Invite experience, not attention. No sales tone.",
+        "member, not as a brand. Keep to what the notes say. Write I only where "
+        "the notes speak of me; never add what I feel, think, wonder or have "
+        "experienced. If the notes ask a question, end with that question; "
+        "otherwise ask none. Complete sentences. Write hashtags exactly as they "
+        "are given, each once. No sales tone.",
     ),
     "threads": Suggestion(
         "start a conversation",
