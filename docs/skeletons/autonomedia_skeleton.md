@@ -1114,6 +1114,12 @@ async def rerender_draft(idea: dict[str, Any], platform: str, *, replaces: str |
 async def generate_variant(idea: dict[str, Any], platform: str, avoid: list[str], earlier: list[str] | None=None) -> dict[str, Any]
 ```
 
+### src/autonomedia/content/endings.py
+_Texts that stop in the middle of a sentence. Plain rules, no model._
+```python
+def cut_off(text: str | None) -> str | None
+```
+
 ### src/autonomedia/content/generate.py
 _Generate one draft per idea/platform that does not have one yet (M20)._
 ```python
@@ -2065,6 +2071,12 @@ def _zone(name: str) -> ZoneInfo
 def _spans(windows: list[Window], day: date, zone: ZoneInfo) -> list[tuple[datetime, datetime]]
 def state(now: datetime, text: str, timezone: str) -> dict[str, Any]
 def closed_between(start: datetime, end: datetime, text: str, timezone: str) -> int
+```
+
+### src/autonomedia/core/wording.py
+_When two posts say the same: the words count, not spacing, case or ``#ad``._
+```python
+def same_words_key(text: str | None) -> str
 ```
 
 ### src/autonomedia/engagement/__init__.py

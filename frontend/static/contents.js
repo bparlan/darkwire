@@ -498,7 +498,7 @@ export function buildContentDetailRow(draft, open) {
     if (warnings.length) {
         meta.classList.add('failed');
         const heading = document.createElement('h5');
-        heading.textContent = `${warnings.length} unresolved brand token${warnings.length === 1 ? '' : 's'}`;
+        heading.textContent = `${warnings.length} warning${warnings.length === 1 ? '' : 's'}`;
         const list = document.createElement('ul');
         list.className = 'warning-list';
         for (const warning of warnings) {
@@ -616,7 +616,7 @@ export async function loadContents() {
                 warningsCell.append(count, details);
             } else {
                 warningsCell.textContent = 'clean';
-                warningsCell.title = 'No unresolved brand tokens';
+                warningsCell.title = 'No unresolved brand tokens, not cut off';
             }
             const updatedCell = document.createElement('td');
             updatedCell.className = 'updated-cell';

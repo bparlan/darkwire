@@ -36,16 +36,11 @@ LEVELS = ("observe", "draft", "rehearse", "live")
 def trust_level(
     platform: str, *, connected: bool, confirmed: bool, has_drafts: bool
 ) -> str | None:
-    """The platform's trust level, or ``None`` while it is not connected."""
-    if not connected:
+    """The platform's trust level, or ``None`` while it is not connected or off."""
+    if not connected or platform not in settings.publishable_platforms:
         return None
     mode = settings.scheduler_mode
-    if (
-        mode == "live"
-        and settings.publish_enabled
-        and platform in settings.publishable_platforms
-        and confirmed
-    ):
+    if mode == "live" and settings.publish_enabled and confirmed:
         return "live"
     if mode in ("dry", "live") and has_drafts:
         return "rehearse"
@@ -56,7 +51,8 @@ def ladder(platform: str | None = None) -> list[dict[str, Any]]:
     """The quest line of every connectable platform (or of ``platform``).
 
     Returns:
-        One dict per platform: ``platform``, ``level``, ``steps`` (``key``,
+        One dict per platform: ``platform``, ``on`` (whether ownwire may post
+        there), ``connected``, ``level``, ``steps`` (``key``,
         ``label``, ``done``, ``detail``, ``unlocks``), ``next`` (the first step
         not done, or ``None``) and ``done`` (steps done).
     """
@@ -108,6 +104,8 @@ def ladder(platform: str | None = None) -> list[dict[str, Any]]:
         lines.append(
             {
                 "platform": name,
+                "on": name in settings.publishable_platforms,
+                "connected": done["connected"],
                 "level": trust_level(
                     name,
                     connected=done["connected"],

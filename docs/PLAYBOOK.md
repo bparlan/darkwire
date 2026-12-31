@@ -850,6 +850,8 @@ press `Enter`.
   own card.
 - **Write shared texts** appears on ideas whose platforms still have separate
   drafts. At most two new texts take their place; undo brings them back.
+- *The text looks cut off* means that it stops in mid-sentence: at three dots, a
+  comma or a word like "the". If you want it like that, press **Approve anyway**.
 - *Nearly the same as an earlier text* means a post that went out, or another
   text that waits.
 - A dropped draft is kept and never posted. No other one is written by itself,

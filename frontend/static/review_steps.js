@@ -35,6 +35,7 @@ const PROBLEMS = {
     brands: () => 'A brand name is not filled in',
     mentions: (detail) => `A mention is not official: ${detail}`,
     limit: (detail) => `Too long: ${detail}`,
+    ending: (detail) => `The text looks cut off: it ${detail}`,
     referral: () => 'The text does not say that the link is your referral link',
     fresh: () => 'Nearly the same as an earlier text',
     image: () => 'The image has no alt text',

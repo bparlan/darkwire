@@ -90,4 +90,8 @@ def test_the_setup_strip_names_what_each_step_unlocks(
     expect(line).to_contain_text("Mastodon")
     expect(line).to_contain_text("First post confirmed")
     expect(line).to_contain_text("Next:")
+    # A platform that is off has no steps, only its name and whether it is connected.
+    expect(view.locator('.progress-line[data-platform="lens"]')).to_have_count(0)
+    off = view.locator(".progress-off", has_text="Turned off and not connected")
+    expect(off).to_contain_text("Lens")
     expect(view.get_by_role("table", name="Scorecard")).to_be_visible()

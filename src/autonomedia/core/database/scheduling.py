@@ -73,7 +73,8 @@ def schedule_snapshot(now: datetime | None = None) -> dict[str, Any]:
                         JOIN contents o ON o.id = p.content_id
                         WHERE p.idea_id = c.idea_id AND p.platform = c.platform
                           AND p.status = 'published' AND o.id != c.id
-                          AND o.body = c.body) AS same_text_posted_at,
+                          AND same_words_key(o.body) = same_words_key(c.body))
+                           AS same_text_posted_at,
                        -- M38: the idea's campaign (itself, when it has none).
                        (SELECT COUNT(*) FROM ideas j
                         WHERE (j.id = i.id OR j.campaign_id = i.campaign_id)

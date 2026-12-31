@@ -15,6 +15,7 @@ Shared runtime state. Nothing here talks to a platform.
 - `content_state.py`, `idea_kind.py`, `status.py`, `windows.py`: vocabularies and rules.
 - `timeutil.py`: timestamp parsing, the operator's zone, heartbeat staleness, the
   rolling day the caps count (`in_rolling_day`) and `daily_due` for backup and retention.
+- `wording.py`: when two posts have the same words (spacing, case, `#ad` aside).
 - `targets.py`: `idea_targets`, an idea's JSON `platforms` column as a list.
 - `netutil.py`: public-host and http(s) URL checks for outbound reads (research).
 - `platform/`: the browser handler base class and registry (`get_handler`).

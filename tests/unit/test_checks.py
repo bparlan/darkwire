@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from autonomedia import reserve
 from autonomedia.ai import freellmapi
 from autonomedia.content import checks, drafts
-from autonomedia.content.render import draft_limit
+from autonomedia.content.render import decorate_draft, draft_limit
 from autonomedia.core import events, jobs
 from autonomedia.core.config import registry
 from autonomedia.core.database import (
@@ -59,6 +59,7 @@ def test_a_good_variant_passes_every_check():
         "brands": True,
         "mentions": True,
         "limit": True,
+        "ending": True,
         "fresh": True,
     }
     assert checks.failed(found) == []
@@ -82,6 +83,38 @@ def test_an_unresolved_brand_token_fails():
 def test_the_body_must_fit_the_platform_limit():
     found = checks.check_variant("x" * (draft_limit("x") + 1), platform="x", link=None)
     assert by_name(found)["limit"] is False
+
+
+@pytest.mark.parametrize(
+    ("text", "end"),
+    [
+        (f"Make sure to subscribe to new... #own {LINK}", "to subscribe to new..."),
+        (f"Make sure to subscribe to the\n\n#own #web3\n\n{LINK}", "subscribe to the"),
+        ("Kripto ve", "Kripto ve"),
+        ("We build, we ship,", "we ship,"),
+        ("Teach what you know -", "you know -"),
+        ("Welcome to #Audius", None),
+        (f"Read more: {LINK}", None),
+        ("The people I work with", None),
+        ("Join us today 🚀", None),
+        ("Bu proje için\n\n#a, #b", None),
+        ("Plan A", None),
+        ("#only #tags", None),
+        ("", None),
+    ],
+)
+def test_a_text_that_stops_in_mid_sentence(text, end):
+    found = checks.cut_off(text)
+    assert found is None if end is None else found.endswith(end)
+    ending = by_name(checks.check_variant(text, platform="mastodon", link=None))
+    assert ending["ending"] is (end is None)
+
+
+def test_a_stored_draft_that_stops_in_mid_sentence_has_a_warning():
+    row = {"platform": "mastodon", "body": "Subscribe to new... #own"}
+    (warning,) = decorate_draft(row)["warnings"]
+    assert warning["reason"] == "stops at “Subscribe to new...”"
+    assert decorate_draft({**row, "body": "Subscribe. #own"})["warnings"] == []
 
 
 def test_freshness_ignores_what_every_variant_shares():
@@ -164,6 +197,7 @@ async def test_a_too_similar_rewrite_is_rejected_recorded_and_retried(db, monkey
         "brands",
         "mentions",
         "limit",
+        "ending",
         "fresh",
     }
     assert jobs.fail(job["id"], "rejected") == jobs.QUEUED  # written again later
@@ -205,6 +239,7 @@ def test_the_checks_of_a_stored_draft_leave_the_draft_itself_out(db):
         "brands",
         "mentions",
         "limit",
+        "ending",
         "fresh",
     ]
     # The copy is a second line with the same words: it fails, and so does the first.

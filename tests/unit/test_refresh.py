@@ -308,6 +308,23 @@ def test_a_repeated_text_waits_sixty_days_and_never_goes_to_x_again():
     assert REUSE_REASON not in _blocks(other)[0]
 
 
+@pytest.mark.parametrize(
+    ("again", "held"),
+    [
+        (f"{OLD}  #ad\n\n{LINK}", True),
+        (OLD.replace("interests", "inter ests").upper() + f" {LINK}", True),
+        (f"{OLD} #advice {LINK}", False),  # another tag, not the label
+        (f"{OLD} Take a look. {LINK}", False),
+    ],
+)
+def test_the_same_words_are_the_same_text(again, held):
+    idea_id = idea()
+    posted(idea_id, "mastodon", 40)
+    row = save_content(idea_id, "mastodon", again, new_line=True)
+    approve_content(row["id"])
+    assert (REUSE_REASON in _blocks(row["id"])[0]) is held
+
+
 async def test_keeping_the_old_text_and_undoing_it(model):
     idea_id = idea()
     source = posted(idea_id, "mastodon", REST_DAYS)

@@ -61,7 +61,7 @@ Plan: `plans/2026-12-20_AGENTS_AND_ONBOARDING_PLAN.md`.
 - **M44** a home on a server (active; v0.57.0 M44S1 a closed container, live stays behind). Next: M44S2 the move. Plan: `plans/2026-12-23_QUESTIONS_AND_SERVER_PLAN.md`.
 - **M46** the preview (v0.58.2): `just preview` runs the real program with sample data and a pretend world.
 - **M47** even days (v0.59.0; M47S1 an idea covers its whole interval and ideas share the days, M47S2 one-shot ideas over a week or right away).
-- **M48** explain everything (active; v0.60.0 M48S1 the help bar on Today and Review). Next: M48S2 the other pages. Spec: `docs/milestones/M48.md`.
+- **M48** explain everything (active; v0.60.0 M48S1 the help bar on Today and Review; v0.62.0 M48S2 the other pages, M48S4 fast writing). Next: M48S3 on a yes. Spec: `docs/milestones/M48.md`.
 - **Roadmap:** HTTP API with scoped tokens, then an optional UTCP manual.
 
 ## What comes next
@@ -70,13 +70,14 @@ In this order; each step starts on the operator's yes.
 
 | Order | Step | Where |
 |---|---|---|
-| 1 | Going live, first posts watched | M44S2 |
-| 2 | Working with notes: search and tags are done; merge, split and the look for private data are open | M45S2 |
-| 3 | *Share this post* after an article is live | M43S4 |
-| 4 | The daily question in Telegram, then approvals there | M45S4, M45S5 |
-| 5 | Explain everything: the pages after Today and Review | M48S2 |
-| 6 | Twins in English and Turkish, later Greek | `docs/ideas/TRANSLATED_TWINS.md` |
-| 7 | An audience for each platform: nine researched, editable audience prompts, so each rewrite speaks to that platform's readers | M49 |
+| 1 | An audience for each platform: nine researched, editable audience prompts, so each rewrite speaks to that platform's readers. Needs AI on the server, a decision of the operator | M49 |
+| 2 | *Share this post* after an article is live; the first real article comes before it | M43S4 |
+| 3 | The daily question in Telegram, then approvals there | M45S4, M45S5 |
+| 4 | Page texts behind a small **?** (the screen explains every control already) | M48S3 |
+| 5 | Twins in English and Turkish, later Greek | `docs/ideas/TRANSLATED_TWINS.md` |
+| later | Notes: merge, split and the look for private data | M45S2 |
+
+Done: live since 2026-12-30, first posts out on 2026-12-31 (M44S2); warnings for cut-off and repeated texts (v0.64.0).
 
 ## Older ideas
 

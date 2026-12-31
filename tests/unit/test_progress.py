@@ -9,7 +9,7 @@ import pytest
 from autonomedia import actions, reserve
 from autonomedia.actions import ActionError
 from autonomedia.apis import InboxItem
-from autonomedia.core import origin
+from autonomedia.core import events, origin
 from autonomedia.core.config import registry
 from autonomedia.core.database import (
     approve_content,
@@ -193,6 +193,22 @@ def test_trust_levels_describe_the_state(
         )
         == level
     )
+
+
+def test_off_and_gone_accounts_are_not_shown_as_ready(monkeypatch):
+    registry.save({"publishable_platforms": ["mastodon"], "api_platforms": ["threads"]})
+    monkeypatch.setenv("THREADS_ACCESS_TOKEN", "pretend")
+    (threads,) = ladder.ladder("threads")
+    assert (threads["on"], threads["connected"]) == (False, True)
+    assert threads["level"] is None  # connected, yet nothing is posted there
+
+    # Checked once, and the account is gone since: neither step is done any more.
+    events.record("probe.changed", platform="threads", live=True)
+    checked = {s["key"]: s["done"] for s in ladder.ladder("threads")[0]["steps"]}
+    assert checked["connected"] and checked["checked"]
+    monkeypatch.delenv("THREADS_ACCESS_TOKEN")
+    gone = {s["key"]: s["done"] for s in ladder.ladder("threads")[0]["steps"]}
+    assert not gone["connected"] and not gone["checked"]
 
 
 # --- quests -----------------------------------------------------------------------

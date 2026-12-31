@@ -178,9 +178,12 @@ def _checklist(platform: str, facts: dict[str, Any]) -> dict[str, Any]:
     proof = facts["proof"]
     record = facts["record"]
 
+    connected = sessions.usable(state)
+    # An earlier check says nothing about an account that is gone since.
+    checked = connected and _probed_live(platform, state)
     done = {
-        "connected": sessions.usable(state),
-        "checked": _probed_live(platform, state),
+        "connected": connected,
+        "checked": checked,
         # A publish types into the composer and reads it back before clicking,
         # so a published post proves the composer as well as a check does.
         # An official-API platform has no composer to check.

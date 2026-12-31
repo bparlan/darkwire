@@ -4,6 +4,6 @@
   "status": "M48S1 and M48S2 (the screen in the left panel explains every control), M48S4 (fast writing), M45S2 (search and tags for notes) and irregular posting times implemented 2026-12-31 (v0.60.0 to v0.62.0)",
   "last_milestone": "M42",
   "closure_record": "docs/archive/M42-closure.md",
-  "maintenance_tip": "v0.63.0 is current; behaviour in docs/CHANGELOG.md [0.63.0]",
+  "maintenance_tip": "v0.64.0 is current; behaviour in docs/CHANGELOG.md [0.64.0]",
   "next_action": "The operator tries the screen; M48S3 (page texts behind a ?) waits for a yes. Open beside it: M43, whose first real article the operator watches"
 }

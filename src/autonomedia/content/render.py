@@ -19,6 +19,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from autonomedia.content.brands import unresolved_warnings
+from autonomedia.content.endings import cut_off
 from autonomedia.core.platform import handler_classes
 from autonomedia.core.platform.base import PlatformHandler
 
@@ -235,17 +236,20 @@ def body_room(
 
 
 def decorate_draft(row: dict[str, Any]) -> dict[str, Any]:
-    """Add the length budget and unresolved-brand warnings a rail row needs."""
+    """Add the length budget and the warnings a rail row needs."""
     body = row.get("body") or ""
     try:
         limit: int | None = draft_limit(row["platform"])
     except ValueError:
         limit = None
+    warnings = unresolved_warnings(body)
+    if end := cut_off(body):
+        warnings.append({"token": end, "key": "Text", "reason": f"stops at “{end}”"})
     return {
         **row,
         "chars": draft_length(row["platform"], body),
         "limit": limit,
-        "warnings": unresolved_warnings(body),
+        "warnings": warnings,
         # ``api``: posts through an official API, so there is no composer.
         "transport": _transport(row["platform"]),
     }

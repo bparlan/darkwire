@@ -85,6 +85,7 @@ def test_the_queue_holds_drafts_with_checks_and_the_last_post(db):
         "brands",
         "mentions",
         "limit",
+        "ending",
         "fresh",
     ]
     assert item["last_published"].startswith("The post that went out")

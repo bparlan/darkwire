@@ -10,6 +10,7 @@ from types import TracebackType
 # The instance, imported from its module: mypy otherwise resolves the
 # ``config.settings`` submodule while checking the config <-> database cycle.
 from autonomedia.core.config.settings import settings
+from autonomedia.core.wording import same_words_key
 
 logger = logging.getLogger("autonomedia.database")
 
@@ -105,6 +106,7 @@ def get_pool() -> sqlite3.Connection:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(path, check_same_thread=False)
         conn.row_factory = sqlite3.Row
+        conn.create_function("same_words_key", 1, same_words_key, deterministic=True)
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("PRAGMA busy_timeout = 5000")
         if path != ":memory:":

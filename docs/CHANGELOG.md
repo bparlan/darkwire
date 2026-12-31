@@ -1,5 +1,25 @@
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-31
+
+Weak texts are caught before they go out. No schema change.
+
+### Added
+- **Cut-off texts:** Review says when a text stops in mid-sentence ("to subscribe to new..."), and shows where. Such a text is not
+  approved together with others or by itself; you can still approve it on its own. A rewrite that ends like this is not kept.
+- *All drafts* and an idea's drafts show the same as a warning, also on texts approved earlier.
+
+### Changed
+- A text counts as posted before when its words are the same. One more space, capital letters or `#ad` no longer make it a new
+  text, so it waits 60 days like any repeat, and does not go to X again.
+
+## [0.63.1] - 2026-12-31
+
+### Fixed
+- *Setup* on the Suggestions page showed the platforms you turned off like the others, with every step done. Now it shows the
+  steps only of those turned on, with when each was last checked; the others stand in one line, connected or not.
+- *Checked* no longer stays done when the account is not connected any more, there and in the first-post list on the card.
+
 ## [0.63.0] - 2026-12-31
 
 A first start without guessing, for people and for the agents that help them. No schema change.

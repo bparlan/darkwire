@@ -85,6 +85,8 @@ def test_stop_never_signals_a_program_that_only_has_the_number(monkeypatch) -> N
 
 def test_stop_leaves_an_app_started_by_hand(monkeypatch) -> None:
     sent = _kill_nothing(monkeypatch)
+    with _listening() as other:  # given back: nobody answers there, 8000 may
+        monkeypatch.setenv("AUTONOMEDIA_PORT", str(other.getsockname()[1]))
     with instance.instance_lock(role="app", url="http://127.0.0.1:1/"):
         assert instance.holder()["pid"] == os.getpid()
         with pytest.raises(service.ServiceError) as refused:

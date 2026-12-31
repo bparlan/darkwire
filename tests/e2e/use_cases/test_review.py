@@ -92,6 +92,29 @@ def test_drop_one_approve_the_rest_and_undo(page: Page, dashboard_base_url: str)
     assert set(_states(page, dashboard_base_url, topic).values()) == {"draft"}
 
 
+def test_a_text_that_stops_in_mid_sentence_is_named(
+    page: Page, dashboard_base_url: str
+):
+    topic = "E2E review cut off"
+    idea_id = page.request.post(
+        f"{dashboard_base_url}/api/ideas",
+        data={
+            "topic": topic,
+            "content": "Subscribe to new...",
+            "platforms": ["mastodon"],
+        },
+    ).json()["idea_id"]
+    page.request.post(
+        f"{dashboard_base_url}/api/ideas/{idea_id}/platforms/mastodon/draft"
+    )
+    view = _open_review(page, dashboard_base_url, topic)
+    group = view.get_by_role("region", name=f"Drafts for {topic}")
+    expect(group.get_by_role("list", name="Problems")).to_contain_text(
+        "The text looks cut off: it stops at “Subscribe to new...”"
+    )
+    expect(group.locator(".review-card")).to_contain_text("Needs a look")
+
+
 def test_one_shared_text_for_several_platforms(page: Page, dashboard_base_url: str):
     """M36S2: one card, edited once, with a platform dropped or changed alone."""
     topic = "E2E review shared"

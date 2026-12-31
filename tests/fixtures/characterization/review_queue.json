@@ -24,6 +24,11 @@
         "ok": true
       },
       {
+        "detail": "ends with a whole sentence",
+        "name": "ending",
+        "ok": true
+      },
+      {
         "detail": "closest earlier variant 0.27 (must be below 0.85)",
         "name": "fresh",
         "ok": true
@@ -70,6 +75,11 @@
       {
         "detail": "21/500 characters",
         "name": "limit",
+        "ok": true
+      },
+      {
+        "detail": "ends with a whole sentence",
+        "name": "ending",
         "ok": true
       },
       {

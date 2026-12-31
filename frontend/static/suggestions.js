@@ -8,15 +8,8 @@
 
 import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
+import { PLATFORM_LABELS } from './shared.js';
 
-const PLATFORM_LABELS = {
-    mastodon: 'Mastodon',
-    bluesky: 'Bluesky',
-    threads: 'Threads',
-    farcaster: 'Farcaster',
-    nostr: 'Nostr',
-    lens: 'Lens',
-};
 const RECHECK_MS = 5000;
 
 function el(tag, text, className) {
@@ -139,15 +132,30 @@ function renderReads(reads) {
 
 const LEVEL_LABELS = { observe: 'Observe', draft: 'Draft', rehearse: 'Rehearse', live: 'Live' };
 
+// The platforms that are off: one line, for no step matters there until they are on.
+function offLines(lines) {
+    const off = lines.filter((line) => !line.on);
+    const names = (connected) => off.filter((line) => line.connected === connected).map((line) => label(line.platform)).join(', ');
+    return [
+        ['Turned off, but connected', names(true)],
+        ['Turned off and not connected', names(false)],
+    ].filter(([, who]) => who).map(([what, who]) => {
+        const item = el('li', null, 'progress-line progress-off');
+        item.append(el('strong', `${what}: `), el('span', who, 'muted'));
+        return item;
+    });
+}
+
 function ladderLine(line) {
     const item = el('li', null, 'progress-line');
     item.dataset.platform = line.platform;
     const head = el('div', null, 'inbox-head');
-    head.append(
-        el('strong', label(line.platform)),
-        el('span', line.level ? `Level: ${LEVEL_LABELS[line.level] || line.level}` : 'Not connected', 'muted'),
-        el('span', `${line.done} of ${line.steps.length}`, 'muted'),
-    );
+    const facts = [
+        line.level ? `Level: ${LEVEL_LABELS[line.level] || line.level}` : 'Not connected',
+        `${line.done} of ${line.steps.length}`,
+        line.steps[0].detail, // what "Connected" rests on: the last check, or what is missing
+    ];
+    head.append(el('strong', label(line.platform)), el('span', facts.filter(Boolean).join(' · '), 'muted'));
     const steps = el('div', null, 'progress-steps');
     for (const step of line.steps) {
         const chip = el('span', `${step.done ? '✓' : '○'} ${step.label}`, `progress-step${step.done ? ' progress-step--done' : ''}`);
@@ -214,7 +222,10 @@ async function loadProgress() {
         for (const id of ['progress-week-card', 'progress-setup-card', 'progress-quests-card']) {
             document.getElementById(id).hidden = !data.show_progress;
         }
-        document.getElementById('progress-ladder').replaceChildren(...(data.ladder || []).map(ladderLine));
+        document.getElementById('progress-ladder').replaceChildren(
+            ...(data.ladder || []).filter((line) => line.on).map(ladderLine),
+            ...offLines(data.ladder || []),
+        );
         const quests = data.quests || [];
         document.getElementById('progress-quests').replaceChildren(
             ...(quests.length ? quests.map(questItem) : [el('li', 'No quests open.', 'muted')]),

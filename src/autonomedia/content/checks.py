@@ -1,12 +1,13 @@
 """Mechanical checks a variant passes before review (plan P4.2).
 
-Six checks, each a plain rule with no model involved:
+Seven checks, each a plain rule with no model involved:
 
 * ``link``: the idea's exact link is in the body (when the idea has one).
 * ``brands``: no brand token is left unresolved.
 * ``mentions``: every ``@`` mention is an official handle for this platform
   in the Brand Ledger (``content/mentions.py``).
 * ``limit``: the body fits the platform's limit (bytes on Farcaster).
+* ``ending``: the text does not stop in mid-sentence (``content/endings.py``).
 * ``referral``: a referral link without ``#ad`` is named as one in words.
 * ``fresh``: the body is not too close to an earlier variant of the same idea
   on the same platform: ``difflib`` similarity below ``similarity_threshold``
@@ -30,6 +31,7 @@ from difflib import SequenceMatcher
 from typing import Any
 
 from autonomedia.content.brands import UNRESOLVED_CLOSE, UNRESOLVED_MARKER
+from autonomedia.content.endings import cut_off
 from autonomedia.content.mentions import Ledger, stray_mentions
 from autonomedia.content.render import (
     BYTE_LIMITED,
@@ -102,6 +104,11 @@ def check_variant(
             "limit",
             length <= limit_value,
             f"{length}/{limit_value} {unit}",
+        ),
+        Check(
+            "ending",
+            (end := cut_off(body)) is None,
+            "ends with a whole sentence" if end is None else f"stops at “{end}”",
         ),
     ]
     if referral:

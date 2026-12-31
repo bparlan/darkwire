@@ -232,7 +232,8 @@ These are requirements, not descriptions; each has a test in
   idea and size `refresh_lead_days` before the scheduler's own due date, only for pairs that posted
   and have no other text waiting; `contents.refreshes` (schema v21) names the posted draft, which is
   refreshed once. It is stored only when every platform's draft passes the checks. Bulk and automatic
-  approvals leave it out. The schedule holds a text identical to an earlier post of the pair for
+  approvals leave it out. The schedule holds a text with the same words as an earlier post of the pair
+  (`core/wording.py`: spacing, case and `#ad` do not count) for
   `REUSE_AFTER_DAYS` (60), and for good on X; a manual publish obeys the same hold
   (`tests/unit/test_refresh.py`, `tests/simulation/`).
 - **INV-43 — One cause, one card (M37S1).** `today.needs()` is pure: it turns the alerts and counts the
@@ -337,6 +338,10 @@ These are requirements, not descriptions; each has a test in
   (`ROOM_PART` of its cap). A one-shot idea spreads over `ONE_SHOT_DAYS` unless `ideas.right_away`. A set time, a manual publish
   and a pair near its longest gap wait for none of it. A pair never shown is overdue only when its longest gap
   has passed since its first approval (`tests/simulation/test_even_days.py`, `test_thirty_days.py`).
+- **INV-66 — A text that stops in mid-sentence needs a look (v0.64.0).** `content/endings.py` knows only sure signs
+  (three dots, a comma or dash, a word like "the" or "ve"), without a model. The `ending` check keeps such a text out of
+  bulk and automatic approval and out of the reserve; the operator may approve it all the same. Approved texts get a
+  warning and still post (`tests/unit/test_checks.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight
