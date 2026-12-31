@@ -2,24 +2,25 @@
 
 import argparse
 import json
+import logging
 import sys
 from pathlib import Path
 
 from autonomedia.cli.commands.parsing import Subparsers
 from autonomedia.core import backup, retention
-from autonomedia.core.config import registry
+from autonomedia.core.config import registry, settings
 from autonomedia.core.database import (
     init_db,
 )
 from autonomedia.core.instance import AlreadyRunning, instance_lock
+from autonomedia.core.logging import configure_logging
 
 
 def cmd_init_db(args: argparse.Namespace) -> None:
     """Initialize the database schema."""
-    print("Initializing database...")
-    conn = init_db()
-    print(f"Database initialized. Connection: {conn}")
-    conn.close()
+    configure_logging(stream_level=logging.WARNING)  # not a line per migration
+    init_db().close()
+    print(f"The database is ready: {settings.db_path}")
 
 
 def cmd_retention(args: argparse.Namespace) -> None:

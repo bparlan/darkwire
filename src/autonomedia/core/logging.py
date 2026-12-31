@@ -86,8 +86,9 @@ def configure_logging(
 def runtime_logging(level: int = logging.INFO) -> None:
     """Logging for the app or standalone scheduler: stderr plus the JSONL file.
 
-    Under launchd, stderr goes to a file nothing rotates, so it carries only
-    warnings and errors there; the JSONL file has everything.
+    Started by launchd or ``autonomedia-ideas start``, stderr goes to a file nothing
+    rotates, so it carries only warnings and errors there; the JSONL file has
+    everything.
     """
     from autonomedia.core.config import settings
 
@@ -97,7 +98,7 @@ def runtime_logging(level: int = logging.INFO) -> None:
         max_bytes=settings.log_max_bytes,
         backups=settings.log_backups,
         stream_level=logging.WARNING
-        if settings.launched_by == "launchd"
+        if settings.launched_by != "hand"
         else logging.NOTSET,
     )
 

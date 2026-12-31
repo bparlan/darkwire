@@ -28,6 +28,8 @@ The setup quest line, quests and the read-only scorecard (M29S2; plan
 - The scorecard reads `contents.origin` (schema v15), which `save_content`
   fills from `core/origin.py`: `actions.registry.run` sets it for an action,
   `reserve.handle` for its rewrites; anything else is `operator`.
+- `onboarding.py`: what is left until the first post goes out by itself, for the
+  platforms the operator chose (action `setup.next`, `read`). Nothing is stored.
 - Front ends: actions `progress.show`, `quests.list`, `scorecard.show`,
   `streak.show`, `recap.show` (all `read`, so agents may run them); route
   `GET /api/progress`; the This week, Setup, Quests and Scorecard cards on the

@@ -4,7 +4,7 @@
 Each command lives in ``autonomedia.cli.commands.<area>`` with its handler and
 an ``add_<command>`` that registers its arguments; ``COMMANDS`` lists them in
 ``--help`` order. Areas: ideas, review, schedule, publishing, platforms, apis,
-research, ops and actions (the agent surface).
+research, service (setup, start, stop), ops and actions (the agent surface).
 """
 
 import argparse
@@ -52,11 +52,21 @@ from autonomedia.cli.commands.schedule import (
     add_schedule,
     add_stats,
 )
+from autonomedia.cli.commands.service import (
+    add_setup,
+    add_start,
+    add_status,
+    add_stop,
+)
 from autonomedia.core.config import load_settings
 from autonomedia.core.logging import configure_logging
 
 # Registration order is the order ``--help`` lists the commands in.
 COMMANDS = [
+    add_setup,
+    add_start,
+    add_stop,
+    add_status,
     add_init_db,
     add_run,
     add_schedule,
@@ -119,10 +129,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         SystemExit: exit code 1 (after printing help) when no command is given;
             argparse also exits on invalid arguments.
     """
-    load_settings()
+    given = list(sys.argv[1:] if argv is None else argv)
+    if given[:1] != ["setup"]:  # it writes .env first, then reads it
+        load_settings()
     configure_logging()
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(given)
 
     if not args.command:
         parser.print_help()

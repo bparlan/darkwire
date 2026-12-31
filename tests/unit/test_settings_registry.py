@@ -188,3 +188,17 @@ def test_events_are_kept_at_least_as_long_as_delegation_checks():
 
     registry.save({"events_days": 60})
     assert registry.get("events_days") == 60
+
+
+def test_a_new_copy_has_no_platform_on_and_old_ones_keep_mastodon(monkeypatch):
+    monkeypatch.setenv("PUBLISH_PLATFORMS", "none")
+    assert registry.get("publishable_platforms") == frozenset()
+    registry.switch_platform("bluesky", True)  # "none" is no name to be saved
+    assert registry.get("publishable_platforms") == frozenset({"bluesky"})
+    registry.reset("publishable_platforms")
+    for left_out in ("", None):
+        if left_out is None:
+            monkeypatch.delenv("PUBLISH_PLATFORMS")
+        else:
+            monkeypatch.setenv("PUBLISH_PLATFORMS", left_out)
+        assert registry.get("publishable_platforms") == frozenset({"mastodon"})

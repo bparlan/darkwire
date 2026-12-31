@@ -145,12 +145,13 @@ git clone https://github.com/bparlan/darkwire.git
 cd darkwire
 uv sync
 uv run playwright install chromium
-cp .env.example .env      # Buffer, Neynar and model keys; the rest can use Connect
-just init-db
-just start                # dashboard and scheduler at http://127.0.0.1:8000
+uv run autonomedia-ideas setup   # .env with a free port, and the database
+just start                       # dashboard and scheduler in this terminal
 ```
 
-Open <http://127.0.0.1:8000>. Nothing is posted yet: publishing and the scheduler
+Open the `url` that `setup` printed, usually <http://127.0.0.1:8000>. Keys for Buffer, Neynar and a
+model go into `.env`; every other platform has a **Connect** button. Instead of `just start`,
+`uv run autonomedia-ideas start` runs it in the background and `stop` ends it. Nothing is posted yet: publishing and the scheduler
 both start off, so you can write and review drafts before connecting an account.
 
 ## First run: from idea to a live channel
@@ -158,13 +159,13 @@ both start off, so you can write and review drafts before connecting an account.
 The full walk-through is **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)**.
 In short:
 
-1. **Keep the scheduler on `dry`** (*Rehearsal*, on Today) while you set up. The
-   **Suggestions → Setup** card is your checklist: each platform climbs
+1. **Today** asks for your timezone. Switch the mode there from *Off* to *Rehearsal* while you
+   set up. The **Suggestions → Setup** card is your checklist: each platform climbs
    *Connected → Checked → First post confirmed → Reserve full → Runway 14
    days*.
-2. **Platforms:** press **Connect** on each card (or add its `.env` keys and
-   restart). Choose the API or Buffer under *Posts through*, turn
-   the platform on, then press **Check**: it should turn green with your handle.
+2. **Platforms:** press **Connect** on each card, then **Post here**: it posts through the
+   connection, turns the platform on and checks it. For Buffer, add its `.env` key, restart,
+   choose Buffer under *Posts through*, turn the platform on and press **Check**.
 3. **Brands:** add the accounts you mention, with a handle per platform.
 4. **New idea** (`n`): paste a text and press `Enter`, or **More…** for every
    field; the drafts are written in the background. Attach an image and save its alt text

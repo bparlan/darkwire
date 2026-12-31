@@ -239,7 +239,9 @@ def flow_state(flow_id: str) -> dict[str, Any]:
 def status(platform: str | None = None) -> list[dict[str, Any]]:
     """Per connectable platform: connected, how, what is missing, which methods.
 
-    ``unset`` names the ``.env`` settings its connect flow still needs.
+    ``unset`` names the ``.env`` settings its connect flow still needs. ``api_ready``:
+    the official way has what it needs, also while the platform posts through the
+    browser.
     """
     from autonomedia import apis
     from autonomedia.core import sessions
@@ -268,6 +270,7 @@ def status(platform: str | None = None) -> list[dict[str, Any]]:
                 "connected": connected,
                 "source": source,
                 "missing": gap,
+                "api_ready": apis.missing(name) is None,
                 "methods": list(METHODS.get(name, ())),
                 "unset": [
                     env_name

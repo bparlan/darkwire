@@ -124,6 +124,14 @@
       "view": "platforms"
     },
     {
+      "action": "Set",
+      "detail": "All times are UTC until you say so",
+      "key": "timezone",
+      "level": "warning",
+      "title": "Which timezone are you in?",
+      "view": "today"
+    },
+    {
       "action": "Review",
       "detail": "New texts are waiting",
       "key": "review",
@@ -241,7 +249,7 @@
     "tick_seconds": 60.0
   },
   "timezone": "UTC",
-  "version": "0.62.1",
+  "version": "0.63.0",
   "window": {
     "always": true,
     "closes_at": null,

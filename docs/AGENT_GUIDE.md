@@ -27,10 +27,28 @@ An MCP client can use the same actions through the local MCP server instead
 
 ## Setting it up
 
-The steps are in the README under *Quick start*. What an agent should know besides:
+After `uv sync` in a fresh clone:
 
-- **The port** is 8000, or what `AUTONOMEDIA_PORT` in `.env` says. If it is taken, write
-  a free one there, and tell the operator the address.
+```bash
+uv run autonomedia-ideas setup     # .env with a free port, and the database
+uv run autonomedia-ideas start     # in the background; answers once it runs
+uv run autonomedia-ideas status    # whether it runs, where, who started it
+uv run autonomedia-ideas stop      # ends what start started, and nothing else
+```
+
+Each prints one JSON document: `ok` first, and on `false` the same `error` object and
+exit codes as `do`. Running `setup` or `start` again changes nothing and says
+`"changed": false`. Then tell the operator the `url`, and ask what is left:
+
+```bash
+uv run autonomedia-ideas do setup.next --agent -p platforms=mastodon,bluesky
+```
+
+`next` is the step to do now, with its `page` and `button`. Where `who` is `operator`, the
+operator presses it; you say which one and wait. What an agent should know besides:
+
+- **The port** is in the answer of `setup` and in `.env` (`AUTONOMEDIA_PORT`). When another
+  program takes it later, `start` refuses; write a free one there and start again.
 - **`~/.env` is read too**, by every copy on the machine. For a copy that must not see it, set
   `AUTONOMEDIA_HOME_ENV` to another path.
 - **A new copy posts nothing.** The mode is *Off*, publishing is disabled, and the timezone is UTC.
@@ -215,6 +233,7 @@ article only if you created it or the operator ticked *Agents may read this*; an
 | `connect.start` | connect | Begin connecting a platform; a wallet with several Lens accounts answers `choose_account` (operator) |
 | `connect.finish` | connect | Finish a connect flow with its signature or code (operator) |
 | `connect.forget` | connect | Delete the API credentials the connect flow stored for a platform; `.env` is untouched (operator) |
+| `setup.next` | read | What is left until the first post goes out by itself: each step with its page and button, and who does it |
 | `progress.show` | read | Per platform: the setup quest line, what each step unlocks, trust level |
 | `quests.list` | read | Gaps to pick up: missing drafts (work with `drafts.generate`), short reserves, waiting replies |
 | `scorecard.show` | read | Review record per origin × platform × idea kind; band and what the next needs |

@@ -120,7 +120,7 @@ def test_values_are_coerced_from_text(db):
     created = _run(
         "ideas.create", topic="t", content="c", platforms="mastodon, bluesky"
     )
-    assert created["idea"]["platforms"] == '["mastodon", "bluesky"]'
+    assert created["idea"]["platforms"] == ["mastodon", "bluesky"]
 
 
 def test_an_unknown_id_is_not_found(db):
@@ -143,7 +143,9 @@ def test_ideas_create_then_list_and_get(db):
         cooldown_hours=24,
     )["idea"]
 
-    assert created["kind"] == "recurring" and created["cooldown_hours"] == 24
+    assert set(created) == {"id", "topic", "platforms"}  # what the next step needs
+    whole = _run("ideas.get", idea_id=created["id"])["idea"]
+    assert whole["kind"] == "recurring" and whole["cooldown_hours"] == 24
     assert [i["id"] for i in _run("ideas.list")["ideas"]] == [created["id"]]
     assert _run("ideas.get", idea_id=created["id"])["drafts"] == []
     [event] = events.recent(10, kinds=["action.run"])

@@ -116,6 +116,7 @@ vanilla-JS ES-module frontend.
 │   ├── review_steps.py  # review one idea at a time: steps, decide, undo (M36)
 │   ├── campaigns.py     # ideas on one topic: offers to join, members (M38)
 │   ├── library.py       # one change to several ideas (M38S2)
+│   ├── service.py       # setup, start, stop, status of this copy (docs/AGENT_GUIDE.md)
 │   ├── quick.py         # a pasted text read into a new idea, no model (M39S1)
 │   ├── writing.py       # a new idea's drafts, written by a background job (M39S1)
 │   ├── today.py         # what needs the operator, next and last posts (M37S1)

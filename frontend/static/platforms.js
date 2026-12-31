@@ -11,6 +11,7 @@ import { indicator, updateSessionStatus } from './status.js';
 import { platformSettings, unsavedValues } from './platform_settings.js';
 import { PLATFORM_ORDER } from './shared.js';
 import { showUndo } from './undo.js';
+import { useConnection } from './use_connection.js';
 
 export function actionButton(row, action, text, extraClass) {
     const button = helped(document.createElement('button'), `platform.${action}`);
@@ -66,7 +67,8 @@ function platformSwitch(row) {
     return label;
 }
 
-function platformCard(row, typedHandles, firstPost, methods, kept) {
+function platformCard(row, typedHandles, firstPost, way, kept) {
+    const { methods } = way;
     const card = document.createElement('div');
     card.className = 'platform-card';
     card.dataset.platform = row.platform;
@@ -180,10 +182,17 @@ function platformCard(row, typedHandles, firstPost, methods, kept) {
     group.append(label, input);
     card.appendChild(group);
 
+    // An account connected the official way, but not in use: posts would still
+    // look for a browser sign-in that is not there.
+    if (methods.length && way.api_ready && row.status !== 'green') {
+        card.append(useConnection(row, loadConnections));
+    }
     const actions = document.createElement('div');
     actions.className = 'platform-actions';
+    // The official way first, where there is one: no password reaches a browser here.
+    if (methods.length) actions.append(actionButton(row, 'setup', 'Connect'));
     actions.append(
-        actionButton(row, 'connect', 'Connect'),
+        actionButton(row, 'connect', methods.length ? 'Browser sign-in' : 'Connect'),
         actionButton(row, 'refresh', 'Check'),
         actionButton(row, 'remove', 'Remove', 'danger')
     );
@@ -211,7 +220,7 @@ export function renderPlatformCards(rows, firstPosts = {}, methods = {}) {
         return at === -1 ? PLATFORM_ORDER.length : at;
     };
     const ordered = [...rows].sort((a, b) => rank(a) - rank(b));
-    grid.replaceChildren(...ordered.map((row) => platformCard(row, typed, firstPosts[row.platform], methods[row.platform] || [], kept)));
+    grid.replaceChildren(...ordered.map((row) => platformCard(row, typed, firstPosts[row.platform], methods[row.platform] || { methods: [] }, kept)));
     if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
     for (const block of grid.querySelectorAll('details.first-post')) {
         if (block.dataset.platform in open) block.open = open[block.dataset.platform];
@@ -252,7 +261,7 @@ export async function loadConnections() {
 async function loadConnectMethods() {
     try {
         const status = await getJSON('/api/connect/status');
-        return Object.fromEntries((status.platforms || []).map((row) => [row.platform, row.methods || []]));
+        return Object.fromEntries((status.platforms || []).map((row) => [row.platform, { methods: row.methods || [], api_ready: row.api_ready }]));
     } catch (err) {
         return {};
     }

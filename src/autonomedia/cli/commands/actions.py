@@ -56,7 +56,20 @@ def _params(args: argparse.Namespace) -> dict[str, Any]:
     return params
 
 
-def _emit(document: dict[str, Any]) -> None:
+def unexpected(exc: Exception) -> dict[str, Any]:
+    """The answer for what no code foresaw."""
+    return {
+        "ok": False,
+        "error": {
+            "code": "error",
+            "message": f"{type(exc).__name__}: {exc}",
+            "hint": "see the log on stderr",
+        },
+    }
+
+
+def emit(document: dict[str, Any]) -> None:
+    """Print one JSON document on stdout."""
     sys.stdout.write(json.dumps(document, indent=2, default=str) + "\n")
     sys.stdout.flush()
 
@@ -70,21 +83,12 @@ def cmd_do(args: argparse.Namespace) -> None:
         init_db()
         result = actions.run(args.action, _params(args), origin=_origin(args))
     except actions.ActionError as exc:
-        _emit({"ok": False, "error": exc.as_dict()})
+        emit({"ok": False, "error": exc.as_dict()})
         raise SystemExit(EXIT_CODES[exc.code]) from None
     except Exception as exc:  # noqa: BLE001 - one JSON answer, whatever happened
-        _emit(
-            {
-                "ok": False,
-                "error": {
-                    "code": "error",
-                    "message": f"{type(exc).__name__}: {exc}",
-                    "hint": "see the log on stderr",
-                },
-            }
-        )
+        emit(unexpected(exc))
         raise SystemExit(UNEXPECTED_EXIT) from None
-    _emit({"ok": True, "action": args.action, "result": result})
+    emit({"ok": True, "action": args.action, "result": result})
 
 
 def cmd_actions(args: argparse.Namespace) -> None:
@@ -93,7 +97,7 @@ def cmd_actions(args: argparse.Namespace) -> None:
 
     listed = actions.describe()
     if args.json:
-        _emit({"actions": listed, "origins": _origins()})
+        emit({"actions": listed, "origins": _origins()})
         return
     for item in listed:
         print(f"  {item['name']:<18}{item['class']:<10}{item['summary']}")

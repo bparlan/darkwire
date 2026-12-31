@@ -13,6 +13,7 @@ import importlib.util
 import json
 import logging
 import os
+import socket
 import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -106,6 +107,8 @@ def test_main_takes_the_lock_then_serves_with_the_scheduler(tmp_path, monkeypatc
 
     monkeypatch.setattr(web_main.uvicorn, "run", fake_run)
     monkeypatch.setattr(web_main, "load_settings", lambda: settings)
+    # The operator's own copy may hold the port while the tests run.
+    monkeypatch.setattr(web_main, "port_is_free", lambda port, host: True)
 
     web_main.main()
 
@@ -117,6 +120,24 @@ def test_main_takes_the_lock_then_serves_with_the_scheduler(tmp_path, monkeypatc
         "log_file": [str(settings.log_file)],
     }
     app.state.run_scheduler = False
+
+
+def test_a_taken_port_is_said_plainly_and_left_alone(monkeypatch, capsys):
+    served = []
+    monkeypatch.setattr(web_main.uvicorn, "run", lambda *a, **k: served.append(a))
+    monkeypatch.setattr(web_main, "load_settings", lambda: settings)
+    monkeypatch.setattr(web_main, "runtime_logging", lambda: None)
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        port = other.getsockname()[1]
+        monkeypatch.setenv("AUTONOMEDIA_PORT", str(port))
+        with pytest.raises(SystemExit) as ended:
+            web_main.main()
+    app.state.run_scheduler = False
+    assert ended.value.code == 1 and served == []
+    said = capsys.readouterr().err
+    assert f"Port {port} is taken by another program" in said
 
 
 def test_main_exits_when_another_instance_runs(monkeypatch, capsys):

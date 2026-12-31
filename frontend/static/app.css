@@ -112,6 +112,10 @@
             margin: 0.75rem 0;
             font-size: 0.85rem;
         }
+        .use-connection { display: grid; justify-items: start; gap: 0.5rem; margin: 0.75rem 0; padding: 0.6rem 0.75rem; border-left: 3px solid var(--warning); background-color: var(--surface-2); }
+        .use-connection p { margin: 0; color: var(--fg); }
+        .use-connection p.success { color: var(--success); }
+        .use-connection p.error { color: var(--error-text); }
         .platform-actions {
             display: flex;
             flex-wrap: wrap;

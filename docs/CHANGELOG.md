@@ -1,5 +1,26 @@
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-31
+
+A first start without guessing, for people and for the agents that help them. No schema change.
+
+### Added
+- **Commands for this copy:** `autonomedia-ideas setup` (`.env` with a free port, and the database; what exists stays),
+  `start` (in the background, answers once it runs), `status` and `stop` (ends only what `start` started). Each prints one JSON answer.
+- **What is left:** the read action `setup.next` lists every step until the first post goes out by itself, for the platforms
+  you chose, with the page, the button and who does it.
+- **Post here:** after connecting an account, one button posts through the connection, turns the platform on and checks it.
+  Connecting alone still switches nothing on.
+- **Today** asks once for your timezone, with your browser's as the answer. Until then every time is UTC.
+
+### Changed
+- On Mastodon, Bluesky and Threads, *Connect* opens the official way at once. The sign-in through a browser window is called
+  *Browser sign-in*.
+- A new copy starts with no platform turned on (`PUBLISH_PLATFORMS=none` in `.env.example`), and Today says so. It had
+  Mastodon on before it was connected. Copies you have keep what they have.
+- When another program uses the port, ownwire says so in plain words and ends. It never takes the port from it.
+- `ideas.create` answers with the idea's id, topic and platforms; `ideas.get` has the whole record. `init-db` says one line.
+
 ## [0.62.1] - 2026-12-31
 
 ### Fixed

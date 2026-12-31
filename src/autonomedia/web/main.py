@@ -21,10 +21,21 @@ import uvicorn
 from autonomedia.core.config import load_settings, settings
 from autonomedia.core.instance import AlreadyRunning, instance_lock
 from autonomedia.core.logging import configure_logging, runtime_logging
+from autonomedia.core.netutil import port_is_free
 
 from .app import app
 
 logger = logging.getLogger("autonomedia.web")
+
+
+class PortTaken(RuntimeError):
+    """Another program listens where the dashboard would."""
+
+    def __init__(self, port: int) -> None:
+        super().__init__(
+            f"Port {port} is taken by another program; ownwire left it alone. "
+            "Write a free port as AUTONOMEDIA_PORT in .env and start again."
+        )
 
 
 def bind_address() -> tuple[str, int]:
@@ -93,9 +104,11 @@ def main() -> None:
             # (and so into the rotated file) instead of its own prose stderr.
             if socket is not None:
                 uvicorn.run(app, uds=_private_socket(socket), log_config=None)
+            elif not port_is_free(port, host):
+                raise PortTaken(port)
             else:
                 uvicorn.run(app, host=host, port=port, log_config=None)
-    except AlreadyRunning as exc:
+    except (AlreadyRunning, PortTaken) as exc:
         sys.stderr.write(f"{exc}\n")
         raise SystemExit(1) from None
 

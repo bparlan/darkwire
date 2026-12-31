@@ -321,7 +321,8 @@ shows that platform amber.
 
 ## Publishing one approved draft (M21)
 
-Publishing is opt-in; `PUBLISH_PLATFORMS` defaults to Mastodon. Add one
+Publishing is opt-in. A new copy starts with no platform turned on (`PUBLISH_PLATFORMS=none`);
+left out of `.env`, the setting means Mastodon. Add one
 platform at a time after its supervised test post, then run the health check
 and confirm the platform is `live` before enabling the scheduler.
 

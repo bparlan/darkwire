@@ -248,12 +248,28 @@
         "<value>"
       ]
     },
+    "setup": {
+      "commands": {},
+      "options": []
+    },
+    "start": {
+      "commands": {},
+      "options": []
+    },
     "stats": {
       "commands": {},
       "options": [
         "--days",
         "--json"
       ]
+    },
+    "status": {
+      "commands": {},
+      "options": []
+    },
+    "stop": {
+      "commands": {},
+      "options": []
     }
   },
   "options": []

@@ -37,6 +37,8 @@ export const HELP = {
     'mode.dry': 'Practises: chooses what would go out and writes it down, but posts nothing.',
     'mode.live': 'Lets approved texts go out by themselves in your posting windows. Asks you first.',
     'today.need': 'Opens the page where you settle this.',
+    'today.timezone': 'Sets this timezone. Posting times and the times you see follow it. You can undo it.',
+    'today.other-timezone': 'Opens the setting, to choose another timezone.',
     'today.pause': 'Holds this post back. It stays approved, the others move up, and you can undo it.',
     'today.post': 'Opens the post on its platform in a new tab.',
     'question.answer': 'Write as you would speak. Your answer becomes a private note; no AI reads it.',
@@ -312,6 +314,7 @@ export const HELP = {
 
     // Setup: platforms and connecting one
     'platform.on': 'Lets ownwire post here, or stops it. Off keeps the account and all its texts.',
+    'platform.use': 'Uses this connection for posts, turns the platform on and checks it. Nothing is posted; the first post stays yours.',
     'platform.setup': 'Connects your account step by step. You never type your password into ownwire.',
     'platform.connect': 'Opens a browser window where you sign in yourself. ownwire keeps the sign-in, not the password.',
     'platform.refresh': 'Asks the platform whether the connection still works. Nothing is posted.',

@@ -100,6 +100,8 @@ API_PLATFORMS = {
     "threads": "Threads",
     "facebook_pages": "Facebook Page via Buffer",
 }
+#: ``PUBLISH_PLATFORMS=none``: an empty value would mean the default.
+NO_PLATFORM = "none"
 LIST_MAX_ITEMS = 30
 LIST_ITEM_MAX_CHARS = 80
 #: ``lines`` kind: one entry per line, for text that holds commas.
@@ -1055,7 +1057,8 @@ def _from_env(spec: SettingSpec, text: str) -> Any:
         return int(number) if spec.kind == "int" else number
     if spec.kind == "platforms":
         # Historic reading: any comma-separated names, unknown ones included.
-        return frozenset(p.strip().lower() for p in text.split(",") if p.strip())
+        names = frozenset(p.strip().lower() for p in text.split(",") if p.strip())
+        return names - {NO_PLATFORM}
     if spec.kind == "platform_ints":
         parsed = json.loads(text)
         merged = dict(spec.default)

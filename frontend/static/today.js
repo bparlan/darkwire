@@ -5,13 +5,16 @@
 // say the same; the posts are read from /api/today when the page opens and
 // again after REFRESH_MS while it stays open.
 
-import { getJSON } from './api.js';
+import { getJSON, sendJSON } from './api.js';
+import { helped } from './help.js';
 import { platformIcon } from './icons.js';
 import { MODE_TONES, PLATFORM_LABELS, openView } from './shared.js';
 import { setContentState } from './contents.js';
 import { loadQuestion } from './questions.js';
 import { refreshRail } from './rail.js';
 import { markMode, setSchedulerMode } from './scheduler.js';
+import { noticeAction } from './ui.js';
+import { showUndo } from './undo.js';
 
 const REFRESH_MS = 5 * 60 * 1000;
 const MODE_NOTES = {
@@ -53,12 +56,45 @@ function timeText(iso, timezone) {
     return format(day) === today ? format(options) : format({ ...day, ...options });
 }
 
+async function setTimezone(zone, button) {
+    button.disabled = true;
+    try {
+        await sendJSON('PUT', '/api/settings', { values: { timezone: zone } });
+        showUndo(`Timezone set to ${zone}`, async () => {
+            await sendJSON('DELETE', '/api/settings/timezone');
+            refreshRail();
+            await loadToday(true);
+        });
+        refreshRail();
+        await loadToday(true);
+    } catch (err) {
+        await noticeAction({ title: 'The timezone was not set', message: err.message });
+        button.disabled = false;
+    }
+}
+
+// Asked once: until then every time is UTC. The browser knows the answer.
+function timezoneButtons() {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const use = helped(el('button', `Use ${zone}`, 'primary'), 'today.timezone');
+    use.type = 'button';
+    use.addEventListener('click', () => setTimezone(zone, use));
+    const other = helped(el('button', 'Another one'), 'today.other-timezone');
+    other.type = 'button';
+    other.addEventListener('click', () => openView('settings', { item: 'timezone' }));
+    return [use, other];
+}
+
 export function needCard(card) {
     const item = el('li', null, `need need--${card.level}`);
     const text = el('div', null, 'need-text');
     text.append(el('strong', card.title), el('span', card.detail, 'muted'));
     item.append(text);
-    if (card.view) {
+    if (card.key === 'timezone') {
+        const buttons = el('div', null, 'row-actions');
+        buttons.append(...timezoneButtons());
+        item.append(buttons);
+    } else if (card.view) {
         const button = el('button', card.action);
         button.type = 'button';
         button.setAttribute('aria-label', `${card.action}: ${card.title}`);

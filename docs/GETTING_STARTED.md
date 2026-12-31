@@ -25,7 +25,8 @@ The interactive version of the publish path is
 
 ## 0. Before you start
 
-1. **Start the app:** `just start` (dashboard and scheduler in one process).
+1. **Start the app:** `just start` (dashboard and scheduler in one process). On a new copy, run
+   `uv run autonomedia-ideas setup` once before. **Today** then asks for your timezone.
    On start it backs up the database and runs any pending migration.
 2. **Switch the scheduler to *Rehearsal* while you set up.** It starts as *Off*; the switch is on **Today**.
    *Rehearsal* (`dry`) shows what it would post and posts nothing; *Off* chooses nothing;
@@ -84,12 +85,13 @@ Notes:
   over a signer app. That key *is* your identity and cannot be rotated.
 - **Buffer's free plan** has three channels: spend them on X, LinkedIn and
   the Facebook Page, not on platforms that post directly.
-- **Browser route** (any platform not switched to its API): **Connect** opens
-  a browser window and you sign in yourself. Read
+- **Browser route** (any platform not switched to its API): **Browser sign-in**
+  (**Connect** on X, LinkedIn and Facebook) opens a browser window and you sign in yourself. Read
   [Use with caution](../README.md#use-with-caution-browser-automation) first.
   X forbids scripting its website, so use Buffer for X.
 
-Then, for every platform that posts through an API:
+Connecting switches nothing on. The dialog, and the card, then offer **Post here**: it posts
+through the connection, turns the platform on and checks it. By hand, for Buffer for example:
 
 1. **Setup → Platforms → Posts through:** choose *Official API* or *Buffer* on
    its card. It is saved at once.

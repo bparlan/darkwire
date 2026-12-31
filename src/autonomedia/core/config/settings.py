@@ -130,7 +130,8 @@ class Settings:
 
     @property
     def launched_by(self) -> str:
-        """``launchd`` when the login agent started this process, else ``hand``."""
+        """Who started this process: ``launchd`` (the login agent), ``command``
+        (``autonomedia-ideas start``), else ``hand``."""
         return os.getenv("AUTONOMEDIA_LAUNCHED_BY", "").strip() or "hand"
 
     @property

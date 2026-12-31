@@ -8,6 +8,7 @@
 
 import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
+import { canUse, useConnection } from './use_connection.js';
 
 // How often the dialog asks whether a flow finished on its callback page.
 const FLOW_POLL_MS = 2000;
@@ -138,8 +139,20 @@ function showResult(platform, result) {
         const link = safeLink(result.approval_url, result.approval_url);
         body.push(el('p', {}, [link]));
     }
-    render(TITLES[platform], body, []);
+    const offer = el('div');
+    render(TITLES[platform], [...body, offer], []);
+    if (result.connected !== false && result.can_post !== false) offerToUse(platform, offer);
     document.dispatchEvent(new CustomEvent('darkwire:connected', { detail: { platform } }));
+}
+
+// Connected is not yet in use: say so, with the button that changes it.
+async function offerToUse(platform, box) {
+    try {
+        const row = (await getJSON('/api/connections')).find((item) => item.platform === platform);
+        if (row && canUse(row)) box.append(useConnection(row, () => document.dispatchEvent(new CustomEvent('darkwire:connected', { detail: { platform } }))));
+    } catch {
+        box.append(note('Connected, but not switched on. The platform\'s card has the switch.'));
+    }
 }
 
 function numbered(items) {

@@ -331,7 +331,7 @@ def test_agents_read_categories_but_do_not_change_them(db):
         {"topic": "t", "content": "c", "platforms": ["x"], "category": "RefLink"},
         origin="agent",
     )
-    assert made["idea"]["own_frequency"] == 0
+    assert get_idea(made["idea"]["id"])["own_frequency"] == 0
     with pytest.raises(ActionError) as caught:
         actions.run("categories.set", {"key": "RefLink"}, origin="agent")
     assert caught.value.code == "refused"

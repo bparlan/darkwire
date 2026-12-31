@@ -397,6 +397,7 @@ def test_status_reports_every_platform_and_agents_may_read_it(db):
             "connected",
             "source",
             "missing",
+            "api_ready",
             "methods",
             "unset",
         }

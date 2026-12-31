@@ -85,6 +85,7 @@ def _suggestions_accept(id: int) -> dict[str, Any]
 def _suggestions_dismiss(id: int) -> dict[str, Any]
 async def _observe_run(platform: str | None=None) -> dict[str, Any]
 def _progress_show(platform: str | None=None) -> dict[str, Any]
+def _setup_next(platforms: list[str] | None=None) -> dict[str, Any]
 def _quests_list(kind: str | None=None, platform: str | None=None) -> dict[str, Any]
 def _scorecard_show(origin: str | None=None) -> dict[str, Any]
 def _review_steps(idea_id: str | None=None) -> dict[str, Any]
@@ -850,7 +851,8 @@ _Agent commands: ``actions`` lists the action registry, ``do`` runs one action._
 def _origin(args: argparse.Namespace) -> str
 def _value(text: str) -> Any
 def _params(args: argparse.Namespace) -> dict[str, Any]
-def _emit(document: dict[str, Any]) -> None
+def unexpected(exc: Exception) -> dict[str, Any]
+def emit(document: dict[str, Any]) -> None
 def cmd_do(args: argparse.Namespace) -> None
 def cmd_actions(args: argparse.Namespace) -> None
 def _origins() -> dict[str, list[str]]
@@ -973,6 +975,20 @@ def add_clear_halt(subparsers: Subparsers) -> None
 def add_stats(subparsers: Subparsers) -> None
 def add_forecast(subparsers: Subparsers) -> None
 def add_alerts(subparsers: Subparsers) -> None
+```
+
+### src/autonomedia/cli/commands/service.py
+_``setup``, ``start``, ``stop`` and ``status``: this copy, without a dashboard._
+```python
+def _answer(work: Callable[[], dict[str, Any]]) -> None
+def cmd_setup(args: argparse.Namespace) -> None
+def cmd_start(args: argparse.Namespace) -> None
+def cmd_stop(args: argparse.Namespace) -> None
+def cmd_status(args: argparse.Namespace) -> None
+def add_setup(subparsers: Subparsers) -> None
+def add_start(subparsers: Subparsers) -> None
+def add_stop(subparsers: Subparsers) -> None
+def add_status(subparsers: Subparsers) -> None
 ```
 
 ### src/autonomedia/cli/main.py
@@ -1846,6 +1862,8 @@ _Single-instance lock: one scheduler-owning process per database._
 class AlreadyRunning(RuntimeError)
 def lock_path() -> Path
 def _owner(path: Path) -> str
+def _alive(pid: int) -> bool
+def holder(path: Path | None=None) -> dict[str, Any] | None
 def instance_lock(path: Path | None=None, *, role: str, url: str | None=None) -> Iterator[Path]
 ```
 
@@ -1929,6 +1947,7 @@ def public_hostname(raw: str) -> str
 def is_web_url(url: str) -> bool
 def check_public_url(url: str) -> str
 def repository_name(raw: str) -> str
+def port_is_free(port: int, host: str='127.0.0.1') -> bool
 ```
 
 ### src/autonomedia/core/origin.py
@@ -2460,6 +2479,16 @@ def trust_level(platform: str, *, connected: bool, confirmed: bool, has_drafts: 
 def ladder(platform: str | None=None) -> list[dict[str, Any]]
 ```
 
+### src/autonomedia/progress/onboarding.py
+_What is left until the first post goes out by itself (``setup.next``)._
+```python
+def _step(key: str, title: str, done: bool, page: str, button: str, *, platform: str | None=None, who: str=OPERATOR, detail: str='') -> dict[str, Any]
+def _chosen(rows: dict[str, dict[str, Any]]) -> list[str]
+def _account_steps(name: str, row: dict[str, Any], first: dict[str, Any]) -> list[dict[str, Any]]
+def _post_steps(name: str, first: dict[str, Any], drafted: bool) -> list[dict[str, Any]]
+def steps(platforms: list[str] | None=None) -> dict[str, Any]
+```
+
 ### src/autonomedia/progress/quests.py
 _Quests: gaps any front end can pick up (M29S2, plan §9)._
 ```python
@@ -2954,6 +2983,25 @@ def _schedule_view(now: datetime | None=None, *, health: dict[str, bool] | None=
 def _window_view(window: dict[str, Any]) -> dict[str, Any]
 ```
 
+### src/autonomedia/service.py
+_Set this copy up, start it in the background, stop it, and say how it is._
+```python
+class ServiceError(Exception)
+    def __init__(self, code: str, message: str, hint: str) -> None
+    def as_dict(self) -> dict[str, str]
+def url() -> str
+def start_log() -> Path
+def free_port() -> int
+def _write_env(path: Path) -> bool
+def setup(root: Path=PROJECT_ROOT) -> dict[str, Any]
+def status() -> dict[str, Any]
+def _address(found: dict[str, Any]) -> str | None
+def _last_words(log: Path) -> str
+def start() -> dict[str, Any]
+def _wait_until_up(process: subprocess.Popen[bytes], log: Path) -> None
+def stop() -> dict[str, Any]
+```
+
 ### src/autonomedia/site/__init__.py
 _The posts of the operator's website, read from its public list (M42S1)._
 
@@ -3158,6 +3206,8 @@ async def _refuse(send: Send, status: int, body: bytes) -> None
 ### src/autonomedia/web/main.py
 _Entry point for ``autonomedia``: serve the app and run the scheduler loop._
 ```python
+class PortTaken(RuntimeError)
+    def __init__(self, port: int) -> None
 def bind_address() -> tuple[str, int]
 def _is_loopback(host: str) -> bool
 def _private_socket(path: Path) -> str

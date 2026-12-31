@@ -128,7 +128,9 @@ def _ideas_create(
         kind=kind,
         **placed,
     )
-    return {"idea": get_idea(idea_id)}
+    idea = get_idea(idea_id) or {}
+    # What the next step needs; ideas.get has the whole record.
+    return {"idea": {"id": idea_id, "topic": idea.get("topic"), "platforms": platforms}}
 
 
 def _ideas_change(
@@ -1004,6 +1006,12 @@ def _progress_show(platform: str | None = None) -> dict[str, Any]:
     return {"platforms": ladder.ladder(platform), "levels": list(ladder.LEVELS)}
 
 
+def _setup_next(platforms: list[str] | None = None) -> dict[str, Any]:
+    from autonomedia.progress import onboarding
+
+    return onboarding.steps(_platforms(platforms) if platforms else None)
+
+
 def _quests_list(
     kind: str | None = None, platform: str | None = None
 ) -> dict[str, Any]:
@@ -1794,6 +1802,19 @@ for _action in (
         Permission.READ,
         _progress_show,
         (Param("platform", "str", "only this platform"),),
+    ),
+    Action(
+        "setup.next",
+        "What is left until the first post goes out by itself, in order",
+        Permission.READ,
+        _setup_next,
+        (
+            Param(
+                "platforms",
+                "list[str]",
+                "the platforms the operator chose (default: those in use already)",
+            ),
+        ),
     ),
     Action(
         "quests.list",

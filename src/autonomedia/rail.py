@@ -333,6 +333,8 @@ def rail_payload(now: datetime | None = None) -> dict[str, Any]:
             crowded=[row for row in frequency.fit() if row["over"]],
             unwritten=len(writing.stuck(current)),
             stuck_articles=count_stuck_articles(),
+            no_platform=not publishable,
+            timezone_unset=registry.resolve("timezone")[1] == "default",
             offers=campaigns.offers(),
             suggestions=suggestions_open,
             incidents=incidents,

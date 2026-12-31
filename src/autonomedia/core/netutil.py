@@ -4,12 +4,14 @@
 Mastodon instance; ``check_public_url`` vets a URL before it is fetched (and
 each redirect target); ``is_public_address`` vets the addresses a host
 resolves to; ``is_web_url`` keeps only http(s) links from fetched feeds.
+``port_is_free`` is about this machine: whether a server could listen there.
 """
 
 from __future__ import annotations
 
 import ipaddress
 import re
+import socket
 from urllib.parse import urlsplit
 
 WEB_SCHEMES = frozenset({"http", "https"})
@@ -150,6 +152,30 @@ __all__ = [
     "check_public_url",
     "is_public_address",
     "is_web_url",
+    "port_is_free",
     "public_hostname",
     "repository_name",
 ]
+
+
+def port_is_free(port: int, host: str = "127.0.0.1") -> bool:
+    """Whether a server could listen on ``port`` without taking it from anyone.
+
+    Binding alone does not tell: macOS lets a program take 127.0.0.1 from one that
+    listens on every address. So nobody may answer there either.
+    """
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    with socket.socket(family, socket.SOCK_STREAM) as probe:
+        # As the server will: a port just given back is free.
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind((host, port))
+        except OSError:
+            return False
+    for address in ("127.0.0.1", "::1"):
+        try:
+            socket.create_connection((address, port), timeout=1).close()
+        except OSError:
+            continue
+        return False
+    return True

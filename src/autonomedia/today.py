@@ -52,6 +52,10 @@ class Needs:
     unwritten: int = 0
     #: Articles whose way to the website stopped (``articles.publish``).
     stuck_articles: int = 0
+    #: Nobody chose a timezone yet, so every time is UTC.
+    timezone_unset: bool = False
+    #: No platform is turned on, so posts can go nowhere.
+    no_platform: bool = False
     suggestions: int = 0
     #: Topics whose ideas could become one campaign (``campaigns.offers``).
     offers: list[dict[str, Any]] = field(default_factory=list)
@@ -197,6 +201,28 @@ def needs(facts: Needs) -> list[Card]:
                 "Open it to see why, then look again or stop it",
                 "articles",
                 "Open",
+            )
+        )
+    if facts.timezone_unset:
+        found.append(
+            _card(
+                "timezone",
+                alerts.WARNING,
+                "Which timezone are you in?",
+                "All times are UTC until you say so",
+                "today",
+                "Set",
+            )
+        )
+    if facts.no_platform:
+        found.append(
+            _card(
+                "no_platform",
+                alerts.WARNING,
+                "No platform is turned on",
+                "Connect an account, then press Post here",
+                "platforms",
+                "Connect",
             )
         )
     if facts.unwritten:
