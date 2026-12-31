@@ -35,10 +35,11 @@ SUGGESTIONS: dict[str, Suggestion] = {
     "linkedin": Suggestion(
         "useful to my work",
         "Readers: professionals who could learn from me or hire me. First line: "
-        "one concrete problem from the notes. Then what I learned and how they "
-        "can use it. Short paragraphs. End with a real question about their own "
-        "practice, never a request to like or agree. No hype, no general "
-        "advice.",
+        "the most useful point in the notes, said plainly. Then what it means "
+        "for their work, only as far as the notes say it. Never invent a "
+        "problem, a lesson, a step or a result. Short paragraphs. End with one "
+        "real question about their own practice, never a request to like or "
+        "agree. No hype, no general advice.",
     ),
     "x": Suggestion(
         "one sharp claim",
@@ -56,9 +57,10 @@ SUGGESTIONS: dict[str, Suggestion] = {
     ),
     "mastodon": Suggestion(
         "a member of the community",
-        "Readers: people who value openness, independence and care. Share "
-        "something as a member, not as a brand: say why it matters to me and "
-        "what others can use. Complete sentences. Two or three exact hashtags, "
+        "Readers: people who value openness, independence and care. Speak as a "
+        "member, not as a brand. Say why it matters to me and what others can "
+        "use, only where the notes say it; add no thought or feeling of mine "
+        "that is not there. Complete sentences. Two or three exact hashtags, "
         "each word capitalised. Invite experience, not attention. No sales "
         "tone.",
     ),
