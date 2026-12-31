@@ -678,6 +678,17 @@ def _v34_note_tags(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v35_audiences(conn: sqlite3.Connection) -> None:
+    """Audience prompts per platform; the newest row of a platform counts (M49)."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS audiences ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "platform TEXT NOT NULL, "
+        "text TEXT NOT NULL, "
+        "saved_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline schema (pre-versioning installs)", _v1_baseline),
     Migration(2, "events table replaces posting_logs", _v2_events),
@@ -715,6 +726,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(32, "whose words a note holds; note_messages", _v32_note_words),
     Migration(33, "one-time ideas that go out at once", _v33_right_away),
     Migration(34, "tags on notes: note_tags", _v34_note_tags),
+    Migration(35, "an audience for each platform", _v35_audiences),
 )
 LATEST = MIGRATIONS[-1].version
 

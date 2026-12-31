@@ -218,6 +218,12 @@ def _campaigns_leave(idea_ids: list[str]) -> dict[str, Any]:
 
 
 # --- categories (M35) ------------------------------------------------------------
+def _audiences_list() -> dict[str, Any]:
+    from autonomedia.content import audiences
+
+    return audiences.overview()
+
+
 def _categories_list() -> dict[str, Any]:
     from autonomedia import frequency
     from autonomedia.core.database import list_categories
@@ -1354,6 +1360,12 @@ for _action in (
         Permission.SETTINGS,
         _campaigns_leave,
         (Param("idea_ids", "list[str]", "the ideas", required=True),),
+    ),
+    Action(
+        "audiences.list",
+        "Who reads each platform: the operator's audience prompts and suggestions",
+        Permission.READ,
+        _audiences_list,
     ),
     Action(
         "categories.list",

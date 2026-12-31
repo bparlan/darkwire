@@ -126,7 +126,7 @@ just install-agent   # optional: start at login
 | **Library** | Ideas · Notes · Site posts · All drafts · Topics · Brand Ledger |
 | **Calendar** | Week · Scheduler · History · Results |
 | **Inbox** | |
-| **Setup** | Platforms · Categories · Settings |
+| **Setup** | Platforms · Audiences · Categories · Settings |
 
 Where this guide names a page, for example *All drafts* or *Platforms*, it is one
 of these tabs. Every tab has an address (`http://127.0.0.1:8000/#review`), so
@@ -407,6 +407,9 @@ uv run autonomedia-ideas checks <content_id>
   and the first post: *Posts a day* (the most it may post; 0 means none), *Posts through* (the
   official API or Buffer, or the browser) and *Notes for the model*, which it
   reads when it writes for that platform. A change is saved at once; `z` undoes it.
+- **Audiences:** who reads each platform. *Use this* saves the suggestion or your own words; from then on
+  that platform gets a text of its own, so Review shows one card more per idea. *Turn off* lets it share
+  again. A text that waits already changes only when you ask for a new version. Needs the AI.
 - **Categories:** how often each kind of idea posts, and whether it all fits.
 - **Settings:** about a dozen everyday ones; the others are under *Advanced*.
   *Find a setting* searches all of them. Changes wait in the bar at the bottom

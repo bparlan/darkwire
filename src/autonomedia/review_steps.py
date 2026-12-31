@@ -21,6 +21,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from autonomedia import review
+from autonomedia.content import audiences
 from autonomedia.content.changes import changed_words
 from autonomedia.content.checks import check_variant
 from autonomedia.content.checks import failed as failing
@@ -232,11 +233,13 @@ def _shareable(drafts: list[dict[str, Any]]) -> list[str]:
 
     A size counts when its platforms have more than one wording between them.
     Once a text is shared, a platform the operator changed by hand is no reason
-    to ask again, and is left out.
+    to ask again, and is left out. So is one with an audience: its text is its own.
     """
+    own = audiences.active()
     sizes: dict[str, list[dict[str, Any]]] = {}
     for draft in drafts:
-        sizes.setdefault(size_of(draft["platform"]), []).append(draft)
+        if draft["platform"] not in own:
+            sizes.setdefault(size_of(draft["platform"]), []).append(draft)
     found: list[str] = []
     for group in sizes.values():
         if any(draft["text_id"] for draft in group):

@@ -70,7 +70,7 @@ In this order; each step starts on the operator's yes.
 
 | Order | Step | Where |
 |---|---|---|
-| 1 | An audience for each platform: nine researched, editable audience prompts, so each rewrite speaks to that platform's readers. Needs AI on the server, a decision of the operator | M49 |
+| 1 | An audience for each platform: the editable prompts are done (v0.65.0). Next: the blind test on ten real ideas, then *Try it*. Needs AI on the server, a decision of the operator | M49 |
 | 2 | *Share this post* after an article is live; the first real article comes before it | M43S4 |
 | 3 | The daily question in Telegram, then approvals there | M45S4, M45S5 |
 | 4 | Page texts behind a small **?** (the screen explains every control already) | M48S3 |

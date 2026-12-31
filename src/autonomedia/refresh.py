@@ -19,7 +19,7 @@ from typing import Any
 
 from autonomedia import reserve
 from autonomedia.ai.freellmapi import enabled as model_enabled
-from autonomedia.content import texts
+from autonomedia.content import audiences, texts
 from autonomedia.core import events, jobs, origin
 from autonomedia.core.config import settings
 from autonomedia.core.database import (
@@ -75,7 +75,10 @@ def _returns(now: datetime, idea_id: str | None = None) -> list[dict[str, Any]]:
 def due(
     now: datetime | None = None, idea_id: str | None = None
 ) -> list[dict[str, Any]]:
-    """The refreshes to write now, one per idea and size, soonest return first.
+    """The refreshes to write now, one per shared text, soonest return first.
+
+    That is one per idea and size, and one for each platform with an audience
+    (``own``, else ``None``).
 
     ``posted`` maps each platform to the posted draft the refresh follows.
     """
@@ -84,12 +87,14 @@ def due(
         return []
     current = now or datetime.now(UTC)
     trigger = current + timedelta(days=lead)
-    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    groups: dict[tuple[str, str, str | None], list[dict[str, Any]]] = {}
+    audience = audiences.active()
     for row in _returns(current, idea_id):
         size = texts.size_of(row["platform"])
-        groups.setdefault((row["idea_id"], size), []).append(row)
+        own = row["platform"] if row["platform"] in audience else None
+        groups.setdefault((row["idea_id"], size, own), []).append(row)
     found = []
-    for (owner, size), rows in groups.items():
+    for (owner, size, own), rows in groups.items():
         first = min(row["at"] for row in rows)
         if first > trigger:
             continue
@@ -100,6 +105,7 @@ def due(
                 "idea_id": owner,
                 "topic": rows[0]["topic"],
                 "size": size,
+                "own": own,
                 "returns_at": first.isoformat(),
                 "posted": {
                     row["platform"]: row["content_id"]
@@ -121,7 +127,7 @@ def paused_reason() -> str | None:
 
 
 def _key(row: dict[str, Any]) -> str:
-    return f"{row['idea_id']}:{row['size']}"
+    return ":".join(filter(None, (row["idea_id"], row["size"], row["own"])))
 
 
 def plan() -> dict[str, Any]:
@@ -136,7 +142,9 @@ def plan() -> dict[str, Any]:
         for row in rows
         if _key(row) not in gave_up
         and jobs.enqueue(
-            JOB_KIND, _key(row), {"idea_id": row["idea_id"], "size": row["size"]}
+            JOB_KIND,
+            _key(row),
+            {"idea_id": row["idea_id"], "size": row["size"], "own": row["own"]},
         )
         is not None
     )
@@ -163,7 +171,8 @@ async def handle(job: dict[str, Any]) -> dict[str, Any]:
 async def _handle(job: dict[str, Any]) -> dict[str, Any]:
     idea_id, size = job["payload"]["idea_id"], job["payload"]["size"]
     rows = await asyncio.to_thread(due, None, idea_id)
-    row = next((row for row in rows if row["size"] == size), None)
+    own = job["payload"].get("own")
+    row = next((r for r in rows if (r["size"], r["own"]) == (size, own)), None)
     idea = await asyncio.to_thread(get_idea, idea_id)
     if row is None or idea is None:
         return {"skipped": "no longer due"}
@@ -175,7 +184,12 @@ async def _handle(job: dict[str, Any]) -> dict[str, Any]:
     went_out = await asyncio.to_thread(published_texts, idea_id, list(posted))
     try:
         made = await texts.write_refresh(
-            idea, size, posted, avoid=went_out[: texts.AVOID_LIMIT], earlier=earlier
+            idea,
+            size,
+            posted,
+            avoid=went_out[: texts.AVOID_LIMIT],
+            earlier=earlier,
+            own=own is not None,
         )
     except Exception as exc:
         await asyncio.to_thread(

@@ -342,6 +342,9 @@ operator said whose words a long text holds.
 `note_tags` (schema v34): `note_id`, `tag` as the operator spelled it first; compared without case and
 accents (`notes.folded`). It goes with its note.
 
+`audiences` (schema v35): `id`, `platform`, `text` (empty: turned off), `saved_at`. Rows are only added; the
+newest one of a platform counts, the others are its earlier versions.
+
 `note_messages` (schema v32): `ref` (names a message for good), `note_id`, `words` (what that message
 said, so that a correction changes its own part; empty for the bot's answers). It goes with its note.
 

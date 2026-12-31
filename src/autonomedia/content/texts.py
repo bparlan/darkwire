@@ -7,7 +7,8 @@ that platform's handle or hashtag, tags and link. So the operator reads two
 texts, and each platform still has its own draft to approve, drop or change.
 
 A size with only one target platform has nothing to share: that platform keeps
-its own rewrite (``content/drafts.py``).
+its own rewrite (``content/drafts.py``). So does a platform with an audience
+(``content/audiences.py``, M49): it leaves the shared text to the others.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from autonomedia.ai.freellmapi import (
     RewriteError,
     rewrite_shared,
 )
-from autonomedia.content import drafts
+from autonomedia.content import audiences, drafts
 from autonomedia.content.brand_usage import MENTION
 from autonomedia.content.brands import BRAND_TOKEN
 from autonomedia.content.checks import check_variant
@@ -64,9 +65,16 @@ def size_of(platform: str) -> str:
 
 
 def peers(idea: dict[str, Any], platform: str) -> list[str]:
-    """The idea's target platforms of ``platform``'s size, itself included."""
+    """The idea's targets that share ``platform``'s text, itself included (sync)."""
+    own = audiences.active()
+    if platform in own:
+        return [platform]
     size = size_of(platform)
-    found = [name for name in idea_targets(idea["platforms"]) if size_of(name) == size]
+    found = [
+        name
+        for name in idea_targets(idea["platforms"])
+        if size_of(name) == size and name not in own
+    ]
     return found if platform in found else [*found, platform]
 
 
@@ -161,6 +169,9 @@ async def _write(
         revise, names = Revision(now, revise.wish), {**more, **names}
     envelope = await asyncio.to_thread(drafts.idea_envelope, idea)
 
+    own = await asyncio.to_thread(audiences.active) if len(platforms) == 1 else {}
+    audience = own.get(platforms[0], "")
+
     async def measure(text: str) -> tuple[int, int]:
         stored = from_model(text, names, ledger)
         _, length, room = await asyncio.to_thread(_tightest, idea, platforms, stored)
@@ -177,7 +188,8 @@ async def _write(
         referral=envelope["referral"],
         avoid=avoid,
         revise=revise,
-        unnamed=drafts.tag_check(idea, envelope, platforms, ledger, revise),
+        unnamed=drafts.tag_check(idea, envelope, platforms, ledger, revise, audience),
+        audience=audience,
         **await asyncio.to_thread(drafts.voice, idea),
     )
     if rewrite.text == shown:  # AI off: the operator's own words
@@ -190,7 +202,7 @@ async def _write(
 # --- drafts from one text ----------------------------------------------------------
 def _spread(
     idea: dict[str, Any],
-    text_id: str,
+    text_id: str | None,
     rewrite: Rewrite,
     replaces: Mapping[str, str | None],
     refreshes: Mapping[str, str] | None = None,
@@ -268,7 +280,8 @@ async def shared_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]:
                 _spread, idea, text["id"], rewrite, {platform: None}
             )
         else:
-            rewrite = await _write(idea, size, peers(idea, platform), [])
+            sharing = await asyncio.to_thread(peers, idea, platform)
+            rewrite = await _write(idea, size, sharing, [])
             made, failed = await asyncio.to_thread(
                 _store, idea, size, rewrite, {platform: None}
             )
@@ -307,6 +320,31 @@ def _revision(
     return Revision((body.replace(link, "") if link else body).strip(), wish)
 
 
+def _groups(
+    rows: list[dict[str, Any]], empty: list[str], own: Mapping[str, str]
+) -> list[tuple[str, dict[str, dict[str, Any]], dict[str, str | None]]]:
+    """Which drafts one text each replaces: ``(size, its rows, old id per platform)``.
+
+    Platforms of a size share a text; one with an audience (``own``) stands
+    alone. A platform of ``empty`` counts when its size is asked for at all.
+    """
+    found = []
+    for size in (SHORT, LONG):
+        asked = {
+            row["platform"]: row for row in rows if size_of(row["platform"]) == size
+        }
+        if not asked:
+            continue
+        old: dict[str, str | None] = {name: row["id"] for name, row in asked.items()}
+        old |= {name: None for name in empty if size_of(name) == size}
+        shared = [name for name in old if name not in own]
+        for names in (shared, *([name] for name in old if name in own)):
+            if names:
+                group = {name: asked[name] for name in names if name in asked}
+                found.append((size, group, {name: old[name] for name in names}))
+    return found
+
+
 # --- the operator asks for new texts, or writes one --------------------------------
 async def write_texts(
     idea: dict[str, Any],
@@ -320,7 +358,8 @@ async def write_texts(
 
     ``fill`` also gives the text to target platforms of that size that have no
     draft at all. ``fresh`` also avoids the wording of those drafts; earlier
-    posts are always avoided. ``wish`` is what the operator wants changed: the
+    posts are always avoided. A platform with an audience gets a text of its own.
+    ``wish`` is what the operator wants changed: the
     model then changes the current text instead of writing another one. A size
     with one platform gets that platform's own rewrite. One size failing leaves
     its drafts as they are and does not stop the other.
@@ -328,32 +367,24 @@ async def write_texts(
     changed: list[dict[str, Any]] = []
     failed: list[dict[str, Any]] = []
     empty = await asyncio.to_thread(_without_draft, idea) if fill else []
-    for size in (SHORT, LONG):
-        group = {
-            row["platform"]: row for row in rows if size_of(row["platform"]) == size
-        }
-        if not group:
-            continue
-        replaces: dict[str, str | None] = {
-            **{platform: row["id"] for platform, row in group.items()},
-            **{platform: None for platform in empty if size_of(platform) == size},
-        }
-        avoid = await asyncio.to_thread(published_texts, idea["id"], list(group))
+    own = await asyncio.to_thread(audiences.active)
+    for size, group, replaces in _groups(rows, empty, own):
+        avoid = await asyncio.to_thread(published_texts, idea["id"], list(replaces))
         if fresh:
             avoid = [*(row["body"] for row in group.values()), *avoid]
         avoid = list(dict.fromkeys(avoid))[:AVOID_LIMIT]
         revise = None
-        if wish:
+        if wish and group:
             revise = await asyncio.to_thread(_revision, idea, group, wish)
             avoid = []  # the change starts from the current wording
         try:
             if len(replaces) == 1:
-                ((platform, old),) = group.items()
+                ((platform, old),) = replaces.items()
                 made = [
                     await drafts.rerender_draft(
                         idea,
                         platform,
-                        replaces=old["id"],
+                        replaces=old,
                         avoid=avoid or None,
                         revise=revise,
                     )
@@ -365,7 +396,7 @@ async def write_texts(
                     _store, idea, size, rewrite, replaces
                 )
         except (RewriteError, OpenAIError, ValueError) as exc:
-            failed.append({"platforms": list(group), "error": exc})
+            failed.append({"platforms": list(replaces), "error": exc})
             continue
         changed += _swaps(made, replaces)
         failed += [
@@ -381,6 +412,8 @@ def _store_refresh(
     rewrite: Rewrite,
     posted: Mapping[str, str],
     earlier: Mapping[str, list[str]],
+    *,
+    own: bool,
 ) -> list[dict[str, Any]]:
     """Check every platform's post first, then store them all, or nothing."""
     for platform in posted:
@@ -394,7 +427,11 @@ def _store_refresh(
         )
         if failing(checks):
             raise drafts.VariantRejected(platform, checks)
-    made, _ = _store(idea, size, rewrite, dict.fromkeys(posted), posted)
+    replaces = dict.fromkeys(posted)
+    if own:  # a text for one audience is nobody else's: no shared text is stored
+        made, _ = _spread(idea, None, rewrite, replaces, posted)
+    else:
+        made, _ = _store(idea, size, rewrite, replaces, posted)
     return made
 
 
@@ -405,11 +442,13 @@ async def write_refresh(
     *,
     avoid: list[str],
     earlier: Mapping[str, list[str]],
+    own: bool = False,
 ) -> list[dict[str, Any]]:
     """One new text to follow the ``posted`` draft of each platform (M36S3).
 
     Written from the idea's own text, so its claims do not drift from refresh
-    to refresh. ``earlier`` holds what each platform's post must differ from.
+    to refresh. ``own``: it is for one platform with an audience. ``earlier``
+    holds what each platform's post must differ from.
 
     Raises:
         VariantUnavailable: the model did not write it, or a check failed.
@@ -420,7 +459,7 @@ async def write_refresh(
         if rewrite.provider != GATEWAY_PROVIDER:
             raise drafts.VariantUnavailable("the model did not write the refresh")
         return await asyncio.to_thread(
-            _store_refresh, idea, size, rewrite, posted, earlier
+            _store_refresh, idea, size, rewrite, posted, earlier, own=own
         )
 
 

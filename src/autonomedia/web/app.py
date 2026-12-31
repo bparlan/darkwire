@@ -27,6 +27,7 @@ from .guard import RequestGuard
 from .routers import (
     alerts,
     articles,
+    audiences,
     brands,
     campaigns,
     categories,
@@ -179,6 +180,7 @@ app.include_router(telegram.router, prefix="/api")
 app.include_router(site.router, prefix="/api")
 app.include_router(articles.router, prefix="/api")
 app.include_router(questions.router, prefix="/api")
+app.include_router(audiences.router, prefix="/api")
 app.include_router(categories.router, prefix="/api")
 app.include_router(campaigns.router, prefix="/api")
 app.include_router(preview.router, prefix="/api")

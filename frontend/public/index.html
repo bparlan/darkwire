@@ -166,6 +166,9 @@
                     <span class="nav-label">Platforms</span>
                     <span class="nav-metric" id="nav-platforms-status"><span class="sr-only">Sessions </span><span class="status-value" id="status-sessions" data-tone="muted">—</span></span>
                 </button>
+                <button type="button" class="nav-item" data-page="setup" hidden data-view="audiences" data-help="tab.audiences" aria-label="Audiences">
+                    <span class="nav-label">Audiences</span>
+                </button>
                 <button type="button" class="nav-item" data-page="setup" hidden data-view="categories" data-help="tab.categories" aria-label="Categories">
                     <span class="nav-label">Categories</span>
                 </button>
@@ -908,6 +911,20 @@
                         </div>
                     </div>
                 </details>
+            </section>
+
+            <section id="view-audiences" class="view" role="region" aria-label="Audiences view" hidden>
+                <div class="card">
+                    <h2 class="page-title">Audiences</h2>
+                    <p class="muted">Each platform has its own readers. With an audience, a platform gets its own text, written for them; without one, it shares a text with the others. Your claims and your voice stay the same.</p>
+                    <p id="audiences-model" class="muted" hidden><strong>The AI is off</strong>, so audiences are not used yet. You can save them already.</p>
+                    <p id="audiences-status" class="view-summary" role="status" aria-live="polite"></p>
+                    <div id="audiences-list"></div>
+                    <details id="audiences-off">
+                        <summary data-help="audience.others">Platforms you turned off</summary>
+                        <div id="audiences-off-list"></div>
+                    </details>
+                </div>
             </section>
 
             <section id="view-categories" class="view" role="region" aria-label="Categories view" hidden>

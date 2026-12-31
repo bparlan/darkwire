@@ -61,6 +61,7 @@ WORDS: dict[str, tuple[str, str]] = {
     "idea.unarchived": ("Idea brought back", "{n} ideas brought back"),
     "campaign.joined": ("Campaign made", "{n} campaigns made"),
     "campaign.left": ("Ideas left a campaign", "Ideas left campaigns {n} times"),
+    "audience.saved": ("Audience changed", "{n} audience changes"),
     "category.saved": ("Category changed", "{n} category changes"),
     "article.published": ("Article published", "{n} articles published"),
     "article.stuck": ("An article needs you", "Articles needed you {n} times"),

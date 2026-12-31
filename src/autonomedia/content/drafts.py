@@ -20,6 +20,7 @@ from autonomedia.ai.freellmapi import (
     Unnamed,
     rewrite_for_platform,
 )
+from autonomedia.content import audiences
 from autonomedia.content.brands import resolve_brands_with_tags
 from autonomedia.content.checks import Check, check_variant, failed
 from autonomedia.content.mentions import (
@@ -88,6 +89,7 @@ async def _generate_draft(
     # a worker thread around the model call (audit v2.0 E1).
     prepared = await asyncio.to_thread(prepare, idea, platform)
     envelope, source, warnings, hashtags, mentions, ledger = prepared
+    audience = (await asyncio.to_thread(audiences.active)).get(platform, "")
     rewrite = await rewrite_for_platform(
         platform,
         source,
@@ -99,7 +101,8 @@ async def _generate_draft(
         referral=envelope["referral"],
         avoid=avoid,
         revise=revise,
-        unnamed=tag_check(idea, envelope, [platform], ledger, revise),
+        unnamed=tag_check(idea, envelope, [platform], ledger, revise, audience),
+        audience=audience,
         **await asyncio.to_thread(voice, idea),
     )
     if new_line and rewrite.provider != GATEWAY_PROVIDER:
@@ -154,16 +157,18 @@ def tag_check(
     platforms: Iterable[str],
     ledger: Ledger,
     revise: Revision | None = None,
+    audience: str = "",
 ) -> Unnamed:
     """Finds the accounts a text tags that the operator did not name.
 
     Named is what the idea's text, topic or mentions say, the operator's
-    rewrite notes for one of ``platforms``, or the change they ask for.
+    rewrite notes for one of ``platforms``, its audience, or the change they ask for.
     """
     named = [
         source_text(idea),
         str(idea.get("topic") or ""),
         revise.wish if revise else "",
+        audience,
         " ".join(f"@{str(name).lstrip('@')}" for name in envelope["mentions"]),
         *(settings.rewrite_hints.get(platform, "") for platform in platforms),
     ]
@@ -257,14 +262,14 @@ async def ensure_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]:
     """Return the newest stored draft, rewriting and storing one on first use.
 
     Platforms of one size share a text (M36S2, ``content/texts.py``); a size
-    with one target gets a rewrite of its own.
+    with one target, and a platform with an audience (M49), gets its own rewrite.
     """
     from autonomedia.content import texts  # local: it builds on this module
 
     draft = await asyncio.to_thread(latest_content, idea["id"], platform)
     if draft is not None:
         return await asyncio.to_thread(_decorate, draft, platform)
-    if len(texts.peers(idea, platform)) > 1:
+    if len(await asyncio.to_thread(texts.peers, idea, platform)) > 1:
         return await texts.shared_draft(idea, platform)
     return await _generate_draft(idea, platform)
 

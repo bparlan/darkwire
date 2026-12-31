@@ -21,7 +21,7 @@ export const HELP = {
     'menu.library': 'Everything you wrote: ideas, notes, articles and drafts.',
     'menu.calendar': 'When posts go out, and what happened before.',
     'menu.inbox': 'Replies, mentions and quotes from your platforms.',
-    'menu.setup': 'Your platforms, categories and settings.',
+    'menu.setup': 'Your platforms, their readers, categories and settings.',
     'tab.today': 'What needs you now, the next posts, and the posts of the last 24 hours.',
     'tab.review': 'Texts that wait for your yes or no, one idea at a time.',
     'tab.suggestions': 'What ownwire noticed in your own posts. Nothing changes until you accept a suggestion.',
@@ -95,6 +95,7 @@ export const HELP = {
     'tab.history': 'What happened, day by day, in plain words.',
     'tab.results': 'Which posts, ideas and platforms got the most reactions.',
     'tab.platforms': 'Your accounts: connect them, switch them on or off, and set their posts a day.',
+    'tab.audiences': 'Who reads each platform, so that each text speaks to them.',
     'tab.categories': 'Kinds of ideas and how often each kind posts.',
     'tab.settings': 'Posting times, pauses, AI and everything else that applies to all platforms.',
 
@@ -341,6 +342,14 @@ export const HELP = {
     'connect.meta': 'Shows how to prepare the app at Meta that Threads asks for. You do this once.',
     'connect.env': 'Copy these lines into the .env file and fill in your values.',
 
+    // Setup: audiences
+    'audience.text': 'Tells the AI who reads this platform and what they come for. It never adds facts to your text.',
+    'audience.save': 'From now on this platform gets its own text, written for these readers. Texts you have stay as they are.',
+    'audience.suggestion': 'Puts the suggested words in the box. Nothing changes until you save.',
+    'audience.off': 'This platform shares a text with the others again. Your words are kept under Earlier versions.',
+    'audience.earlier': 'Shows what you saved here before.',
+    'audience.bring': 'Puts these words in the box. Nothing changes until you save.',
+    'audience.others': 'Shows the platforms you turned off. You can prepare their audience already.',
     // Setup: categories
     'category.open': 'Opens the rules of this category.',
     'category.name': 'The name you see for this category.',

@@ -20,6 +20,7 @@ def _ideas_change(idea_ids: list[str], category: str | None=None, every_days: fl
 def _campaigns_list() -> dict[str, Any]
 def _campaigns_join(idea_ids: list[str], name: str | None=None) -> dict[str, Any]
 def _campaigns_leave(idea_ids: list[str]) -> dict[str, Any]
+def _audiences_list() -> dict[str, Any]
 def _categories_list() -> dict[str, Any]
 def _categories_set(key: str, every_days: float | None=None, kind: str | None=None, platforms: list[str] | None=None, disclose: bool | None=None) -> dict[str, Any]
 def _drafts_list(idea_id: str | None=None, platform: str | None=None, state: str | None=None, latest_only: bool=True, limit: int=LIST_DEFAULT_LIMIT, offset: int=0) -> dict[str, Any]
@@ -142,12 +143,13 @@ class RewriteError(RuntimeError)
 class Rewrite
 class Revision
 def enabled() -> bool
-def _prompt(platform: str, topic: str, content: str, *, hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None, language: str | None=None, own_words: bool=False) -> str
+def _prompt(platform: str, topic: str, content: str, *, hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None, language: str | None=None, own_words: bool=False, audience: str='') -> str
 def _size_hint(platform: str, limit: int) -> str
 def _shorten_request(length: int, room: int, share: float) -> str
 def _untag_request(tagged: list[str]) -> str
 def _language_request(language: str) -> str
 def _notes_line(platform: str) -> str
+def _audience_line(audience: str) -> str
 def _revise_block(revise: Revision | None) -> str
 def _avoid_block(avoid: list[str] | None) -> str
 def _unusable(choice: Any, text: str) -> str | None
@@ -155,8 +157,8 @@ async def _complete(client: AsyncOpenAI, *, model: str, messages: list[ChatCompl
 async def complete(system: str, user: str, *, max_tokens: int, temperature: float, timeout_seconds: float, max_retries: int, whole: bool=False) -> str
 async def describe_image(data_url: str, prompt: str, *, max_tokens: int, timeout_seconds: float) -> str
 async def _write(label: str, prompt: str, measure: Measure, limit: int, *, fresh: bool, unnamed: Unnamed | None=None, language: str | None=None) -> tuple[str, str]
-async def rewrite_for_platform(platform: str, content: str, *, topic: str='', hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None, unnamed: Unnamed | None=None, language: str | None=None, own_words: bool=False) -> Rewrite
-async def rewrite_shared(size: str, platforms: Sequence[str], content: str, *, measure: Measure, topic: str='', hashtags: list[str] | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None, unnamed: Unnamed | None=None, language: str | None=None, own_words: bool=False) -> Rewrite
+async def rewrite_for_platform(platform: str, content: str, *, topic: str='', hashtags: list[str] | None=None, mentions: list[str] | None=None, link: str | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None, unnamed: Unnamed | None=None, language: str | None=None, own_words: bool=False, audience: str='') -> Rewrite
+async def rewrite_shared(size: str, platforms: Sequence[str], content: str, *, measure: Measure, topic: str='', hashtags: list[str] | None=None, disclose: bool=False, referral: bool=False, avoid: list[str] | None=None, revise: Revision | None=None, unnamed: Unnamed | None=None, language: str | None=None, own_words: bool=False, audience: str='') -> Rewrite
 ```
 
 ### src/autonomedia/alerts.py
@@ -1051,6 +1053,14 @@ async def _bluesky_finish(client: httpx.AsyncClient, flow_id: str, flow: dict[st
 ### src/autonomedia/content/__init__.py
 _Draft text: brand tokens, mentions, rendering, generation and checks._
 
+### src/autonomedia/content/audiences.py
+_Who reads each platform, and how a rewrite speaks to them (M49)._
+```python
+class Suggestion
+def active() -> dict[str, str]
+def overview() -> dict[str, Any]
+```
+
 ### src/autonomedia/content/brand_usage.py
 _How ideas use the brand ledger: tokens, imported mentions, typed handles._
 ```python
@@ -1105,7 +1115,7 @@ class VariantRejected(VariantUnavailable)
 async def _generate_draft(idea: dict[str, Any], platform: str, *, avoid: list[str] | None=None, new_line: bool=False, earlier: list[str] | None=None, replaces: str | None=None, revise: Revision | None=None) -> dict[str, Any]
 def source_text(idea: dict[str, Any]) -> str
 def voice(idea: dict[str, Any]) -> dict[str, Any]
-def tag_check(idea: dict[str, Any], envelope: dict[str, Any], platforms: Iterable[str], ledger: Ledger, revise: Revision | None=None) -> Unnamed
+def tag_check(idea: dict[str, Any], envelope: dict[str, Any], platforms: Iterable[str], ledger: Ledger, revise: Revision | None=None, audience: str='') -> Unnamed
 def prepare(idea: dict[str, Any], platform: str, text: str | None=None) -> _Prepared
 def rendered(platform: str, text: str, prepared: _Prepared) -> str
 def finish(idea: dict[str, Any], platform: str, rewrite: Any, prepared: _Prepared, *, replaces: str | None, new_line: bool=False, earlier: list[str] | None=None, text_id: str | None=None, refreshes: str | None=None) -> dict[str, Any]
@@ -1204,16 +1214,17 @@ def for_model(text: str, ledger: Ledger) -> tuple[str, dict[str, str]]
 def from_model(text: str, names: Mapping[str, str], ledger: Ledger) -> str
 def _tightest(idea: dict[str, Any], platforms: Iterable[str], text: str) -> tuple[str, int, int]
 async def _write(idea: dict[str, Any], size: str, platforms: list[str], avoid: list[str], revise: Revision | None=None) -> Rewrite
-def _spread(idea: dict[str, Any], text_id: str, rewrite: Rewrite, replaces: Mapping[str, str | None], refreshes: Mapping[str, str] | None=None) -> tuple[list[dict[str, Any]], dict[str, str]]
+def _spread(idea: dict[str, Any], text_id: str | None, rewrite: Rewrite, replaces: Mapping[str, str | None], refreshes: Mapping[str, str] | None=None) -> tuple[list[dict[str, Any]], dict[str, str]]
 def _store(idea: dict[str, Any], size: str, rewrite: Rewrite, replaces: Mapping[str, str | None], refreshes: Mapping[str, str] | None=None) -> tuple[list[dict[str, Any]], dict[str, str]]
 def _lock(idea_id: str, size: str) -> asyncio.Lock
 async def shared_draft(idea: dict[str, Any], platform: str) -> dict[str, Any]
 def _without_draft(idea: dict[str, Any]) -> list[str]
 def _swaps(made: list[dict[str, Any]], old: Mapping[str, str | None]) -> list[dict[str, Any]]
 def _revision(idea: dict[str, Any], group: Mapping[str, dict[str, Any]], wish: str) -> Revision
+def _groups(rows: list[dict[str, Any]], empty: list[str], own: Mapping[str, str]) -> list[tuple[str, dict[str, dict[str, Any]], dict[str, str | None]]]
 async def write_texts(idea: dict[str, Any], rows: list[dict[str, Any]], *, fresh: bool=False, fill: bool=False, wish: str='') -> dict[str, Any]
-def _store_refresh(idea: dict[str, Any], size: str, rewrite: Rewrite, posted: Mapping[str, str], earlier: Mapping[str, list[str]]) -> list[dict[str, Any]]
-async def write_refresh(idea: dict[str, Any], size: str, posted: Mapping[str, str], *, avoid: list[str], earlier: Mapping[str, list[str]]) -> list[dict[str, Any]]
+def _store_refresh(idea: dict[str, Any], size: str, rewrite: Rewrite, posted: Mapping[str, str], earlier: Mapping[str, list[str]], *, own: bool) -> list[dict[str, Any]]
+async def write_refresh(idea: dict[str, Any], size: str, posted: Mapping[str, str], *, avoid: list[str], earlier: Mapping[str, list[str]], own: bool=False) -> list[dict[str, Any]]
 def edit_text(idea: dict[str, Any], rows: list[dict[str, Any]], body: str) -> dict[str, Any]
 def rows_of(idea_id: str, content_ids: Iterable[str]) -> list[dict[str, Any]]
 ```
@@ -1466,6 +1477,15 @@ def delete_article(article_id: str) -> None
 _``async_*`` wrappers over the sync functions, run in a worker thread._
 ```python
 def _to_async(fn: Callable[P, R]) -> Callable[P, Awaitable[R]]
+```
+
+### src/autonomedia/core/database/audiences.py
+_Audience prompts per platform and their earlier versions (M49)._
+```python
+class BadAudience(ValueError)
+def audience_versions() -> dict[str, list[dict[str, Any]]]
+def saved_audiences() -> dict[str, str]
+def save_audience(platform: str, text: str) -> bool
 ```
 
 ### src/autonomedia/core/database/brands.py
@@ -1938,6 +1958,7 @@ def _v31_article_posts(conn: sqlite3.Connection) -> None
 def _v33_right_away(conn: sqlite3.Connection) -> None
 def _v32_note_words(conn: sqlite3.Connection) -> None
 def _v34_note_tags(conn: sqlite3.Connection) -> None
+def _v35_audiences(conn: sqlite3.Connection) -> None
 def current_version(conn: sqlite3.Connection) -> int
 def _holds_data(conn: sqlite3.Connection) -> bool
 def migrate(conn: sqlite3.Connection) -> list[int]
@@ -3274,6 +3295,14 @@ async def take_back(article_id: str) -> dict[str, Any]
 def archive(article_id: str) -> dict[str, Any]
 def restore(article_id: str) -> dict[str, Any]
 def for_agents(article_id: str, payload: ForAgents) -> dict[str, Any]
+```
+
+### src/autonomedia/web/routers/audiences.py
+_``/api/audiences``: who reads each platform, for the rewrites (M49)._
+```python
+class AudienceText(BaseModel)
+def read_audiences() -> dict[str, Any]
+def put_audience(platform: str, payload: AudienceText) -> dict[str, Any]
 ```
 
 ### src/autonomedia/web/routers/brands.py

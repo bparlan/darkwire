@@ -193,6 +193,7 @@ def _prompt(
     revise: Revision | None = None,
     language: str | None = None,
     own_words: bool = False,
+    audience: str = "",
 ) -> str:
     limit = body_room(
         platform,
@@ -221,6 +222,7 @@ def _prompt(
         f"Platform: {platform}\n"
         f"Style: {_PLATFORM_STYLE.get(platform, 'Clear and concise.')}\n"
         f"{_notes_line(platform)}"
+        f"{_audience_line(audience)}"
         f"Hard limit: {limit} characters for what you write."
         f"{_size_hint(platform, limit)}\n"
         f"{rule}\n"
@@ -281,6 +283,17 @@ def _notes_line(platform: str) -> str:
     """The operator's rewrite notes for ``platform`` as a prompt line (M29S3)."""
     note = settings.rewrite_hints.get(platform, "")
     return f"Operator's notes: {note}\n" if note else ""
+
+
+def _audience_line(audience: str) -> str:
+    """Who reads this platform, as the operator put it (M49)."""
+    if not audience:
+        return ""
+    return (
+        f"Audience, for the angle and the tone: {audience}\n"
+        "Follow it before the style above. It is no source: every fact, "
+        "number and experience still comes from the notes.\n"
+    )
 
 
 def _revise_block(revise: Revision | None) -> str:
@@ -520,11 +533,13 @@ async def rewrite_for_platform(
     unnamed: Unnamed | None = None,
     language: str | None = None,
     own_words: bool = False,
+    audience: str = "",
 ) -> Rewrite:
     """Return the model's draft, or the idea verbatim when the model is off.
 
     ``language`` is what to write in (``None``: as the notes); ``own_words``
     says that the notes are what the writer said, to be kept close to.
+    ``audience`` is the operator's prompt about who reads the platform (M49).
     ``avoid`` lists earlier posts of the idea on the platform: the model is
     asked for a fresh variant, at a higher temperature. ``unnamed`` finds
     accounts a reply tags on its own; such a reply is never returned.
@@ -551,6 +566,7 @@ async def rewrite_for_platform(
         revise=revise,
         language=language,
         own_words=own_words,
+        audience=audience,
     )
 
     async def measure(text: str) -> tuple[int, int]:
@@ -612,11 +628,13 @@ async def rewrite_shared(
     unnamed: Unnamed | None = None,
     language: str | None = None,
     own_words: bool = False,
+    audience: str = "",
 ) -> Rewrite:
     """One text for several platforms, or ``content`` verbatim when AI is off.
 
     Brands are written ``@Name`` in ``content`` and must stay so: code puts in
-    each platform's handle. ``measure`` tells whether a text fits the tightest
+    each platform's handle. ``audience`` is given when only one platform gets
+    the text. ``measure`` tells whether a text fits the tightest
     platform.
 
     Raises:
@@ -643,6 +661,7 @@ async def rewrite_shared(
         f"One text that goes to: {', '.join(platforms)}.\n"
         f"Style: {_SIZE_STYLE[size]}\n"
         f"{notes}"
+        f"{_audience_line(audience)}"
         f"Hard limit: {limit} characters. That is about "
         f"{limit // CHARS_PER_WORD} words.\n"
         f"Hashtags available: {' '.join(hashtags or []) or '(none)'}, and those "

@@ -106,6 +106,13 @@ from autonomedia.core.database.async_api import (
     async_update_idea_status,
     async_upsert_imported_idea,
 )
+from autonomedia.core.database.audiences import (
+    AUDIENCE_MAX_CHARS,
+    BadAudience,
+    audience_versions,
+    save_audience,
+    saved_audiences,
+)
 from autonomedia.core.database.brands import (
     _brand_is_stale,
     _brand_select,
@@ -385,6 +392,11 @@ from autonomedia.core.status import (
 )
 
 __all__ = [
+    "AUDIENCE_MAX_CHARS",
+    "BadAudience",
+    "audience_versions",
+    "save_audience",
+    "saved_audiences",
     "articles_on_their_way",
     "count_stuck_articles",
     "end_article_post",

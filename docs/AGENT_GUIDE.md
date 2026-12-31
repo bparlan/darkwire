@@ -226,6 +226,7 @@ article only if you created it or the operator ticked *Agents may read this*; an
 | `campaigns.list` | read | Campaigns with their ideas, and topics that could become one |
 | `campaigns.join` | settings | Make one campaign of ideas, so their texts take turns |
 | `campaigns.leave` | settings | Take ideas out of their campaign |
+| `audiences.list` | read | Who reads each platform: the operator's audience prompts, with a suggestion for each |
 | `categories.list` | read | Categories with their rhythm; regular posts a week asked and allowed per platform |
 | `categories.set` | settings | A category's rhythm, platforms or (operator only) `#ad` rule; the ideas that follow it change too |
 | `connect.status` | read | Per platform: connected or not, how, what is missing, `.env` settings Connect still needs (`unset`) |

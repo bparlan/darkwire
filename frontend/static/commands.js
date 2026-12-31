@@ -42,6 +42,7 @@ const PAGE_WORDS = {
     results: 'stats statistics numbers engagement what worked likes',
     inbox: 'replies mentions comments',
     platforms: 'connections connect accounts sign in sessions',
+    audiences: 'readers audience tone rewrite prompt',
     categories: 'frequency rhythm how often fit #ad',
     settings: 'defaults limits options advanced',
 };

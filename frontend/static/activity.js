@@ -43,6 +43,7 @@ const ROUTES = [
     [/\/api\/ideas\/[^/]+\/write$/, () => 'Queueing the drafts'],
     [/\/api\/ideas\/[^/]+$/, () => 'Saving the idea'],
     [/\/api\/campaigns/, () => 'Saving a campaign'],
+    [/\/api\/audiences/, () => 'Saving an audience'],
     [/\/api\/categories/, () => 'Saving a category'],
     [/\/api\/ideas$/, () => 'Creating the idea'],
     [/\/api\/brands/, () => 'Saving the Brand Ledger'],

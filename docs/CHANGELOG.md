@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-31
+
+Each platform can have its own readers (M49S1). Schema v35 (one new table); going back needs the backup made before it.
+
+### Added
+- **Audiences**, a new page in Setup: who reads each platform, in up to 400 characters. All nine have a researched suggestion;
+  use it, change it, turn it off, or bring back an earlier version. None is on until you save it.
+- A platform with an audience gets its own text, in new ideas, new versions and refreshed texts. The others go on sharing one short
+  and one long text. Texts you have stay as they are.
+- With the AI off, audiences can be saved but change nothing.
+- The read action `audiences.list` for agents. Only you can change an audience.
+
 ## [0.64.0] - 2026-12-31
 
 Weak texts are caught before they go out. No schema change.

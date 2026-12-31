@@ -342,6 +342,10 @@ These are requirements, not descriptions; each has a test in
   (three dots, a comma or dash, a word like "the" or "ve"), without a model. The `ending` check keeps such a text out of
   bulk and automatic approval and out of the reserve; the operator may approve it all the same. Approved texts get a
   warning and still post (`tests/unit/test_checks.py`).
+- **INV-67 — An audience is the operator's, and gives a platform its own text (M49S1).** `audiences` (schema v35) only grows; the newest
+  row of a platform counts, an empty one means none. `content/audiences.active()` is empty while no model writes. A platform in it leaves
+  the shared text (`texts.peers`, `texts._groups`), and its refresh is written alone and never stored as a shared text. The prompt says
+  that an audience is no source of facts. Agents may read audiences, not change them (`tests/unit/test_audiences.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

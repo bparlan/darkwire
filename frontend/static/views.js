@@ -18,6 +18,7 @@ import { loadConnections } from './platforms.js';
 import { loadScheduler } from './scheduler.js';
 import { loadContents } from './contents.js';
 import { loadBrands } from './brands.js';
+import { loadAudiences } from './audiences.js';
 import { loadCategories } from './categories.js';
 import { loadNotes } from './notes.js';
 import { loadArticles } from './articles.js';
@@ -31,7 +32,7 @@ export const PAGES = {
     library: ['ideas', 'notes', 'articles', 'site', 'contents', 'topics', 'brands'],
     calendar: ['week', 'scheduler', 'history', 'results'],
     inbox: ['inbox'],
-    setup: ['platforms', 'categories', 'settings'],
+    setup: ['platforms', 'audiences', 'categories', 'settings'],
 };
 const START = 'today';
 // Pages that got another name; bookmarks still open them (M40S2).
@@ -57,6 +58,7 @@ const LOADERS = {
     results: () => loadResults(),
     inbox: (id) => loadInbox(id),
     platforms: () => loadConnections(),
+    audiences: () => loadAudiences(),
     categories: () => loadCategories(),
     settings: async (key) => {
         await loadSettings();
@@ -65,8 +67,8 @@ const LOADERS = {
 };
 
 // Views a change made elsewhere must not read again: a review in progress would
-// lose its place, an article its text; the ideas refresh by themselves.
-const KEEP_AS_IS = new Set(['review', 'ideas', 'articles']);
+// lose its place, an article or audience its text; the ideas refresh by themselves.
+const KEEP_AS_IS = new Set(['review', 'ideas', 'articles', 'audiences']);
 
 let shown = null; // the address on screen, without its #
 
