@@ -11,6 +11,7 @@ import { openDraftDialog, setContentState } from './contents.js';
 import { inCampaign, leaveCampaign } from './campaigns.js';
 import { archiveIdea, generateDrafts, reviewIdea, toggleIdeaPause } from './idea_actions.js';
 import { approvalNotes, refreshIdeaSurface } from './ideas_state.js';
+import { waitsForReview } from './library_rows.js';
 import { isWriting } from './writing.js';
 import { imagePreview, imageSection } from './media.js';
 
@@ -174,9 +175,7 @@ export function buildIdeaContentCards(idea) {
     title.textContent = `Drafts (${contents.length})`;
     heading.appendChild(title);
 
-    const coverage = idea.coverage || {};
-    const pendingApproval = Number(coverage.drafted || 0) > Number(coverage.approved || 0);
-    if (contents.length && pendingApproval) {
+    if (contents.length && waitsForReview(idea)) {
         const approve = document.createElement('button');
         approve.type = 'button';
         approve.textContent = 'Review';

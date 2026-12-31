@@ -656,6 +656,7 @@
         .settings-option { text-transform: none; letter-spacing: 0; }
         .settings-options { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
         .setting-mode { color: var(--fg); }
+        .setting-locked { color: var(--warning); }
         .setting-meta:empty { display: none; }
         .settings-everyday { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 0 2rem; }
         .setting[hidden], .settings-group[hidden], #settings-advanced[hidden] { display: none; }
@@ -898,6 +899,7 @@
         :is(.ideas-table, .ideas-legend) .platform-mark.has-draft { border-color: var(--border); }
         :is(.ideas-table, .ideas-legend) .platform-mark.needs-draft { border-color: var(--warning); color: var(--warning); }
         :is(.ideas-table, .ideas-legend) .platform-mark.draft-ready { color: var(--success); }
+        :is(.ideas-table, .ideas-legend) .platform-mark.draft-idle { color: var(--faint); }
         :is(.ideas-table, .ideas-legend) .platform-mark:disabled { cursor: not-allowed; opacity: 0.55; }
         :is(.ideas-table, .ideas-legend) .platform-mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
         .ideas-legend {

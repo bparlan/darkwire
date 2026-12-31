@@ -75,7 +75,7 @@ export function renderSchedulerControls(data) {
     if (!note) return;
     const source = {
         operator: `saved setting (without it: ${data.configured_mode})`,
-        env: 'SCHEDULER_MODE in .env',
+        env: 'SCHEDULER_MODE in the environment',
         default: 'the default',
     }[data.mode_source] || data.mode_source;
     const publishNote = data.publish_enabled === false

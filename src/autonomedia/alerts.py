@@ -315,7 +315,7 @@ RULES: tuple[AlertRule, ...] = (
     AlertRule(
         "safe_mode",
         WARNING,
-        "AUTONOMEDIA_SAFE_MODE forces publishing off",
+        "set AUTONOMEDIA_SAFE_MODE=0, then restart, or redeploy on a server",
         "settings",
         _check_safe_mode,
     ),

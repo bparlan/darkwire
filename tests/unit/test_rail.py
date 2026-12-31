@@ -229,11 +229,14 @@ def test_a_locked_platform_still_says_whether_it_is_connected(monkeypatch):
     locked = {
         "halt": None,
         "platform_halt": None,
-        "publishable": set(),
+        "publishable": {"mastodon"},
         "paused": False,
     }
     signal = rail._platform_signal("mastodon", **locked, state=state)
     assert signal == ("grey", "connected, publishing is locked")
+    # A platform the operator turned off says so, locked or not.
+    off = rail._platform_signal("x", **locked, state=state)
+    assert off == ("grey", rail.TURNED_OFF)
     for status in (sessions.UNINITIALIZED, sessions.EXPIRED):
         gone = {**state, "status": status}
         assert rail._platform_signal("mastodon", **locked, state=gone) == (

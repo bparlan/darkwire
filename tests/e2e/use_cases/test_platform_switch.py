@@ -45,9 +45,15 @@ def test_the_ideas_legend_shows_a_real_mark_per_state(
 ) -> None:
     page.goto(f"{dashboard_base_url}/#ideas")
     legend = page.get_by_role("list", name="What the platform marks mean")
-    for text in ("approved draft", "draft to review", "no draft yet", "not targeted"):
+    for text in (
+        "approved draft",
+        "draft to review",
+        "text not in use",
+        "no draft yet",
+        "not targeted",
+    ):
         expect(legend).to_contain_text(text)
-    expect(legend.locator(".platform-mark svg.platform-icon")).to_have_count(4)
+    expect(legend.locator(".platform-mark svg.platform-icon")).to_have_count(5)
 
 
 def test_a_cards_own_settings_are_saved_at_once_and_undone(

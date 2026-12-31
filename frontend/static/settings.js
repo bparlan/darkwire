@@ -24,9 +24,14 @@ export const SETTING_WORDS = {
     site_url: 'blog website address posts',
     questions_enabled: 'daily question ask off',
 };
+// Why a field cannot be changed, and what would unlock it.
+const LOCK_REASONS = {
+    safe_mode: 'Locked by safe mode. Set AUTONOMEDIA_SAFE_MODE=0 in .env or in your host\'s variables, then restart, or redeploy on a server.',
+    moved: 'Locked: this copy has moved to another machine.',
+};
 const SOURCE_LABELS = {
     db: 'saved',
-    env: '.env',
+    env: 'environment',
     default: 'default',
     safe_mode: 'safe mode',
     moved: 'moved away',
@@ -164,11 +169,12 @@ function same(a, b) {
 
 // The mode has one switch, on Today (M37S2); here it is only shown.
 function modeField(row) {
+    const publishing = shownRows.find((other) => other.key === 'publish_enabled')?.value;
     const go = el('button', { type: 'button', className: 'link-button', text: 'Change on Today' });
     go.addEventListener('click', () => openView('today'));
     return el('div', { className: 'form-group setting', 'data-setting': row.key },
         el('span', { className: 'setting-label', text: row.label }),
-        el('p', {}, el('span', { className: 'setting-mode', text: modeWord(row.value) }), ' ', go));
+        el('p', {}, el('span', { className: 'setting-mode', text: modeWord(row.value, publishing) }), ' ', go));
 }
 
 function renderField(row) {
@@ -195,9 +201,13 @@ function renderField(row) {
     const help = row.unit ? `${row.help} (${row.unit})` : row.help;
     field.append(el('p', { className: 'muted setting-help', text: help }));
 
+    if (row.locked && LOCK_REASONS[row.source]) {
+        field.append(el('p', { className: 'setting-locked', text: LOCK_REASONS[row.source] }));
+    }
+
     const meta = el('p', { className: 'setting-meta' });
     const source = el('span', { className: `chip source-${row.source}`, text: SOURCE_LABELS[row.source] || row.source });
-    source.title = row.source === 'env' && row.env ? `from ${row.env} in .env` : '';
+    source.title = row.source === 'env' && row.env ? `from ${row.env}, in .env or your host's variables` : '';
     if (row.source !== 'default') meta.append(source);
     if (row.source === 'db') {
         const reset = el('button', {

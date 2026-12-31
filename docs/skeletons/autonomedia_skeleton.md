@@ -2796,6 +2796,7 @@ def approve_passing(idea_id: str) -> dict[str, Any]
 _Review one idea at a time (UX plan §4.2, M36S1)._
 ```python
 def pairs(rows: Iterable[dict[str, Any]], switched_on: Collection[str]) -> dict[tuple[str, str], list[dict[str, Any]]]
+def standing() -> dict[str, dict[str, str]]
 def ideas_waiting(rows: Iterable[dict[str, Any]]) -> int
 def _due(idea: dict[str, Any], platforms: Iterable[str], last: dict[tuple[str, str], dict[str, Any]]) -> datetime
 def _keep_problem(idea: dict[str, Any], platform: str, post: dict[str, Any] | None) -> str | None
@@ -3373,8 +3374,10 @@ class PlatformApproval(BaseModel)
 class PlatformPublishState(BaseModel)
 class PlatformTarget(BaseModel)
 def _serialize_idea(idea: dict[str, Any]) -> dict[str, Any]
-def _platform_states(idea: dict[str, Any], contents: list[dict[str, Any]]) -> list[dict[str, Any]]
+def _platform_states(idea: dict[str, Any], contents: list[dict[str, Any]], stands: dict[str, str]) -> list[dict[str, Any]]
 def _coverage(states: list[dict[str, Any]]) -> dict[str, int]
+def _is_approved(state: dict[str, Any]) -> bool
+def _shown_state(idea: dict[str, Any], states: list[dict[str, Any]]) -> str
 async def _category(key: str | None) -> dict[str, Any] | None
 def _own_rhythm(rhythm: Rhythm) -> dict[str, Any]
 async def create_idea(payload: IdeaCreate) -> dict[str, Any]

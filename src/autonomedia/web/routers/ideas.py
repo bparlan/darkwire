@@ -15,11 +15,12 @@ from pydantic import (
     model_validator,
 )
 
-from autonomedia import frequency, library, quick, worker, writing
+from autonomedia import frequency, library, quick, review_steps, worker, writing
 from autonomedia.content import brand_usage
 from autonomedia.content.brands import unknown_brand_keys
 from autonomedia.content.drafts import ensure_draft
 from autonomedia.content.render import decorate_draft, discloses
+from autonomedia.core import content_state
 from autonomedia.core.config import CONNECTABLE_PLATFORMS, PLATFORMS
 from autonomedia.core.content_state import APPROVED_STATES
 from autonomedia.core.database import (
@@ -68,10 +69,18 @@ from autonomedia.core.idea_kind import (
     clean_hashtags,
     effective_max_gap_days,
 )
-from autonomedia.core.status import PENDING_REWRITE
+from autonomedia.core.status import (
+    FAILED,
+    NEEDS_REVIEW,
+    PENDING_REWRITE,
+    PUBLISHED,
+    PUBLISHING,
+    READY_TO_POST,
+)
 from autonomedia.core.targets import idea_targets
 from autonomedia.lifecycle import apply_states, eligible_ids, with_states
 from autonomedia.research.store import get_topic
+from autonomedia.review_steps import STANDS_READY, STANDS_REVIEW
 from autonomedia.web.routers.notes import note_errors
 from autonomedia.web.validation import require_platform
 
@@ -281,9 +290,13 @@ def _serialize_idea(idea: dict[str, Any]) -> dict[str, Any]:
 
 
 def _platform_states(
-    idea: dict[str, Any], contents: list[dict[str, Any]]
+    idea: dict[str, Any], contents: list[dict[str, Any]], stands: dict[str, str]
 ) -> list[dict[str, Any]]:
-    """One row per platform: targeted or not, latest draft state, warnings."""
+    """One row per platform: targeted or not, latest draft state, warnings.
+
+    ``stands`` is ``ready``, ``review`` or ``None`` over all the platform's
+    texts (``review_steps.standing``); ``state`` is the newest text's alone.
+    """
     targets = set(idea["platforms"])
     drafts = {draft["platform"]: draft for draft in contents}
     states: list[dict[str, Any]] = []
@@ -294,6 +307,7 @@ def _platform_states(
                 "platform": platform,
                 "targeted": platform in targets,
                 "state": draft["state"] if draft else None,
+                "stands": stands.get(platform),
                 "spec_id": draft["spec_id"] if draft else None,
                 "warnings": list(draft.get("warnings") or []) if draft else [],
             }
@@ -307,9 +321,43 @@ def _coverage(states: list[dict[str, Any]]) -> dict[str, int]:
     return {
         "targets": len(targeted),
         "drafted": sum(1 for state in targeted if state["state"]),
-        "approved": sum(1 for state in targeted if state["state"] in APPROVED_STATES),
+        "approved": sum(1 for state in targeted if _is_approved(state)),
         "warnings": sum(len(state["warnings"]) for state in targeted),
     }
+
+
+def _is_approved(state: dict[str, Any]) -> bool:
+    return state["stands"] == STANDS_READY or state["state"] in APPROVED_STATES
+
+
+def _shown_state(idea: dict[str, Any], states: list[dict[str, Any]]) -> str:
+    """Where the idea stands now, read from its texts.
+
+    The stored ``status`` keeps an old failure after later posts went out, and
+    counts drafts Review does not ask about, so the pages show this instead.
+    """
+    if idea.get("archived_at"):
+        return content_state.ARCHIVED
+    if idea.get("paused_at"):
+        return content_state.PAUSED
+    texts = [state for state in states if state["targeted"] and state["state"]]
+    found = {state["state"] for state in texts}
+    if content_state.FAILED in found:
+        return FAILED
+    if any(state["stands"] == STANDS_REVIEW for state in texts):
+        return NEEDS_REVIEW
+    if idea["status"] == PUBLISHING:
+        return PUBLISHING
+    if any(state["stands"] == STANDS_READY for state in texts):
+        return READY_TO_POST
+    if content_state.NEEDS_REVIEW in found:
+        return NEEDS_REVIEW
+    if found & {content_state.PUBLISHED, content_state.USED}:
+        return PUBLISHED
+    if content_state.PAUSED in found:
+        return content_state.PAUSED
+    # A draft only where the platform is turned off; else nothing usable is left.
+    return content_state.DRAFT if content_state.DRAFT in found else PENDING_REWRITE
 
 
 RHYTHM_FIELDS = {"kind", "cooldown_hours", "lifetime_days", "max_gap_days"}
@@ -436,6 +484,7 @@ async def list_ideas(
     contents = await async_latest_contents_for_ideas(idea_ids)
     flat = [row for rows in contents.values() for row in rows]
     eligible = await asyncio.to_thread(eligible_ids) if flat else set()
+    stands = await asyncio.to_thread(review_steps.standing) if flat else {}
     aliases = await asyncio.to_thread(brand_usage.current_aliases)
     labels = {c["key"]: c["label"] for c in await asyncio.to_thread(list_categories)}
     results: list[dict[str, Any]] = []
@@ -445,7 +494,7 @@ async def list_ideas(
             decorate_draft(row)
             for row in apply_states(contents.get(idea["id"], []), eligible)
         ]
-        states = _platform_states(serialized, drafts)
+        states = _platform_states(serialized, drafts, stands.get(idea["id"], {}))
         results.append(
             {
                 **serialized,
@@ -453,6 +502,7 @@ async def list_ideas(
                 "latest_posts": latest.get(idea["id"], {}),
                 "contents": drafts,
                 "platform_states": states,
+                "state": _shown_state(idea, states),
                 "coverage": _coverage(states),
                 # Handles typed by hand that a brand token could carry.
                 "typed_brands": brand_usage.typed_brands(
@@ -466,7 +516,9 @@ async def list_ideas(
 @router.get("/summary")
 async def summary() -> dict[str, int]:
     """Header counts for the Ideas and Contents surfaces."""
-    return await async_idea_summary()
+    stands = await asyncio.to_thread(review_steps.standing)
+    waiting = sum(STANDS_REVIEW in found.values() for found in stands.values())
+    return {"needs_review": waiting, **await async_idea_summary()}
 
 
 @router.post("/read")

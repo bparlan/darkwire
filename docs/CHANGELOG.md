@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+## [0.59.2] - 2026-12-30
+
+### Fixed
+- The Ideas page follows the same rule as Review. *Needs review*, the count above the list and the *Review* button
+  show only where a text really waits, so the button no longer opens an empty Review. Paused ideas say *paused*.
+- An idea no longer says *failed* because of an old attempt after later posts went out.
+- Live with publishing off says *LIVE, BUT LOCKED*, in the left panel, the activity bar and Settings.
+- A locked setting says why, and what unlocks it. The texts no longer assume that the values are in a `.env` file.
+- A platform you turned off says *off* in the left panel, also while publishing is locked.
+
 ## [0.59.1] - 2026-12-30
 
 ### Fixed

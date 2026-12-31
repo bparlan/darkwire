@@ -152,7 +152,7 @@ function renderBackground(data) {
     if (!node || !data) return;
     const parts = [];
     const scheduler = data.scheduler || {};
-    parts.push(`${modeWord(data.mode?.value)} · scheduler ${scheduler.state || '—'}`);
+    parts.push(`${modeWord(data.mode?.value, data.publish_enabled)} · scheduler ${scheduler.state || '—'}`);
     const background = data.background || { running: [], queued: 0 };
     for (const job of background.running) {
         parts.push(`${job.label}${job.platform ? ` for ${job.platform}` : ''}`);

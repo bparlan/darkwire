@@ -81,7 +81,7 @@ function renderMode() {
 
 // What keeps live mode from posting anything at all, or ''.
 function whyNothingPosts() {
-    if (rail?.safe_mode) return 'Safe mode is on (AUTONOMEDIA_SAFE_MODE): nothing is posted.';
+    if (rail?.safe_mode) return 'Safe mode is on: nothing is posted. Set AUTONOMEDIA_SAFE_MODE=0, then restart, or redeploy on a server.';
     if (rail?.moved) return 'This copy has moved to another machine: nothing is posted from here.';
     if (rail && !rail.publish_enabled) return 'Publishing is switched off in Settings: nothing is posted.';
     return '';

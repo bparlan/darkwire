@@ -7,7 +7,10 @@ import { APPROVED_STATES, PLATFORM_LABELS, PLATFORM_ORDER } from './shared.js';
 import { rhythmText } from './frequency_field.js';
 
 // The most urgent state of a campaign's texts is the row's state.
-const STATE_ORDER = ['failed', 'needs_review', 'pending_rewrite', 'publishing', 'ready_to_post', 'published'];
+const STATE_ORDER = ['failed', 'needs_review', 'pending_rewrite', 'publishing', 'ready_to_post', 'published', 'draft'];
+
+// Where the server says the idea stands, read from its texts.
+const stateOf = (idea) => idea.state || idea.status;
 
 // One group per campaign, or per idea on its own, in the order of the ideas.
 export function groupIdeas(ideas, campaigns) {
@@ -38,7 +41,7 @@ export function matches(group, { q, status, platform, category }) {
     const found = (idea) => (
         (!words || [group.name, idea.topic, idea.base_content, idea.id, idea.batch_id]
             .some((text) => String(text || '').toLowerCase().includes(words)))
-        && (!status || status === 'archived' || idea.status === status)
+        && (!status || status === 'archived' || stateOf(idea) === status)
         && (!platform || idea.platforms.includes(platform))
         && (!category || idea.category === category)
     );
@@ -72,14 +75,19 @@ export function pausedCount(group) {
 
 export function groupStatus(group) {
     if (pausedCount(group) === group.ideas.length) return 'paused';
-    const found = group.ideas.filter((idea) => !idea.paused_at).map((idea) => idea.status);
+    const found = group.ideas.filter((idea) => !idea.paused_at).map(stateOf);
     return STATE_ORDER.find((status) => found.includes(status)) || found[0];
+}
+
+// The same rule as the Review page: a button never leads to an empty one.
+export function waitsForReview(idea) {
+    return (idea.platform_states || []).some((row) => row.targeted && row.stands === 'review');
 }
 
 // The text whose drafts wait for review, else one that has no draft yet.
 export function nextTodo(group) {
     const count = (idea, name) => Number(idea.coverage?.[name] || 0);
-    const review = group.ideas.find((idea) => count(idea, 'drafted') > count(idea, 'approved'));
+    const review = group.ideas.find(waitsForReview);
     if (review) return { what: 'review', idea: review };
     const empty = group.ideas.find((idea) => count(idea, 'targets') && !count(idea, 'drafted'));
     if (empty) return { what: 'generate', idea: empty };
@@ -94,14 +102,16 @@ export function platformSummary(group) {
             || { targeted: idea.platforms.includes(platform), state: null }
         ));
         const targeted = states.filter((row) => row.targeted);
-        const drafts = (targeted.length ? targeted : states).map((row) => row.state).filter(Boolean);
+        const rows = targeted.length ? targeted : states;
+        const drafts = rows.map((row) => row.state).filter(Boolean);
         return {
             platform,
             name: PLATFORM_LABELS[platform] || platform,
             targeted: targeted.length,
             texts: states.length,
             drafted: drafts.length > 0,
-            approved: drafts.some((state) => APPROVED_STATES.has(state)),
+            approved: rows.some((row) => row.stands === 'ready' || APPROVED_STATES.has(row.state)),
+            waiting: rows.some((row) => row.stands === 'review'),
         };
     });
 }

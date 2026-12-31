@@ -60,7 +60,7 @@ export function updateApprovedStatus(count) {
 }
 
 export function updateScheduleStatus(data) {
-    setStatusValue('status-mode', modeWord(data.mode), MODE_TONES[data.mode] || 'muted');
+    setStatusValue('status-mode', modeWord(data.mode, data.publish_enabled), data.publish_enabled === false && data.mode === 'live' ? 'warn' : MODE_TONES[data.mode] || 'muted');
     setStatusValue(
         'status-publish',
         data.publish_enabled ? 'ON' : 'OFF',

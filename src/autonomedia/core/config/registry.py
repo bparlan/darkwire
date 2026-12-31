@@ -223,7 +223,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Publishing",
         "Publishing enabled",
         "Off: nothing is posted, whatever the mode. "
-        "AUTONOMEDIA_SAFE_MODE=1 in .env forces it off.",
+        "While safe mode is on (AUTONOMEDIA_SAFE_MODE=1) it cannot be switched on.",
         "bool",
         False,
         env="PUBLISH_ENABLED",

@@ -16,6 +16,7 @@ const SCHEDULER_LABELS = {
     stopped: 'The scheduler is stopped',
     never: 'The scheduler has not started',
 };
+const TURNED_OFF = 'turned off'; // the server's reason, in rail.py
 const SIGNAL_WORDS = { green: 'ready', amber: 'check', red: 'blocked', grey: 'not posting' };
 
 let timezone;
@@ -70,17 +71,18 @@ function renderMode(data) {
     node.replaceChildren();
     const mode = data.mode?.value || 'off';
     const value = lineButton('live-mode-button status-value', 'Change the mode on Today', () => openView('today'));
-    value.textContent = modeWord(mode);
-    value.dataset.tone = MODE_TONES[mode] || 'muted';
+    const locked = mode === 'live' && data.publish_enabled === false;
+    value.textContent = modeWord(mode, data.publish_enabled);
+    value.dataset.tone = locked ? 'warn' : MODE_TONES[mode] || 'muted';
     node.append(value);
     if (data.safe_mode) {
         const badge = el('span', 'live-badge', 'SAFE MODE');
-        badge.title = 'AUTONOMEDIA_SAFE_MODE is set: publishing stays off';
+        badge.title = 'AUTONOMEDIA_SAFE_MODE is on: nothing is posted. Set it to 0, then restart, or redeploy on a server';
         node.append(' ', badge);
     }
     // Two copies look the same: say which machine this one runs on.
     if (data.moved || data.place) node.append(' ', el('span', 'live-badge', data.moved ? 'MOVED' : data.place.toUpperCase()));
-    node.title = `${mode === 'dry' ? 'dry mode: nothing is posted; ' : ''}`
+    node.title = `${mode === 'dry' || locked ? 'nothing is posted; ' : ''}`
         + `mode from ${data.mode?.source || 'default'}; v${data.version}`
         + (data.launched_by === 'launchd' ? '; started at login' : '; started by hand');
 }
@@ -180,11 +182,12 @@ function renderPlatforms(data) {
     list.replaceChildren();
     // Locked, every tile is grey whatever its connection: say so in words.
     const locked = byId('live-locked');
-    const connected = (data.platforms || [])
+    const on = (data.platforms || []).filter((item) => item.reason !== TURNED_OFF);
+    const connected = on
         .filter((item) => !['uninitialized', 'expired'].includes(item.session)).length;
     locked.hidden = data.publish_enabled !== false;
     locked.textContent = locked.hidden
-        ? '' : `${connected} connected. Grey because publishing is locked.`;
+        ? '' : `${connected} of ${on.length} turned on are connected. Grey because publishing is locked.`;
     // One tile per platform: the icon carries the signal colour, the line
     // under it today's posts against the cap; the reason is in the tooltip.
     for (const item of data.platforms || []) {
@@ -198,8 +201,9 @@ function renderPlatforms(data) {
             () => openView('platforms', { platform: item.platform }),
         );
         const name = el('span', 'sr-only', `${item.label}, ${SIGNAL_WORDS[item.signal] || item.signal}, ${item.reason},`);
-        const usage = el('span', 'live-usage', `${item.today}/${item.cap ?? '—'}`);
-        usage.setAttribute('aria-label', `${item.today} of ${item.cap ?? 'no'} posts today`);
+        const off = item.reason === TURNED_OFF;
+        const usage = el('span', 'live-usage', off ? 'off' : `${item.today}/${item.cap ?? '—'}`);
+        if (!off) usage.setAttribute('aria-label', `${item.today} of ${item.cap ?? 'no'} posts today`);
         button.append(platformIcon(item.platform), name, usage);
         row.append(button);
         list.append(row);

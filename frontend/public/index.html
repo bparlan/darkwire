@@ -228,6 +228,7 @@
                                 <option value="ready_to_post">Ready</option>
                                 <option value="publishing">Publishing</option>
                                 <option value="published">Published</option>
+                                <option value="paused">Paused</option>
                                 <option value="failed">Failed</option>
                                 <option value="archived">Archived</option>
                             </select>
@@ -924,14 +925,14 @@
                         <h2 class="page-title">Settings</h2>
                         <input type="search" id="settings-search" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off">
                     </div>
-                    <p id="settings-safe-mode" class="halt-banner" role="alert" hidden><strong>Safe mode:</strong> <code>AUTONOMEDIA_SAFE_MODE</code> is set in <code>.env</code>, so publishing stays off whatever is saved here.</p>
+                    <p id="settings-safe-mode" class="halt-banner" role="alert" hidden><strong>Safe mode:</strong> nothing is posted, whatever is saved here. Set <code>AUTONOMEDIA_SAFE_MODE=0</code> in <code>.env</code> or in your host's variables, then restart, or redeploy on a server.</p>
                     <p id="settings-status" class="view-summary" role="status" aria-live="polite"></p>
                     <p id="settings-found" class="muted"></p>
                     <form id="settings-form" novalidate>
                         <div id="settings-everyday" class="settings-everyday"></div>
                         <details id="settings-advanced">
                             <summary id="settings-advanced-title">Advanced</summary>
-                            <p class="muted">Most people never change these. A value marked <code>.env</code> comes from your <code>.env</code> file; saving here overrides it, and Reset returns to it.</p>
+                            <p class="muted">Most people never change these. A value marked environment comes from <code>.env</code> or your host's variables; saving here overrides it, and Reset returns to it.</p>
                             <div id="settings-advanced-groups"></div>
                         </details>
                         <div id="settings-bar" class="review-bar settings-bar" role="region" aria-label="Unsaved changes" hidden>

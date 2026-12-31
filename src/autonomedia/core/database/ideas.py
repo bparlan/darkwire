@@ -339,8 +339,8 @@ def get_ideas_by_status(
 def idea_summary() -> dict[str, int]:
     """Counts the Ideas and Contents headers show.
 
-    ``needs_review`` is the operator review queue, ``drafts`` every stored
-    spec row, and ``approved`` every draft that carries an approval.
+    ``drafts`` is every stored spec row, ``approved`` every draft that carries
+    an approval. What waits for review is counted by ``review_steps``.
     """
     with _db_lock:
         row = (
@@ -348,17 +348,14 @@ def idea_summary() -> dict[str, int]:
             .execute(
                 """
             SELECT
-                (SELECT COUNT(*) FROM ideas
-                 WHERE status = ? AND archived_at IS NULL) AS needs_review,
                 (SELECT COUNT(*) FROM contents) AS drafts,
                 (SELECT COUNT(*) FROM contents
                  WHERE approved_at IS NOT NULL) AS approved
-            """,
-                (NEEDS_REVIEW,),
+            """
             )
             .fetchone()
         )
-    return dict(row) if row else {"needs_review": 0, "drafts": 0, "approved": 0}
+    return dict(row) if row else {"drafts": 0, "approved": 0}
 
 
 def update_idea_status(

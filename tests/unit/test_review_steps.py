@@ -29,6 +29,7 @@ from autonomedia.core.database import (
     get_pool,
     init_db,
     pause_idea,
+    reject_content,
     save_content,
     store_idea,
 )
@@ -291,3 +292,54 @@ def test_only_the_operator_decides():
     with pytest.raises(ActionError):
         actions.run("review.undo", {"content_ids": [one]}, origin="agent")
     assert actions.run("review.steps", {}, origin="agent")["count"] == 1
+
+
+def _listed(client: TestClient, idea_id: str) -> dict:
+    rows = client.get("/api/ideas").json()
+    return next(row for row in rows if row["id"] == idea_id)
+
+
+def test_the_ideas_page_asks_for_review_only_where_review_does():
+    """0.59.2: the page counted drafts of paused ideas and dropped texts."""
+    client = TestClient(app)
+    waiting, paused, ready, off = idea("A"), idea("B"), idea("C"), idea("D", ("x",))
+    draft(waiting)
+    draft(paused)
+    pause_idea(paused)
+    approve_content(draft(ready))
+    draft(ready, text="A spare.", new_line=True)  # an approved text is there already
+    draft(off, "x")  # the platform is turned off
+
+    assert [step["idea_id"] for step in review_steps.steps()] == [waiting]
+    assert client.get("/api/ideas/summary").json()["needs_review"] == 1
+    states = {key: _listed(client, key)["state"] for key in (waiting, paused, ready)}
+    assert states == {waiting: "needs_review", paused: "paused", ready: "ready_to_post"}
+    assert _listed(client, off)["state"] == "draft"
+    marks = {row["platform"]: row for row in _listed(client, ready)["platform_states"]}
+    assert marks["mastodon"]["stands"] == review_steps.STANDS_READY
+
+
+def test_an_old_failure_does_not_mark_the_idea_for_ever():
+    client = TestClient(app)
+    idea_id = idea()
+    approve_content(draft(idea_id))
+    get_pool().execute("UPDATE ideas SET status = 'failed' WHERE id = ?", (idea_id,))
+    get_pool().commit()
+    assert _listed(client, idea_id)["state"] == "ready_to_post"
+
+    # The newest text's own attempt failed: that is a failure to look at.
+    get_pool().execute(
+        "INSERT INTO post_history (idea_id, platform, status, content_id) "
+        "SELECT idea_id, platform, 'failed', id FROM contents WHERE idea_id = ?",
+        (idea_id,),
+    )
+    get_pool().commit()
+    assert _listed(client, idea_id)["state"] == "failed"
+
+
+def test_an_idea_without_a_usable_text_needs_a_draft():
+    client = TestClient(app)
+    empty, dropped = idea("A"), idea("B")
+    reject_content(draft(dropped))
+    assert _listed(client, empty)["state"] == "pending_rewrite"
+    assert _listed(client, dropped)["state"] == "pending_rewrite"

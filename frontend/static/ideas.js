@@ -24,8 +24,8 @@ import { isWriting } from './writing.js';
 // One platform for the whole campaign: pressing it adds the platform to every
 // text, or removes it from every text. It never generates or approves.
 function platformMark(group, summary) {
-    const { platform, name, targeted, texts, drafted, approved } = summary;
-    const draft = approved ? 'approved' : drafted ? 'draft' : 'no draft yet';
+    const { platform, name, targeted, texts, drafted, approved, waiting } = summary;
+    const draft = approved ? 'approved' : waiting ? 'draft to review' : drafted ? 'text not in use' : 'no draft yet';
     const some = targeted && targeted < texts ? ` by ${targeted} of ${texts} texts` : '';
     const mark = document.createElement('button');
     mark.type = 'button';
@@ -33,6 +33,7 @@ function platformMark(group, summary) {
     if (drafted) mark.classList.add('has-draft');
     else if (targeted) mark.classList.add('needs-draft');
     if (approved) mark.classList.add('draft-ready');
+    else if (drafted && !waiting) mark.classList.add('draft-idle');
     const state = `${name}: ${targeted ? 'targeted' : 'not targeted'}${some}, ${draft}`;
     mark.setAttribute('aria-pressed', String(Boolean(targeted)));
     mark.setAttribute('aria-label', `${state} (${group.name})`);
@@ -50,6 +51,7 @@ function platformMark(group, summary) {
 const LEGEND = [
     ['targeted has-draft draft-ready', 'approved draft'],
     ['targeted has-draft', 'draft to review'],
+    ['targeted has-draft draft-idle', 'text not in use (paused, dropped or platform off)'],
     ['targeted needs-draft', 'no draft yet'],
     ['untargeted', 'not targeted'],
 ];
@@ -83,7 +85,7 @@ export async function updateIdeasSummary() {
     if (!targets.length) return;
     try {
         const counts = await getJSON('/api/ideas/summary');
-        const text = `${counts.needs_review} need review · ${counts.drafts} drafts · ${counts.approved} approved`;
+        const text = `${counts.needs_review} to review · ${counts.drafts} drafts · ${counts.approved} approved`;
         for (const target of targets) target.textContent = text;
     } catch (err) {
         for (const target of targets) target.textContent = 'Counts unavailable';

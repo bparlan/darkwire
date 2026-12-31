@@ -177,7 +177,9 @@ export function draftStateAction(draft) {
 }
 
 // The scheduler mode in the operator's words: "dry" posts nothing, it rehearses.
-export function modeWord(mode) {
+// Live with publishing off posts nothing either, so the word says so.
+export function modeWord(mode, publishing = true) {
+    if (mode === 'live' && publishing === false) return 'LIVE, BUT LOCKED';
     return mode === 'dry' ? 'REHEARSAL' : String(mode || 'off').toUpperCase();
 }
 export const MODE_TONES = { live: 'ok', dry: 'warn', off: 'muted' };

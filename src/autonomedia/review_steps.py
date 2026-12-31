@@ -76,6 +76,9 @@ _SHOWN_STATES = (
     ("dropped", {ARCHIVED}),
 )
 NOT_WAITING = "no longer waiting for review"
+#: What :func:`standing` says about a platform of an idea.
+STANDS_READY = "ready"
+STANDS_REVIEW = "review"
 
 
 def pairs(
@@ -100,6 +103,22 @@ def pairs(
         for pair, drafts in found.items()
         if pair not in ready
     }
+
+
+def standing() -> dict[str, dict[str, str]]:
+    """Per idea and platform: ``ready`` or ``review``, by the rule Review uses.
+
+    ``ready`` is an approved text not posted yet, ``review`` a draft that waits
+    for the operator. A platform that is turned off has nothing to review.
+    """
+    rows = with_states(list_contents(latest_only=True, limit=None))
+    found: dict[str, dict[str, str]] = {}
+    for idea_id, platform in pairs(rows, settings.publishable_platforms):
+        found.setdefault(idea_id, {})[platform] = STANDS_REVIEW
+    for row in rows:
+        if row["state"] in _READY:
+            found.setdefault(row["idea_id"], {})[row["platform"]] = STANDS_READY
+    return found
 
 
 def ideas_waiting(rows: Iterable[dict[str, Any]]) -> int:
@@ -484,7 +503,10 @@ def restore_texts(pairs: Iterable[tuple[str | None, str]]) -> dict[str, Any]:
 
 __all__ = [
     "decide",
+    "STANDS_READY",
+    "STANDS_REVIEW",
     "ideas_waiting",
+    "standing",
     "pairs",
     "restore_text",
     "restore_texts",

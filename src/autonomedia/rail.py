@@ -67,6 +67,8 @@ ACTIVITY_LIMIT = 5
 #: Posts and replies the panel shows.
 NEXT_POSTS_SHOWN = 2
 REPLIES_SHOWN = 2
+#: The reason of a platform that is switched off; rail.js compares it.
+TURNED_OFF = "turned off"
 #: The panel shows forecast times only while the forecast is this young.
 NEXT_POSTS_MAX_AGE = timedelta(minutes=30)
 
@@ -118,13 +120,13 @@ def _platform_signal(
     confirmed: bool = True,
 ) -> tuple[str, str]:
     """``(signal, reason)``; the first rule that matches wins."""
+    if platform not in publishable:
+        return "grey", TURNED_OFF
     if not runtime_settings.publish_enabled:
         connected = state["status"] not in (UNINITIALIZED, EXPIRED)
         return "grey", (
             f"{'connected' if connected else 'not connected'}, publishing is locked"
         )
-    if platform not in publishable:
-        return "grey", "turned off"
     if paused:
         return "grey", "paused"
     if halt:

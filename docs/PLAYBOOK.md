@@ -400,7 +400,7 @@ uv run autonomedia-ideas checks <content_id>
 - **Settings:** about a dozen everyday ones; the others are under *Advanced*.
   *Find a setting* searches all of them. Changes wait in the bar at the bottom
   until **Save**, also while you look at another tab; **Discard** drops them.
-  *Reset* gives one setting back to `.env` or its default.
+  *Reset* gives one setting back to the environment (`.env`) or its default.
 
 ## Posting windows (P5.1)
 

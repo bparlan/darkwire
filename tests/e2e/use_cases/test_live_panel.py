@@ -47,7 +47,7 @@ def test_live_panel_shows_the_runtime(page: Page, dashboard_base_url: str) -> No
             "data-signal", re.compile(r"^(green|amber|red|grey)$")
         )
         expect(item.get_by_role("button")).to_have_count(1)
-        expect(item).to_contain_text(re.compile(r"\d+/\d+|\d+/—"))
+        expect(item).to_contain_text(re.compile(r"\d+/\d+|\d+/—|off"))
 
     for name in ("Needs you", "Next posts"):
         rows = panel.get_by_role("list", name=name).get_by_role("listitem")
@@ -168,15 +168,20 @@ def test_a_locked_panel_says_why_the_platforms_are_grey(
 
     def connect_one(route: Route) -> None:
         payload = route.fetch().json()
-        payload["platforms"][0].update(
-            session="green", reason="connected, publishing is locked"
-        )
+        payload.update(publish_enabled=False)
+        payload["mode"]["value"] = "live"
+        for row in payload["platforms"]:
+            row.update(signal="grey", session="green", reason="turned off")
+        payload["platforms"][0]["reason"] = "connected, publishing is locked"
         route.fulfill(json=payload)
 
     page.route("**/api/rail", connect_one)
     page.goto(f"{dashboard_base_url}/")
     expect(page.get_by_test_id("live-locked")).to_have_text(
-        "1 connected. Grey because publishing is locked."
+        "1 of 1 turned on are connected. Grey because publishing is locked."
     )
     tile = page.get_by_role("list", name="Platform signals").get_by_role("listitem")
     expect(tile.first).to_contain_text("not posting, connected, publishing is locked")
+    expect(tile.nth(1).locator(".live-usage")).to_have_text("off")
+    # The chosen mode alone read as if posts went out.
+    expect(page.get_by_test_id("live-mode")).to_contain_text("LIVE, BUT LOCKED")
