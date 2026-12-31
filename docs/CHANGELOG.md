@@ -3,6 +3,7 @@
 ### Changed
 - The suggested audiences for LinkedIn and Mastodon ask only for what your text says. The first ones led the AI to invent a problem
   or a lesson. An audience you saved stays as it is.
+- On Mastodon, hashtags stay as you wrote them.
 
 ## [0.65.1] - 2026-12-31
 

@@ -60,9 +60,8 @@ SUGGESTIONS: dict[str, Suggestion] = {
         "Readers: people who value openness, independence and care. Speak as a "
         "member, not as a brand. Say why it matters to me and what others can "
         "use, only where the notes say it; add no thought or feeling of mine "
-        "that is not there. Complete sentences. Two or three exact hashtags, "
-        "each word capitalised. Invite experience, not attention. No sales "
-        "tone.",
+        "that is not there. Complete sentences. Write hashtags exactly as they "
+        "are given, each once. Invite experience, not attention. No sales tone.",
     ),
     "threads": Suggestion(
         "start a conversation",
