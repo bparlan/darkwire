@@ -14,7 +14,7 @@ platform, and the failure modes, are in [PLAYBOOK.md](PLAYBOOK.md).
 flowchart LR
     A[Connect] --> B[Check] --> C[Brands] --> D[Idea] --> E[Drafts]
     E --> F[Review + approve] --> G[Publish now] --> H[Confirm first post]
-    H --> I[Scheduler: dry] --> J[Scheduler: live]
+    H --> I[Scheduler: Rehearsal] --> J[Scheduler: Live]
 ```
 
 The interactive version of the publish path is
@@ -27,9 +27,9 @@ The interactive version of the publish path is
 
 1. **Start the app:** `just start` (dashboard and scheduler in one process).
    On start it backs up the database and runs any pending migration.
-2. **Keep the scheduler on `dry` while you set up.** The switch is on **Today**.
-   `dry` (*Rehearsal* on the page) shows what it would post and posts nothing; `off` stops selection;
-   `live` posts. Manual **Publish now** works in every mode, as long as
+2. **Switch the scheduler to *Rehearsal* while you set up.** It starts as *Off*; the switch is on **Today**.
+   *Rehearsal* (`dry`) shows what it would post and posts nothing; *Off* chooses nothing;
+   *Live* posts. Manual **Publish now** works in every mode, as long as
    publishing is enabled.
 3. **Know the two publishing switches:**
    - *Publishing enabled* (`publish_enabled`, in Setup → Settings): no post leaves ownwire
@@ -184,11 +184,11 @@ ownwire never retries an unclear result on its own.
 
 ## 6. Hand over to the scheduler
 
-1. Stay on **dry** for a while. The **Scheduler** view shows the next due
+1. Stay on **Rehearsal** for a while. The **Scheduler** view shows the next due
    draft and why each other draft is waiting (a daily cap, a gap, the
    posting window, the link-reuse window, an image or alt text missing). The
    **Calendar** shows what it expects to post; drag a post to change its time.
-2. When the dry picks look right, switch to **Live** on Today and confirm the dialog.
+2. When its choices look right, switch to **Live** on Today and confirm the dialog.
    From then on the scheduler posts at most one approved draft per tick,
    under your caps and gaps.
 3. **Halt scheduler** stops every publish at once; approved drafts stay

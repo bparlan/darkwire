@@ -198,7 +198,7 @@ def test_edit_in_place_and_take_it_back(page: Page, dashboard_base_url: str):
     expect(card).to_contain_text("Will be approved")
 
     page.keyboard.press("z")
-    expect(card.locator(".draft-body").first).to_have_text("A body")
+    expect(card.locator(".draft-body").first).to_have_text("A body.")
 
 
 def test_two_changes_are_undone_one_after_the_other(
@@ -215,7 +215,7 @@ def test_two_changes_are_undone_one_after_the_other(
             words
         )
         page.keyboard.press("Control+Enter")
-        expect(text).to_contain_text(words.rstrip("."))
+        expect(text).to_contain_text(words)
 
     page.keyboard.press("z")
     expect(text).to_contain_text("First change")

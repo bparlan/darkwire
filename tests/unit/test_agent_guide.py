@@ -24,5 +24,5 @@ def test_the_guide_documents_every_error_code_and_exit_code():
 
 
 def test_the_skill_file_has_frontmatter_and_the_agent_flag():
-    assert SKILL.startswith("---\nname: darkwire\n")
+    assert SKILL.startswith("---\nname: ownwire\n")
     assert "--agent" in SKILL and "AGENT_GUIDE.md" in SKILL

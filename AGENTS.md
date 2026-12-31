@@ -2,6 +2,9 @@
 
 > Extends default AGENTS.md. Safety protocols and tool rules inherited.
 
+> **Only setting ownwire up, or using it?** This file is for changing its code. Read
+> [docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md) instead, and change no file of the repository.
+
 ## IDENTITY
 
 Local-first autonomous publishing runtime. Deterministic. Modular. Browser-first. Async-native.

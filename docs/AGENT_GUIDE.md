@@ -16,9 +16,26 @@ An MCP client can use the same actions through the local MCP server instead
   environment). Your actions are then checked against the agent's grant and
   recorded with origin `agent`. In a shell this is honesty, not a lock: the MCP
   server (M27) enforces it.
+- **A refusal is an answer.** After `refused`, never run the action again without
+  `--agent`: that would pass you off as the operator. Tell the operator what to
+  press in the dashboard.
 - **Never touch** `runtime/` (the database, browser profiles, backups), the
-  operator's `.env` files, or port 8000 (the operator's running app).
+  operator's `.env` files.
+- **Never stop a program you did not start.** If ownwire's port is taken, by ownwire
+  or by anything else, leave it alone and use another one (see "Setting it up").
 - **Never prompt.** `do` never asks a question; give every parameter up front.
+
+## Setting it up
+
+The steps are in the README under *Quick start*. What an agent should know besides:
+
+- **The port** is 8000, or what `AUTONOMEDIA_PORT` in `.env` says. If it is taken, write
+  a free one there, and tell the operator the address.
+- **`~/.env` is read too**, by every copy on the machine. For a copy that must not see it, set
+  `AUTONOMEDIA_HOME_ENV` to another path.
+- **A new copy posts nothing.** The mode is *Off*, publishing is disabled, and the timezone is UTC.
+  Connecting an account changes none of this. The operator sets all of it in the
+  dashboard: see [GETTING_STARTED.md](GETTING_STARTED.md).
 
 ## MCP server
 
@@ -33,7 +50,7 @@ content; a failed call is an error result.
 Claude Code (run from anywhere; the path is the ownwire checkout):
 
 ```bash
-claude mcp add darkwire -- uv run --directory /path/to/darkwire autonomedia-mcp
+claude mcp add ownwire -- uv run --directory /path/to/ownwire autonomedia-mcp
 ```
 
 Any other MCP client (ohmypi, editors, desktop apps) takes the same command in
@@ -42,9 +59,9 @@ its server config:
 ```json
 {
   "mcpServers": {
-    "darkwire": {
+    "ownwire": {
       "command": "uv",
-      "args": ["run", "--directory", "/path/to/darkwire", "autonomedia-mcp"]
+      "args": ["run", "--directory", "/path/to/ownwire", "autonomedia-mcp"]
     }
   }
 }
@@ -235,4 +252,4 @@ uv run autonomedia-ideas do review.list --agent -p idea_id=<idea id>
 ```
 
 Then tell the operator the drafts are ready for review in the dashboard
-(http://127.0.0.1:8000, Review). Do not try to approve them.
+(Today → Review; http://127.0.0.1:8000 unless the port was changed). Do not try to approve them.

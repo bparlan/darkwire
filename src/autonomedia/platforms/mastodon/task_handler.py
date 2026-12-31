@@ -79,11 +79,10 @@ class MastodonHandler(PlatformHandler):
         """Format a Mastodon post: the text, then hashtags, then the link.
 
         The text stays in one piece: Mastodon has no title, and cutting one off
-        at a fixed length used to break the word there. Whitespace is collapsed
-        and a trailing period dropped; hashtags are capped and not repeated.
+        at a fixed length used to break the word there. Whitespace is collapsed;
+        hashtags are capped and not repeated.
         """
         body = re.sub(r"\s+", " ", self.normalize_content(content)).strip()
-        body = body.removesuffix(".")
 
         # Only caller-supplied tags are appended: tags written in the content
         # stay where the author put them, and extracting them here duplicated

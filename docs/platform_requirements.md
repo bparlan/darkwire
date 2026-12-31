@@ -307,7 +307,7 @@
 - Markdown supported
 - Paragraph breaks allowed
 - camelCase hashtags (#MachineLearning #AI)
-- No trailing period in most cases
+- The text ends as it was written; a last full stop stays
 
 **Emoji Usage**:
 - Similar to X (sparingly)

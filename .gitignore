@@ -81,6 +81,7 @@ reports/
 # Ladybug graph / worktrees
 .omp/worktrees/
 .omp/graph/
+.pi/
 
 
 # Operator data: exported posts and personal content stay local

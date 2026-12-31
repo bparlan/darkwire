@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+## [0.62.1] - 2026-12-31
+
+### Fixed
+- Texts for Mastodon lost their last full stop; an ellipsis lost one of its dots. Now they end as written, as on the other
+  platforms. Texts already stored stay as they are; *Re-render* writes one again.
+
+### Changed
+- The agent guide says how to set ownwire up, that a refusal is final, and that an agent never stops a program it did not start.
+  Its examples and the skill file use the name *ownwire*; an MCP server you added as `darkwire` keeps working.
+- *Getting started* names the modes as the page does, and says that the mode starts as *Off*.
+- The cache files in `.pi/` are no longer part of the repository.
+
 ## [0.62.0] - 2026-12-31
 
 ### Added

@@ -183,7 +183,7 @@ def test_referral_words_replace_the_label_and_need_a_review(client):
     assert now["mastodon"]["approved_at"] is None
     assert now["x"]["body"] == f"My ref link. {REF}" and now["x"]["approved_at"]
     new = render_idea_draft("mastodon", "Words.", get_idea(idea))
-    assert new == f"Words. My referral link is below {REF}"  # Mastodon drops the stop
+    assert new == f"Words. My referral link is below. {REF}"
 
     save_content(idea, "mastodon", f"Edited. {REF}", provider="operator")
     (item,) = [i for i in client.get("/api/review").json()["items"] if not i["ok"]]

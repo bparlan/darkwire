@@ -372,7 +372,7 @@ async def test_the_worker_runs_due_jobs_and_retries_a_failure(
     bodies = [
         r[0] for r in get_pool().execute("SELECT body FROM contents ORDER BY spec_id")
     ]
-    assert [b.split("\n")[0] for b in bodies] == ["Variant one", "Variant two"]
+    assert [b.split("\n")[0] for b in bodies] == ["Variant one.", "Variant two."]
     (waiting,) = jobs.active("rewrite")
     assert waiting["key"].endswith(":bluesky") and waiting["last_error"]
 
