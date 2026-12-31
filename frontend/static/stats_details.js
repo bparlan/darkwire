@@ -4,6 +4,7 @@
 // overdue ideas and posts per day (GET /api/stats and /api/engagement).
 // Read-only: the server computes every number, the same ones the CLI shows.
 
+import { helped } from './help.js';
 import { getJSON } from './api.js';
 import { PLATFORM_LABELS, formatAge } from './shared.js';
 
@@ -133,7 +134,7 @@ function postCell(post) {
         cell.textContent = text;
         return cell;
     }
-    const link = el('a', text);
+    const link = helped(el('a', text), 'any.post');
     link.href = post.url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';

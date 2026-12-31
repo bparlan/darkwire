@@ -6,6 +6,7 @@
 // the selected run's topics, each with the items it cites. "Use topic" hands
 // the topic to the New idea dialog (event `autonomedia:use-topic`).
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 
 const SOURCE_LABELS = {
@@ -55,7 +56,7 @@ function stamp(iso) {
 
 function safeLink(url, text) {
     if (!/^https?:\/\//i.test(url || '')) return el('span', text);
-    const link = el('a', text);
+    const link = helped(el('a', text), 'topics.source');
     link.href = url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
@@ -136,7 +137,7 @@ function topicCard(topic) {
     }
 
     const actions = el('div', null, 'topic-actions');
-    const use = el('button', 'Use topic', 'primary');
+    const use = helped(el('button', 'Use topic', 'primary'), 'topics.use');
     use.type = 'button';
     use.setAttribute('aria-label', `Use topic ${topic.title}`);
     use.addEventListener('click', () => {

@@ -1,6 +1,7 @@
 // frontend/static/platforms.js
 // Platforms view: connection cards, connect, refresh and remove.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { firstPostBlock, loadFirstPosts } from './first_post.js';
 import { platformIcon } from './icons.js';
@@ -12,7 +13,7 @@ import { PLATFORM_ORDER } from './shared.js';
 import { showUndo } from './undo.js';
 
 export function actionButton(row, action, text, extraClass) {
-    const button = document.createElement('button');
+    const button = helped(document.createElement('button'), `platform.${action}`);
     button.type = 'button';
     button.dataset.action = action;
     button.dataset.platform = row.platform;
@@ -45,7 +46,7 @@ function platformSwitch(row) {
     const name = row.label || row.platform;
     const label = document.createElement('label');
     label.className = 'platform-switch';
-    const box = document.createElement('input');
+    const box = helped(document.createElement('input'), 'platform.on');
     box.type = 'checkbox';
     box.checked = Boolean(row.on);
     box.setAttribute('aria-label', `${name} on`);
@@ -170,7 +171,7 @@ function platformCard(row, typedHandles, firstPost, methods, kept) {
     const label = document.createElement('label');
     label.htmlFor = `handle-${row.platform}`;
     label.textContent = 'Account handle';
-    const input = document.createElement('input');
+    const input = helped(document.createElement('input'), 'platform.handle');
     input.type = 'text';
     input.id = `handle-${row.platform}`;
     input.dataset.handle = row.platform;

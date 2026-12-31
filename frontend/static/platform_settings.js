@@ -4,6 +4,7 @@
 // and notes for the model. A change is saved at once and can be undone; only
 // this platform's part is sent.
 
+import { helped } from './help.js';
 import { sendJSON } from './api.js';
 import { refreshRail } from './rail.js';
 import { showUndo } from './undo.js';
@@ -40,7 +41,7 @@ export function platformSettings(row, kept, reload) {
     status.setAttribute('role', 'alert');
 
     const setUp = (control, part, saved) => {
-        control.id = `platform-${row.platform}-${part}`;
+        helped(control, `platform.${part.replace('_', '-')}`).id = `platform-${row.platform}-${part}`;
         control.dataset.saved = String(saved);
         control.value = kept[control.id] ?? String(saved);
         control.addEventListener('change', () => save(control, part));

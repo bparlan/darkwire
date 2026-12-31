@@ -4,6 +4,7 @@
 // shows topics that could become one; the operator joins them or says not now.
 // Everything here can be undone; drafts and history never change.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { refreshRail } from './rail.js';
 import { noticeAction } from './ui.js';
@@ -86,8 +87,8 @@ function offerCard(offer) {
     }
     text.append(list);
     const actions = el('div', null, 'row-actions');
-    for (const [label, act] of [['Join', join], ['Not now', notNow]]) {
-        const button = el('button', label);
+    for (const [label, act, help] of [['Join', join, 'ideas.join'], ['Not now', notNow, 'ideas.not-now']]) {
+        const button = helped(el('button', label), help);
         button.type = 'button';
         button.setAttribute('aria-label', `${label}: ${offer.topic}`);
         button.addEventListener('click', () => act(offer, button));

@@ -6,6 +6,7 @@
 // numbers and posts behind it. Accept runs that one change; Dismiss hides the
 // card until its proposal changes. No card posts or approves anything.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 
 const PLATFORM_LABELS = {
@@ -66,7 +67,7 @@ function proposal(card) {
 function evidenceList(card) {
     const evidence = card.evidence || {};
     const box = el('details', null, 'suggestion-evidence');
-    box.append(el('summary', 'Why'));
+    box.append(helped(el('summary', 'Why'), 'suggest.why'));
     const facts = el('ul');
     for (const block of evidence.blocks || []) {
         facts.append(el('li', `${block.window}: ${block.posts} posts, ${block.engagement} likes, reposts and replies`));
@@ -78,7 +79,7 @@ function evidenceList(card) {
     for (const post of evidence.examples || []) {
         const item = el('li');
         item.append(el('span', `${label(post.platform)} · ${new Date(post.posted_at).toLocaleString()} `, 'muted'));
-        item.append(safeLink(post.url, 'open'));
+        item.append(helped(safeLink(post.url, 'open'), 'any.post'));
         item.append(el('p', post.text, 'suggestion-text'));
         examples.append(item);
     }
@@ -87,7 +88,7 @@ function evidenceList(card) {
 }
 
 function decideButton(text, card, verb, primary) {
-    const button = el('button', text, primary ? 'primary' : '');
+    const button = helped(el('button', text, primary ? 'primary' : ''), `suggest.${verb}`);
     button.type = 'button';
     button.addEventListener('click', async () => {
         button.disabled = true;

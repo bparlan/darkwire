@@ -55,6 +55,7 @@ export function undoLast() {
         try {
             await undo();
             document.getElementById('undo-text').textContent = `Undone: ${text}`;
+            tell(`Undone: ${text}.`);
             button.hidden = true;
             hideLater();
         } catch (err) {

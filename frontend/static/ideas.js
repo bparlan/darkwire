@@ -4,6 +4,7 @@
 // campaign_page.js, the change of several ideas bulk.js, and the state the
 // Ideas modules share is ideas_state.js.
 
+import { helped } from './help.js';
 import { getJSON } from './api.js';
 import { bindBulk, changeFrom, openBulkDialog } from './bulk.js';
 import { renderCampaignPage } from './campaign_page.js';
@@ -27,7 +28,7 @@ function platformMark(group, summary) {
     const { platform, name, targeted, texts, drafted, approved, waiting } = summary;
     const draft = approved ? 'approved' : waiting ? 'draft to review' : drafted ? 'text not in use' : 'no draft yet';
     const some = targeted && targeted < texts ? ` by ${targeted} of ${texts} texts` : '';
-    const mark = document.createElement('button');
+    const mark = helped(document.createElement('button'), 'ideas.platform');
     mark.type = 'button';
     mark.className = `platform-mark ${targeted ? 'targeted' : 'untargeted'}`;
     if (drafted) mark.classList.add('has-draft');
@@ -131,7 +132,7 @@ function resetIdeaFilters() {
 
 function tickCell(group) {
     const cell = el('td', null, 'tick-cell');
-    const box = document.createElement('input');
+    const box = helped(document.createElement('input'), 'ideas.tick');
     box.type = 'checkbox';
     box.checked = ticked.has(group.key);
     box.setAttribute('aria-label', `Select ${group.name}`);
@@ -147,6 +148,7 @@ function tickCell(group) {
 function nameCell(group, twin) {
     const cell = el('td');
     const open = textButton(group.name, `Open ${group.name}`, () => openIdeaPage(group.key), 'topic-link idea-topic');
+    helped(open, 'ideas.open');
     open.dataset.ideaRole = 'open';
     open.title = group.name;
     cell.append(open);
@@ -235,11 +237,11 @@ function todoButton(group) {
     const { what, idea } = nextTodo(group);
     const topic = idea.topic || idea.id;
     if (what === 'review') {
-        return textButton('Review', `Review the drafts for idea ${topic}`, () => reviewIdea(idea));
+        return helped(textButton('Review', `Review the drafts for idea ${topic}`, () => reviewIdea(idea)), 'ideas.review');
     }
     if (what === 'generate' && isWriting(idea.id)) return el('span', 'writing drafts…', 'muted');
     if (what === 'generate') {
-        return textButton('Generate drafts', `Generate drafts for idea ${topic}`, (node) => generateDrafts(idea, node), 'primary');
+        return helped(textButton('Generate drafts', `Generate drafts for idea ${topic}`, (node) => generateDrafts(idea, node), 'primary'), 'ideas.generate');
     }
     return null;
 }
@@ -309,12 +311,12 @@ function bindBulkBar() {
 
 // --- the list and the page ---------------------------------------------------
 
-function messageRow(text, action, act) {
+function messageRow(text, action, act, help) {
     const row = el('tr');
     const cell = el('td', null, 'empty-state');
     cell.colSpan = 5;
     cell.append(el('p', text));
-    if (action) cell.append(textButton(action, action, act));
+    if (action) cell.append(helped(textButton(action, action, act), help));
     row.append(cell);
     return row;
 }
@@ -322,10 +324,10 @@ function messageRow(text, action, act) {
 function emptyRow() {
     const { q, status, platform, category } = filters();
     if (!(q || status || platform || category)) {
-        return messageRow('No ideas yet.', 'Add the first idea', () => openIdeaDialog());
+        return messageRow('No ideas yet.', 'Add the first idea', () => openIdeaDialog(), 'ideas.new');
     }
     const text = status === 'needs_review' ? 'Nothing needs review. The queue is clear.' : 'No ideas match these filters.';
-    return messageRow(text, 'Show all ideas', resetIdeaFilters);
+    return messageRow(text, 'Show all ideas', resetIdeaFilters, 'any.reset');
 }
 
 function groupRow(group, twin) {
@@ -358,12 +360,12 @@ function renderPage(box) {
     box.setAttribute('aria-label', 'Campaign');
     box.replaceChildren(
         el('p', 'This idea is not in the list. It may be archived.', 'muted'),
-        textButton('← All ideas', 'Back to all ideas', () => openView('ideas')),
+        helped(textButton('← All ideas', 'Back to all ideas', () => openView('ideas')), 'ideas.back'),
         ' ',
-        textButton('Look in the archive', 'Look in the archive', () => {
+        helped(textButton('Look in the archive', 'Look in the archive', () => {
             document.getElementById('ideas-status').value = 'archived';
             loadIdeas();
-        }),
+        }), 'ideas.look-archive'),
     );
 }
 

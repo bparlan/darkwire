@@ -7,6 +7,7 @@
 // Checks and approval (M43S2) are for the saved version on screen. Publish (M43S3)
 // only starts the way: the worker does the steps, and this page asks how far it is.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { showMarkdown } from './markdown.js';
 import { formatAge, formatWhen, openView } from './shared.js';
@@ -80,7 +81,7 @@ const countWords = (text) => (text.match(/\S+/g) || []).length;
 // --- the list ----------------------------------------------------------------
 function row(article) {
     const item = el('li', null, 'site-post');
-    const title = el('a', article.title, 'site-title');
+    const title = helped(el('a', article.title, 'site-title'), 'article.open');
     title.href = `#articles/${encodeURIComponent(article.id)}`;
     title.lang = article.lang;
     title.addEventListener('click', (event) => {
@@ -100,12 +101,12 @@ function row(article) {
     const marks = el('div', null, 'row-actions');
     if (archived) {
         marks.append(
-            button('Restore', `Restore: ${article.title}`, async () => {
+            helped(button('Restore', `Restore: ${article.title}`, async () => {
                 await sendJSON('POST', articleUrl(article.id, '/restore'));
                 notesChanged();
                 await showList();
-            }),
-            button('Delete for good', `Delete for good: ${article.title}`, () => deleteForGood(article)),
+            }), 'article.restore'),
+            helped(button('Delete for good', `Delete for good: ${article.title}`, () => deleteForGood(article)), 'any.delete'),
         );
     }
     const way = WAY_MARKS[article.post?.state];
@@ -471,7 +472,7 @@ async function showVersions() {
         text.title = formatWhen(version.saved_at);
         item.append(text);
         if (version.version !== open.version) {
-            item.append(button('Open in the editor', `Open version ${version.version} in the editor`, () => useVersion(version.version)));
+            item.append(helped(button('Open in the editor', `Open version ${version.version} in the editor`, () => useVersion(version.version)), 'article.version'));
         }
         return item;
     }));

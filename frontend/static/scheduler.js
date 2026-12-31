@@ -1,6 +1,7 @@
 // frontend/static/scheduler.js
 // Scheduler view: queue rows, gates, mode and halt controls.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { refreshRail } from './rail.js';
@@ -92,7 +93,7 @@ export function scheduleActionCell(row) {
     const actions = document.createElement('div');
     actions.className = 'row-actions';
     if (row.last_published_url) {
-        const link = document.createElement('a');
+        const link = helped(document.createElement('a'), 'any.post');
         link.href = row.last_published_url;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
@@ -107,7 +108,7 @@ export function scheduleActionCell(row) {
         actions.appendChild(note);
     } else {
         const action = row.content_paused ? 'resume' : 'pause';
-        const button = document.createElement('button');
+        const button = helped(document.createElement('button'), `drafts.${action}`);
         button.type = 'button';
         button.textContent = action === 'pause' ? 'Pause' : 'Resume';
         button.setAttribute(
@@ -356,7 +357,7 @@ export async function loadScheduler() {
             const row = document.createElement('tr');
             row.className = 'scheduler-row';
             const topicCell = document.createElement('td');
-            const topic = document.createElement('button');
+            const topic = helped(document.createElement('button'), 'sched.open');
             topic.type = 'button';
             topic.className = 'row-toggle scheduler-toggle';
             topic.dataset.schedulerToggle = String(index);

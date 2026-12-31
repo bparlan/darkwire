@@ -6,6 +6,7 @@
 // becomes "saved". What each platform has of its own is on its card.
 
 import { readJSON, request } from './api.js';
+import { explained, helped } from './help.js';
 import { modeWord, openView } from './shared.js';
 import { showUndo } from './undo.js';
 
@@ -171,7 +172,7 @@ function same(a, b) {
 // The mode has one switch, on Today (M37S2); here it is only shown.
 function modeField(row) {
     const publishing = shownRows.find((other) => other.key === 'publish_enabled')?.value;
-    const go = el('button', { type: 'button', className: 'link-button', text: 'Change on Today' });
+    const go = helped(el('button', { type: 'button', className: 'link-button', text: 'Change on Today' }), 'settings.mode');
     go.addEventListener('click', () => openView('today'));
     return el('div', { className: 'form-group setting', 'data-setting': row.key },
         el('span', { className: 'setting-label', text: row.label }),
@@ -181,7 +182,7 @@ function modeField(row) {
 function renderField(row) {
     if (row.key === MODE_KEY) return modeField(row);
     const id = fieldId(row.key);
-    const field = el('div', { className: 'form-group setting', 'data-setting': row.key });
+    const field = explained(el('div', { className: 'form-group setting', 'data-setting': row.key }), row.help);
     const isGroup = row.kind === 'options';
     const label = isGroup
         ? el('span', { className: 'setting-label', id: `${id}-label`, text: row.label })
@@ -190,7 +191,7 @@ function renderField(row) {
 
     if (row.kind === 'timezone' && !row.locked) {
         const zone = browserTimezone();
-        const use = el('button', { type: 'button', className: 'link-button', text: 'Use browser timezone' });
+        const use = helped(el('button', { type: 'button', className: 'link-button', text: 'Use browser timezone' }), 'settings.timezone');
         use.title = zone;
         use.addEventListener('click', () => {
             field.querySelector(`#${id}`).value = zone;
@@ -215,6 +216,7 @@ function renderField(row) {
             type: 'button', className: 'link-button', text: 'Reset',
             'aria-label': `Reset ${row.label}`,
         });
+        helped(reset, 'settings.reset');
         reset.addEventListener('click', () => resetSetting(row));
         meta.append(reset);
     }
@@ -302,7 +304,7 @@ function filterSettings() {
     const note = document.getElementById('settings-found');
     note.replaceChildren();
     if (cards.length) {
-        const go = el('button', { type: 'button', className: 'link-button', text: 'Open Platforms' });
+        const go = helped(el('button', { type: 'button', className: 'link-button', text: 'Open Platforms' }), 'tab.platforms');
         go.addEventListener('click', () => openView('platforms'));
         note.append(`On each platform's card: ${cards.map((row) => row.label).join(', ')}. `, go);
     } else if (!found) {

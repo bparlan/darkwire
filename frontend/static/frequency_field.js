@@ -3,6 +3,7 @@
 // The idea follows its category's rhythm or has its own; a line below says
 // when a platform is asked for more posts a week than its daily limit allows.
 
+import { helped } from './help.js';
 import { getJSON } from './api.js';
 import { PLATFORM_LABELS } from './shared.js';
 
@@ -48,10 +49,10 @@ function group(id, text, control) {
 // the operator picks another category (not when the form is filled). `keep`
 // (several ideas at once) adds "Leave as is" to both, and starts there.
 export function frequencyField(container, prefix, { platforms, onCategory, keep = false }) {
-    const category = el('select', { id: `${prefix}-category` });
-    const repeats = el('select', { id: `${prefix}-repeats` });
-    const days = el('input', { type: 'number', id: `${prefix}-days`, min: '1', max: '365', step: '1' });
-    const stop = el('input', { type: 'number', id: `${prefix}-stop`, min: '1', max: '3650', step: '1', placeholder: 'never' });
+    const category = helped(el('select', { id: `${prefix}-category` }), 'idea.category');
+    const repeats = helped(el('select', { id: `${prefix}-repeats` }), 'idea.repeats');
+    const days = helped(el('input', { type: 'number', id: `${prefix}-days`, min: '1', max: '365', step: '1' }), 'category.days');
+    const stop = helped(el('input', { type: 'number', id: `${prefix}-stop`, min: '1', max: '3650', step: '1', placeholder: 'never' }), 'category.stop');
     const fit = el('p', { className: 'frequency-fit', role: 'status' });
     const daysGroup = group(days.id, 'Every how many days', days);
     const stopGroup = group(stop.id, 'Stop after (days)', stop);

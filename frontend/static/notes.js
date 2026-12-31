@@ -4,6 +4,7 @@
 // no agent reads them. "Make an idea" hands the note to the New idea dialog
 // (event `autonomedia:use-note`); the server works out which notes are used.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { makeArticle } from './articles.js';
 import { openIdeaPage } from './ideas_state.js';
@@ -102,7 +103,7 @@ async function deleteForGood(note) {
 
 function editor(note) {
     const box = el('div', null, 'note-edit');
-    const input = el('textarea');
+    const input = helped(el('textarea'), 'notes.write');
     input.rows = 4;
     input.value = editing.text;
     input.setAttribute('aria-label', 'Note text');
@@ -117,19 +118,19 @@ function editor(note) {
         await sendJSON('PATCH', noteUrl(note), { text: editing.text });
         await stop();
     });
-    save.className = 'primary';
+    helped(save, 'notes.save').className = 'primary';
     const actions = el('div', null, 'row-actions');
-    actions.append(save, button('Cancel', stop));
+    actions.append(save, helped(button('Cancel', stop), 'any.cancel'));
     box.append(input, actions);
     return box;
 }
 
 // Whose words a note holds: only the operator's own can become an idea.
 function whoseButton(note, whose, text) {
-    return button(text, async () => {
+    return helped(button(text, async () => {
         await sendJSON('POST', noteUrl(note, '/whose'), { whose });
         changed();
-    }, `${text}: ${firstWords(note)}`);
+    }, `${text}: ${firstWords(note)}`), `notes.${whose}`);
 }
 
 // The address an own thought about someone else's words is about.
@@ -144,11 +145,11 @@ function forIdea(note) {
 }
 
 function editButton(note, text) {
-    return button(text, async () => {
+    return helped(button(text, async () => {
         editing = { id: note.id, text: note.text };
         await loadNotes();
         byId('notes-list').querySelector('textarea')?.focus();
-    }, `${text}: ${firstWords(note)}`);
+    }, `${text}: ${firstWords(note)}`), 'notes.edit');
 }
 
 // A tag shows its notes; pressed again it shows all.
@@ -159,7 +160,7 @@ function tagButton(name, count) {
         const group = byId('notes-tags');
         (group.querySelector('[aria-pressed="true"]') || group.querySelector('button'))?.focus();
     }, `Notes tagged ${name}`);
-    node.classList.add('note-tag');
+    helped(node, 'notes.tag').classList.add('note-tag');
     node.setAttribute('aria-pressed', String(tag === name));
     return node;
 }
@@ -190,7 +191,7 @@ function offerTags(input) {
                 input.dispatchEvent(new Event('input'));
                 input.focus();
             }, `Add the tag ${name}`);
-            pick.classList.add('note-tag');
+            helped(pick, 'notes.pick').classList.add('note-tag');
             // The field keeps the focus, or the offer would close before the click.
             pick.addEventListener('pointerdown', (event) => event.preventDefault());
             return pick;
@@ -203,7 +204,7 @@ function offerTags(input) {
 
 function tagEditor(note) {
     const form = el('form', null, 'note-tag-form');
-    const input = el('input');
+    const input = helped(el('input'), 'notes.tags');
     input.type = 'text';
     input.value = tagging.text;
     input.placeholder = 'film, clients, Turkish';
@@ -230,11 +231,11 @@ function tagEditor(note) {
             say(err.message, 'error');
         }
     });
-    const save = el('button', 'Save tags', 'primary');
+    const save = helped(el('button', 'Save tags', 'primary'), 'notes.save-tags');
     save.type = 'submit';
     const field = el('div', null, 'tag-field');
     field.append(input, offerTags(input));
-    form.append(field, save, button('Cancel', stop, 'Cancel changing the tags'));
+    form.append(field, save, helped(button('Cancel', stop, 'Cancel changing the tags'), 'any.cancel'));
     return form;
 }
 
@@ -246,11 +247,11 @@ function tagLine(note) {
 }
 
 function tagsButton(note) {
-    return button(note.tags.length ? 'Change tags' : 'Add tags', async () => {
+    return helped(button(note.tags.length ? 'Change tags' : 'Add tags', async () => {
         tagging = { id: note.id, text: note.tags.join(', ') };
         await loadNotes();
         byId('notes-list').querySelector('.note-tag-form input')?.focus();
-    }, `${note.tags.length ? 'Change tags' : 'Add tags'}: ${firstWords(note)}`);
+    }, `${note.tags.length ? 'Change tags' : 'Add tags'}: ${firstWords(note)}`), 'notes.change-tags');
 }
 
 function renderTags(tags) {
@@ -263,18 +264,18 @@ function renderTags(tags) {
 function noteActions(note) {
     const about = firstWords(note);
     if (note.state === 'used' && !note.idea_id) {
-        return [button(`Open article: ${note.article_title}`, () => openView('articles', { item: note.article_id }))];
+        return [helped(button(`Open article: ${note.article_title}`, () => openView('articles', { item: note.article_id })), 'article.open')];
     }
     if (note.state === 'used') {
-        return [button(`Open idea: ${note.idea_topic}`, () => openIdeaPage(note.idea_id))];
+        return [helped(button(`Open idea: ${note.idea_topic}`, () => openIdeaPage(note.idea_id)), 'ideas.open')];
     }
     if (note.state === 'dropped') {
         return [
-            button('Restore', async () => {
+            helped(button('Restore', async () => {
                 await sendJSON('POST', noteUrl(note, '/restore'));
                 changed();
-            }, `Restore: ${about}`),
-            button('Delete for good', () => deleteForGood(note), `Delete for good: ${about}`),
+            }, `Restore: ${about}`), 'notes.restore'),
+            helped(button('Delete for good', () => deleteForGood(note), `Delete for good: ${about}`), 'any.delete'),
         ];
     }
     if (note.whose_open) {
@@ -282,7 +283,7 @@ function noteActions(note) {
             el('span', 'Whose words are these?', 'note-whose'),
             whoseButton(note, 'mine', 'Mine'),
             whoseButton(note, 'theirs', 'Someone else’s'),
-            button('Drop', () => drop(note), `Drop: ${about}`),
+            helped(button('Drop', () => drop(note), `Drop: ${about}`), 'notes.drop'),
         ];
     }
     if (!note.text.trim()) {
@@ -291,18 +292,18 @@ function noteActions(note) {
         return [
             add,
             whoseButton(note, 'mine', 'These are my words'),
-            button('Drop', () => drop(note), `Drop: ${about}`),
+            helped(button('Drop', () => drop(note), `Drop: ${about}`), 'notes.drop'),
         ];
     }
     const make = button('Make an idea', () => {
         document.dispatchEvent(new CustomEvent('autonomedia:use-note', { detail: forIdea(note) }));
     }, `Make an idea: ${about}`);
-    make.className = 'primary';
+    helped(make, 'notes.idea').className = 'primary';
     return [
         make,
-        button('Make an article', () => makeArticle(note), `Make an article: ${about}`),
+        helped(button('Make an article', () => makeArticle(note), `Make an article: ${about}`), 'notes.article'),
         editButton(note, 'Edit'),
-        button('Drop', () => drop(note), `Drop: ${about}`),
+        helped(button('Drop', () => drop(note), `Drop: ${about}`), 'notes.drop'),
     ];
 }
 
@@ -384,7 +385,7 @@ async function loadTelegram() {
     if (waiting) {
         watchTelegram();
         if (line.querySelector('a')?.getAttribute('href') === waiting.url) return;
-        const link = el('a', 'Open Telegram');
+        const link = helped(el('a', 'Open Telegram'), 'notes.telegram-open');
         link.href = waiting.url;
         link.target = '_blank';
         link.rel = 'noreferrer';
@@ -396,7 +397,7 @@ async function loadTelegram() {
     }
     if (!state.connected) {
         line.replaceChildren(
-            button('Connect Telegram', connectTelegram),
+            helped(button('Connect Telegram', connectTelegram), 'notes.telegram'),
             el('p', 'Then what you send to your bot becomes a note here.', 'muted'),
         );
         return;
@@ -404,7 +405,7 @@ async function loadTelegram() {
     const said = state.trouble
         ? `Telegram is connected (${state.connected}), but messages do not arrive: ${state.trouble}`
         : `Telegram is connected (${state.connected}): what you send to your bot becomes a note.`;
-    line.replaceChildren(el('p', said, 'muted'), button('Disconnect', disconnectTelegram, 'Disconnect Telegram'));
+    line.replaceChildren(el('p', said, 'muted'), helped(button('Disconnect', disconnectTelegram, 'Disconnect Telegram'), 'notes.telegram-off'));
 }
 
 function renderFilters(counts) {

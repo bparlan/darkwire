@@ -1,6 +1,7 @@
 // frontend/static/brands.js
 // Brands view: the Brand Ledger, handles, hashtags and variants.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { brandUsageFor, loadBrandUsage, renderBrandUsage } from './brand_usage.js';
@@ -279,7 +280,7 @@ export async function loadBrands() {
             const copy = document.createElement('p');
             copy.className = 'muted';
             copy.textContent = 'Add a key, display name and optional baseline hashtag above, then set each platform handle. Drafts reference the brand with {{brand:key}}; unresolved tokens block publishing.';
-            const action = document.createElement('button');
+            const action = helped(document.createElement('button'), 'brands.add');
             action.type = 'button';
             action.textContent = 'Add the first brand';
             action.addEventListener('click', openBrandDialog);
@@ -322,7 +323,7 @@ export async function loadBrands() {
             hashtagText.textContent = brand.hashtag || '—';
             hashtagText.title = brand.hashtag || '';
             if (!brand.hashtag) hashtagText.classList.add('muted');
-            const hashtagButton = document.createElement('button');
+            const hashtagButton = helped(document.createElement('button'), 'brands.hashtag');
             hashtagButton.type = 'button';
             hashtagButton.className = 'hashtag-edit';
             hashtagButton.textContent = 'Edit';
@@ -350,7 +351,7 @@ export async function loadBrands() {
                     const label = brandHandleLabel(platform, handle);
                     text.title = label;
                     if (profileUrl) {
-                        const link = document.createElement('a');
+                        const link = helped(document.createElement('a'), 'brands.profile');
                         link.href = profileUrl;
                         link.target = '_blank';
                         link.rel = 'noopener noreferrer';
@@ -365,7 +366,7 @@ export async function loadBrands() {
                         text.textContent = label;
                     }
                 }
-                const button = document.createElement('button');
+                const button = helped(document.createElement('button'), 'brands.handle');
                 button.type = 'button';
                 button.className = 'handle-edit';
                 button.textContent = handle ? 'Edit' : 'Set';
@@ -394,20 +395,20 @@ export async function loadBrands() {
             const actionsCell = document.createElement('td');
             const actions = document.createElement('div');
             actions.className = 'row-actions brand-actions';
-            const renameButton = document.createElement('button');
+            const renameButton = helped(document.createElement('button'), 'brands.rename');
             renameButton.type = 'button';
             renameButton.textContent = 'Rename';
             renameButton.setAttribute('aria-label', `Rename ${brand.key}`);
             renameButton.addEventListener('click', () => renameBrand(brand, renameButton));
             actions.appendChild(renameButton);
-            const recheckButton = document.createElement('button');
+            const recheckButton = helped(document.createElement('button'), 'brands.check');
             recheckButton.type = 'button';
             recheckButton.textContent = 'Check';
             recheckButton.setAttribute('aria-label', `Mark ${brand.key} handles checked now`);
             recheckButton.addEventListener('click', () => brandAction(brand.key, 'recheck', recheckButton));
             actions.appendChild(recheckButton);
             const archiveAction = brand.archived_at ? 'unarchive' : 'archive';
-            const archiveButton = document.createElement('button');
+            const archiveButton = helped(document.createElement('button'), brand.archived_at ? 'brands.unarchive' : 'brands.archive');
             archiveButton.type = 'button';
             archiveButton.textContent = brand.archived_at ? 'Unarchive' : 'Archive';
             archiveButton.setAttribute('aria-label', `${archiveButton.textContent} ${brand.key}`);

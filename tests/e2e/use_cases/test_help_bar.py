@@ -8,17 +8,20 @@ import re
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
-from tests.e2e.use_cases.nav import open_view
+from tests.e2e.use_cases.nav import PAGE_OF, idea_part, open_idea, open_view
 
 pytestmark = pytest.mark.e2e
 
-#: Every control one can see, with what the bar would say about it. Tabs of
-#: other pages and their content are explained when those pages are.
+#: Every control one can see, with what the screen would say about it: those of
+#: the page, or those of the dialog that is open.
 UNEXPLAINED = """async () => {
     const { helpFor } = await import('/static/help.js');
     const kinds = 'button, a[href], input, select, textarea, summary';
-    const seen = [...document.querySelectorAll(kinds)]
-        .filter((node) => node.checkVisibility() && !node.closest('dialog'));
+    const root = document.querySelector('dialog[open]') || document;
+    const folds = root.querySelectorAll('main details, dialog details');
+    for (const fold of folds) fold.open = true;
+    const seen = [...root.querySelectorAll(kinds)]
+        .filter((node) => node.checkVisibility());
     return {
         count: seen.length,
         missing: seen.filter((node) => !helpFor(node))
@@ -156,3 +159,139 @@ def test_every_text_is_short_and_used(page: Page, dashboard_base_url: str) -> No
     texts = page.evaluate("() => import('/static/help_texts.js').then((m) => m.HELP)")
     assert {key: len(text) for key, text in texts.items() if len(text) > 160} == {}
     assert all(text.endswith(".") for text in texts.values())
+
+
+@pytest.mark.parametrize("name", [name for name in PAGE_OF if name != "Overview"])
+def test_every_control_of_every_page_is_explained(
+    page: Page, dashboard_base_url: str, name: str
+) -> None:
+    _idea_to_review(page, dashboard_base_url, f"E2E help {name}")
+    page.request.post(f"{dashboard_base_url}/api/notes", data={"text": "A note."})
+    page.goto(dashboard_base_url)
+    open_view(page, name)
+    page.wait_for_load_state("networkidle")
+    # The frame alone has more than ten.
+    assert _all_explained(page) > 10
+
+
+def test_every_control_of_one_idea_and_its_dialogs_is_explained(
+    page: Page, dashboard_base_url: str
+) -> None:
+    topic = "E2E help one idea"
+    _idea_to_review(page, dashboard_base_url, topic)
+    page.goto(dashboard_base_url)
+    open_view(page, "Ideas")
+    open_idea(page, topic)
+    for part in ("Drafts", "Schedule", "Results", "Text"):
+        idea_part(page, topic, part)
+        _all_explained(page)
+    page.get_by_role("button", name=f"Edit idea {topic}").click()
+    expect(page.locator("#idea-edit-dialog")).to_be_visible()
+    assert _all_explained(page) > 10
+    page.keyboard.press("Escape")
+    page.locator("#rail-new-idea").click()
+    page.locator("#quick-more").click()
+    expect(page.locator("#topic-input")).to_be_visible()
+    assert _all_explained(page) > 10
+
+
+def test_the_screen_stays_readable_beside_a_dialog(
+    page: Page, dashboard_base_url: str
+) -> None:
+    page.goto(dashboard_base_url)
+    open_view(page, "Brand Ledger")
+    page.locator("#open-brand-dialog").click()
+    page.locator("#brand-hashtag").hover()
+    expect(_line(page)).to_contain_text("has no account")
+    clip = page.evaluate(
+        "() => getComputedStyle(document.getElementById('brand-dialog'),"
+        " '::backdrop').clipPath"
+    )
+    assert clip.startswith("polygon(")
+
+
+def test_a_setting_is_explained_by_its_own_text(
+    page: Page, dashboard_base_url: str
+) -> None:
+    page.goto(f"{dashboard_base_url}/#settings")
+    page.get_by_label("Gap on one platform", exact=True).hover()
+    expect(_line(page)).to_have_text(
+        "Minimum time between two posts on the same platform."
+    )
+
+
+#: Hover, then note every frame: how much is written, and what is in the page.
+WRITING = """async (id) => {
+    const line = document.getElementById('help-line');
+    const before = line.textContent;
+    const frames = [];
+    document.getElementById(id).dispatchEvent(
+        new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    const begun = performance.now();
+    while (performance.now() - begun < 1000) {
+        const rest = line.querySelector('.help-rest')?.textContent.length || 0;
+        frames.push({ at: performance.now() - begun, rest, text: line.textContent });
+        if (!rest) break;
+        await new Promise(requestAnimationFrame);
+    }
+    return { before, frames };
+}"""
+
+
+def test_a_text_is_written_fast_from_left_to_right(
+    page: Page, dashboard_base_url: str
+) -> None:
+    page.goto(dashboard_base_url)
+    expect(_line(page)).to_have_text("Automatic posting is off. Approved texts wait.")
+    expect(page.locator(".help-rest")).to_have_count(0)
+    frames = page.evaluate(WRITING, "rail-new-idea")["frames"]
+    rests = [frame["rest"] for frame in frames]
+    assert len(frames) > 3
+    assert rests == sorted(rests, reverse=True)
+    assert rests[-1] == 0
+    # A screen reader has the whole text from the first frame on.
+    assert {frame["text"] for frame in frames} == {_line(page).text_content()}
+
+
+def test_no_writing_for_who_wants_no_motion(
+    page: Page, dashboard_base_url: str
+) -> None:
+    page.emulate_media(reduced_motion="reduce")
+    page.goto(dashboard_base_url)
+    expect(_line(page)).to_have_text("Automatic posting is off. Approved texts wait.")
+    assert len(page.evaluate(WRITING, "rail-new-idea")["frames"]) == 1
+
+
+@pytest.mark.parametrize("height", [900, 700])
+def test_every_text_fits_the_screen(
+    page: Page, dashboard_base_url: str, height: int
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": height})
+    page.goto(dashboard_base_url)
+    cut = page.evaluate(
+        """async () => {
+            const { HELP } = await import('/static/help_texts.js');
+            const line = document.getElementById('help-line');
+            return Object.keys(HELP).filter((key) => {
+                line.textContent = HELP[key];
+                return line.scrollHeight > line.clientHeight + 2;
+            });
+        }"""
+    )
+    assert cut == []
+
+
+def test_a_page_moving_under_a_still_mouse_keeps_what_was_said(
+    page: Page, dashboard_base_url: str
+) -> None:
+    page.goto(dashboard_base_url)
+    page.get_by_role("button", name="Rehearsal").hover()
+    expect(_line(page)).to_contain_text("posts nothing")
+    page.evaluate("() => import('/static/help.js').then((m) => m.tell('Saved.'))")
+    page.evaluate("() => { document.getElementById('today-needs').before('x'); }")
+    page.evaluate(
+        "() => { const one = document.querySelector('[data-scheduler-mode]');"
+        " one.parentElement.prepend(one.parentElement.lastElementChild); }"
+    )
+    page.wait_for_timeout(400)
+    expect(_line(page)).to_have_text("Saved.")

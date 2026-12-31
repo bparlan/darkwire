@@ -5,6 +5,7 @@
 // unread, not older than two weeks, sender not hidden. Items open on their
 // platform: ownwire never replies for you.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { refreshRail } from './rail.js';
@@ -144,7 +145,7 @@ function inboxItem(item) {
     row.dataset.id = item.id;
     const fold = el('details');
     fold.name = 'inbox-item'; // one open at a time
-    const line = el('summary', null, 'inbox-line');
+    const line = helped(el('summary', null, 'inbox-line'), 'inbox.open');
     const mark_ = el('span', null, 'timeline-platform');
     mark_.title = label(item.platform);
     mark_.append(platformIcon(item.platform), el('span', label(item.platform), 'sr-only'));
@@ -158,15 +159,18 @@ function inboxItem(item) {
         el('time', formatAge(written), 'inbox-when'),
     );
     const actions = el('div', null, 'reply-actions');
-    const links = [safeLink(item.url, `Answer on ${label(item.platform)}`), safeLink(item.post_url, 'Your post')];
-    actions.append(...links.filter(Boolean));
+    const links = [
+        [safeLink(item.url, `Answer on ${label(item.platform)}`), 'inbox.answer'],
+        [safeLink(item.post_url, 'Your post'), 'any.post'],
+    ].filter(([link]) => link);
+    actions.append(...links.map(([link, help]) => helped(link, help)));
     if (Date.now() - parseWhen(written).getTime() < newDays * DAY_MS) {
-        actions.append(button('Mark as new', async () => {
+        actions.append(helped(button('Mark as new', async () => {
             await mark({ ids: [item.id], unread: true });
             await loadInbox();
-        }));
+        }), 'inbox.new'));
     }
-    if (item.can_hide) actions.append(button('Not interested', () => notInterested(item)));
+    if (item.can_hide) actions.append(helped(button('Not interested', () => notInterested(item)), 'inbox.hide'));
     fold.append(line);
     if (item.author_name) fold.append(el('p', item.author, 'muted inbox-from'));
     fold.append(el('p', item.text || '(no text)', 'reply-text'), actions);
@@ -182,7 +186,7 @@ function renderHidden(senders) {
     byId('inbox-hidden-title').textContent = `Hidden senders (${senders.length})`;
     byId('inbox-hidden-list').replaceChildren(...senders.map((sender) => {
         const row = el('li');
-        const show_ = button('Show again', () => hide(sender, false));
+        const show_ = helped(button('Show again', () => hide(sender, false)), 'inbox.show');
         show_.setAttribute('aria-label', `Show ${sender.author} again`);
         row.append(el('strong', sender.author), el('span', `${label(sender.platform)} · ${sender.items} hidden`, 'muted'), show_);
         return row;

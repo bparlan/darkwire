@@ -6,6 +6,7 @@
 // for the flow to finish. A wallet with several Lens accounts gets a list to
 // pick from. Everything is built with createElement and textContent.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 
 // How often the dialog asks whether a flow finished on its callback page.
@@ -35,7 +36,7 @@ function el(tag, props = {}, children = []) {
 
 // `example` stays visible below the input: a placeholder goes as you type.
 function field(id, labelText, placeholder, example = '') {
-    const input = el('input', { type: 'text', id, placeholder, autocomplete: 'off' });
+    const input = helped(el('input', { type: 'text', id, placeholder, autocomplete: 'off' }), 'connect.field');
     const children = [el('label', { for: id, text: labelText }), input];
     if (example) {
         input.setAttribute('aria-describedby', `${id}-example`);
@@ -53,7 +54,7 @@ function ensureDialog() {
 
 function render(title, body, buttons) {
     const box = ensureDialog();
-    const close = el('button', { type: 'button', text: 'Close' });
+    const close = helped(el('button', { type: 'button', text: 'Close' }), 'any.close');
     close.addEventListener('click', () => box.close());
     box.replaceChildren(
         el('h3', { id: 'connect-dialog-title', text: title }),
@@ -72,7 +73,7 @@ function note(text, className = 'muted') {
 // javascript: or data: href. Anything else shows as plain text.
 function safeLink(url, text, props = {}) {
     if (!/^https?:\/\//i.test(url || '')) return el('span', { text: url || text });
-    return el('a', { ...props, href: url, text });
+    return helped(el('a', { ...props, href: url, text }), 'connect.link');
 }
 
 // Wallet extensions announce themselves (EIP-6963), so two installed wallets
@@ -175,13 +176,13 @@ function noWalletGuide(platform, isTyped) {
 function signStep(platform, step) {
     const isTyped = step.step === 'sign_typed_data';
     const shown = isTyped ? JSON.stringify(step.typed_data, null, 2) : step.message;
-    const text = el('textarea', { readonly: 'readonly', rows: isTyped ? '10' : '6', className: 'connect-sign-text', 'aria-label': 'Text to sign' });
+    const text = helped(el('textarea', { readonly: 'readonly', rows: isTyped ? '10' : '6', className: 'connect-sign-text', 'aria-label': 'Text to sign' }), 'connect.message');
     text.value = shown;
     const sig = field('connect-signature', 'Signature (only if you signed elsewhere)', '0x...');
     const status = el('p', { className: 'muted', role: 'status' });
     const found = wallets();
     const signButtons = found.map(({ name, provider }) => {
-        const signNow = el('button', { type: 'button', className: 'primary', text: `Sign in ${name}` });
+        const signNow = helped(el('button', { type: 'button', className: 'primary', text: `Sign in ${name}` }), 'connect.sign');
         signNow.addEventListener('click', async () => {
             signButtons.forEach((button) => { button.disabled = true; });
             status.textContent = 'Waiting for your wallet: approve the connection, then the signature. No popup? Click the wallet\'s icon in the browser toolbar.';
@@ -196,7 +197,7 @@ function signStep(platform, step) {
         });
         return signNow;
     });
-    const copy = el('button', { type: 'button', text: 'Copy message' });
+    const copy = helped(el('button', { type: 'button', text: 'Copy message' }), 'connect.copy');
     copy.addEventListener('click', async () => {
         try {
             await navigator.clipboard.writeText(shown);
@@ -206,7 +207,7 @@ function signStep(platform, step) {
             status.textContent = 'Could not copy: the message is selected, copy it yourself.';
         }
     });
-    const submit = el('button', { type: 'button', text: 'Use pasted signature' });
+    const submit = helped(el('button', { type: 'button', text: 'Use pasted signature' }), 'connect.finish');
     submit.addEventListener('click', async () => {
         const signature = sig.input.value.trim();
         if (!signature) { status.textContent = 'Paste the signature first.'; return; }
@@ -251,14 +252,14 @@ async function waitForSigner(platform, step, status, button) {
 
 function approveStep(platform, step) {
     const status = note('');
-    const go = el('button', { type: 'button', className: 'primary', text: 'Finish' });
+    const go = helped(el('button', { type: 'button', className: 'primary', text: 'Finish' }), 'connect.finish');
     go.addEventListener('click', () => waitForSigner(platform, step, status, go));
     render(TITLES[platform], [note(step.note || ''), status], [go]);
 }
 
 function scanStep(platform, step) {
     const status = note('');
-    const uri = el('textarea', { readonly: 'readonly', rows: '3', className: 'connect-sign-text' });
+    const uri = helped(el('textarea', { readonly: 'readonly', rows: '3', className: 'connect-sign-text' }), 'connect.address');
     uri.value = step.uri;
     render(TITLES[platform], [
         note(step.note || ''),
@@ -298,7 +299,7 @@ function urlStep(platform, step) {
     const link = safeLink(step.url, 'Open the authorize page', { target: '_blank', rel: 'noopener noreferrer' });
     const code = field('connect-code', step.redirects ? 'Whole address of the page that did not load' : 'Code shown after you authorize (or the whole address)', '');
     const status = note('');
-    const submit = el('button', { type: 'button', className: step.redirects ? '' : 'primary', text: step.redirects ? 'Use this address' : 'Connect' });
+    const submit = helped(el('button', { type: 'button', className: step.redirects ? '' : 'primary', text: step.redirects ? 'Use this address' : 'Connect' }), 'connect.finish');
     submit.addEventListener('click', async () => {
         const value = code.input.value.trim();
         if (!value) { status.textContent = 'Paste the code first.'; return; }
@@ -316,7 +317,7 @@ function urlStep(platform, step) {
             note(step.note || ''),
             el('p', {}, [link]),
             status,
-            el('details', {}, [el('summary', { text: 'The page did not come back to ownwire?' }), code.row, submit]),
+            el('details', {}, [helped(el('summary', { text: 'The page did not come back to ownwire?' }), 'connect.stuck'), code.row, submit]),
         ], []);
         waitForFlow(platform, step, status);
         return;
@@ -327,9 +328,9 @@ function urlStep(platform, step) {
 // Lens: one wallet, several accounts; the choice starts the sign-in.
 function accountStep(platform, method, step) {
     const status = note('');
-    const next = el('button', { type: 'button', className: 'primary', text: 'Continue' });
+    const next = helped(el('button', { type: 'button', className: 'primary', text: 'Continue' }), 'connect.next');
     const options = step.accounts.map((account, index) => {
-        const radio = el('input', { type: 'radio', name: 'connect-account', value: account.address });
+        const radio = helped(el('input', { type: 'radio', name: 'connect-account', value: account.address }), 'connect.account');
         radio.checked = index === 0;
         const role = account.owned ? 'owned by this wallet' : 'managed by this wallet';
         return el('label', { className: 'connect-account' }, [radio, el('span', { text: `${account.handle || account.address} (${role})` })]);
@@ -362,10 +363,10 @@ function showStep(platform, method, step) {
 
 // Threads needs a Meta app of your own; the settings live in .env.
 function threadsGuide() {
-    const env = el('textarea', { readonly: 'readonly', rows: '3', className: 'connect-sign-text', 'aria-label': 'Lines for .env' });
+    const env = helped(el('textarea', { readonly: 'readonly', rows: '3', className: 'connect-sign-text', 'aria-label': 'Lines for .env' }), 'connect.env');
     env.value = 'THREADS_APP_ID=\nTHREADS_APP_SECRET=\nTHREADS_REDIRECT_URI=';
     return el('details', { className: 'connect-setup' }, [
-        el('summary', { text: 'Set up your Meta app (once)' }),
+        helped(el('summary', { text: 'Set up your Meta app (once)' }), 'connect.meta'),
         numbered([
             ['Open ', external('https://developers.facebook.com/apps/creation/', 'Meta: create an app'), ' and sign in with Facebook. Enter a name and email, choose the use case "Access the Threads API", choose not to connect a business portfolio, and finish.'],
             ['In the app: Use cases, Customize (Threads), and add the permissions threads_content_publish, threads_manage_insights and threads_read_replies. threads_basic is already there.'],
@@ -409,7 +410,7 @@ function firstStep(platform) {
     const status = note('');
     const buttons = [];
     if (platform === 'nostr') {
-        const qr = el('button', { type: 'button', text: 'Show a QR code instead' });
+        const qr = helped(el('button', { type: 'button', text: 'Show a QR code instead' }), 'connect.qr');
         qr.addEventListener('click', async () => {
             qr.disabled = true;
             try {
@@ -424,14 +425,14 @@ function firstStep(platform) {
     }
     if (platform === 'lens') {
         for (const { name, provider } of wallets()) {
-            const fromWallet = el('button', { type: 'button', text: `Use ${name}` });
+            const fromWallet = helped(el('button', { type: 'button', text: `Use ${name}` }), 'connect.wallet');
             fromWallet.addEventListener('click', async () => {
                 try { input.input.value = (await walletAccounts(provider))[0] || ''; } catch (err) { status.textContent = walletErrorText(err); }
             });
             buttons.push(fromWallet);
         }
     }
-    const next = el('button', { type: 'button', className: 'primary', text: 'Continue' });
+    const next = helped(el('button', { type: 'button', className: 'primary', text: 'Continue' }), 'connect.next');
     next.addEventListener('click', async () => {
         const value = input.input.value.trim();
         if (!value && !optional) { status.textContent = 'Fill this in first.'; return; }

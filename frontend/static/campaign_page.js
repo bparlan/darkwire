@@ -3,6 +3,7 @@
 // One campaign as a page of the Library (M38S2): its texts, their drafts, when
 // they post and what came of it. An idea on its own is a campaign of one.
 
+import { helped } from './help.js';
 import { getJSON } from './api.js';
 import { changeFrom, openBulkDialog } from './bulk.js';
 import { forecastFailed, picksFor } from './forecast.js';
@@ -63,16 +64,16 @@ function campaignActions(group) {
     const ids = ideaIds(group);
     const paused = pausedCount(group) === ids.length;
     actions.append(
-        button('Change…', `Change the campaign ${group.name}`, () => openBulkDialog(ids, group.name)),
-        button(paused ? 'Resume' : 'Pause', `${paused ? 'Resume' : 'Pause'} the campaign ${group.name}`, (node) => (
+        helped(button('Change…', `Change the campaign ${group.name}`, () => openBulkDialog(ids, group.name)), 'ideas.change'),
+        helped(button(paused ? 'Resume' : 'Pause', `${paused ? 'Resume' : 'Pause'} the campaign ${group.name}`, (node) => (
             changeFrom(node, ids, { paused: !paused }, `${group.name} ${paused ? 'resumed' : 'paused'}`)
-        )),
+        )), paused ? 'ideas.resume' : 'ideas.pause'),
     );
     const archived = Boolean(group.ideas[0].archived_at);
-    actions.append(button(archived ? 'Bring back' : 'Archive', `${archived ? 'Bring back' : 'Archive'} the campaign ${group.name}`, async (node) => {
+    actions.append(helped(button(archived ? 'Bring back' : 'Archive', `${archived ? 'Bring back' : 'Archive'} the campaign ${group.name}`, async (node) => {
         const note = archived ? `${group.name} is back` : `${group.name} archived; its drafts and posts are kept`;
         if (await changeFrom(node, ids, { archived: !archived }, note)) openView('ideas');
-    }));
+    }), 'ideas.archive'));
     return actions;
 }
 
@@ -123,7 +124,7 @@ function schedulePanel(group) {
 function attempt(group, post) {
     const parts = [statusChip(post.status), el('span', textNumber(group, post.idea_id), 'muted')];
     if (/^https?:\/\//i.test(post.published_url || '')) {
-        const link = el('a', 'open post', 'timeline-link');
+        const link = helped(el('a', 'open post', 'timeline-link'), 'any.post');
         link.href = post.published_url;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
@@ -161,6 +162,7 @@ function tabBar(group, redraw) {
             setPageTab(name);
             redraw();
         });
+        helped(tab, `idea.tab-${name}`);
         tab.setAttribute('aria-pressed', String(name === pageTab()));
         bar.append(tab);
     }
@@ -180,7 +182,7 @@ export function renderCampaignPage(box, group, redraw) {
     head.append(title);
     if (group.ideas.length > 1) head.append(campaignActions(group));
     const back = button('← All ideas', 'Back to all ideas', () => openView('ideas'));
-    back.className = 'link-button';
+    helped(back, 'ideas.back').className = 'link-button';
     const panel = el('div', null, 'campaign-panel');
     panel.append(...PANELS[pageTab()](group));
     box.setAttribute('aria-label', `Campaign ${group.name}`);

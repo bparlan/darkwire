@@ -5,6 +5,7 @@
 // as a card. A proposal runs only when you press Confirm, as origin `chat`.
 // There is no Chat while AI is off.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { refreshIdeaSurface } from './ideas_state.js';
 import { loadConnections } from './platforms.js';
@@ -87,7 +88,7 @@ function proposalItem(card) {
     if (card.detail) item.append(el('p', `Chat's reason: ${card.detail}`, 'muted'));
     const actions = el('div', null, 'inbox-actions');
     for (const [label, verb, primary] of [['Confirm', 'confirm', true], ['Dismiss', 'dismiss', false]]) {
-        const button = el('button', label, primary ? 'primary' : '');
+        const button = helped(el('button', label, primary ? 'primary' : ''), `chat.${verb}`);
         button.type = 'button';
         button.addEventListener('click', async () => {
             button.disabled = true;
@@ -104,7 +105,7 @@ function proposalItem(card) {
         actions.append(button);
     }
     const technical = el('details', null, 'proposal-technical');
-    technical.append(el('summary', 'Technical details'), el('p', `${card.action} ${JSON.stringify(card.input)}`, 'suggestion-change'));
+    technical.append(helped(el('summary', 'Technical details'), 'chat.technical'), el('p', `${card.action} ${JSON.stringify(card.input)}`, 'suggestion-change'));
     item.append(actions, technical);
     return item;
 }

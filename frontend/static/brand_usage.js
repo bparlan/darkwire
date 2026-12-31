@@ -4,6 +4,7 @@
 // that type a brand handle by hand (convert them to tokens) and mentions no
 // brand matches (add them as brands; until then they are never tagged).
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { useBrandTokens } from './idea_edit.js';
 import { confirmAction, noticeAction } from './ui.js';
@@ -81,11 +82,11 @@ function typedSection(usage, onChanged) {
         section.append(head, el('p', 'muted', 'Every idea names its brands with tokens.'));
         return section;
     }
-    head.append(button(
+    head.append(helped(button(
         `Use tokens in all ${ideas.length}`,
         `Use brand tokens in all ${ideas.length} ideas`,
         () => convertAll(ideas, onChanged),
-    ));
+    ), 'brands.tokens'));
     const note = el('p', 'muted', `${ideas.length} ideas type a brand handle; a token says which brand you mean and posts each platform's own account.`);
     const list = el('ul', 'brand-use-list');
     for (const idea of ideas) {
@@ -94,7 +95,7 @@ function typedSection(usage, onChanged) {
             el('span', 'brand-use-topic', idea.topic || idea.idea_id),
             el('span', 'muted-id', idea.idea_id),
             el('code', 'muted', [...new Set(idea.mentions)].join(' ')),
-            button('Use tokens', `Use brand tokens in ${idea.topic || idea.idea_id}`, async (event) => {
+            helped(button('Use tokens', `Use brand tokens in ${idea.topic || idea.idea_id}`, async (event) => {
                 event.currentTarget.disabled = true;
                 try {
                     await useBrandTokens(idea.idea_id);
@@ -102,7 +103,7 @@ function typedSection(usage, onChanged) {
                     await noticeAction({ title: 'Could not use brand tokens', message: err.message });
                 }
                 await onChanged();
-            }),
+            }), 'brands.tokens'),
         );
         list.append(item);
     }
@@ -123,7 +124,7 @@ function untrackedSection(usage, onAddBrand) {
         item.append(
             el('code', '', row.mention),
             el('span', 'muted', `in ${row.ideas.length} idea${row.ideas.length === 1 ? '' : 's'}`),
-            button('Add as brand', `Add ${row.mention} as a brand`, () => onAddBrand(key)),
+            helped(button('Add as brand', `Add ${row.mention} as a brand`, () => onAddBrand(key)), 'brands.add'),
         );
         list.append(item);
     }

@@ -4,6 +4,7 @@
 // alt-text editor shared with the Review cards. Everything goes through the
 // M32S1 routes; nothing here approves or posts.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { confirmAction, noticeAction } from './ui.js';
 import { PLATFORM_LABELS } from './shared.js';
@@ -49,7 +50,7 @@ export function altEditor(media, subject, onSaved) {
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', `Alt-text editor for the image of ${subject}`);
     const label = el('label', 'Alt text');
-    const area = document.createElement('textarea');
+    const area = helped(document.createElement('textarea'), 'review.alt');
     area.rows = 3;
     area.maxLength = ALT_MAX_CHARS;
     area.value = media.alt_text || '';
@@ -66,7 +67,7 @@ export function altEditor(media, subject, onSaved) {
     updateCount();
 
     const actions = el('div', null, 'row-actions');
-    const save = el('button', 'Save alt text', 'primary');
+    const save = helped(el('button', 'Save alt text', 'primary'), 'image.save');
     save.type = 'button';
     save.setAttribute('aria-label', `Save alt text for the image of ${subject}`);
     save.addEventListener('click', async () => {
@@ -88,7 +89,7 @@ export function altEditor(media, subject, onSaved) {
     // Offered only when AI alt text is on (a vision model is set).
     getJSON(`/api/media/${encodeURIComponent(media.id)}`).then((info) => {
         if (!info.ai_alt) return;
-        const draft = el('button', 'Draft alt text with AI');
+        const draft = helped(el('button', 'Draft alt text with AI'), 'image.draft');
         draft.type = 'button';
         draft.setAttribute('aria-label', `Draft alt text with AI for the image of ${subject}`);
         draft.title = 'The model proposes; nothing is saved until you save it.';
@@ -163,7 +164,7 @@ export function imageSection(idea, onChange) {
 
     if (!idea.media_id) {
         const label = el('label', 'Attach an image (JPEG, PNG or WebP)');
-        const input = document.createElement('input');
+        const input = helped(document.createElement('input'), 'idea.image');
         input.type = 'file';
         input.accept = ACCEPTED;
         input.setAttribute('aria-label', `Attach image to ${subject}`);
@@ -192,7 +193,7 @@ export function imageSection(idea, onChange) {
     const holder = el('div', null, 'idea-image-body');
     section.append(holder);
     getJSON(`/api/media/${encodeURIComponent(idea.media_id)}`).then(({ media }) => {
-        const remove = el('button', 'Remove image');
+        const remove = helped(el('button', 'Remove image'), 'image.remove');
         remove.type = 'button';
         remove.setAttribute('aria-label', `Remove the image from ${subject}`);
         remove.addEventListener('click', async () => {

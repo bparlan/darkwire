@@ -4,6 +4,7 @@
 // shared first. The list comes from the web, so every text goes in as text and
 // only https links are followed. Share opens a dialog; nothing here posts.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { openIdeaPage } from './ideas_state.js';
 import { openShare } from './share_dialog.js';
@@ -91,7 +92,7 @@ function fillFilters() {
 
 function row(post) {
     const item = el('li', null, 'site-post');
-    const title = el('a', post.title, 'site-title');
+    const title = helped(el('a', post.title, 'site-title'), 'site.open');
     if (/^https:\/\//i.test(post.url)) {
         title.href = post.url;
         title.target = '_blank';
@@ -105,9 +106,9 @@ function row(post) {
     const marks = el('div', null, 'row-actions');
     if (post.shareable && !post.gone_at) {
         const text = post.idea ? 'Share again' : 'Share';
-        marks.append(button(text, `${text}: ${post.title}`, () => openShare(post, loadSite)));
+        marks.append(helped(button(text, `${text}: ${post.title}`, () => openShare(post, loadSite)), 'site.share'));
     }
-    if (post.idea) marks.append(button(`Shared as: ${post.idea.topic}`, `Open the idea ${post.idea.topic}`, () => openIdeaPage(post.idea.id)));
+    if (post.idea) marks.append(helped(button(`Shared as: ${post.idea.topic}`, `Open the idea ${post.idea.topic}`, () => openIdeaPage(post.idea.id)), 'ideas.open'));
     if (post.gone_at) marks.append(el('span', 'No longer on the site', 'site-mark'));
     else if (!post.shareable) marks.append(el('span', 'Not for sharing', 'site-mark'));
     if (marks.childElementCount) item.append(marks);
@@ -137,7 +138,7 @@ function renderRead() {
         const failed = el('span', `The last read failed: ${last.error}. The posts are as they were.`);
         failed.dataset.tone = 'error';
         note.append(failed, ' ');
-        if (last.code === FEWER) note.append(button('Use the new list', null, () => refresh(true)), ' ');
+        if (last.code === FEWER) note.append(helped(button('Use the new list', null, () => refresh(true)), 'site.fewer'), ' ');
     }
     if (last.read_at) {
         const parts = [`Read ${formatAge(last.read_at)}`];

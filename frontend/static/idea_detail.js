@@ -1,6 +1,7 @@
 // frontend/static/idea_detail.js
 // One idea on its campaign's page: base content, facts, controls and drafts.
 
+import { helped } from './help.js';
 import { rhythmText } from './frequency_field.js';
 import { openIdeaEditor, useBrandTokens } from './idea_edit.js';
 import { getJSON } from './api.js';
@@ -121,7 +122,7 @@ export function contentCard(idea, draft) {
     const lastUrl = (schedule && schedule.last_published_url)
         || latest.last_published_url;
     if (lastUrl) {
-        const link = document.createElement('a');
+        const link = helped(document.createElement('a'), 'any.post');
         link.href = lastUrl;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
@@ -140,14 +141,14 @@ export function contentCard(idea, draft) {
 
     const actions = document.createElement('div');
     actions.className = 'row-actions';
-    const editButton = document.createElement('button');
+    const editButton = helped(document.createElement('button'), 'drafts.edit');
     editButton.type = 'button';
     editButton.textContent = 'Edit';
     editButton.setAttribute('aria-label', `Edit ${draft.platform} draft for ${idea.id}`);
     editButton.title = 'Append a new spec and revoke this draft’s approval.';
     editButton.addEventListener('click', () => openDraftDialog(draft, refreshIdeaSurface));
     actions.appendChild(editButton);
-    const button = document.createElement('button');
+    const button = helped(document.createElement('button'), `drafts.${action}`);
     button.type = 'button';
     button.textContent = draftStateLabel(action);
     button.setAttribute(
@@ -176,7 +177,7 @@ export function buildIdeaContentCards(idea) {
     heading.appendChild(title);
 
     if (contents.length && waitsForReview(idea)) {
-        const approve = document.createElement('button');
+        const approve = helped(document.createElement('button'), 'ideas.review');
         approve.type = 'button';
         approve.textContent = 'Review';
         approve.setAttribute('aria-label', `Review the drafts of idea ${idea.id}`);
@@ -248,7 +249,7 @@ export function ideaTextPanel(idea) {
     metaEntry(meta, 'Repeats', `${rhythmText(idea)} (${own})`);
     if (idea.link_url) {
         if (/^https?:\/\//i.test(idea.link_url)) {
-            const link = document.createElement('a');
+            const link = helped(document.createElement('a'), 'any.link');
             link.href = idea.link_url;
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
@@ -283,7 +284,7 @@ export function ideaTextPanel(idea) {
         const text = document.createElement('span');
         text.textContent = `Typed by hand: ${typed.map((hit) => hit.mention).join(', ')}. `
             + 'A brand token posts each platform\'s own handle.';
-        const convert = document.createElement('button');
+        const convert = helped(document.createElement('button'), 'brands.tokens');
         convert.type = 'button';
         convert.textContent = 'Use brand tokens';
         convert.setAttribute('aria-label', `Use brand tokens in ${idea.topic || idea.id}`);
@@ -312,7 +313,7 @@ export function ideaTextPanel(idea) {
     controlsNote.textContent = idea.paused_at
         ? 'This idea is paused. Every approved draft stays approved but cannot post.'
         : 'Pausing stops every approved draft on this idea at once.';
-    const pauseButton = document.createElement('button');
+    const pauseButton = helped(document.createElement('button'), idea.paused_at ? 'ideas.resume' : 'ideas.pause');
     pauseButton.type = 'button';
     pauseButton.textContent = idea.paused_at ? 'Resume idea' : 'Pause idea';
     pauseButton.setAttribute(
@@ -322,14 +323,14 @@ export function ideaTextPanel(idea) {
     pauseButton.addEventListener('click', () => toggleIdeaPause(idea, pauseButton));
 
     const targeted = Array.isArray(idea.platforms) ? idea.platforms : [];
-    const generateButton = document.createElement('button');
+    const generateButton = helped(document.createElement('button'), 'ideas.generate');
     generateButton.type = 'button';
     generateButton.textContent = 'Generate drafts';
     generateButton.disabled = !targeted.length;
     generateButton.setAttribute('aria-label', `Generate drafts for idea ${idea.topic || idea.id}`);
     generateButton.addEventListener('click', () => generateDrafts(idea, generateButton));
 
-    const archiveButton = document.createElement('button');
+    const archiveButton = helped(document.createElement('button'), 'ideas.archive');
     archiveButton.type = 'button';
     archiveButton.textContent = idea.archived_at ? 'Unarchive idea' : 'Archive idea';
     archiveButton.setAttribute(
@@ -338,7 +339,7 @@ export function ideaTextPanel(idea) {
     );
     archiveButton.addEventListener('click', () => archiveIdea(idea, archiveButton));
 
-    const editButton = document.createElement('button');
+    const editButton = helped(document.createElement('button'), 'idea.edit');
     editButton.type = 'button';
     editButton.textContent = 'Edit idea';
     editButton.setAttribute('aria-label', `Edit idea ${idea.topic || idea.id}`);
@@ -348,7 +349,7 @@ export function ideaTextPanel(idea) {
     detailActions.className = 'row-actions';
     detailActions.append(editButton, pauseButton, generateButton, archiveButton);
     if (inCampaign(idea)) {
-        const leave = document.createElement('button');
+        const leave = helped(document.createElement('button'), 'idea.leave');
         leave.type = 'button';
         leave.textContent = 'Leave campaign';
         leave.setAttribute('aria-label', `Take ${idea.topic || idea.id} (${idea.id}) out of its campaign`);

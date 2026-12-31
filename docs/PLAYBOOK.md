@@ -151,7 +151,10 @@ the left panel starts an idea from any page.
 The screen at the foot of the left panel is where ownwire talks to you. It says what just happened (*Kept as a
 note. Press z to undo.*). Point at a button, or reach it with the Tab key, and it says what the button does and
 whether you can undo it. Otherwise it says how things stand: the mode, and the next post. A running job and an
-error also have their own small line below. Today and Review are explained; the other pages follow.
+error also have their own small line below. Every page and dialog is explained; a setting by its own text.
+
+The text is written in fast, letter by letter. If you would rather have it at once, switch on *reduce motion* in the
+settings of your computer (Mac: System Settings, Accessibility).
 
 ## Find anything (M39)
 

@@ -2,6 +2,7 @@
 // Setup → Categories (M35): each category's rhythm,
 // platforms, hashtags and #ad rule, and what the platforms can take in a week.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { everyText, parseHashtags, rhythmText } from './frequency_field.js';
@@ -52,17 +53,17 @@ function ideasText(count) {
 
 function categoryForm(row) {
     const id = (name) => `category-${row.key}-${name}`;
-    const label = el('input', { type: 'text', id: id('label'), value: row.label, maxlength: '40' });
-    const kind = el('select', { id: id('kind') });
+    const label = helped(el('input', { type: 'text', id: id('label'), value: row.label, maxlength: '40' }), 'category.name');
+    const kind = helped(el('select', { id: id('kind') }), 'category.kind');
     kind.append(new Option('Repeats', 'recurring'), new Option('Posts once', 'one_shot'));
     kind.value = row.kind;
-    const days = el('input', { type: 'number', id: id('days'), min: '1', max: '365', step: '1', value: String(row.cooldown_hours / 24) });
-    const stop = el('input', { type: 'number', id: id('stop'), min: '1', max: '3650', step: '1', value: row.lifetime_days, placeholder: 'never' });
-    const tags = el('input', { type: 'text', id: id('tags'), value: row.hashtags.join(' '), placeholder: 'none' });
-    const disclose = el('input', { type: 'checkbox', id: id('ad') });
+    const days = helped(el('input', { type: 'number', id: id('days'), min: '1', max: '365', step: '1', value: String(row.cooldown_hours / 24) }), 'category.days');
+    const stop = helped(el('input', { type: 'number', id: id('stop'), min: '1', max: '3650', step: '1', value: row.lifetime_days, placeholder: 'never' }), 'category.stop');
+    const tags = helped(el('input', { type: 'text', id: id('tags'), value: row.hashtags.join(' '), placeholder: 'none' }), 'category.tags');
+    const disclose = helped(el('input', { type: 'checkbox', id: id('ad') }), 'category.ad');
     disclose.checked = row.disclose;
     const boxes = PLATFORM_ORDER.map((name) => {
-        const box = el('input', { type: 'checkbox', value: name });
+        const box = helped(el('input', { type: 'checkbox', value: name }), 'category.platforms');
         box.checked = row.platforms.includes(name);
         return el('label', { className: 'platform-choice' }, box, platformIcon(name), PLATFORM_LABELS[name] || name);
     });
@@ -83,9 +84,9 @@ function categoryForm(row) {
         el('label', { className: 'inline-check' }, disclose, ' Posts carry #ad (links that pay you)'),
         ...(row.key === 'RefLink' ? [el('p', { className: 'muted', text: 'Without it, the text says in plain words that the link is your referral link.' })] : []),
     );
-    const buttons = el('div', { className: 'dialog-actions' }, el('button', { type: 'submit', className: 'primary', text: `Save ${row.label}` }));
+    const buttons = el('div', { className: 'dialog-actions' }, helped(el('button', { type: 'submit', className: 'primary', text: `Save ${row.label}` }), 'category.save'));
     if (!row.built_in) {
-        const remove = el('button', { type: 'button', text: 'Delete' });
+        const remove = helped(el('button', { type: 'button', text: 'Delete' }), 'category.delete');
         remove.setAttribute('aria-label', `Delete category ${row.label}`);
         remove.addEventListener('click', async () => {
             const yes = await confirmAction({ title: `Delete ${row.label}?`, message: 'Only a category no idea uses can be deleted.', confirmLabel: 'Delete', danger: true });
@@ -118,9 +119,9 @@ function categoryForm(row) {
     });
     const own = row.ideas - row.following;
     return el('details', { className: 'category' },
-        el('summary', {},
+        helped(el('summary', {},
             el('strong', { text: row.label }),
-            ` ${rhythmText(row)} · ${ideasText(row.ideas)}${own ? `, ${own} with ${own === 1 ? 'its' : 'their'} own frequency` : ''}${row.disclose ? ' · #ad' : ''}`),
+            ` ${rhythmText(row)} · ${ideasText(row.ideas)}${own ? `, ${own} with ${own === 1 ? 'its' : 'their'} own frequency` : ''}${row.disclose ? ' · #ad' : ''}`), 'category.open'),
         form);
 }
 
@@ -139,7 +140,7 @@ function renderProposal(proposal, categories) {
     if (!proposal.length) return;
     const names = new Map(categories.map((row) => [row.key, row.label]));
     const text = proposal.map((step) => `${names.get(step.key)} ${everyText(step.to_days)} instead of ${everyText(step.from_days)}`).join(', ');
-    const use = el('button', { type: 'button', className: 'primary', text: 'Use this' });
+    const use = helped(el('button', { type: 'button', className: 'primary', text: 'Use this' }), 'category.use');
     use.addEventListener('click', () => act(async () => {
         for (const step of proposal) {
             await sendJSON('PUT', `/api/categories/${encodeURIComponent(step.key)}`, { every_days: step.to_days });

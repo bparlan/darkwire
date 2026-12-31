@@ -1,5 +1,23 @@
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-31
+
+### Added
+- **The screen explains every page:** each button, field and link of the Library, Calendar, Inbox, Setup and Chat, and
+  those in the dialogs. A setting is explained by its own text.
+- **Fast writing:** a text on the screen appears letter by letter, line by line, in 0.4 seconds at most. An error stands there
+  at once, and so does everything when your computer is set to reduce motion.
+
+### Changed
+- The screen stays bright beside an open dialog.
+- Going from one button to the next no longer shows the state in between.
+
+### Fixed
+- What just happened (*Kept as a note*) was replaced by an explanation when the page moved under a still mouse or put the
+  cursor into a field by itself.
+- In a low window the text of the screen was too large, and long explanations were cut off.
+- After an undo the screen says *Undone*. It still said *Press z to undo*.
+
 ## [0.61.0] - 2026-12-31
 
 ### Added

@@ -123,53 +123,53 @@
                     <span class="nav-label">Suggestions</span>
                     <span class="nav-metric" id="nav-suggestions-status"><span class="sr-only">Open </span><span class="status-value" id="status-suggestions" data-tone="muted">—</span></span>
                 </button>
-                <button type="button" class="nav-item" data-page="library" hidden data-view="ideas" aria-label="Ideas" aria-describedby="nav-ideas-status">
+                <button type="button" class="nav-item" data-page="library" hidden data-view="ideas" data-help="tab.ideas" aria-label="Ideas" aria-describedby="nav-ideas-status">
                     <span class="nav-label">Ideas</span>
                     <span class="nav-metric" id="nav-ideas-status"><span class="sr-only">Review </span><span class="status-value" id="status-review" data-tone="muted">—</span></span>
                 </button>
-                <button type="button" class="nav-item" data-page="library" hidden data-view="notes" aria-label="Notes">
+                <button type="button" class="nav-item" data-page="library" hidden data-view="notes" data-help="tab.notes" aria-label="Notes">
                     <span class="nav-label">Notes</span>
                 </button>
-                <button type="button" class="nav-item" data-page="library" hidden data-view="articles" aria-label="Articles">
+                <button type="button" class="nav-item" data-page="library" hidden data-view="articles" data-help="tab.articles" aria-label="Articles">
                     <span class="nav-label">Articles</span>
                 </button>
-                <button type="button" class="nav-item" data-page="library" hidden data-view="site" aria-label="Site posts">
+                <button type="button" class="nav-item" data-page="library" hidden data-view="site" data-help="tab.site" aria-label="Site posts">
                     <span class="nav-label">Site posts</span>
                 </button>
-                <button type="button" class="nav-item" data-page="library" hidden data-view="contents" aria-label="All drafts" aria-describedby="nav-contents-status">
+                <button type="button" class="nav-item" data-page="library" hidden data-view="contents" data-help="tab.contents" aria-label="All drafts" aria-describedby="nav-contents-status">
                     <span class="nav-label">All drafts</span>
                     <span class="nav-metric" id="nav-contents-status"><span class="sr-only">Approved </span><span class="status-value" id="status-approved" data-tone="muted">—</span></span>
                 </button>
-                <button type="button" class="nav-item" data-page="library" hidden data-view="topics" aria-label="Topics">
+                <button type="button" class="nav-item" data-page="library" hidden data-view="topics" data-help="tab.topics" aria-label="Topics">
                     <span class="nav-label">Topics</span>
                 </button>
-                <button type="button" class="nav-item" data-page="library" hidden data-view="brands" aria-label="Brand Ledger">
+                <button type="button" class="nav-item" data-page="library" hidden data-view="brands" data-help="tab.brands" aria-label="Brand Ledger">
                     <span class="nav-label">Brand Ledger</span>
                 </button>
-                <button type="button" class="nav-item" data-page="calendar" hidden data-view="week" aria-label="Week">
+                <button type="button" class="nav-item" data-page="calendar" hidden data-view="week" data-help="tab.week" aria-label="Week">
                     <span class="nav-label">Week</span>
                 </button>
-                <button type="button" class="nav-item" data-page="calendar" hidden data-view="scheduler" aria-label="Scheduler" aria-describedby="nav-scheduler-status">
+                <button type="button" class="nav-item" data-page="calendar" hidden data-view="scheduler" data-help="tab.scheduler" aria-label="Scheduler" aria-describedby="nav-scheduler-status">
                     <span class="nav-label">Scheduler</span>
                     <span class="nav-metric" id="nav-scheduler-status">
                         <span class="sr-only">Mode </span><span class="status-value" id="status-mode" data-tone="muted">—</span>
                         <span class="sr-only"> Publish </span><span class="sr-only" id="status-publish" data-tone="muted">—</span>
                     </span>
                 </button>
-                <button type="button" class="nav-item" data-page="calendar" hidden data-view="history" aria-label="History">
+                <button type="button" class="nav-item" data-page="calendar" hidden data-view="history" data-help="tab.history" aria-label="History">
                     <span class="nav-label">History</span>
                 </button>
-                <button type="button" class="nav-item" data-page="calendar" hidden data-view="results" aria-label="Results">
+                <button type="button" class="nav-item" data-page="calendar" hidden data-view="results" data-help="tab.results" aria-label="Results">
                     <span class="nav-label">Results</span>
                 </button>
-                <button type="button" class="nav-item" data-page="setup" hidden data-view="platforms" aria-label="Platforms" aria-describedby="nav-platforms-status">
+                <button type="button" class="nav-item" data-page="setup" hidden data-view="platforms" data-help="tab.platforms" aria-label="Platforms" aria-describedby="nav-platforms-status">
                     <span class="nav-label">Platforms</span>
                     <span class="nav-metric" id="nav-platforms-status"><span class="sr-only">Sessions </span><span class="status-value" id="status-sessions" data-tone="muted">—</span></span>
                 </button>
-                <button type="button" class="nav-item" data-page="setup" hidden data-view="categories" aria-label="Categories">
+                <button type="button" class="nav-item" data-page="setup" hidden data-view="categories" data-help="tab.categories" aria-label="Categories">
                     <span class="nav-label">Categories</span>
                 </button>
-                <button type="button" class="nav-item" data-page="setup" hidden data-view="settings" aria-label="Settings">
+                <button type="button" class="nav-item" data-page="setup" hidden data-view="settings" data-help="tab.settings" aria-label="Settings">
                     <span class="nav-label">Settings</span>
                 </button>
             </nav>
@@ -207,12 +207,12 @@
                 <div id="ideas-list">
                 <div class="view-head">
                     <h2 class="page-title">Ideas</h2>
-                    <button id="open-idea-dialog" class="primary" type="button">New idea</button>
+                    <button id="open-idea-dialog" data-help="ideas.new" class="primary" type="button">New idea</button>
                 </div>
                 <p id="ideas-summary" class="view-summary" role="status" aria-live="polite">Loading counts…</p>
                 <section id="campaign-offers-box" class="card" aria-label="Join ideas" hidden>
                     <details id="campaign-offers-fold">
-                        <summary id="campaign-offers-title">Same topic, several texts</summary>
+                        <summary id="campaign-offers-title" data-help="ideas.offers">Same topic, several texts</summary>
                         <p class="muted">Joined, they become one campaign: the texts take turns on each platform. Drafts, approvals and history stay.</p>
                         <ul id="campaign-offers" class="campaign-offers"></ul>
                     </details>
@@ -221,11 +221,11 @@
                     <div class="filters" role="search" aria-label="Filter ideas">
                         <div class="filter-group">
                             <label for="ideas-search">Search</label>
-                            <input type="text" id="ideas-search" placeholder="topic, text, id or batch">
+                            <input type="text" id="ideas-search" data-help="any.search" placeholder="topic, text, id or batch">
                         </div>
                         <div class="filter-group">
                             <label for="ideas-status">Status</label>
-                            <select id="ideas-status">
+                            <select id="ideas-status" data-help="any.filter">
                                 <option value="" selected>All statuses</option>
                                 <option value="pending_rewrite">Needs draft</option>
                                 <option value="needs_review">Needs review</option>
@@ -239,13 +239,13 @@
                         </div>
                         <div class="filter-group">
                             <label for="ideas-platform">Platform</label>
-                            <select id="ideas-platform">
+                            <select id="ideas-platform" data-help="any.filter">
                                 <option value="">All platforms</option>
                             </select>
                         </div>
                         <div class="filter-group">
                             <label for="ideas-category">Category</label>
-                            <select id="ideas-category">
+                            <select id="ideas-category" data-help="any.filter">
                                 <option value="">All categories</option>
                             </select>
                         </div>
@@ -254,17 +254,17 @@
                     <p class="muted keys-hint">Keys: <kbd>n</kbd> new idea · <kbd>/</kbd> search · <kbd>j</kbd>/<kbd>k</kbd> next and previous · <kbd>Enter</kbd> open · <kbd>Esc</kbd> back to the list</p>
                     <div id="ideas-bulk" class="bulk-bar" role="region" aria-label="Selected ideas" hidden>
                         <span id="ideas-bulk-count" role="status" aria-live="polite"></span>
-                        <button type="button" id="ideas-bulk-change">Change…</button>
-                        <button type="button" id="ideas-bulk-pause">Pause</button>
-                        <button type="button" id="ideas-bulk-resume">Resume</button>
-                        <button type="button" id="ideas-bulk-archive">Archive</button>
-                        <button type="button" id="ideas-bulk-clear" class="link-button">Clear selection</button>
+                        <button type="button" id="ideas-bulk-change" data-help="ideas.change">Change…</button>
+                        <button type="button" id="ideas-bulk-pause" data-help="ideas.pause">Pause</button>
+                        <button type="button" id="ideas-bulk-resume" data-help="ideas.resume">Resume</button>
+                        <button type="button" id="ideas-bulk-archive" data-help="ideas.archive">Archive</button>
+                        <button type="button" id="ideas-bulk-clear" data-help="ideas.untick" class="link-button">Clear selection</button>
                     </div>
                     <div class="table-wrap">
                         <table class="ideas-table">
                             <thead>
                                 <tr>
-                                    <th scope="col"><input type="checkbox" id="ideas-tick-all" aria-label="Select all shown"></th>
+                                    <th scope="col"><input type="checkbox" id="ideas-tick-all" data-help="any.tick" aria-label="Select all shown"></th>
                                     <th scope="col">Idea</th>
                                     <th scope="col">Platforms</th>
                                     <th scope="col">Next and last post</th>
@@ -285,20 +285,20 @@
                     <h2 class="page-title">Notes</h2>
                     <div class="note-write">
                         <label for="note-input" class="sr-only">New note</label>
-                        <textarea id="note-input" rows="3" maxlength="10000" placeholder="A thought, a question someone asked, half a sentence…"></textarea>
+                        <textarea id="note-input" data-help="notes.write" rows="3" maxlength="10000" placeholder="A thought, a question someone asked, half a sentence…"></textarea>
                         <label for="note-tags" class="sr-only">Tags to begin with</label>
                         <div class="tag-field">
-                            <input type="text" id="note-tags" placeholder="Tags, if you like: film, clients" autocomplete="off">
+                            <input type="text" id="note-tags" data-help="notes.tags" placeholder="Tags, if you like: film, clients" autocomplete="off">
                         </div>
-                        <button id="note-keep" class="primary" type="button">Keep note</button>
+                        <button id="note-keep" data-help="notes.keep" class="primary" type="button">Keep note</button>
                     </div>
                     <div id="telegram-line" class="telegram-line" role="group" aria-label="Telegram" hidden></div>
                     <div class="notes-find">
                         <label for="notes-search" class="sr-only">Search notes</label>
-                        <input type="search" id="notes-search" placeholder="Search notes" autocomplete="off">
-                        <div id="notes-filters" class="inbox-filters" role="group" aria-label="Show"></div>
+                        <input type="search" id="notes-search" data-help="notes.search" placeholder="Search notes" autocomplete="off">
+                        <div id="notes-filters" data-help="notes.filter" class="inbox-filters" role="group" aria-label="Show"></div>
                     </div>
-                    <div id="notes-tags" class="notes-tags" role="group" aria-label="Tags" hidden></div>
+                    <div id="notes-tags" data-help="notes.tag" class="notes-tags" role="group" aria-label="Tags" hidden></div>
                     <p id="notes-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
                     <ol id="notes-list" class="notes-list" aria-label="Notes"></ol>
                 </div>
@@ -308,29 +308,29 @@
                 <div id="articles-page" class="card">
                     <div class="view-head">
                         <h2 class="page-title">Articles</h2>
-                        <button id="articles-import" type="button">Import a file</button>
+                        <button id="articles-import" data-help="article.import" type="button">Import a file</button>
                         <input id="articles-file" type="file" accept=".md,.markdown,.txt,text/markdown" aria-label="Markdown file to import" hidden>
                     </div>
                     <div class="article-new">
                         <label for="article-new-title" class="sr-only">Title of a new article</label>
-                        <input type="text" id="article-new-title" maxlength="200" placeholder="Title of a new article">
-                        <button id="article-start" class="primary" type="button">New article</button>
+                        <input type="text" id="article-new-title" data-help="article.title" maxlength="200" placeholder="Title of a new article">
+                        <button id="article-start" data-help="article.start" class="primary" type="button">New article</button>
                     </div>
                     <p id="articles-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
                     <ol id="articles-list" class="site-list" aria-label="Articles"></ol>
-                    <button id="articles-archived" class="link-button" type="button" hidden></button>
+                    <button id="articles-archived" data-help="article.archived" class="link-button" type="button" hidden></button>
                 </div>
                 <div id="article-page" class="card" hidden>
-                    <button id="article-back" class="link-button" type="button">← Articles</button>
+                    <button id="article-back" data-help="article.back" class="link-button" type="button">← Articles</button>
                     <div class="view-head">
                         <h2 class="page-title" id="article-heading"></h2>
                         <div class="row-actions">
-                            <button id="article-save" class="primary" type="button">Save</button>
-                            <button id="article-discard" type="button" hidden>Discard changes</button>
-                            <button id="article-export" type="button">Export</button>
-                            <button id="article-read" type="button">Read a file</button>
+                            <button id="article-save" data-help="article.save" class="primary" type="button">Save</button>
+                            <button id="article-discard" data-help="article.discard" type="button" hidden>Discard changes</button>
+                            <button id="article-export" data-help="article.export" type="button">Export</button>
+                            <button id="article-read" data-help="article.read" type="button">Read a file</button>
                             <input id="article-file" type="file" accept=".md,.markdown,.txt,text/markdown" aria-label="Markdown file for this article" hidden>
-                            <button id="article-archive" type="button">Archive</button>
+                            <button id="article-archive" data-help="article.archive" type="button">Archive</button>
                         </div>
                     </div>
                     <p id="article-status" class="view-summary" role="status" aria-live="polite"></p>
@@ -338,60 +338,60 @@
                     <form id="article-form">
                         <div class="article-field">
                             <label for="article-title">Title</label>
-                            <input type="text" id="article-title" maxlength="200">
+                            <input type="text" id="article-title" data-help="article.name" maxlength="200">
                         </div>
                         <div class="article-sides">
                             <div class="article-field">
                                 <label for="article-body">Text (Markdown) <span id="article-words" class="muted"></span></label>
-                                <textarea id="article-body" rows="24" maxlength="200000" spellcheck="true"></textarea>
+                                <textarea id="article-body" data-help="article.body" rows="24" maxlength="200000" spellcheck="true"></textarea>
                             </div>
                             <div class="article-field">
                                 <span class="article-label" id="article-preview-label">Preview <span class="muted">close to the site, not the same</span></span>
-                                <div id="article-preview" class="article-preview" role="region" aria-labelledby="article-preview-label" tabindex="0"></div>
+                                <div id="article-preview" data-help="article.preview" class="article-preview" role="region" aria-labelledby="article-preview-label" tabindex="0"></div>
                             </div>
                         </div>
                         <details class="article-details">
-                            <summary>For the site: description, address, section, tags</summary>
+                            <summary data-help="article.details">For the site: description, address, section, tags</summary>
                             <div class="article-field">
                                 <label for="article-description">Description</label>
-                                <textarea id="article-description" rows="2" maxlength="500" aria-describedby="article-description-count"></textarea>
+                                <textarea id="article-description" data-help="article.description" rows="2" maxlength="500" aria-describedby="article-description-count"></textarea>
                                 <span id="article-description-count" class="muted"></span>
                             </div>
                             <div class="article-grid">
                                 <div class="article-field">
                                     <label for="article-name">Address name</label>
-                                    <input type="text" id="article-name" maxlength="80" placeholder="my-article" autocapitalize="off" spellcheck="false">
+                                    <input type="text" id="article-name" data-help="article.address" maxlength="80" placeholder="my-article" autocapitalize="off" spellcheck="false">
                                 </div>
                                 <div class="article-field">
                                     <label for="article-lang">Language</label>
-                                    <select id="article-lang"><option value="en">English</option><option value="tr">Turkish</option></select>
+                                    <select id="article-lang" data-help="article.lang"><option value="en">English</option><option value="tr">Turkish</option></select>
                                 </div>
                                 <div class="article-field">
                                     <label for="article-section">Section</label>
-                                    <input type="text" id="article-section" list="article-sections" maxlength="60">
+                                    <input type="text" id="article-section" data-help="article.section" list="article-sections" maxlength="60">
                                     <datalist id="article-sections"></datalist>
                                 </div>
                                 <div class="article-field">
                                     <label for="article-categories">Categories, with commas</label>
-                                    <input type="text" id="article-categories" aria-describedby="article-categories-known">
+                                    <input type="text" id="article-categories" data-help="article.categories" aria-describedby="article-categories-known">
                                     <span id="article-categories-known" class="muted"></span>
                                 </div>
                                 <div class="article-field">
                                     <label for="article-tags">Tags, with commas</label>
-                                    <input type="text" id="article-tags">
+                                    <input type="text" id="article-tags" data-help="article.tags">
                                 </div>
                                 <div class="article-field">
                                     <label for="article-series">Series</label>
-                                    <input type="text" id="article-series" list="article-serieses" maxlength="60">
+                                    <input type="text" id="article-series" data-help="article.series" list="article-serieses" maxlength="60">
                                     <datalist id="article-serieses"></datalist>
                                 </div>
                                 <div class="article-field">
                                     <label for="article-translation-of">Translation of (address name)</label>
-                                    <input type="text" id="article-translation-of" maxlength="80" autocapitalize="off" spellcheck="false">
+                                    <input type="text" id="article-translation-of" data-help="article.translation" maxlength="80" autocapitalize="off" spellcheck="false">
                                 </div>
                                 <div class="article-field">
                                     <label for="article-image">Picture already on the site</label>
-                                    <input type="text" id="article-image" maxlength="300" placeholder="/pictures/name.webp" autocapitalize="off" spellcheck="false">
+                                    <input type="text" id="article-image" data-help="article.picture" maxlength="300" placeholder="/pictures/name.webp" autocapitalize="off" spellcheck="false">
                                 </div>
                             </div>
                         </details>
@@ -401,19 +401,19 @@
                         <p id="article-ready-status" class="view-summary" role="status" aria-live="polite"></p>
                         <ul id="article-problems" class="article-problems" aria-label="Checks"></ul>
                         <div class="row-actions">
-                            <button id="article-approve" class="primary" type="button">Approve</button>
-                            <button id="article-publish" class="primary" type="button" hidden>Publish</button>
-                            <button id="article-rehearse" type="button" hidden>Rehearse</button>
-                            <button id="article-unapprove" type="button" hidden>Take approval back</button>
+                            <button id="article-approve" data-help="article.approve" class="primary" type="button">Approve</button>
+                            <button id="article-publish" data-help="article.publish" class="primary" type="button" hidden>Publish</button>
+                            <button id="article-rehearse" data-help="article.rehearse" type="button" hidden>Rehearse</button>
+                            <button id="article-unapprove" data-help="article.unapprove" type="button" hidden>Take approval back</button>
                         </div>
                         <div id="article-way" hidden>
                             <ol id="article-steps" class="article-steps" aria-label="The way to your website"></ol>
                             <p id="article-way-note" role="status" aria-live="polite"></p>
-                            <p id="article-links"></p>
+                            <p id="article-links" data-help="article.links"></p>
                             <div class="row-actions">
-                                <button id="article-look-again" type="button">Look again</button>
-                                <button id="article-stop" type="button">Stop</button>
-                                <button id="article-take-back" type="button">Take back</button>
+                                <button id="article-look-again" data-help="article.look" type="button">Look again</button>
+                                <button id="article-stop" data-help="article.stop" type="button">Stop</button>
+                                <button id="article-take-back" data-help="article.back-off" type="button">Take back</button>
                             </div>
                         </div>
                         <div id="article-rehearsal" hidden>
@@ -422,10 +422,10 @@
                         </div>
                     </section>
                     <details id="article-versions-box" class="article-details">
-                        <summary>Versions</summary>
+                        <summary data-help="article.versions">Versions</summary>
                         <ol id="article-versions" class="article-versions" aria-label="Versions"></ol>
                     </details>
-                    <label class="article-agents"><input type="checkbox" id="article-agents"> Agents may read and edit this article</label>
+                    <label class="article-agents"><input type="checkbox" id="article-agents" data-help="article.agents"> Agents may read and edit this article</label>
                 </div>
             </section>
 
@@ -433,30 +433,30 @@
                 <div class="card">
                     <div class="view-head">
                         <h2 class="page-title">Site posts</h2>
-                        <button id="site-refresh" type="button" hidden>Refresh</button>
+                        <button id="site-refresh" data-help="site.refresh" type="button" hidden>Refresh</button>
                     </div>
                     <div id="site-none" hidden>
                         <p>The posts of your own website, to share them again. ownwire needs its address once.</p>
-                        <button id="site-set" class="primary" type="button">Set the address</button>
+                        <button id="site-set" data-help="site.address" class="primary" type="button">Set the address</button>
                     </div>
                     <div id="site-posts" hidden>
                         <p id="site-read" class="muted" role="status" aria-live="polite">Loading…</p>
                         <div class="filters" role="search" aria-label="Filter posts">
                             <div class="filter-group">
                                 <label for="site-search">Search</label>
-                                <input type="text" id="site-search" placeholder="title, text or tag">
+                                <input type="text" id="site-search" data-help="any.search" placeholder="title, text or tag">
                             </div>
                             <div class="filter-group">
                                 <label for="site-lang">Language</label>
-                                <select id="site-lang"></select>
+                                <select id="site-lang" data-help="any.filter"></select>
                             </div>
                             <div class="filter-group">
                                 <label for="site-section">Section</label>
-                                <select id="site-section"></select>
+                                <select id="site-section" data-help="any.filter"></select>
                             </div>
                             <div class="filter-group">
                                 <label for="site-show">Show</label>
-                                <select id="site-show">
+                                <select id="site-show" data-help="site.show">
                                     <option value="shareable">Can be shared</option>
                                     <option value="all">All</option>
                                 </select>
@@ -475,22 +475,22 @@
                     <p class="muted">Latest draft per idea and platform. An edit appends a new spec id; earlier drafts are never overwritten.</p>
                     <div class="filters" role="search" aria-label="Filter drafts">
                         <div class="filter-group checkbox">
-                            <input type="checkbox" id="contents-latest-only" checked>
+                            <input type="checkbox" id="contents-latest-only" data-help="drafts.latest" checked>
                             <label for="contents-latest-only">Latest only</label>
                         </div>
                         <div class="filter-group">
                             <label for="contents-search">Search</label>
-                            <input type="text" id="contents-search" placeholder="topic, draft or idea id">
+                            <input type="text" id="contents-search" data-help="any.search" placeholder="topic, draft or idea id">
                         </div>
                         <div class="filter-group">
                             <label for="contents-platform">Platform</label>
-                            <select id="contents-platform">
+                            <select id="contents-platform" data-help="any.filter">
                                 <option value="">All platforms</option>
                             </select>
                         </div>
                         <div class="filter-group">
                             <label for="contents-status">Status</label>
-                            <select id="contents-status">
+                            <select id="contents-status" data-help="any.filter">
                                 <option value="">All states</option>
                                 <option value="draft">Draft</option>
                                 <option value="approved">Approved</option>
@@ -503,8 +503,8 @@
                                 <option value="archived">Archived</option>
                             </select>
                         </div>
-                        <button id="contents-filter-btn" type="button">Apply filters</button>
-                        <button id="refresh-contents-btn" type="button">Refresh drafts</button>
+                        <button id="contents-filter-btn" data-help="drafts.apply" type="button">Apply filters</button>
+                        <button id="refresh-contents-btn" data-help="drafts.refresh" type="button">Refresh drafts</button>
                     </div>
                     <div class="table-wrap">
                         <table class="contents-table">
@@ -570,7 +570,7 @@
                 <div class="card">
                     <div class="view-head">
                         <h2 class="page-title">Topics</h2>
-                        <button id="research-run-btn" class="primary" type="button">Research now</button>
+                        <button id="research-run-btn" data-help="topics.run" class="primary" type="button">Research now</button>
                     </div>
                     <p id="topics-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
                     <p id="topics-sources" class="muted"></p>
@@ -578,7 +578,7 @@
                 <div class="topics-grid">
                     <section class="card topics-runs" aria-label="Research runs">
                         <h3>Runs</h3>
-                        <ol id="research-runs" class="research-runs"></ol>
+                        <ol id="research-runs" data-help="topics.open" class="research-runs"></ol>
                     </section>
                     <section class="topics-main" aria-label="Topics of the selected run">
                         <p id="topics-run-meta" class="muted"></p>
@@ -592,9 +592,9 @@
                     <div class="view-head">
                         <h2 class="page-title">Calendar</h2>
                         <div class="stats-controls">
-                            <button id="calendar-earlier" type="button" aria-label="The days before" disabled>←</button>
-                            <button id="calendar-later" type="button" aria-label="The days after">→</button>
-                            <button id="calendar-refresh" type="button">Refresh</button>
+                            <button id="calendar-earlier" data-help="week.earlier" type="button" aria-label="The days before" disabled>←</button>
+                            <button id="calendar-later" data-help="week.later" type="button" aria-label="The days after">→</button>
+                            <button id="calendar-refresh" data-help="week.refresh" type="button">Refresh</button>
                         </div>
                     </div>
                     <p id="calendar-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
@@ -622,16 +622,16 @@
                         <h2 class="page-title">History</h2>
                         <div class="stats-controls">
                             <label for="history-days">Period</label>
-                            <select id="history-days">
+                            <select id="history-days" data-help="history.days">
                                 <option value="7" selected>7 days</option>
                                 <option value="30">30 days</option>
                                 <option value="90">90 days</option>
                             </select>
-                            <label class="inline-check"><input type="checkbox" id="history-technical"> Technical events</label>
+                            <label class="inline-check"><input type="checkbox" id="history-technical" data-help="history.technical"> Technical events</label>
                         </div>
                     </div>
                     <p id="history-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
-                    <div id="history-lines" class="history-lines"></div>
+                    <div id="history-lines" data-help="any.post" class="history-lines"></div>
                 </div>
             </section>
 
@@ -642,11 +642,11 @@
                     <p class="muted">Write <code>{{brand:key}}</code> in an idea body; the draft resolves it to the platform's ledger handle, or to the brand hashtag when that platform has no handle. Drafts never carry the token to a post box — an unknown brand blocks publishing.</p>
                     <div class="brand-add" role="group" aria-label="Add brand">
                         <div class="filter-group checkbox">
-                            <input type="checkbox" id="brand-include-archived">
+                            <input type="checkbox" id="brand-include-archived" data-help="brands.archived">
                             <label for="brand-include-archived">Include archived</label>
                         </div>
-                        <button id="open-brand-dialog" type="button">Add brand</button>
-                        <button id="brand-refresh-btn" type="button">Refresh Ledger</button>
+                        <button id="open-brand-dialog" data-help="brands.add" type="button">Add brand</button>
+                        <button id="brand-refresh-btn" data-help="brands.refresh" type="button">Refresh Ledger</button>
                     </div>
                     <dialog id="brand-dialog" class="app-dialog" aria-labelledby="brand-dialog-title">
                         <form method="dialog" class="dialog-form" id="brand-form">
@@ -654,21 +654,21 @@
                             <p>Keys are referenced as <code>{{brand:key}}</code>; display names are optional.</p>
                             <div class="form-group">
                                 <label for="brand-key">Key</label>
-                                <input type="text" id="brand-key" placeholder="e.g. openai">
+                                <input type="text" id="brand-key" data-help="brands.key" placeholder="e.g. openai">
                             </div>
                             <div class="form-group">
                                 <label for="brand-name">Display name</label>
-                                <input type="text" id="brand-name" placeholder="e.g. OpenAI">
+                                <input type="text" id="brand-name" data-help="brands.name" placeholder="e.g. OpenAI">
                             </div>
                             <div class="form-group">
                                 <label for="brand-hashtag">Baseline hashtag</label>
-                                <input type="text" id="brand-hashtag" placeholder="e.g. #OpenAI (optional)">
+                                <input type="text" id="brand-hashtag" data-help="brands.hashtag" placeholder="e.g. #OpenAI (optional)">
                                 <p class="muted">Used when a platform has no handle; blank derives it from the display name.</p>
                             </div>
                             <p id="brand-dialog-status" class="muted" role="status" aria-live="polite"></p>
                             <div class="dialog-actions">
-                                <button id="brand-cancel-btn" type="button">Cancel</button>
-                                <button id="brand-add-btn" type="submit" class="primary">Save brand</button>
+                                <button id="brand-cancel-btn" data-help="any.cancel" type="button">Cancel</button>
+                                <button id="brand-add-btn" data-help="brands.save" type="submit" class="primary">Save brand</button>
                             </div>
                         </form>
                     </dialog>
@@ -708,26 +708,26 @@
                     <div class="view-head">
                         <h2 class="page-title">Inbox</h2>
                         <div class="stats-controls">
-                            <button id="inbox-mark-all" type="button">Mark all read</button>
-                            <button id="inbox-refresh" type="button">Check now</button>
+                            <button id="inbox-mark-all" data-help="inbox.read" type="button">Mark all read</button>
+                            <button id="inbox-refresh" data-help="any.numbers" type="button">Check now</button>
                         </div>
                     </div>
                     <p id="inbox-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
                     <div class="inbox-controls">
-                        <div id="inbox-filters" class="inbox-filters" role="group" aria-label="Show"></div>
+                        <div id="inbox-filters" data-help="inbox.filter" class="inbox-filters" role="group" aria-label="Show"></div>
                         <div class="stats-controls">
                             <label for="inbox-platform">Platform</label>
-                            <select id="inbox-platform"><option value="">All</option></select>
-                            <label class="inline-check"><input type="checkbox" id="inbox-unread"> Only new</label>
+                            <select id="inbox-platform" data-help="any.filter"><option value="">All</option></select>
+                            <label class="inline-check"><input type="checkbox" id="inbox-unread" data-help="inbox.unread"> Only new</label>
                         </div>
                     </div>
                     <ol id="inbox-list" class="inbox-list" aria-label="Inbox items"></ol>
                     <details id="inbox-hidden" class="inbox-fold" hidden>
-                        <summary id="inbox-hidden-title">Hidden senders</summary>
+                        <summary id="inbox-hidden-title" data-help="inbox.hidden">Hidden senders</summary>
                         <ul id="inbox-hidden-list" class="engagement-sources"></ul>
                     </details>
                     <details class="inbox-fold">
-                        <summary id="inbox-sources-title">Last read</summary>
+                        <summary id="inbox-sources-title" data-help="inbox.sources">Last read</summary>
                         <p class="muted">Read through each connected platform's official API. ownwire never replies for you.</p>
                         <ul id="inbox-sources" class="engagement-sources"></ul>
                     </details>
@@ -739,7 +739,7 @@
                     <div class="view-head">
                         <h2 class="page-title">Suggestions</h2>
                         <div class="stats-controls">
-                            <button id="suggestions-read" class="primary" type="button">Read my posts now</button>
+                            <button id="suggestions-read" data-help="suggest.read" class="primary" type="button">Read my posts now</button>
                         </div>
                     </div>
                     <p id="suggestions-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
@@ -782,18 +782,18 @@
                         <h2 class="page-title">Results</h2>
                         <div class="stats-controls">
                             <label for="results-days">Period</label>
-                            <select id="results-days">
+                            <select id="results-days" data-help="history.days">
                                 <option value="7">7 days</option>
                                 <option value="30" selected>30 days</option>
                                 <option value="90">90 days</option>
                             </select>
-                            <button id="results-refresh" type="button">Check now</button>
+                            <button id="results-refresh" data-help="any.numbers" type="button">Check now</button>
                         </div>
                     </div>
                     <p id="results-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
                     <p id="results-note" class="muted" role="status"></p>
                     <h3>What worked</h3>
-                    <ol id="results-best" class="inbox-list" aria-label="Best posts"></ol>
+                    <ol id="results-best" data-help="any.post" class="inbox-list" aria-label="Best posts"></ol>
                     <div class="results-grid">
                         <section>
                             <h3>By platform</h3>
@@ -809,7 +809,7 @@
                             <div class="table-wrap">
                                 <table class="stats-table results-table" aria-label="Results by idea">
                                     <thead><tr><th scope="col">Idea</th><th scope="col">Posts</th><th scope="col">Reactions</th><th scope="col">Per post</th><th scope="col">Views</th></tr></thead>
-                                    <tbody id="results-ideas"></tbody>
+                                    <tbody id="results-ideas" data-help="ideas.open"></tbody>
                                 </table>
                             </div>
                         </section>
@@ -817,7 +817,7 @@
                     <p class="muted">Reactions are likes, reposts, replies and quotes together. <em>Per post</em> counts only posts whose numbers could be read.</p>
                 </div>
                 <details id="results-details" class="card">
-                    <summary>Details: publishing, runway, numbers per post, overdue ideas, posts per day</summary>
+                    <summary data-help="results.details">Details: publishing, runway, numbers per post, overdue ideas, posts per day</summary>
                     <p id="stats-summary" class="view-summary">Loading…</p>
                     <div>
                         <h3>Platforms</h3>
@@ -877,7 +877,7 @@
                                         <th scope="col">Views</th>
                                     </tr>
                                 </thead>
-                                <tbody id="engagement-posts"></tbody>
+                                <tbody id="engagement-posts" data-help="any.post"></tbody>
                             </table>
                         </div>
                     </div>
@@ -918,8 +918,8 @@
                     <div id="categories-list"></div>
                     <form id="category-add-form" class="category-add" novalidate>
                         <label for="category-add">New category</label>
-                        <input type="text" id="category-add" maxlength="40" placeholder="e.g. Events">
-                        <button type="submit">Add</button>
+                        <input type="text" id="category-add" data-help="category.new" maxlength="40" placeholder="e.g. Events">
+                        <button type="submit" data-help="category.add">Add</button>
                     </form>
                     <h3>Regular posts a week</h3>
                     <div class="table-wrap">
@@ -936,7 +936,7 @@
                 <div class="card">
                     <div class="view-head">
                         <h2 class="page-title">Settings</h2>
-                        <input type="search" id="settings-search" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off">
+                        <input type="search" id="settings-search" data-help="settings.search" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off">
                     </div>
                     <p id="settings-safe-mode" class="halt-banner" role="alert" hidden><strong>Safe mode:</strong> nothing is posted, whatever is saved here. Set <code>AUTONOMEDIA_SAFE_MODE=0</code> in <code>.env</code> or in your host's variables, then restart, or redeploy on a server.</p>
                     <p id="settings-status" class="view-summary" role="status" aria-live="polite"></p>
@@ -944,14 +944,14 @@
                     <form id="settings-form" novalidate>
                         <div id="settings-everyday" class="settings-everyday"></div>
                         <details id="settings-advanced">
-                            <summary id="settings-advanced-title">Advanced</summary>
+                            <summary id="settings-advanced-title" data-help="settings.advanced">Advanced</summary>
                             <p class="muted">Most people never change these. A value marked environment comes from <code>.env</code> or your host's variables; saving here overrides it, and Reset returns to it.</p>
                             <div id="settings-advanced-groups"></div>
                         </details>
                         <div id="settings-bar" class="review-bar settings-bar" role="region" aria-label="Unsaved changes" hidden>
                             <span id="settings-unsaved"></span>
-                            <button id="settings-discard" type="button">Discard</button>
-                            <button id="settings-save" type="submit" class="primary">Save</button>
+                            <button id="settings-discard" data-help="settings.discard" type="button">Discard</button>
+                            <button id="settings-save" data-help="settings.save" type="submit" class="primary">Save</button>
                         </div>
                     </form>
                 </div>
@@ -961,11 +961,11 @@
                 <div class="card">
                     <div class="section-heading">
                         <h2 class="page-title">Scheduler</h2>
-                        <button id="sched-refresh-btn" type="button" aria-label="Refresh scheduler">Refresh</button>
+                        <button id="sched-refresh-btn" data-help="sched.refresh" type="button" aria-label="Refresh scheduler">Refresh</button>
                     </div>
                     <dl class="facts">
                         <dt>Mode</dt>
-                        <dd><span id="sched-mode">-</span> <button type="button" class="link-button" data-go="today">Change on Today</button></dd>
+                        <dd><span id="sched-mode">-</span> <button type="button" class="link-button" data-help="settings.mode" data-go="today">Change on Today</button></dd>
                         <dt>Publishing</dt>
                         <dd id="sched-publish">-</dd>
                         <dt>Queue</dt>
@@ -982,10 +982,10 @@
                         <dd>Approved, unpaused content; platform caps and gaps block the rest</dd>
                     </dl>
                     <div class="runtime-controls">
-                        <button id="sched-halt-btn" type="button" class="danger" aria-label="Halt scheduling and publishing now">Halt now</button>
-                        <button id="sched-clear-halt-btn" type="button" aria-label="Clear scheduler halt">Clear halt</button>
+                        <button id="sched-halt-btn" data-help="sched.halt" type="button" class="danger" aria-label="Halt scheduling and publishing now">Halt now</button>
+                        <button id="sched-clear-halt-btn" data-help="frame.clear-halt" type="button" aria-label="Clear scheduler halt">Clear halt</button>
                     </div>
-                    <p class="muted"><label><input type="checkbox" id="sched-show-paused"> Show paused rows</label></p>
+                    <p class="muted"><label><input type="checkbox" id="sched-show-paused" data-help="sched.paused"> Show paused rows</label></p>
                     <p class="muted" id="sched-control-note">Mode changes apply to a running scheduler loop on its next tick.</p>
                     <p class="muted" id="sched-mode-note"></p>
                     <p class="muted" id="sched-scope-note" role="status" hidden></p>
@@ -1017,8 +1017,8 @@
         <aside id="chat-drawer" class="chat-drawer" aria-label="Chat" hidden>
             <div class="chat-head">
                 <h2>Chat</h2>
-                <button id="chat-clear" type="button">New conversation</button>
-                <button id="chat-close" type="button">Close</button>
+                <button id="chat-clear" data-help="chat.new" type="button">New conversation</button>
+                <button id="chat-close" data-help="chat.close" type="button">Close</button>
             </div>
             <div id="chat-scroll" class="chat-scroll">
                 <p id="chat-about" class="muted">Ask about your queue, posts and numbers. The model reads ownwire's data and can only propose changes; each one runs when you confirm it. It never proposes to approve a draft or connect a platform.</p>
@@ -1031,14 +1031,14 @@
             <p id="chat-status" class="chat-status" role="status" aria-live="polite"></p>
             <form id="chat-form" class="chat-form">
                 <label for="chat-input" class="sr-only">Your question</label>
-                <textarea id="chat-input" rows="2" maxlength="4000" placeholder="Why did nothing post yesterday?"></textarea>
-                <button id="chat-send" class="primary" type="submit">Ask</button>
+                <textarea id="chat-input" data-help="chat.ask" rows="2" maxlength="4000" placeholder="Why did nothing post yesterday?"></textarea>
+                <button id="chat-send" data-help="chat.send" class="primary" type="submit">Ask</button>
             </form>
         </aside>
     </div>
 
     <dialog id="command-dialog" class="app-dialog command-dialog" aria-label="Find a page, campaign or command">
-        <input type="text" id="command-input" role="combobox" aria-expanded="false" aria-controls="command-list" aria-autocomplete="list" aria-label="Page, campaign or command" placeholder="Page, campaign or command: grass, linkedin off, review" autocomplete="off" spellcheck="false">
+        <input type="text" id="command-input" data-help="find.type" role="combobox" aria-expanded="false" aria-controls="command-list" aria-autocomplete="list" aria-label="Page, campaign or command" placeholder="Page, campaign or command: grass, linkedin off, review" autocomplete="off" spellcheck="false">
         <ul id="command-list" class="command-list" role="listbox" aria-label="Results"></ul>
         <p id="command-empty" class="command-empty muted" hidden>Nothing found.</p>
         <p class="command-keys muted keys-hint"><kbd>↑</kbd>/<kbd>↓</kbd> choose · <kbd>Enter</kbd> go · <kbd>Esc</kbd> close</p>
@@ -1050,15 +1050,15 @@
             <p id="post-time-text" class="calendar-full-text"></p>
             <div class="form-group">
                 <label for="post-time-at">Goes out</label>
-                <input type="datetime-local" id="post-time-at">
+                <input type="datetime-local" id="post-time-at" data-help="week.when">
                 <p id="post-time-zone" class="muted"></p>
             </div>
             <p id="post-time-status" class="composer-note error" role="status" aria-live="polite"></p>
             <div class="dialog-actions">
-                <button id="post-time-idea" type="button">Open idea</button>
-                <button id="post-time-clear" type="button">Let ownwire choose</button>
-                <button id="post-time-cancel" type="button">Cancel</button>
-                <button id="post-time-save" type="submit" class="primary">Set time</button>
+                <button id="post-time-idea" data-help="week.idea" type="button">Open idea</button>
+                <button id="post-time-clear" data-help="week.clear" type="button">Let ownwire choose</button>
+                <button id="post-time-cancel" data-help="any.cancel" type="button">Cancel</button>
+                <button id="post-time-save" data-help="week.set" type="submit" class="primary">Set time</button>
             </div>
         </form>
     </dialog>
@@ -1067,8 +1067,8 @@
         <div class="dialog-form">
             <h2 id="slot-title">Choose a post</h2>
             <p class="muted">Approved texts that wait. The chosen one goes out in this window.</p>
-            <ul id="slot-list" class="calendar-slot-list"></ul>
-            <div class="dialog-actions"><button id="slot-cancel" type="button">Cancel</button></div>
+            <ul id="slot-list" data-help="week.pick" class="calendar-slot-list"></ul>
+            <div class="dialog-actions"><button id="slot-cancel" data-help="any.cancel" type="button">Cancel</button></div>
         </div>
     </dialog>
 
@@ -1076,35 +1076,35 @@
         <div class="dialog-form">
             <div class="dialog-head">
                 <h2 id="idea-dialog-title">New idea</h2>
-                <button id="close-idea-dialog" type="button">Close</button>
+                <button id="close-idea-dialog" data-help="any.close" type="button">Close</button>
             </div>
             <div role="region" aria-label="Create idea form">
                 <p id="idea-from-topic" class="idea-from-topic" hidden>
                     From topic: <strong id="idea-from-topic-title"></strong>
-                    <button type="button" id="idea-from-topic-clear" class="link-button">Unlink</button>
+                    <button type="button" id="idea-from-topic-clear" data-help="idea.unlink-topic" class="link-button">Unlink</button>
                 </p>
                 <input type="hidden" id="source-topic-input" value="">
                 <p id="idea-from-note" class="idea-from-note" hidden>
                     From your note, <span id="idea-from-note-when"></span>
-                    <button type="button" id="idea-from-note-clear" class="link-button">Unlink</button>
+                    <button type="button" id="idea-from-note-clear" data-help="idea.unlink-note" class="link-button">Unlink</button>
                 </p>
                 <div class="form-group">
                     <label for="content-input">Content</label>
-                    <textarea id="content-input" rows="3" placeholder="Paste text or a link. #tags, links and brand handles are found for you."></textarea>
+                    <textarea id="content-input" data-help="idea.text" rows="3" placeholder="Paste text or a link. #tags, links and brand handles are found for you."></textarea>
                     <div class="brand-insert">
                         <label for="create-brand" class="sr-only">Insert brand into content</label>
-                        <select id="create-brand"><option value="">Insert brand…</option></select>
+                        <select id="create-brand" data-help="any.brand"><option value="">Insert brand…</option></select>
                         <span class="muted brand-summary" id="create-brands" role="status" aria-live="polite"></span>
                     </div>
                 </div>
-                <div id="quick-line" class="quick-line" role="group" aria-label="What was read from the text"></div>
+                <div id="quick-line" data-help="idea.part" class="quick-line" role="group" aria-label="What was read from the text"></div>
                 <p id="quick-note" class="muted" role="status" aria-live="polite"></p>
                 <label id="quick-campaign" class="quick-campaign" hidden>
-                    <input type="checkbox" id="quick-join"> <span id="quick-join-text"></span>
+                    <input type="checkbox" id="quick-join" data-help="idea.join"> <span id="quick-join-text"></span>
                 </label>
                 <label id="post-language-box" class="post-language" hidden>
                     Write the posts in
-                    <select id="post-language">
+                    <select id="post-language" data-help="idea.language">
                         <option value="">Turkish, like your text</option>
                         <option value="en">English</option>
                     </select>
@@ -1112,40 +1112,40 @@
                 <div id="idea-more">
                 <div class="form-group">
                     <label for="topic-input">Topic</label>
-                    <input type="text" id="topic-input" maxlength="200" placeholder="e.g. Launch announcement">
+                    <input type="text" id="topic-input" data-help="idea.topic" maxlength="200" placeholder="e.g. Launch announcement">
                 </div>
                 <div class="form-row">
                     <div class="form-group">
                         <label for="link-input">Link</label>
-                        <input type="url" id="link-input" maxlength="2000" placeholder="https://… (optional)">
+                        <input type="url" id="link-input" data-help="idea.link" maxlength="2000" placeholder="https://… (optional)">
                     </div>
                     <div class="form-group">
                         <label for="hashtags-input">Hashtags</label>
-                        <input type="text" id="hashtags-input" placeholder="#one #two (optional)">
+                        <input type="text" id="hashtags-input" data-help="idea.hashtags" placeholder="#one #two (optional)">
                     </div>
                 </div>
                 <div id="create-frequency"></div>
                 <fieldset class="form-group">
                     <legend>Target platforms</legend>
                     <div class="picker-toolbar">
-                        <button type="button" data-picker-target="create-platforms" data-picker-action="select">Select all</button>
-                        <button type="button" data-picker-target="create-platforms" data-picker-action="clear">Clear</button>
+                        <button type="button" data-picker-target="create-platforms" data-picker-action="select" data-help="idea.all-platforms">Select all</button>
+                        <button type="button" data-picker-target="create-platforms" data-picker-action="clear" data-help="idea.no-platforms">Clear</button>
                         <span class="muted" data-picker-count="create-platforms">0 selected</span>
                     </div>
-                    <div id="create-platforms" class="platform-picker">
+                    <div id="create-platforms" data-help="idea.platforms" class="platform-picker">
                         <span class="muted">If the platform choices do not load, reload the page.</span>
                     </div>
                 </fieldset>
                 <div class="form-group">
                     <label for="image-input">Image</label>
-                    <input type="file" id="image-input" accept="image/jpeg,image/png,image/webp">
+                    <input type="file" id="image-input" data-help="idea.image" accept="image/jpeg,image/png,image/webp">
                     <p class="muted">Optional. Location and camera data are removed.</p>
                 </div>
                 </div>
                 <p id="create-status" class="form-error" role="status" aria-live="polite"></p>
-                <button id="create-btn" class="primary" type="button" aria-label="Create Idea button">Create Idea</button>
-                <button id="quick-keep" type="button">Keep as note</button>
-                <button id="quick-more" type="button">More…</button>
+                <button id="create-btn" data-help="idea.create" class="primary" type="button" aria-label="Create Idea button">Create Idea</button>
+                <button id="quick-keep" data-help="idea.keep" type="button">Keep as note</button>
+                <button id="quick-more" data-help="idea.more" type="button">More…</button>
                 <span class="muted quick-hint"><kbd>Enter</kbd> adds · <kbd>Shift Enter</kbd> new line</span>
             </div>
         </div>
@@ -1155,34 +1155,34 @@
         <div class="dialog-form">
             <div class="dialog-head">
                 <h2 id="share-dialog-title">Share a post</h2>
-                <button id="share-cancel" type="button">Close</button>
+                <button id="share-cancel" data-help="any.close" type="button">Close</button>
             </div>
             <p><strong id="share-title"></strong></p>
             <div id="share-form" hidden>
                 <p class="muted">Each text becomes an idea of its own, with the post's link. The drafts wait for your review.</p>
                 <div class="form-group">
-                    <label class="share-angle"><input type="checkbox" id="share-description"> The description</label>
+                    <label class="share-angle"><input type="checkbox" id="share-description" data-help="share.description"> The description</label>
                     <p id="share-description-text" class="share-text"></p>
                     <p id="share-description-used" class="muted" hidden>An idea has this text already.</p>
                 </div>
                 <div class="form-group">
                     <label for="share-passages">A passage of the post</label>
-                    <select id="share-passages"></select>
-                    <textarea id="share-passage" rows="4" maxlength="1500" aria-label="The passage" placeholder="Choose one above. You may shorten it; the words stay as in the post."></textarea>
+                    <select id="share-passages" data-help="share.passage"></select>
+                    <textarea id="share-passage" data-help="share.passage" rows="4" maxlength="1500" aria-label="The passage" placeholder="Choose one above. You may shorten it; the words stay as in the post."></textarea>
                 </div>
                 <div class="form-group">
                     <label for="share-questions">A question it answers</label>
-                    <select id="share-questions"></select>
-                    <input type="text" id="share-question" maxlength="300" aria-label="The question" placeholder="Choose one above, or write your own?">
+                    <select id="share-questions" data-help="share.question"></select>
+                    <input type="text" id="share-question" data-help="share.question" maxlength="300" aria-label="The question" placeholder="Choose one above, or write your own?">
                 </div>
                 <fieldset class="form-group">
                     <legend>Target platforms</legend>
-                    <div id="share-platforms" class="platform-picker"></div>
+                    <div id="share-platforms" data-help="idea.platforms" class="platform-picker"></div>
                 </fieldset>
                 <p id="share-tags" class="muted"></p>
             </div>
             <p id="share-status" class="muted" role="status" aria-live="polite"></p>
-            <button id="share-go" class="primary" type="button" disabled>Make the idea</button>
+            <button id="share-go" data-help="share.go" class="primary" type="button" disabled>Make the idea</button>
         </div>
     </dialog>
 
@@ -1191,14 +1191,14 @@
             <h2 id="idea-edit-title">Edit idea</h2>
             <div class="form-group">
                 <label for="idea-edit-topic">Topic</label>
-                <input type="text" id="idea-edit-topic" maxlength="200">
+                <input type="text" id="idea-edit-topic" data-help="idea.topic" maxlength="200">
             </div>
             <div class="form-group">
                 <label for="idea-edit-content">Base content</label>
-                <textarea id="idea-edit-content" rows="9"></textarea>
+                <textarea id="idea-edit-content" data-help="idea.base" rows="9"></textarea>
                 <div class="brand-insert">
                     <label for="idea-edit-brand" class="sr-only">Insert brand into base content</label>
-                    <select id="idea-edit-brand"><option value="">Insert brand…</option></select>
+                    <select id="idea-edit-brand" data-help="any.brand"><option value="">Insert brand…</option></select>
                     <span class="muted brand-summary" id="idea-edit-brands" role="status" aria-live="polite"></span>
                 </div>
                 <p class="muted">A brand token becomes the brand's handle on each platform, or its hashtag where it has none. Saving keeps existing drafts; you are offered a redraft next.</p>
@@ -1206,24 +1206,24 @@
             <div class="form-row">
                 <div class="form-group">
                     <label for="idea-edit-link">Link</label>
-                    <input type="url" id="idea-edit-link" maxlength="2000" placeholder="https://… (optional)">
+                    <input type="url" id="idea-edit-link" data-help="idea.link" maxlength="2000" placeholder="https://… (optional)">
                 </div>
                 <div class="form-group">
                     <label for="idea-edit-hashtags">Hashtags</label>
-                    <input type="text" id="idea-edit-hashtags" placeholder="#one #two (optional)">
+                    <input type="text" id="idea-edit-hashtags" data-help="idea.hashtags" placeholder="#one #two (optional)">
                 </div>
             </div>
             <div id="idea-edit-frequency"></div>
             <fieldset class="form-group">
                 <legend>Target platforms</legend>
-                <div id="idea-edit-platforms" class="platform-picker"></div>
+                <div id="idea-edit-platforms" data-help="idea.edit-platforms" class="platform-picker"></div>
                 <p class="muted">Removing a platform withdraws its approved drafts.</p>
             </fieldset>
             <div id="idea-edit-image"></div>
             <p id="idea-edit-status" class="form-error" role="status" aria-live="polite"></p>
             <div class="dialog-actions">
-                <button id="idea-edit-cancel" type="button">Cancel</button>
-                <button id="idea-edit-save" type="submit" class="primary">Save idea</button>
+                <button id="idea-edit-cancel" data-help="any.cancel" type="button">Cancel</button>
+                <button id="idea-edit-save" data-help="idea.save" type="submit" class="primary">Save idea</button>
             </div>
         </form>
     </dialog>
@@ -1235,13 +1235,13 @@
             <div id="bulk-frequency"></div>
             <fieldset class="form-group">
                 <legend>Platforms</legend>
-                <div id="bulk-platforms" class="bulk-platforms"></div>
+                <div id="bulk-platforms" data-help="idea.bulk-platforms" class="bulk-platforms"></div>
                 <p class="muted">Removing a platform withdraws its approved drafts.</p>
             </fieldset>
             <p id="bulk-status" class="form-error" role="status" aria-live="polite"></p>
             <div class="dialog-actions">
-                <button id="bulk-cancel" type="button">Cancel</button>
-                <button id="bulk-save" type="submit" class="primary">Change</button>
+                <button id="bulk-cancel" data-help="any.cancel" type="button">Cancel</button>
+                <button id="bulk-save" data-help="idea.bulk-save" type="submit" class="primary">Change</button>
             </div>
         </form>
     </dialog>
@@ -1260,12 +1260,12 @@
             <p id="draft-dialog-message" class="muted"></p>
             <div class="form-group">
                 <label for="draft-dialog-body">Draft body</label>
-                <textarea id="draft-dialog-body" rows="12"></textarea>
+                <textarea id="draft-dialog-body" data-help="drafts.body" rows="12"></textarea>
             </div>
             <p id="draft-dialog-status" class="form-error" role="status" aria-live="polite"></p>
             <div class="dialog-actions">
-                <button id="draft-dialog-cancel" type="button">Cancel</button>
-                <button id="draft-dialog-save" class="primary" type="button">Save as new spec</button>
+                <button id="draft-dialog-cancel" data-help="any.cancel" type="button">Cancel</button>
+                <button id="draft-dialog-save" data-help="drafts.save" class="primary" type="button">Save as new spec</button>
             </div>
         </div>
     </dialog>
@@ -1276,11 +1276,11 @@
             <p id="action-dialog-message"></p>
             <div class="form-group" id="action-dialog-field" hidden>
                 <label for="action-dialog-input" id="action-dialog-label">Value</label>
-                <input type="text" id="action-dialog-input" autocomplete="off">
+                <input type="text" id="action-dialog-input" data-help="any.value" autocomplete="off">
             </div>
             <div class="dialog-actions">
-                <button id="action-dialog-cancel" type="submit" value="cancel">Cancel</button>
-                <button id="action-dialog-confirm" type="submit" value="confirm" class="danger">Confirm</button>
+                <button id="action-dialog-cancel" data-help="any.cancel" type="submit" value="cancel">Cancel</button>
+                <button id="action-dialog-confirm" data-help="any.confirm" type="submit" value="confirm" class="danger">Confirm</button>
             </div>
         </form>
     </dialog>

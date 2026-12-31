@@ -4,6 +4,7 @@
 // from GET /api/first-post, plus the one stored decision, Confirm. The server
 // decides every step; this module only renders it and sends the two actions.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { confirmAction, noticeAction } from './ui.js';
 
@@ -31,7 +32,7 @@ export function firstPostBlock(item, label, onChange) {
     const block = el('details', 'first-post');
     block.dataset.platform = item.platform;
     block.open = !item.confirmed;
-    const summary = el('summary', 'first-post-summary');
+    const summary = helped(el('summary', 'first-post-summary'), 'platform.first');
     summary.textContent = item.confirmed
         ? 'First post: confirmed, publishes by itself'
         : `First post: next, ${item.steps.find((s) => s.key === item.next)?.label.toLowerCase()}`;
@@ -46,7 +47,7 @@ export function firstPostBlock(item, label, onChange) {
         const detail = el('span', 'muted first-post-detail', step.detail);
         row.append(detail);
         if (step.evidence) {
-            const link = el('a', 'first-post-link', 'open post');
+            const link = helped(el('a', 'first-post-link', 'open post'), 'any.post');
             link.href = step.evidence;
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
@@ -59,7 +60,7 @@ export function firstPostBlock(item, label, onChange) {
 
     const actions = el('div', 'platform-actions');
     if (item.can_confirm) {
-        const confirm = el('button', 'primary', 'Confirm first post');
+        const confirm = helped(el('button', 'primary', 'Confirm first post'), 'platform.confirm');
         confirm.type = 'button';
         confirm.setAttribute('aria-label', `Confirm ${label} first post`);
         confirm.addEventListener('click', async () => {
@@ -82,7 +83,7 @@ export function firstPostBlock(item, label, onChange) {
         actions.append(confirm);
     }
     if (item.confirmed) {
-        const undo = el('button', 'danger', 'Withdraw');
+        const undo = helped(el('button', 'danger', 'Withdraw'), 'platform.withdraw');
         undo.type = 'button';
         undo.setAttribute('aria-label', `Withdraw ${label} first post confirmation`);
         undo.addEventListener('click', async () => {

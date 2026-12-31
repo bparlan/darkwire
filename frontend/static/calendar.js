@@ -5,6 +5,7 @@
 // another window, or open it and write a time; it then goes out at that time,
 // before anything else. Only its time changes, never its text or approval.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { refreshRail } from './rail.js';
@@ -134,7 +135,7 @@ function postCard(post) {
     card.append(el('span', post.idea_topic, 'calendar-post-text'));
     card.type = 'button';
     card.title = post.body;
-    card.dataset.contentId = post.content_id;
+    helped(card, 'week.post').dataset.contentId = post.content_id;
     if (post.pinned_at) {
         card.classList.add('calendar-post--set');
         head.append(el('span', 'set', 'calendar-set'));
@@ -170,7 +171,7 @@ function dayCell(cell, label, posts) {
     }
     dropTarget(node, cell);
     if (!posts.length && data.waiting.length) {
-        const add = el('button', '+', 'calendar-add');
+        const add = helped(el('button', '+', 'calendar-add'), 'week.add');
         add.type = 'button';
         const day = format(cell.opens, { weekday: 'long', day: 'numeric', month: 'long' });
         add.setAttribute('aria-label', `Choose a post for ${day}, ${label}`);
@@ -216,7 +217,7 @@ function renderGrid() {
 // --- what is not in the grid -----------------------------------------------------
 function waitingItem(entry) {
     const item = el('li', null, 'calendar-waiting-item');
-    const button = el('button', null, 'calendar-post');
+    const button = helped(el('button', null, 'calendar-post'), 'week.waiting');
     button.type = 'button';
     button.title = entry.body;
     const head = el('span', null, 'calendar-post-head');
@@ -235,7 +236,7 @@ function stuckItem(entry) {
     // "set for its own time" is no obstacle: then the limits leave no room.
     const why = !entry.why || entry.why.startsWith('set for its own time')
         ? 'the daily limit or a gap leaves no room then' : entry.why;
-    const button = el('button', 'Change');
+    const button = helped(el('button', 'Change'), 'week.post');
     button.type = 'button';
     button.setAttribute('aria-label', `Change the time of ${nameOf(entry)}`);
     button.addEventListener('click', () => openTime(entry, entry.pinned_at));

@@ -1,6 +1,7 @@
 // frontend/static/contents.js
 // Contents view: drafts, edits, approval, publish now and real links.
 
+import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { refreshRail } from './rail.js';
 import { confirmAction, noticeAction, promptAction } from './ui.js';
@@ -219,7 +220,7 @@ export function contentActionRow(draft, versionsHost) {
         actions.appendChild(stale);
         return actions;
     }
-    const editBtn = document.createElement('button');
+    const editBtn = helped(document.createElement('button'), 'drafts.edit');
     editBtn.type = 'button';
     editBtn.textContent = 'Edit';
     editBtn.setAttribute('aria-label', `Edit draft for ${draft.idea_id} on ${draft.platform}`);
@@ -232,7 +233,7 @@ export function contentActionRow(draft, versionsHost) {
         viaApi.textContent = 'posts through the API';
         actions.appendChild(viaApi);
     } else {
-        const checkBtn = document.createElement('button');
+        const checkBtn = helped(document.createElement('button'), 'drafts.composer');
         checkBtn.type = 'button';
         checkBtn.textContent = 'Composer check';
         checkBtn.setAttribute(
@@ -242,7 +243,7 @@ export function contentActionRow(draft, versionsHost) {
         checkBtn.addEventListener('click', () => runComposerCheck(draft.idea_id, draft.platform, checkBtn));
         actions.appendChild(checkBtn);
     }
-    const rerenderBtn = document.createElement('button');
+    const rerenderBtn = helped(document.createElement('button'), 'drafts.rerender');
     rerenderBtn.type = 'button';
     rerenderBtn.textContent = 'Re-render';
     rerenderBtn.setAttribute(
@@ -251,7 +252,7 @@ export function contentActionRow(draft, versionsHost) {
     );
     rerenderBtn.addEventListener('click', () => rerenderDraft(draft, rerenderBtn));
     actions.appendChild(rerenderBtn);
-    const versionsBtn = document.createElement('button');
+    const versionsBtn = helped(document.createElement('button'), 'drafts.versions');
     versionsBtn.type = 'button';
     versionsBtn.textContent = 'Versions';
     versionsBtn.setAttribute(
@@ -261,7 +262,7 @@ export function contentActionRow(draft, versionsHost) {
     versionsBtn.addEventListener('click', () => toggleVariants(draft, versionsHost, versionsBtn));
     actions.appendChild(versionsBtn);
     const stateAction = contentStateAction(draft);
-    const stateButton = document.createElement('button');
+    const stateButton = helped(document.createElement('button'), `drafts.${stateAction}`);
     stateButton.type = 'button';
     stateButton.textContent = stateAction === 'approve'
         ? 'Approve'
@@ -286,7 +287,7 @@ export function contentActionRow(draft, versionsHost) {
         done.title = `To post this same text again: autonomedia-ideas publish --repost ${draft.id}`;
         actions.appendChild(done);
     } else if (PUBLISHABLE_STATES.has(draft.state)) {
-        const publishBtn = document.createElement('button');
+        const publishBtn = helped(document.createElement('button'), 'drafts.publish');
         publishBtn.type = 'button';
         publishBtn.className = 'primary';
         publishBtn.textContent = 'Publish now';
@@ -381,7 +382,7 @@ export async function followPublish(draft, note, before = null) {
         }
         if (attempt.status === 'published') {
             note.replaceChildren('Published: ');
-            const link = document.createElement('a');
+            const link = helped(document.createElement('a'), 'any.post');
             link.href = attempt.published_url;
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
@@ -417,7 +418,7 @@ export async function renderLastAttempt(draft, host) {
     line.classList.add(attempt.status === 'published' ? 'published' : 'failed');
     line.append(`Last publish attempt: ${attempt.status.replace('_', ' ')}`);
     if (attempt.published_url) {
-        const link = document.createElement('a');
+        const link = helped(document.createElement('a'), 'any.post');
         link.href = attempt.published_url;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
@@ -428,7 +429,7 @@ export async function renderLastAttempt(draft, host) {
     }
     host.appendChild(line);
     if (!LINKABLE_ATTEMPTS.has(attempt.status)) return;
-    const button = document.createElement('button');
+    const button = helped(document.createElement('button'), 'drafts.link');
     button.type = 'button';
     button.textContent = attempt.published_url ? 'Correct the link' : 'Record the real link';
     button.setAttribute(
@@ -551,7 +552,7 @@ export async function loadContents() {
             cell.className = 'empty-state';
             const message = document.createElement('p');
             message.textContent = 'No drafts match these filters.';
-            const reset = document.createElement('button');
+            const reset = helped(document.createElement('button'), 'any.reset');
             reset.type = 'button';
             reset.textContent = 'Show all drafts';
             reset.addEventListener('click', resetContentFilters);
@@ -563,7 +564,7 @@ export async function loadContents() {
         for (const draft of rows) {
             const row = document.createElement('tr');
             const topicCell = document.createElement('td');
-            const topicButton = document.createElement('button');
+            const topicButton = helped(document.createElement('button'), 'drafts.open');
             topicButton.type = 'button';
             topicButton.className = 'row-toggle';
             topicButton.dataset.contentToggle = draft.id;
