@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
     <title>ownwire</title>
+    <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/static/icon-180.png">
     <link rel="stylesheet" href="/static/vendor/webtui/layers.css">
     <link rel="stylesheet" href="/static/vendor/webtui/base.css">
     <link rel="stylesheet" href="/static/vendor/webtui/theme-neon/theme-neon.css">
@@ -85,18 +87,17 @@
                 </div>
                 <p class="live-note" data-testid="live-updated" id="live-updated">Loading…</p>
             </section>
-
-            <div class="rail-footer">
-                <div class="status-version" role="status" aria-label="Version"><span class="status-key">v</span><span class="status-value" id="status-version" data-tone="muted">-</span></div>
-                <p class="rail-credit" data-help="frame.credit">developed by <a href="https://www.bparlan.com" target="_blank" rel="noopener noreferrer">@bparlan</a></p>
-            </div>
         </aside>
 
-        <div class="bottom-bar">
+        <div class="screen">
             <p id="help-line" class="help-line" data-kind="state">Loading…</p>
             <div class="activity-bar" id="activity-bar" role="status" aria-live="polite" aria-label="Activity">
                 <span class="activity-now" id="activity-now" data-tone="idle">Ready</span>
                 <span class="activity-background" id="activity-background"></span>
+            </div>
+            <div class="rail-footer">
+                <div class="status-version" role="status" aria-label="Version"><span class="status-key">v</span><span class="status-value" id="status-version" data-tone="muted">-</span></div>
+                <p class="rail-credit" data-help="frame.credit">developed by <a href="https://www.bparlan.com" target="_blank" rel="noopener noreferrer">@bparlan</a></p>
             </div>
         </div>
 
@@ -285,6 +286,10 @@
                     <div class="note-write">
                         <label for="note-input" class="sr-only">New note</label>
                         <textarea id="note-input" rows="3" maxlength="10000" placeholder="A thought, a question someone asked, half a sentence…"></textarea>
+                        <label for="note-tags" class="sr-only">Tags to begin with</label>
+                        <div class="tag-field">
+                            <input type="text" id="note-tags" placeholder="Tags, if you like: film, clients" autocomplete="off">
+                        </div>
                         <button id="note-keep" class="primary" type="button">Keep note</button>
                     </div>
                     <div id="telegram-line" class="telegram-line" role="group" aria-label="Telegram" hidden></div>
@@ -294,7 +299,6 @@
                         <div id="notes-filters" class="inbox-filters" role="group" aria-label="Show"></div>
                     </div>
                     <div id="notes-tags" class="notes-tags" role="group" aria-label="Tags" hidden></div>
-                    <datalist id="notes-known-tags"></datalist>
                     <p id="notes-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
                     <ol id="notes-list" class="notes-list" aria-label="Notes"></ol>
                 </div>

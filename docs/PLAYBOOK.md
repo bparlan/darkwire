@@ -148,9 +148,10 @@ the left panel starts an idea from any page.
 
 ## What does this button do? (M48)
 
-The large line at the bottom says how things stand: the mode, and the next post. Point at a button, or reach it
-with the Tab key, and it says what the button does and whether you can undo it. A running job and an error have
-their own line below, so an explanation never hides them. Today and Review are explained; the other pages follow.
+The screen at the foot of the left panel is where ownwire talks to you. It says what just happened (*Kept as a
+note. Press z to undo.*). Point at a button, or reach it with the Tab key, and it says what the button does and
+whether you can undo it. Otherwise it says how things stand: the mode, and the next post. A running job and an
+error also have their own small line below. Today and Review are explained; the other pages follow.
 
 ## Find anything (M39)
 
@@ -200,9 +201,9 @@ It refreshes every 20 s (paused while the tab is hidden).
 - **Replies:** the two newest new ones; a click opens that one in the Inbox.
 
 The numbers that stood here (*Queue*, *Overdue*, *Runway*) are under **Results**
-(Details), past events and problems under **History**. The **activity bar** at the bottom
-says what the app is doing: on the left the action you started and how it ended,
-on the right the scheduler and background work.
+(Details), past events and problems under **History**. The **screen** at the foot of the left panel
+talks to you; its two small lines hold the action you started and how it ended, and
+the scheduler with its background work.
 
 The colour of a platform comes from the first rule that matches: grey when
 publishing is disabled or the platform is off or paused; red when it is halted,
@@ -959,7 +960,7 @@ In *New idea*, **Keep as note** does the same with what you have written so far.
   underlined, and the draft **needs a look**: edit it, ask for a new version, or press
   *Approve anyway*. A claim made up without any of these is not found, so read it.
 - **Search** needs every word you type, in the note, its author or its tags. Case and accents do not matter.
-- **Add tags** on a note, separated by commas (at most 10, 30 characters each). Press a tag to see only its
+- **Tags:** type them under a new note, or press **Add tags** on one, separated by commas; the tags in use are offered below (at most 10, 30 characters each). Press a tag to see only its
   notes, and again to see all. A tag is gone when its last note loses it.
 - Notes are private: no model, agent or Chat reads them. The idea made from one is
   like any other: AI writing gets its text, and agents may read it.

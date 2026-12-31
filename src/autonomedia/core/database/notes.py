@@ -380,6 +380,7 @@ __all__ = [
     "NoteRefused",
     "UnknownNote",
     "add_note",
+    "clean_tags",
     "delete_note",
     "drop_note",
     "edit_note",

@@ -82,6 +82,8 @@ export function toggleContentDetail(draft, button) {
     }
     openContentId = draft.id;
     detail.hidden = false;
+    // Asked when the row is opened: one question, not one for every row.
+    renderLastAttempt(draft, detail.querySelector('.last-attempt'));
     for (const control of document.querySelectorAll(`[data-content-toggle="${draft.id}"]`)) {
         control.setAttribute('aria-expanded', 'true');
     }
@@ -521,7 +523,7 @@ export function buildContentDetailRow(draft, open) {
     const attemptHost = document.createElement('div');
     attemptHost.className = 'last-attempt';
     actionSection.append(actionHeading, actionHost, note, attemptHost, versionsHost);
-    renderLastAttempt(draft, attemptHost);
+    if (open) renderLastAttempt(draft, attemptHost);
     grid.append(bodySection, actionSection);
     cell.appendChild(grid);
     row.appendChild(cell);

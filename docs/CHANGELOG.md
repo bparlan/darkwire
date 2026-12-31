@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+## [0.61.0] - 2026-12-31
+
+### Added
+- **The screen** at the foot of the left panel, in large letters: what just happened, what the control under the mouse does,
+  and how things stand. It replaces the bar at the bottom. In a narrow window it stays at the bottom.
+- An icon for the browser tab: a thin *w* across a bold *o*.
+- A new note can take its tags with it. The tags in use are offered while you type; a click adds one.
+
+### Changed
+- The version and the maker stand under the screen.
+- *Add tags* stands beside a note's other buttons, and the row of tags is there before the first tag.
+
+### Fixed
+- *All drafts* asked the server about the last post of every draft when it opened. Now it asks when you open a row.
+- Searching notes no longer asks Telegram for its state each time.
+
 ## [0.60.0] - 2026-12-31
 
 Irregular times, notes you can find again, and a bar that explains the buttons. Schema v34 (`note_tags`); the

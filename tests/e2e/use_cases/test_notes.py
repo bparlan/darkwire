@@ -174,4 +174,62 @@ def test_find_notes_by_word_and_tag(page: Page, dashboard_base_url: str) -> None
     field.fill("")
     _view(page).get_by_role("button", name="Save tags").click()
     expect(vesting).to_be_visible()
-    expect(tags).to_be_hidden()
+    expect(tags).to_contain_text("No tags yet")
+
+
+def test_a_new_note_takes_its_tags_with_it(page: Page, dashboard_base_url: str) -> None:
+    page.goto(dashboard_base_url)
+    open_view(page, "Notes")
+    view = _view(page)
+    view.get_by_label("New note").fill("E2E tagged from the start")
+    view.get_by_label("Tags to begin with").fill("travel, #ideas")
+    view.get_by_role("button", name="Keep note").click()
+    note = _note(page, "E2E tagged from the start")
+    expect(note.get_by_role("button", name="Notes tagged travel")).to_be_visible()
+    expect(note.get_by_role("button", name="Notes tagged ideas")).to_be_visible()
+    expect(view.get_by_label("Tags to begin with")).to_have_value("")
+
+
+def test_tags_in_use_are_offered_while_typing(
+    page: Page, dashboard_base_url: str
+) -> None:
+    api = f"{dashboard_base_url}/api/notes"
+    for text, tags in (("E2E offer one", ["cinema", "offer"]), ("E2E two", ["cinema"])):
+        page.request.post(api, data={"text": text, "tags": tags})
+    page.goto(dashboard_base_url)
+    open_view(page, "Notes")
+    view = _view(page)
+    expect(_note(page, "E2E offer one")).to_be_visible()
+    field = view.get_by_label("Tags to begin with")
+    offer = view.locator(".note-write").get_by_role("group", name="Tags in use")
+    expect(offer).to_be_hidden()
+
+    field.focus()
+    expect(offer.get_by_role("button").first).to_have_text("+ cinema")  # most used
+    field.press_sequentially("off")
+    expect(offer.get_by_role("button")).to_have_text(["+ offer"])
+    offer.get_by_role("button", name="Add the tag offer").click()
+    expect(field).to_have_value("offer, ")
+    expect(field).to_be_focused()
+    # The next one, after the comma.
+    offer.get_by_role("button", name="Add the tag cinema").click()
+    expect(field).to_have_value("offer, cinema, ")
+
+    # Leaving the field moves nothing, so the click on the button counts.
+    keep = view.get_by_role("button", name="Keep note")
+    before = keep.bounding_box()
+    view.get_by_label("New note").fill("E2E with picked tags")
+    assert keep.bounding_box() == before
+    keep.click()
+    expect(offer).to_be_hidden()
+    note = _note(page, "E2E with picked tags")
+    expect(note.get_by_role("button", name="Notes tagged offer")).to_be_visible()
+    expect(note.get_by_role("button", name="Notes tagged cinema")).to_be_visible()
+
+    note.get_by_role("button", name="Change tags").click()
+    own = view.get_by_label("Tags, separated by commas")
+    own.fill("cin")
+    view.get_by_role("button", name="Add the tag cinema").click()
+    own.press("Enter")
+    expect(note.get_by_role("button", name="Notes tagged offer")).to_have_count(0)
+    expect(note.get_by_role("button", name="Notes tagged cinema")).to_be_visible()

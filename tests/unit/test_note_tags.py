@@ -129,3 +129,20 @@ def test_an_agent_may_not_read_or_tag_notes():
         with pytest.raises(ActionError) as refused:
             actions.run(name, params, origin="agent")
         assert refused.value.code == "refused"
+
+
+def test_a_new_note_with_a_refused_tag_is_not_kept():
+    with TestClient(app) as client:
+        kept = client.post("/api/notes", json={"text": "a", "tags": ["#Film", " "]})
+        assert kept.json()["tags"] == ["Film"]
+        refused = client.post("/api/notes", json={"text": "b", "tags": ["x" * 99]})
+        assert refused.status_code == 422
+    assert len(found()) == 1
+
+
+def test_the_page_names_its_icons_and_they_are_there():
+    with TestClient(app) as client:
+        page = client.get("/").text
+        for icon in ("/static/icon.svg", "/static/icon-180.png"):
+            assert icon in page
+            assert client.get(icon).status_code == 200

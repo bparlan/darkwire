@@ -23,6 +23,8 @@ let query = ''; // the words searched for
 let tag = ''; // the tag in use as a filter
 let tagging = null; // { id, text } of the note whose tags are being changed
 const SEARCH_WAIT_MS = 200;
+const PICKS_SHOWN = 12;
+let known = []; // every tag in use, the most used first
 let editing = null; // { id, text } of the note being changed; kept over a reload
 let ticket = 0; // only the newest answer is shown
 
@@ -153,13 +155,50 @@ function editButton(note, text) {
 function tagButton(name, count) {
     const node = button(count ? `#${name} · ${count}` : `#${name}`, async () => {
         tag = tag === name ? '' : name;
-        await loadNotes();
+        await showNotes();
         const group = byId('notes-tags');
         (group.querySelector('[aria-pressed="true"]') || group.querySelector('button'))?.focus();
     }, `Notes tagged ${name}`);
     node.classList.add('note-tag');
     node.setAttribute('aria-pressed', String(tag === name));
     return node;
+}
+
+function plain(name) {
+    return name.replace(/#/g, '').trim().toLocaleLowerCase();
+}
+
+// Offer the tags in use under a tag field: those that fit the word being typed
+// after the last comma, without the ones already there. The offer stays when the
+// field is left: closing it would move the button the operator is about to press.
+function offerTags(input) {
+    const picks = el('div', null, 'tag-picks');
+    picks.setAttribute('role', 'group');
+    picks.setAttribute('aria-label', 'Tags in use');
+    const draw = () => {
+        const parts = input.value.split(',');
+        const typed = plain(parts.at(-1));
+        const there = new Set(parts.slice(0, -1).map(plain));
+        // A word that is a tag already is finished: offer the others.
+        const done = known.some((name) => plain(name) === typed);
+        if (done) there.add(typed);
+        const fits = known.filter((name) => !there.has(plain(name)) && (done || plain(name).includes(typed)));
+        picks.replaceChildren(...fits.slice(0, PICKS_SHOWN).map((name) => {
+            const pick = button(`+ ${name}`, () => {
+                const kept = (done ? parts : parts.slice(0, -1)).map((part) => part.trim()).filter(Boolean);
+                input.value = `${[...kept, name].join(', ')}, `;
+                input.dispatchEvent(new Event('input'));
+                input.focus();
+            }, `Add the tag ${name}`);
+            pick.classList.add('note-tag');
+            // The field keeps the focus, or the offer would close before the click.
+            pick.addEventListener('pointerdown', (event) => event.preventDefault());
+            return pick;
+        }));
+    };
+    input.addEventListener('input', draw);
+    input.addEventListener('focus', draw);
+    return picks;
 }
 
 function tagEditor(note) {
@@ -169,7 +208,6 @@ function tagEditor(note) {
     input.value = tagging.text;
     input.placeholder = 'film, clients, Turkish';
     input.setAttribute('aria-label', 'Tags, separated by commas');
-    input.setAttribute('list', 'notes-known-tags');
     input.addEventListener('input', () => {
         tagging.text = input.value;
     });
@@ -194,7 +232,9 @@ function tagEditor(note) {
     });
     const save = el('button', 'Save tags', 'primary');
     save.type = 'submit';
-    form.append(input, save, button('Cancel', stop, 'Cancel changing the tags'));
+    const field = el('div', null, 'tag-field');
+    field.append(input, offerTags(input));
+    form.append(field, save, button('Cancel', stop, 'Cancel changing the tags'));
     return form;
 }
 
@@ -202,25 +242,22 @@ function tagLine(note) {
     if (tagging?.id === note.id) return tagEditor(note);
     const line = el('div', null, 'note-tags');
     line.append(...note.tags.map((name) => tagButton(name)));
-    const change = button(note.tags.length ? 'Change tags' : 'Add tags', async () => {
+    return line;
+}
+
+function tagsButton(note) {
+    return button(note.tags.length ? 'Change tags' : 'Add tags', async () => {
         tagging = { id: note.id, text: note.tags.join(', ') };
         await loadNotes();
         byId('notes-list').querySelector('.note-tag-form input')?.focus();
     }, `${note.tags.length ? 'Change tags' : 'Add tags'}: ${firstWords(note)}`);
-    change.classList.add('note-tag');
-    line.append(change);
-    return line;
 }
 
 function renderTags(tags) {
-    // A tag nobody has any more is no filter.
-    byId('notes-tags').hidden = !tags.length;
-    byId('notes-tags').replaceChildren(...tags.map((item) => tagButton(item.tag, item.notes)));
-    byId('notes-known-tags').replaceChildren(...tags.map((item) => {
-        const option = el('option');
-        option.value = item.tag;
-        return option;
-    }));
+    const key = el('span', tags.length ? 'Tags:' : 'No tags yet. Press Add tags on a note, or type them with a new one.', 'notes-tags-key');
+    byId('notes-tags').hidden = false;
+    byId('notes-tags').replaceChildren(key, ...tags.map((item) => tagButton(item.tag, item.notes)));
+    known = [...tags].sort((a, b) => b.notes - a.notes).map((item) => item.tag);
 }
 
 function noteActions(note) {
@@ -284,11 +321,13 @@ function noteItem(note) {
     }
     const actions = el('div', null, 'row-actions');
     actions.append(...noteActions(note));
+    if (tagging?.id !== note.id) actions.append(tagsButton(note));
     item.append(when);
     if (note.question) item.append(el('p', `Answer to: ${note.question}`, 'muted note-question'));
     if (note.theirs) item.append(theirsBlock(note));
     if (note.text) item.append(el('div', note.text, 'note-text'));
-    item.append(tagLine(note), actions);
+    if (note.tags.length || tagging?.id === note.id) item.append(tagLine(note));
+    item.append(actions);
     return item;
 }
 
@@ -389,8 +428,13 @@ function foundText(count, counts) {
 
 // Read the page; `id` (#notes/<id>) opens the filter that note is under.
 export async function loadNotes(id = '') {
-    const mine = ++ticket;
     loadTelegram();
+    await showNotes(id);
+}
+
+// The list alone: a search or a tag has nothing to ask Telegram.
+async function showNotes(id = '') {
+    const mine = ++ticket;
     try {
         if (id) {
             const note = await getJSON(`/api/notes/${encodeURIComponent(id)}`);
@@ -403,7 +447,7 @@ export async function loadNotes(id = '') {
         if (mine !== ticket) return;
         if (tag && !tags.some((item) => item.tag === tag)) {
             tag = ''; // its last note lost it
-            await loadNotes();
+            await showNotes();
             return;
         }
         renderTags(tags);
@@ -424,8 +468,8 @@ export async function loadNotes(id = '') {
 }
 
 // Keep a text exactly as typed; Undo drops it.
-export async function keepNote(text) {
-    const note = await sendJSON('POST', '/api/notes', { text });
+export async function keepNote(text, tags = []) {
+    const note = await sendJSON('POST', '/api/notes', { text, tags });
     changed();
     showUndo('Kept as a note', () => dropNote(note));
 }
@@ -440,7 +484,12 @@ async function keepFromPage() {
     }
     show = 'open';
     query = tag = byId('notes-search').value = ''; // so the new note shows
-    await keepNote(text);
+    const tags = byId('note-tags').value;
+    await keepNote(text, tags.split(','));
+    if (byId('note-tags').value === tags) {
+        byId('note-tags').value = '';
+        byId('note-tags').nextElementSibling.replaceChildren(); // its offer
+    }
     // Typed on while it was being saved: keep what is there now.
     if (input.value === text) input.value = '';
     input.focus();
@@ -459,12 +508,13 @@ export function bindNotes() {
         keep.disabled = false;
     };
     keep.addEventListener('click', press);
+    byId('note-tags').after(offerTags(byId('note-tags')));
     let typed = null;
     byId('notes-search').addEventListener('input', (event) => {
         clearTimeout(typed);
         typed = setTimeout(() => {
             query = event.target.value;
-            loadNotes();
+            showNotes();
         }, SEARCH_WAIT_MS);
     });
     byId('note-input').addEventListener('keydown', (event) => {

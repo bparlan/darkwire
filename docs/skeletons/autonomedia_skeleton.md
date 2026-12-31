@@ -3445,12 +3445,13 @@ def draft_alt(media_id: str) -> Any
 _Notes: private thoughts that can become ideas (M41S1)._
 ```python
 class NoteText(BaseModel)
+class NewNote(NoteText)
 class NoteTags(BaseModel)
 class Whose(BaseModel)
 def note_errors(unknown: int=404) -> Iterator[None]
 def notes(show: Literal['open', 'used', 'dropped']='open', q: str='', tag: str='') -> dict[str, Any]
 def note(note_id: str) -> dict[str, Any]
-def keep(payload: NoteText) -> dict[str, Any]
+def keep(payload: NewNote) -> dict[str, Any]
 def edit(note_id: str, payload: NoteText) -> dict[str, Any]
 def tags(note_id: str, payload: NoteTags) -> dict[str, Any]
 def whose(note_id: str, payload: Whose) -> dict[str, Any]

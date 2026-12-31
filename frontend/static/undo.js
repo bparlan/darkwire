@@ -4,6 +4,7 @@
 // bottom offers to take it back. Only the last action is kept. Posting, going
 // live and halting are not reversible this way and still ask first.
 
+import { tell } from './help.js';
 import { noticeAction } from './ui.js';
 
 const SHOWN_MS = 12000;
@@ -35,6 +36,7 @@ function hideLater() {
 export function showUndo(text, undo) {
     current = { text, undo };
     document.getElementById('undo-text').textContent = text;
+    tell(`${text}. Press z to undo.`);
     const button = document.getElementById('undo-button');
     button.hidden = false;
     button.disabled = false;

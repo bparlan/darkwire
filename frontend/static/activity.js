@@ -1,16 +1,20 @@
 // frontend/static/activity.js
 //
-// The activity bar along the bottom of the main panel: what the app is
-// doing right now. Left: actions started from this page (every non-GET
-// request made through api.js is labelled from its route, so no button needs
-// wiring). Right: what runs in the background, from the left panel's poll (no
-// extra requests): scheduler mode and heartbeat, rewrite jobs running or queued.
+// The small lines of the screen in the left panel: what the app is doing right
+// now. First: actions started from this page (every non-GET request made
+// through api.js is labelled from its route, so no button needs wiring); the
+// large line says them too (help.js). Second: what runs in the background, from
+// the left panel's poll (no extra requests): scheduler mode and heartbeat,
+// rewrite jobs running or queued.
 
 import { onRequest } from './api.js';
+import { tell } from './help.js';
 import { modeWord } from './shared.js';
 
 const RESULT_MS = 8000;
 const TICK_MS = 1000;
+// Quicker actions only say how they ended.
+const BUSY_AFTER_MS = 300;
 const ROUTES = [
     [/\/api\/contents\/[^/]+\/([^/]+)\/rerender$/, (m) => `Redrafting ${m[1]} (the model is writing)`],
     [/\/api\/contents\/[^/]+\/publish$/, () => 'Posting (the browser is working)'],
@@ -120,6 +124,7 @@ function finish(id, ok, detail) {
     result = ok
         ? { text: `✓ ${what} · done in ${took}`, tone: 'ok' }
         : { text: `✗ ${what} · ${detail}`, tone: 'error' };
+    tell(ok ? `${what}: done.` : `${what} did not work: ${detail}`, result.tone);
     clearTimeout(resultTimer);
     resultTimer = setTimeout(() => {
         result = null;
@@ -135,7 +140,11 @@ export function installActivityTracking() {
     onRequest(({ method, url }) => {
         if (method === 'GET' || method === 'HEAD') return undefined;
         const id = ++nextId;
-        running.set(id, { label: labelFor(url), started: Date.now() });
+        const label = labelFor(url);
+        running.set(id, { label, started: Date.now() });
+        setTimeout(() => {
+            if (running.has(id)) tell(`${label}…`, 'busy');
+        }, BUSY_AFTER_MS);
         renderNow();
         return (ok, detail) => finish(id, ok, detail);
     });

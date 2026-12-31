@@ -1,9 +1,11 @@
 // frontend/static/help.js
 //
-// The large line of the bottom bar. It says how things stand; while the mouse
-// or the keyboard is on a control, it says what that control does. What runs
-// and what failed has its own line below (activity.js), so neither hides the
-// other. The texts are in help_texts.js.
+// The screen at the foot of the left panel: everything ownwire says to the
+// operator at once. In this order: what just happened (`tell`), what the
+// control under the mouse or the keyboard does, how things stand. Moving to
+// another control asks a new question, so its answer takes the place of what
+// happened; the small line below (activity.js) still holds that. The texts
+// about controls are in help_texts.js.
 
 import { HELP } from './help_texts.js';
 import { PLATFORM_LABELS } from './shared.js';
@@ -12,6 +14,9 @@ const CONTROLS = 'button, a[href], input, select, textarea, summary, [tabindex="
 
 let state = 'Loading…';
 let shown = null; // the control being explained
+let told = null; // { text, tone }: what just happened
+let toldTimer = null;
+const TOLD_MS = 8000;
 
 function line() {
     return document.getElementById('help-line');
@@ -30,10 +35,23 @@ export function helpFor(node) {
 }
 
 function render() {
-    const text = shown?.isConnected ? helpFor(shown) : '';
-    if (!text) shown = null;
-    line().textContent = text || state;
-    line().dataset.kind = text ? 'help' : 'state';
+    const help = shown?.isConnected ? helpFor(shown) : '';
+    if (!help) shown = null;
+    line().textContent = told?.text || help || state;
+    line().dataset.kind = told?.tone || (help ? 'help' : 'state');
+}
+
+// Say what just happened: tone `busy` (until the next word), `ok` or `error`.
+export function tell(text, tone = 'ok') {
+    clearTimeout(toldTimer);
+    told = { text, tone };
+    if (tone !== 'busy') {
+        toldTimer = setTimeout(() => {
+            told = null;
+            render();
+        }, TOLD_MS);
+    }
+    render();
 }
 
 function describe(node, on) {
@@ -45,6 +63,7 @@ function describe(node, on) {
 
 function show(node) {
     const control = node?.closest?.(CONTROLS) || null;
+    if (control && control !== shown && helpFor(control)) told = null;
     shown = control;
     render();
 }

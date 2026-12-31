@@ -12,6 +12,7 @@ from autonomedia.core.database import (
     NoteRefused,
     UnknownNote,
     add_note,
+    clean_tags,
     delete_note,
     drop_note,
     edit_note,
@@ -29,6 +30,12 @@ class NoteText(BaseModel):
     """A note's text, kept exactly as sent."""
 
     text: str
+
+
+class NewNote(NoteText):
+    """A new note, with the tags it starts with."""
+
+    tags: list[str] = []
 
 
 class NoteTags(BaseModel):
@@ -72,10 +79,12 @@ def note(note_id: str) -> dict[str, Any]:
 
 
 @router.post("", status_code=201)
-def keep(payload: NoteText) -> dict[str, Any]:
-    """Keep a note; no model reads it."""
+def keep(payload: NewNote) -> dict[str, Any]:
+    """Keep a note; no model reads it. A refused tag keeps nothing."""
     with note_errors():
-        return add_note(payload.text)
+        tags = clean_tags(payload.tags)
+        note = add_note(payload.text)
+        return set_tags(note["id"], tags) if tags else note
 
 
 @router.patch("/{note_id}")

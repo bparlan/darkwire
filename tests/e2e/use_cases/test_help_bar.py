@@ -1,4 +1,5 @@
-"""Use-case: point at a control, and the large bar says what it does."""
+"""Use-case: the screen in the left panel says what just happened, what a control
+does, and how things stand."""
 
 from __future__ import annotations
 
@@ -85,6 +86,36 @@ def test_an_error_is_never_hidden_by_an_explanation(
     expect(_line(page)).to_contain_text("posts nothing")
     expect(page.locator("#activity-now")).to_have_attribute("data-tone", "error")
     expect(page.locator("#activity-now")).to_be_visible()
+
+
+def test_it_says_what_just_happened_until_one_points_elsewhere(
+    page: Page, dashboard_base_url: str
+) -> None:
+    page.goto(f"{dashboard_base_url}/#notes")
+    view = page.get_by_role("region", name="Notes view")
+    view.get_by_label("New note").fill("E2E said on the screen")
+    view.get_by_role("button", name="Keep note").click()
+    expect(_line(page)).to_have_text("Kept as a note. Press z to undo.")
+    expect(_line(page)).to_have_attribute("data-kind", "ok")
+    page.get_by_role("button", name="Library", exact=True).hover()
+    expect(_line(page)).to_contain_text("Everything you wrote")
+
+
+def test_the_screen_is_in_the_left_panel_and_covers_nothing(
+    page: Page, dashboard_base_url: str
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": 720})
+    page.goto(dashboard_base_url)
+    screen = page.locator(".screen").bounding_box()
+    panel = page.locator("#sidebar").bounding_box()
+    assert screen and panel
+    assert (screen["x"], screen["width"]) == (panel["x"], panel["width"])
+    assert panel["y"] + panel["height"] <= screen["y"] + 1
+    assert screen["y"] + screen["height"] == 720
+    # Version and maker stand last, under what the screen says.
+    foot = page.locator(".screen .rail-footer").bounding_box()
+    said = page.locator("#activity-bar").bounding_box()
+    assert foot and said and foot["y"] >= said["y"] + said["height"]
 
 
 def test_every_control_on_today_is_explained(
