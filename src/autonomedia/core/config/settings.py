@@ -656,7 +656,7 @@ class Settings:
 
     @property
     def freellmapi_base_url(self) -> str:
-        """OpenAI-compatible gateway; local by default, never a remote host."""
+        """OpenAI-compatible gateway; this machine unless the operator names one."""
         return (
             os.getenv("FREELLMAPI_BASE_URL")
             or os.getenv("OPENAI_BASE_URL")

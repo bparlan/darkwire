@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+## [0.65.1] - 2026-12-31
+
+### Added
+- A copy on a server can use the AI: the container now takes `FREELLMAPI_BASE_URL`, `FREELLMAPI_API_KEY` and `FREELLMAPI_MODEL`.
+  AI writing stays off there until you set `AUTONOMEDIA_LLM=on`.
+
 ## [0.65.0] - 2026-12-31
 
 Each platform can have its own readers (M49S1). Schema v35 (one new table); going back needs the backup made before it.

@@ -12,8 +12,12 @@ services:
       AUTONOMEDIA_SOCKET: /app/runtime/socket/darkwire.sock
       # On until the operator is ready: nothing at all can be published.
       AUTONOMEDIA_SAFE_MODE: ${AUTONOMEDIA_SAFE_MODE:-1}
-      # No AI gateway here: drafts are made without a model.
+      # AI writing is off until switched on here. Any OpenAI-compatible address
+      # works; a gateway of your own can join the network `out` below.
       AUTONOMEDIA_LLM: ${AUTONOMEDIA_LLM:-off}
+      FREELLMAPI_BASE_URL: ${FREELLMAPI_BASE_URL:-}
+      FREELLMAPI_API_KEY: ${FREELLMAPI_API_KEY:-}
+      FREELLMAPI_MODEL: ${FREELLMAPI_MODEL:-auto}
       PUBLISH_ENABLED: ${PUBLISH_ENABLED:-false}
       # Typed in by the operator where the server keeps its secrets. A missing
       # one only switches that platform off.

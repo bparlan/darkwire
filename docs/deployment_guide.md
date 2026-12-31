@@ -37,7 +37,8 @@ just init-db                # idempotent schema creation
 - Storage: `AUTONOMEDIA_DB_PATH`, `BROWSER_DATA_DIR`, optional `*_BROWSER_DATA_DIR` overrides
 - Compose and brands: `COMPOSE_HOLD_SECONDS`, `BRAND_STALE_DAYS`
 - Draft rewrite: `AUTONOMEDIA_LLM`, `FREELLMAPI_BASE_URL`, `FREELLMAPI_API_KEY`,
-  `FREELLMAPI_MODEL`, `FREELLMAPI_REASONING_EFFORT`
+  `FREELLMAPI_MODEL`, `FREELLMAPI_REASONING_EFFORT`. In the container AI writing is off until
+  `AUTONOMEDIA_LLM=on` and an address and key are set; any OpenAI-compatible service works
 - Publish: `PUBLISH_ENABLED`, `PUBLISH_PLATFORMS`, `PUBLISH_MIN_INTERVAL_SECONDS`
 - Scheduler: `SCHEDULER_MODE`, `SCHED_TICK_SECONDS`, `SCHED_MIN_GAP_MINUTES`,
   `SCHED_GLOBAL_GAP_MINUTES`, `SCHED_SPREAD_MINUTES`, `SCHED_LINK_WINDOW_HOURS`, `SCHED_SOFT_POOL`,

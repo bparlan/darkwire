@@ -219,6 +219,9 @@ def test_the_container_opens_no_port_and_holds_no_secret():
         "AUTONOMEDIA_SAFE_MODE: ${AUTONOMEDIA_SAFE_MODE:-1}",
     ):
         assert always in text
+    # The AI is off until the operator switches it on; its address is theirs.
+    assert "AUTONOMEDIA_LLM: ${AUTONOMEDIA_LLM:-off}" in text
+    assert "FREELLMAPI_BASE_URL: ${FREELLMAPI_BASE_URL:-}" in text
     # A key that cannot be replaced never goes to a server.
     assert "NOSTR" not in text and "LENS" not in text
     # Every secret is only a name, with nothing as its default.
