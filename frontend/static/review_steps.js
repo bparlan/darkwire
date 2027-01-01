@@ -862,7 +862,10 @@ function stepLabel({ approve, drop, keep, later }) {
 
 function stepBar(idea) {
     const bar = el('div', null, 'review-bar');
-    const step = button(`${stepLabel(picked(idea))} (Enter)`, null, takeStep, 'primary');
+    const label = stepLabel(picked(idea));
+    const step = button(label, null, takeStep, 'primary');
+    step.setAttribute('aria-label', `${label} (Enter)`);
+    step.append(el('kbd', 'Enter'));
     step.id = 'review-step';
     helped(step, 'review.step');
     bar.append(

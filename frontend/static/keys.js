@@ -16,7 +16,6 @@ const letterOf = (key) => (key.length === 1 || key === 'i\u0307' ? key.replace(/
 
 function mark(button, letter, text) {
     const key = document.createElement('kbd');
-    key.className = 'nav-key';
     key.textContent = text;
     key.setAttribute('aria-hidden', 'true');
     button.append(key);

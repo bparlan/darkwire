@@ -339,7 +339,7 @@ PUBLISH_PLATFORMS=mastodon
 PUBLISH_MIN_INTERVAL_SECONDS=30
 SCHEDULER_MODE=off   # or dry to watch selection
 
-# Press "Publish now" on the approved row in All drafts, or:
+# Press "Publish now" on the approved text in All drafts, or:
 curl -s -X POST http://localhost:8000/api/contents/<content-id>/publish
 # Retry explicitly after a failed/unproven attempt:
 curl -s -X POST http://localhost:8000/api/contents/<content-id>/retry \
@@ -1321,8 +1321,8 @@ the Live block and the Scheduler page, each with its own Clear button.
 The dashboard is a fixed rail plus view tabs. The rail shows version, halt
 state, `db`/`runtime`/`tests`/`src` indicators (`ok`, `missing`, `unknown`), and
 every platform's connection status. Ideas filters by text, status, platform and
-category while you type; All drafts supports search/platform/status and
-the latest-draft-per-pair view; Brands edits identity, per-platform handles,
+category while you type; All drafts has one row per idea with
+its texts inside, filtered by search, platform and status; Brands edits identity, per-platform handles,
 freshness and archive state.
 
 Health JSON (`GET /api/health`) is
@@ -1544,7 +1544,7 @@ by auto-creating a profile or by adding a submit step.
 
 **Symptom:** Publish returns `409` with
 `"<platform> draft still contains an unresolved brand token ⟨unresolved:<key>⟩; ..."`.
-The All drafts row shows the same warning.
+All drafts counts it in the idea's row and shows it with the text.
 
 **Cause:** The idea body uses `{{brand:<key>}}` with an unknown key, or the
 draft was generated before the brand existed. A known brand with no handle for
@@ -1605,7 +1605,7 @@ the composer.
 
 **Mitigation:** Treat `needs_review` as terminal for the runtime. Inspect the
 screenshot and look on the platform. If the post is there, open it, copy its
-address, and record it: in All drafts open the draft and press **Record the real
+address, and record it: in All drafts open the idea, choose the platform and press **Record the real
 link** (or `uv run autonomedia-ideas record-link <content_id> <attempt_id>
 <url>`). The attempt becomes `published` with that link, paced from when it
 went out, and a `publish.link_recorded` event keeps the old state. The same

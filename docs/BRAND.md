@@ -147,6 +147,21 @@ never scare people who do not code.
 | Shapes | Square corners, thin lines, flat. No shadows, glow or gradients |
 | Sign | One continuous red line, "the wire", that connects things |
 
+### Controls
+
+One set for the whole app, in `frontend/static/app.css`. A page adds no size, font or key style of its own; `test_controls.py` checks every page.
+
+| Control | Look |
+| --- | --- |
+| Button | one font and weight; 28 px high |
+| Menu button, tab | the same, 35 px high |
+| Small button | 24 px, smaller letters: only in tables, in lists and for the texts of an idea |
+| Main action | `primary`: filled with the accent colour, one per place |
+| Dangerous action | `danger`: red frame |
+| One of several, chosen | `aria-pressed="true"`: dark, with an accent line below, like the open page in the menu |
+| Key | `<kbd>`: small, in a thin frame |
+| Field, list to choose from | 28 px, like the button beside it |
+
 ### The logo
 
 "own" carries the weight and "wire" is as thin as a wire. The change of weight
@@ -154,8 +169,8 @@ also shows where one word ends, so nobody reads "Onwire". Never swap the weights
 
 | Version | Where |
 | --- | --- |
-| **OWN**WIRE, capitals | Large and rare: page footer, banners, the app's side panel, first slide |
-| **own**wire, small letters | Everyday: site header, social profiles, email, anything under 60 px |
+| **OWN**WIRE, capitals | Large and rare: page footer, banners, first slide |
+| **own**wire, small letters | Everyday: the app's side panel, site header, social profiles, email, anything under 60 px |
 
 - Capitals, Hanken Grotesk: "OWN" 900, "WIRE" 100 with its letters set closer
   (`letter-spacing: -.065em`; "OWN" has `-.02em`).

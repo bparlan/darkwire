@@ -250,7 +250,7 @@
   },
   "theme": "ownwire-black",
   "timezone": "UTC",
-  "version": "0.68.0",
+  "version": "0.69.0",
   "window": {
     "always": true,
     "closes_at": null,

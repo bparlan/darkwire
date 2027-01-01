@@ -1,5 +1,6 @@
 // frontend/static/contents.js
-// Contents view: drafts, edits, approval, publish now and real links.
+// All drafts: one row per idea, its texts inside; edits, approval, publish now and
+// real links.
 
 import { helped } from './help.js';
 import { getJSON, sendJSON } from './api.js';
@@ -7,12 +8,16 @@ import { refreshRail } from './rail.js';
 import { confirmAction, noticeAction, promptAction } from './ui.js';
 import { showUndo } from './undo.js';
 import { loadConnections } from './platforms.js';
-import { PLATFORM_LABELS, PUBLISHABLE_STATES, draftStateAction, formatWhen, formatWhenParts, statusChip } from './shared.js';
+import { platformIcon } from './icons.js';
+import { PLATFORM_LABELS, PLATFORM_ORDER, PUBLISHABLE_STATES, STATUS_LABELS, draftStateAction, formatWhen, formatWhenParts, statusChip } from './shared.js';
 import { runComposerCheck } from './composer_check.js';
+
+// The most texts the server gives in one answer.
+const TEXTS_LIMIT = 500;
 
 export function contentsQuery() {
     const params = new URLSearchParams();
-    params.set('limit', '500');
+    params.set('limit', String(TEXTS_LIMIT));
     if (document.getElementById('contents-latest-only').checked) {
         params.set('latest_only', 'true');
     }
@@ -54,7 +59,10 @@ export async function setContentState(contentId, action, button, refresh = loadC
     }
 }
 
-export let openContentId = null;
+// The idea whose texts are shown, and the one text in front. They stay through a
+// reload, so that the next platform is one press away after an approval.
+let openIdeaId = null;
+let shown = null;
 
 export function resetContentFilters() {
     document.getElementById('contents-search').value = '';
@@ -62,33 +70,6 @@ export function resetContentFilters() {
     document.getElementById('contents-status').value = '';
     document.getElementById('contents-latest-only').checked = false;
     loadContents();
-}
-
-export function closeContentDetails() {
-    openContentId = null;
-    for (const detail of document.querySelectorAll('.content-detail-row')) detail.hidden = true;
-    for (const button of document.querySelectorAll('[data-content-toggle]')) {
-        button.setAttribute('aria-expanded', 'false');
-    }
-}
-
-export function toggleContentDetail(draft, button) {
-    const detail = document.getElementById(`content-detail-${draft.id}`);
-    if (!detail) return;
-    const wasOpen = openContentId === draft.id;
-    closeContentDetails();
-    if (wasOpen) {
-        button.focus();
-        return;
-    }
-    openContentId = draft.id;
-    detail.hidden = false;
-    // Asked when the row is opened: one question, not one for every row.
-    renderLastAttempt(draft, detail.querySelector('.last-attempt'));
-    for (const control of document.querySelectorAll(`[data-content-toggle="${draft.id}"]`)) {
-        control.setAttribute('aria-expanded', 'true');
-    }
-    button.focus();
 }
 
 export function contentStateAction(draft) {
@@ -472,177 +453,224 @@ export async function recordRealLink(draft, attempt, host) {
     }
 }
 
-export function buildContentDetailRow(draft, open) {
-    const row = document.createElement('tr');
-    row.className = 'detail-row content-detail-row';
-    row.id = `content-detail-${draft.id}`;
-    row.hidden = !open;
-    const cell = document.createElement('td');
-    cell.colSpan = 7;
-    const grid = document.createElement('div');
-    grid.className = 'detail-grid';
+const COLUMNS = 5;
+// What to look at first, when an idea is opened.
+const ATTENTION = ['needs_review', 'failed', 'draft'];
+const TONES = {
+    draft: 'warn', needs_review: 'warn', failed: 'error',
+    approved: 'ok', eligible: 'ok', published: 'ok',
+};
 
-    const bodySection = document.createElement('div');
-    bodySection.className = 'content-detail-body';
-    const bodyHeading = document.createElement('h4');
-    bodyHeading.textContent = draft.is_latest ? 'Draft body' : 'Draft body (superseded)';
-    const body = document.createElement('pre');
-    body.className = 'detail-body';
-    body.textContent = draft.body;
-    const limit = draft.limit == null ? 'no limit' : draft.limit;
-    const meta = document.createElement('p');
-    meta.className = 'attempt-note';
-    meta.textContent = `${draft.chars}/${limit} chars · ${draft.provider}/${draft.model}`;
-    bodySection.append(bodyHeading, body, meta);
-    const warnings = Array.isArray(draft.warnings) ? draft.warnings : [];
-    if (warnings.length) {
-        meta.classList.add('failed');
-        const heading = document.createElement('h5');
-        heading.textContent = `${warnings.length} warning${warnings.length === 1 ? '' : 's'}`;
-        const list = document.createElement('ul');
-        list.className = 'warning-list';
-        for (const warning of warnings) {
-            const item = document.createElement('li');
-            const token = warning.key || warning.token || 'brand handle';
-            item.textContent = `${token}: ${warning.reason || 'unresolved brand'}`;
-            list.appendChild(item);
+function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+const nameOf = (draft) => PLATFORM_LABELS[draft.platform] || draft.platform;
+const stateOf = (draft) => STATUS_LABELS[draft.state] || draft.state;
+const warningsOf = (draft) => (Array.isArray(draft.warnings) ? draft.warnings : []);
+const warningText = (warning) => `${warning.key || warning.token || 'brand handle'}: ${warning.reason || 'unresolved brand'}`;
+const counted = (number, word) => `${number} ${word}${number === 1 ? '' : 's'}`;
+
+// The texts by idea, in the order of the answer; platforms in the usual order.
+function byIdea(drafts) {
+    const groups = new Map();
+    for (const draft of drafts) {
+        if (!groups.has(draft.idea_id)) {
+            groups.set(draft.idea_id, { id: draft.idea_id, topic: draft.idea_topic || draft.idea_id, drafts: [] });
         }
-        bodySection.append(heading, list);
+        groups.get(draft.idea_id).drafts.push(draft);
+    }
+    const place = (draft) => PLATFORM_ORDER.indexOf(draft.platform);
+    for (const group of groups.values()) group.drafts.sort((a, b) => place(a) - place(b));
+    return [...groups.values()];
+}
+
+// The text that was in front, the newer version of it, or the first that waits.
+function textInFront(group) {
+    const { drafts } = group;
+    return drafts.find((draft) => draft.id === shown?.id)
+        || drafts.find((draft) => draft.platform === shown?.platform && draft.text_id === shown?.text_id && draft.is_latest)
+        || ATTENTION.map((state) => drafts.find((draft) => draft.state === state)).find(Boolean)
+        || drafts[0];
+}
+
+function textPanel(draft) {
+    const grid = el('div', 'detail-grid');
+    const bodySection = el('div', 'content-detail-body');
+    const limit = draft.limit == null ? 'no limit' : draft.limit;
+    const head = el('p', 'draft-head');
+    head.append(
+        el('strong', '', nameOf(draft)),
+        statusChip(draft.state),
+        el('span', 'muted', `${draft.chars}/${limit} chars · ${draft.spec_id} · ${formatWhen(draft.created_at)}`),
+    );
+    head.lastChild.title = `Written by ${draft.provider}/${draft.model}`;
+    if (!draft.is_latest) head.append(el('span', 'muted', 'superseded'));
+    bodySection.append(head, el('pre', 'detail-body', draft.body));
+    const warnings = warningsOf(draft);
+    if (warnings.length) {
+        const list = el('ul', 'warning-list');
+        list.append(...warnings.map((warning) => el('li', '', warningText(warning))));
+        bodySection.append(el('h5', '', counted(warnings.length, 'warning')), list);
     }
 
-    const actionSection = document.createElement('div');
-    const actionHeading = document.createElement('h4');
-    actionHeading.textContent = 'Actions';
-    const actionHost = document.createElement('div');
-    const versionsHost = document.createElement('div');
-    actionHost.appendChild(contentActionRow(draft, versionsHost));
-    const note = document.createElement('p');
-    note.className = 'attempt-note';
-    note.textContent = draft.is_latest
-        ? 'Editing stores a new spec; approval applies to one exact draft only.'
-        : 'Old specs stay readable and are never approved for publishing.';
-    const attemptHost = document.createElement('div');
-    attemptHost.className = 'last-attempt';
-    actionSection.append(actionHeading, actionHost, note, attemptHost, versionsHost);
-    if (open) renderLastAttempt(draft, attemptHost);
+    const actionSection = el('div');
+    const versionsHost = el('div');
+    const attemptHost = el('div', 'last-attempt');
+    actionSection.append(
+        contentActionRow(draft, versionsHost),
+        el('p', 'attempt-note', draft.is_latest
+            ? 'An edit makes a new version, which needs your approval again.'
+            : 'An earlier version stays readable and is never posted.'),
+        attemptHost,
+        versionsHost,
+    );
     grid.append(bodySection, actionSection);
-    cell.appendChild(grid);
-    row.appendChild(cell);
+    // Asked when the text is shown: one question, not one for every text.
+    renderLastAttempt(draft, attemptHost);
+    return grid;
+}
+
+// Inside an open idea: a button per text, and the text in front.
+function renderTexts(group, cell) {
+    const front = textInFront(group);
+    shown = { id: front.id, platform: front.platform, text_id: front.text_id };
+    const tabs = el('div', 'draft-tabs');
+    tabs.setAttribute('role', 'group');
+    tabs.setAttribute('aria-label', `Texts of ${group.topic}`);
+    const onPlatform = (draft) => group.drafts.filter((other) => other.platform === draft.platform).length;
+    for (const draft of group.drafts) {
+        const tab = helped(el('button', 'draft-tab'), 'drafts.text');
+        tab.type = 'button';
+        tab.dataset.tone = TONES[draft.state] || 'muted';
+        tab.setAttribute('aria-pressed', String(draft === front));
+        // Two texts on one platform are told apart by their version.
+        const name = onPlatform(draft) > 1 ? `${nameOf(draft)} ${draft.spec_id}` : nameOf(draft);
+        tab.append(platformIcon(draft.platform), el('span', '', name), el('span', 'draft-tab-state', stateOf(draft)));
+        tab.addEventListener('click', () => {
+            shown = draft;
+            renderTexts(group, cell);
+            cell.querySelector('.draft-tab[aria-pressed="true"]').focus();
+        });
+        tabs.append(tab);
+    }
+    cell.replaceChildren(tabs, textPanel(front));
+}
+
+function ideaRows(group) {
+    const row = el('tr', 'content-row');
+    const detail = el('tr', 'detail-row content-detail-row');
+    detail.id = `content-detail-${group.id}`;
+    const cell = el('td');
+    cell.colSpan = COLUMNS;
+    detail.append(cell);
+
+    const toggle = helped(el('button', 'row-toggle', group.topic), 'drafts.open');
+    toggle.type = 'button';
+    toggle.dataset.contentToggle = group.id;
+    toggle.setAttribute('aria-controls', detail.id);
+    const topicCell = el('td');
+    topicCell.append(toggle);
+
+    const show = (open) => {
+        detail.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+        if (open) renderTexts(group, cell);
+        else cell.replaceChildren();
+    };
+    group.close = () => show(false);
+    const press = (draft) => {
+        const open = openIdeaId !== group.id || Boolean(draft);
+        for (const other of ideas) if (other.id === openIdeaId && other !== group) other.close();
+        openIdeaId = open ? group.id : null;
+        shown = draft || null;
+        show(open);
+    };
+    toggle.addEventListener('click', () => press());
+
+    const marks = el('td');
+    const markList = el('div', 'draft-marks');
+    const live = group.drafts.filter((draft) => draft.is_latest);
+    for (const draft of live.length ? live : group.drafts) {
+        const mark = el('span', 'draft-mark');
+        mark.dataset.tone = TONES[draft.state] || 'muted';
+        mark.dataset.draft = draft.id;
+        mark.title = `${nameOf(draft)}: ${stateOf(draft)}`;
+        mark.append(platformIcon(draft.platform), el('span', 'sr-only', `${mark.title}. `));
+        markList.append(mark);
+    }
+    marks.append(markList);
+
+    const states = el('td', 'draft-states');
+    const numbers = new Map();
+    for (const draft of group.drafts) numbers.set(draft.state, (numbers.get(draft.state) || 0) + 1);
+    for (const [state, number] of numbers) {
+        states.append(statusChip(state, `${number} ${STATUS_LABELS[state] || state}`), ' ');
+    }
+
+    const warnings = group.drafts.flatMap((draft) => warningsOf(draft).map((warning) => `${nameOf(draft)}: ${warningText(warning)}`));
+    const warningsCell = el('td', warnings.length ? 'warning-cell' : '', warnings.length ? counted(warnings.length, 'warning') : '—');
+    warningsCell.title = warnings.join('\n') || 'No warning';
+    if (warnings.length) warningsCell.append(el('span', 'sr-only', `: ${warnings.join('; ')}`));
+
+    const newest = group.drafts.map((draft) => draft.created_at).sort().at(-1);
+    const parts = formatWhenParts(newest);
+    const updated = el('td', 'updated-cell', parts ? undefined : '—');
+    if (parts) {
+        updated.title = formatWhen(newest);
+        updated.append(el('span', 'updated-date', parts.date), el('span', 'updated-time', parts.time));
+    }
+
+    row.append(topicCell, marks, states, warningsCell, updated);
+    row.addEventListener('click', (event) => {
+        if (event.target.closest('button, a')) return;
+        if (String(window.getSelection() || '').trim()) return;
+        const mark = event.target.closest('.draft-mark');
+        press(mark ? group.drafts.find((draft) => draft.id === mark.dataset.draft) : null);
+    });
+    show(group.id === openIdeaId);
+    return [row, detail];
+}
+
+function messageRow(...nodes) {
+    const row = el('tr');
+    const cell = el('td', 'empty-state');
+    cell.colSpan = COLUMNS;
+    cell.append(...nodes);
+    row.append(cell);
     return row;
 }
 
 // Filters and page changes can overlap reads; only the newest answer renders,
 // or the rows of both would stand together.
 let contentsTicket = 0;
+let ideas = [];
 
 export async function loadContents() {
     const ticket = ++contentsTicket;
     const tbody = document.getElementById('contents-tbody');
-    tbody.innerHTML = '';
-    closeContentDetails();
+    const note = document.getElementById('contents-note');
     try {
-        const params = contentsQuery();
-        const suffix = params.toString() ? `?${params}` : '';
-        const rows = await getJSON(`/api/contents${suffix}`);
+        const drafts = await getJSON(`/api/contents?${contentsQuery()}`);
         if (ticket !== contentsTicket) return;
-        if (!rows.length) {
-            const row = document.createElement('tr');
-            const cell = document.createElement('td');
-            cell.colSpan = 7;
-            cell.className = 'empty-state';
-            const message = document.createElement('p');
-            message.textContent = 'No drafts match these filters.';
-            const reset = helped(document.createElement('button'), 'any.reset');
+        const hadFocus = tbody.contains(document.activeElement);
+        note.hidden = drafts.length < TEXTS_LIMIT;
+        ideas = byIdea(drafts);
+        if (!ideas.some((group) => group.id === openIdeaId)) openIdeaId = null;
+        if (!ideas.length) {
+            const reset = helped(el('button', '', 'Show all drafts'), 'any.reset');
             reset.type = 'button';
-            reset.textContent = 'Show all drafts';
             reset.addEventListener('click', resetContentFilters);
-            cell.append(message, reset);
-            row.appendChild(cell);
-            tbody.appendChild(row);
+            tbody.replaceChildren(messageRow(el('p', '', 'No drafts match these filters.'), reset));
             return;
         }
-        for (const draft of rows) {
-            const row = document.createElement('tr');
-            const topicCell = document.createElement('td');
-            const topicButton = helped(document.createElement('button'), 'drafts.open');
-            topicButton.type = 'button';
-            topicButton.className = 'row-toggle';
-            topicButton.dataset.contentToggle = draft.id;
-            topicButton.setAttribute('aria-expanded', 'false');
-            topicButton.setAttribute('aria-controls', `content-detail-${draft.id}`);
-            topicButton.textContent = draft.idea_topic || draft.idea_id;
-            topicButton.addEventListener('click', () => toggleContentDetail(draft, topicButton));
-            topicCell.append(topicButton);
-
-            const platformCell = document.createElement('td');
-            platformCell.textContent = PLATFORM_LABELS[draft.platform] || draft.platform;
-            const specCell = document.createElement('td');
-            const spec = document.createElement('div');
-            spec.textContent = draft.spec_id;
-            spec.title = `Written by ${draft.provider}/${draft.model}`;
-            specCell.append(spec);
-            const statusCell = document.createElement('td');
-            statusCell.appendChild(statusChip(draft.state));
-            if (!draft.is_latest) {
-                const stale = document.createElement('span');
-                stale.className = 'muted-id';
-                stale.textContent = 'superseded';
-                statusCell.appendChild(stale);
-            }
-            const charsCell = document.createElement('td');
-            charsCell.className = 'nowrap';
-            const limit = draft.limit == null ? 'no limit' : draft.limit;
-            charsCell.textContent = `${draft.chars}/${limit}`;
-            const warningsCell = document.createElement('td');
-            const warningCount = Array.isArray(draft.warnings) ? draft.warnings.length : 0;
-            if (warningCount) {
-                warningsCell.className = 'warning-cell';
-                const count = document.createElement('span');
-                count.textContent = `${warningCount} warning${warningCount === 1 ? '' : 's'}`;
-                const warningText = draft.warnings
-                    .map((warning) => `${warning.key || warning.token}: ${warning.reason || 'unresolved brand'}`)
-                    .join('\n');
-                const details = document.createElement('span');
-                details.className = 'sr-only';
-                details.textContent = `: ${warningText.replace(/\n/g, '; ')}`;
-                warningsCell.title = warningText;
-                warningsCell.append(count, details);
-            } else {
-                warningsCell.textContent = '—';
-                warningsCell.title = 'No warning';
-            }
-            const updatedCell = document.createElement('td');
-            updatedCell.className = 'updated-cell';
-            const updatedParts = formatWhenParts(draft.created_at);
-            if (!updatedParts) {
-                updatedCell.textContent = '—';
-            } else {
-                const dateLine = document.createElement('span');
-                dateLine.className = 'updated-date';
-                dateLine.textContent = updatedParts.date;
-                const timeLine = document.createElement('span');
-                timeLine.className = 'updated-time';
-                timeLine.textContent = updatedParts.time;
-                updatedCell.title = formatWhen(draft.created_at);
-                updatedCell.append(dateLine, timeLine);
-            }
-            row.className = 'content-row';
-            row.addEventListener('click', (event) => {
-                if (event.target.closest('button, a, input, select, textarea, label, summary')) return;
-                if (String(window.getSelection() || '').trim()) return;
-                toggleContentDetail(draft, topicButton);
-            });
-            row.append(topicCell, platformCell, specCell, statusCell, charsCell, warningsCell, updatedCell);
-            tbody.appendChild(row);
-            tbody.appendChild(buildContentDetailRow(draft, false));
-        }
+        tbody.replaceChildren(...ideas.flatMap(ideaRows));
+        if (hadFocus) tbody.querySelector('.draft-tab[aria-pressed="true"]')?.focus({ preventScroll: true });
     } catch (err) {
         if (ticket !== contentsTicket) return;
-        const row = document.createElement('tr');
-        const cell = document.createElement('td');
-        cell.colSpan = 7;
-        cell.textContent = `Error: ${err.message}`;
-        row.appendChild(cell);
-        tbody.appendChild(row);
+        tbody.replaceChildren(messageRow(el('p', '', `Error: ${err.message}`)));
     }
 }

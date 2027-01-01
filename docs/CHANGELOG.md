@@ -1,5 +1,22 @@
 ## [Unreleased]
 
+## [0.69.0] - 2027-01-01
+
+*All drafts* has one row per idea (M50S6). No schema change.
+
+### Changed
+- **All drafts:** a row is an idea, with its platforms coloured by state and a count of its texts. Open it for a button per text, and the chosen text
+  with its checks and actions. Pressing a platform's mark opens that text at once.
+- The idea stays open after you approve, pause or edit a text, so the next platform is one press away.
+- On a phone the text fits the screen.
+- The logo in the left panel stands higher, and the line above it beside the dot of its i.
+- **One look for every control:** buttons have one font and three heights (menu, normal, small in tables and lists), a chosen button looks like the
+  open page in the menu, fields are as high as the buttons beside them, and a key is drawn the same everywhere. *New idea* and *Find* look like the menu.
+- No more purple text, such as the checks of a text in Review.
+
+### Added
+- A line says so when there are more than 500 texts and not all are shown.
+
 ## [0.68.0] - 2027-01-01
 
 Pages use the width of the window (M50S4). No schema change.
