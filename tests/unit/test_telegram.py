@@ -60,6 +60,8 @@ def telegram(monkeypatch) -> FakeTelegram:
 @pytest.fixture
 def connected(telegram) -> FakeTelegram:
     set_runtime_flag(bot.OWNER, json.dumps({"id": OWNER, "name": "Op"}))
+    # What the bot brings up by itself has its own tests (test_telegram_desk.py).
+    registry.save({"telegram_alerts": False, "telegram_questions": False})
     return telegram
 
 
@@ -596,8 +598,11 @@ def test_the_token_is_not_shown_by_repr():
     assert TOKEN not in repr(Bot(None, TOKEN))  # type: ignore[arg-type]
 
 
-def test_the_bot_can_only_touch_notes():
-    """INV-64: nothing here approves, publishes, or changes a setting."""
+def test_the_inbox_can_only_touch_notes():
+    """INV-64: nothing here approves, publishes, or changes a setting.
+
+    ``desk.py`` may decide on a draft as Review does, and on a question (INV-69).
+    """
     allowed = {
         "autonomedia.telegram",
         "autonomedia.apis",
@@ -614,6 +619,18 @@ def test_the_bot_can_only_touch_notes():
         *("note_of_message", "part_message", "restore_note", "set_whose"),
         *("delete_runtime_flag", "runtime_json", "set_runtime_flag"),
     }
+    beside = {
+        "autonomedia": {"review_steps"},
+        "autonomedia.questions": {"job"},
+        "autonomedia.rail": {"rail_payload"},
+        "autonomedia.core.config": {"PLATFORM_META", "settings"},
+        "autonomedia.core.database": {
+            *("BadNote", "NoteRefused", "QuestionRefused", "UnknownQuestion"),
+            *("get_content", "get_idea", "link_message", "remember_message"),
+            *("reopen_question", "skip_question"),
+            *("runtime_json", "update_runtime_json"),
+        },
+    }
     folder = Path(bot.__file__).parent
     for path in folder.glob("*.py"):
         for node in ast.walk(ast.parse(path.read_text())):
@@ -624,8 +641,11 @@ def test_the_bot_can_only_touch_notes():
             base = node.module
             if base.startswith("autonomedia.telegram"):
                 continue
-            assert base in allowed, (path.name, base)
             names = {item.name for item in node.names}
+            if path.name == "desk.py" and base in beside:
+                assert names <= beside[base], names - beside[base]
+                continue
+            assert base in allowed, (path.name, base)
             if base == "autonomedia.core.database":
                 assert names <= notes_only, (path.name, names - notes_only)
             if base == "autonomedia":

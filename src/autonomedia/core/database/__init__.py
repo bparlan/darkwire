@@ -247,6 +247,7 @@ from autonomedia.core.database.note_messages import (
     link_message,
     note_of_message,
     part_message,
+    remember_message,
 )
 from autonomedia.core.database.notes import (
     MINE,
@@ -488,6 +489,7 @@ __all__ = [
     "link_message",
     "note_of_message",
     "part_message",
+    "remember_message",
     "campaign_ideas",
     "UndoGone",
     "change_ideas",

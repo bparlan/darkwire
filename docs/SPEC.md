@@ -326,7 +326,7 @@ These are requirements, not descriptions; each has a test in
   `move-out` the copy left behind cannot publish. With `AUTONOMEDIA_SOCKET` the app listens on no port,
   and refuses a socket folder others can open (`tests/unit/test_server_copy.py`,
   `scripts/checks/container_check.sh`).
-- **INV-64 — The bot can only touch notes (M45S1).** `telegram/` keeps, corrects, drops and restores
+- **INV-64 — The bot's inbox can only touch notes (M45S1).** `telegram/` keeps, corrects, drops and restores
   notes of one connected account and imports nothing that approves, publishes or changes a setting.
   Anyone else is ignored. Other people's words are stored apart and never become an idea or article. A
   message is kept once. No answer, event, log or error holds a word of a note or the token
@@ -350,6 +350,10 @@ These are requirements, not descriptions; each has a test in
   unless the moved one takes its place; those are named in `displaced`. `forecast.settle` keeps them by set times, and `undo` holds every time
   to put back. Leaving platforms that are off out of the forecast, and rows that cannot post, changes no pick
   (`tests/unit/test_calendar.py`, `tests/unit/test_forecast.py`).
+- **INV-69 — The bot decides only as Review does, on what it showed (M45S4, M45S5).** `telegram/desk.py` sends the day's question, alerts and
+  one text to approve at a time. A button approves exactly the drafts its message showed, through `review_steps.decide`, so a failed check
+  or a newer version stops it. `telegram_approvals` is off by default and refused to agents. Other people's words are never sent, and no log
+  holds a word of a text. What was sent is kept in `telegram_desk`, so a restart repeats nothing (`tests/unit/test_telegram_desk.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

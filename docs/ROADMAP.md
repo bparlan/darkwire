@@ -70,13 +70,13 @@ In this order; each step starts on the operator's yes.
 
 | Order | Step | Where |
 |---|---|---|
-| 1 | The daily question in Telegram, then approving texts there by button | M45S4, M45S5 |
-| 2 | *Try it*: one idea with the old and a changed audience side by side | M49S2 |
-| 3 | OpenRouter in place of the free gateway, before others use ownwire | M44 |
+| 1 | *Try it*: one idea with the old and a changed audience side by side | M49S2 |
+| 2 | OpenRouter in place of the free gateway, before others use ownwire | M44 |
 | later | Notes: merge, split and the look for private data | M45S2 |
 
 Done: live since 2026-12-30, first posts out on 2026-12-31 (M44S2); warnings for cut-off and repeated texts (v0.64.0);
-audiences (v0.65.0); a fast Calendar, more texts per idea and calmer pages (v0.66.0, M50).
+audiences (v0.65.0); a fast Calendar, more texts per idea and calmer pages (v0.66.0, M50);
+questions, alerts and approvals in Telegram (v0.67.0).
 
 Taken off on 2027-01-01, on the operator's wish: translated twins (several texts under one idea do it), and *Share this post* in ownwire (share buttons
 belong on the website; ownwire already shares site posts to the operator's own accounts).

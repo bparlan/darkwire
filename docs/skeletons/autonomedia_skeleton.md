@@ -1356,6 +1356,9 @@ class Settings
     def site_repository(self) -> str
     def telegram_bot_token(self) -> str
     def site_github_token(self) -> str
+    def telegram_questions(self) -> bool
+    def telegram_alerts(self) -> bool
+    def telegram_approvals(self) -> bool
     def questions_enabled(self) -> bool
     def question_hour(self) -> int
     def question_language(self) -> str
@@ -1661,6 +1664,7 @@ def _note_of(conn: sqlite3.Connection, ref: str) -> str | None
 def _remember(conn: sqlite3.Connection, ref: str, note_id: str, words: str | None) -> None
 def note_of_message(ref: str) -> str | None
 def link_message(ref: str, note_id: str) -> None
+def remember_message(ref: str, note_id: str, words: str) -> None
 def keep_message(message: Message) -> dict[str, Any] | None
 def _joined(before: str, words: str, how: str) -> str
 def add_message(note_id: str, message: Message, how: str) -> dict[str, Any] | None
@@ -3163,6 +3167,45 @@ class Bot
     async def updates(self, after: int | None, seconds: int) -> list[dict[str, Any]]
 ```
 
+### src/autonomedia/telegram/desk.py
+_What the bot brings up by itself: the day's question, alerts, a text to approve._
+```python
+class Said
+def _button(text: str, act: str, key: str) -> dict[str, str]
+def _label(platform: str) -> str
+def _quote(text: str) -> str
+def _state() -> dict[str, Any]
+def _remember(**changes: Any) -> None
+def _remember_card(key: str, ids: list[str]) -> None
+def question_card(found: dict[str, Any]) -> tuple[str, Keyboard]
+def _question(state: dict[str, Any]) -> Said | None
+class Card
+    def key(self) -> str
+    def ids(self) -> list[str]
+    def shown(self, *more: str) -> str
+def draft_card(card: Card, others: int=0) -> tuple[str, Keyboard]
+def _readable(draft: dict[str, Any]) -> bool
+def waiting() -> list[Card]
+def _card_of(ids: list[str]) -> Card | None
+def _may_ask(state: dict[str, Any], now: datetime) -> bool
+def _draft(state: dict[str, Any], now: datetime) -> Said | None
+def _tomorrow(now: datetime) -> str
+def _alerts(state: dict[str, Any]) -> tuple[list[Said], dict[str, str]]
+class Desk
+    def again(self) -> None
+    async def look(self, bot: Bot) -> None
+    def _due(self, clock: float) -> list[Said]
+    async def _send(self, bot: Bot, said: Said) -> None
+    def question_for(self, answers: int | None, sent_at: int, within: float) -> str | None
+    def answer(self, question_id: str, text: str, message_id: int) -> str | None
+    async def confirm(self, bot: Bot) -> None
+    async def press(self, bot: Bot, act: str, key: str, pressed: dict[str, Any]) -> None
+    def _act(self, act: str, key: str) -> tuple[str, str, Keyboard]
+    def _on_question(self, act: str, key: str) -> tuple[str, str, Keyboard]
+    def _on_draft(self, act: str, key: str) -> tuple[str, str, Keyboard]
+    def command(self, name: str) -> str | None
+```
+
 ### src/autonomedia/telegram/inbox.py
 _Turn the owner's messages into notes, and answer in a few words (M45S1)._
 ```python
@@ -3171,11 +3214,13 @@ def asks(note: dict[str, Any]) -> bool
 def card(note: dict[str, Any], *, next_joins: bool=False) -> tuple[str, Keyboard]
 def joined_card(note: dict[str, Any], message_id: int) -> tuple[str, Keyboard]
 class Inbox
+    def __post_init__(self) -> None
     def quiet(self) -> bool
     def _ref(self, message_id: int) -> str
     def _remark(self, text: str) -> None
     async def handle(self, bot: Bot, update: dict[str, Any]) -> None
     def _keep(self, message: dict[str, Any]) -> None
+    def _answers_question(self, got: Incoming) -> bool
     def _is_answer(self, got: Incoming) -> bool
     def _take_as_answer(self, words: Message) -> dict[str, Any] | None
     def _add(self, got: Incoming, words: Message) -> tuple[dict[str, Any] | None, bool]
@@ -3186,6 +3231,7 @@ class Inbox
     async def answer(self, bot: Bot) -> None
 def is_from(message: dict[str, Any], owner: int) -> bool
 def _command(message: dict[str, Any]) -> bool
+def _command_name(message: dict[str, Any]) -> str
 ```
 
 ### src/autonomedia/telegram/messages.py

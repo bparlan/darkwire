@@ -66,6 +66,7 @@ GROUPS = (
     "Pacing",
     "Drafts",
     "Questions",
+    "Telegram",
     "Research",
     "Engagement",
     "Maintenance",
@@ -691,6 +692,35 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "ownwire's own list.",
         "lines",
         (),
+    ),
+    SettingSpec(
+        "telegram_questions",
+        "Telegram",
+        "Ask the daily question in Telegram",
+        "The question also comes to your bot, and your reply is the answer. It may "
+        "quote your own note or post, never other people's words.",
+        "bool",
+        True,
+    ),
+    SettingSpec(
+        "telegram_alerts",
+        "Telegram",
+        "Send alerts to Telegram",
+        "A message when something needs you: a post failed, a platform signed out, "
+        "posting stopped.",
+        "bool",
+        True,
+    ),
+    SettingSpec(
+        "telegram_approvals",
+        "Telegram",
+        "Approve texts in Telegram",
+        "Your bot shows you one waiting text at a time, with Approve, Drop and Later. "
+        "Whoever can use your Telegram can then approve posts, so switch on its "
+        "two-step verification first.",
+        "bool",
+        False,
+        operator_only=True,
     ),
     SettingSpec(
         "research_sources",

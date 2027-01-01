@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+## [0.67.0] - 2027-01-01
+
+Telegram asks, tells and lets you decide (M45S4, M45S5). No schema change. Each part has its switch in *Settings*, under *Telegram*.
+
+### Added
+- **The daily question** also comes to your bot. Reply, or just write right after it: that is your answer, kept as a private note. *Later*, *Skip* and
+  *Undo* are buttons. It may quote your own note or post, never other people's words.
+- **Alerts:** the bot tells you once when something needs you, for example a failed post or a platform that signed out.
+- **Approve texts in Telegram:** one waiting text at a time, word for word, with *Approve*, *Drop* and *Later*, and *Undo* until it is posted.
+  Platforms with the same words are one message. Texts come between 8 and 22 o'clock. This is **off** until you turn it on; an agent cannot.
+  Texts with a failed check, a picture or more than 3,500 characters stay in Review.
+- `/review` asks for the next text now, `/call` keeps what a call taught you.
+
 ## [0.66.0] - 2027-01-01
 
 Fast, calm, predictable (M50). No schema change.

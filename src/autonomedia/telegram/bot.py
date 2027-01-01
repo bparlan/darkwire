@@ -153,6 +153,11 @@ class Reader:
         if who is None and not open_code:
             self.inbox = None
             return IDLE_SECONDS
+        if who is not None:
+            if self.inbox is None or self.inbox.owner != who:
+                self.inbox = self._inbox(who)
+            if self.inbox.quiet:  # first what the operator just sent
+                await self.inbox.desk.look(self.bot)
         waits = self.inbox is not None and not self.inbox.quiet
         try:
             updates = await self.bot.updates(

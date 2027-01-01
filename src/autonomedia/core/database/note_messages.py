@@ -76,6 +76,17 @@ def link_message(ref: str, note_id: str) -> None:
         conn.commit()
 
 
+def remember_message(ref: str, note_id: str, words: str) -> None:
+    """Remember a message whose words went into a note another way (an answer).
+
+    It is then kept once, and a correction of it reaches the note.
+    """
+    with _db_lock:
+        conn = get_pool()
+        _remember(conn, ref, note_id, words)
+        conn.commit()
+
+
 def keep_message(message: Message) -> dict[str, Any] | None:
     """Make a note of a message; ``None`` when it was kept before.
 
@@ -221,4 +232,5 @@ __all__ = [
     "link_message",
     "note_of_message",
     "part_message",
+    "remember_message",
 ]

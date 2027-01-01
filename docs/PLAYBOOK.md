@@ -1013,6 +1013,13 @@ What you send or forward to your own bot becomes a note. Nothing sent there is e
 - Pictures, sound and files are not kept yet, only their captions.
 - *Make an idea* on your view of someone's text brings the first link of that text along. Take it out if
   you do not want it.
+- **The daily question** comes to the chat too. Reply to it, or write right after it. *Later* asks again tomorrow. `/call` after a meeting asks
+  what it taught you.
+- **Alerts** tell you once when something needs you.
+- **Approve texts:** first switch on two-step verification in Telegram itself (*Settings > Privacy and Security*), because whoever can use your
+  Telegram can then approve posts. Then turn on *Approve texts in Telegram* in ownwire's *Settings*. One text comes at a time, between 8
+  and 22 o'clock; `/review` asks for the next one now. *Undo* works until it is posted. What needs a closer look stays in Review.
+- Each of the three has its switch in *Settings*, under *Telegram*.
 - **Telegram can read bot chats.** Send no passwords, keys or clients' secrets.
 - Only one ownwire may read a bot. "Another program reads this bot's messages" means a second one runs
   with the same token.

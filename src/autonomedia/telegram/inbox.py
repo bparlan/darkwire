@@ -1,7 +1,8 @@
 """Turn the owner's messages into notes, and answer in a few words (M45S1).
 
-This is all the bot can do: keep, add to, correct, drop and restore a note, and say
-whose words it holds. It never repeats a word of a note.
+This file can only keep, add to, correct, drop and restore a note, and say whose
+words it holds. It never repeats a word of a note. Answers to the day's question,
+and the buttons under a text to approve, go to ``desk.py``.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from autonomedia.core.database import (
     set_whose,
 )
 from autonomedia.telegram.client import Bot
+from autonomedia.telegram.desk import ACTS, Desk
 from autonomedia.telegram.messages import (
     Incoming,
     goes_on,
@@ -57,7 +59,8 @@ HELP = (
     "• When I ask what you think, just write: your next message joins that note.\n"
     "• Reply to an earlier message to add to its note.\n"
     "• Edit a message to correct it.\n"
-    "• Other people's words are kept apart; only your own can become a post.\n\n"
+    "• Other people's words are kept apart; only your own can become a post.\n"
+    "• /review shows the next text to approve, /call asks what a call taught you.\n\n"
     "Telegram can read bot chats, so send no passwords, keys or clients' secrets."
 )
 #: What a message can hold besides words.
@@ -144,11 +147,15 @@ class Inbox:
     #: The note the bot asked about last, and when.
     asked: tuple[str, float] | None = None
     remarks: list[str] = field(default_factory=list)
+    desk: Desk = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.desk = Desk(self.owner, self._ref)
 
     @property
     def quiet(self) -> bool:
         """Whether nothing waits for an answer."""
-        return not (self.waiting or self.remarks)
+        return not (self.waiting or self.remarks or self.desk.later)
 
     def _ref(self, message_id: int) -> str:
         # A new bot counts its messages from the start again.
@@ -171,7 +178,9 @@ class Inbox:
         if edited:
             await asyncio.to_thread(self._correct, message)
         elif _command(message):
-            self._remark(HELP)
+            said = await asyncio.to_thread(self.desk.command, _command_name(message))
+            if said != "":
+                self._remark(HELP if said is None else said)
         else:
             await asyncio.to_thread(self._keep, message)
 
@@ -194,6 +203,8 @@ class Inbox:
             link=got.link,
             ask=got.ask,
         )
+        if self._answers_question(got):
+            return
         joined = None
         note, answered = self._add(got, words)
         if note is None and self._is_answer(got):
@@ -205,6 +216,21 @@ class Inbox:
             self.last = (got, note["id"], answered)
             self.waiting[note["id"]] = joined or self.waiting.get(note["id"])
             self.asked = None
+
+    def _answers_question(self, got: Incoming) -> bool:
+        """Keep the message as the answer to the day's question, if it is one."""
+        if got.forwarded or note_of_message(self._ref(got.message_id)) is not None:
+            return False  # someone else's words, or delivered twice
+        if got.answers is None and (self.asked or got.ask or only_a_link(got.text)):
+            return False
+        question = self.desk.question_for(got.answers, got.sent_at, ANSWER_SECONDS)
+        if question is None:
+            return False
+        note_id = self.desk.answer(question, got.text, got.message_id)
+        if note_id is None:
+            return False
+        self.last, self.asked = (got, note_id, True), None
+        return True
 
     def _is_answer(self, got: Incoming) -> bool:
         """Whether a message answers what the bot just asked.
@@ -270,6 +296,9 @@ class Inbox:
     # --- talking back ---------------------------------------------------------
     async def _press(self, bot: Bot, pressed: dict[str, Any]) -> None:
         act, _, note_id = str(pressed.get("data") or "").partition(":")
+        if act in ACTS:
+            await self.desk.press(bot, act, note_id, pressed)
+            return
         said = ""
         note = None
         try:
@@ -320,6 +349,7 @@ class Inbox:
         self.remarks.clear()
         for remark in remarks:
             await self._say(bot, remark)
+        await self.desk.confirm(bot)
         if len(notes) > CARDS_MAX:
             await self._say(
                 bot,
@@ -359,6 +389,12 @@ def _command(message: dict[str, Any]) -> bool:
         item.get("type") == "bot_command" and item.get("offset") == 0
         for item in message.get("entities") or []
     )
+
+
+def _command_name(message: dict[str, Any]) -> str:
+    """``review`` of ``/review`` or ``/review@the_bot``."""
+    first = str(message.get("text") or "").split(maxsplit=1)[:1]
+    return first[0].lstrip("/").partition("@")[0].lower() if first else ""
 
 
 __all__ = ["CARDS_MAX", "HELP", "Inbox", "card", "is_from"]

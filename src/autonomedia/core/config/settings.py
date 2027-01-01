@@ -322,6 +322,21 @@ class Settings:
         return os.getenv("SITE_GITHUB_TOKEN", "").strip()
 
     @property
+    def telegram_questions(self) -> bool:
+        """Whether the daily question also goes to the operator's bot (M45S4)."""
+        return bool(registry.get("telegram_questions"))
+
+    @property
+    def telegram_alerts(self) -> bool:
+        """Whether the bot says when something needs the operator (M45S4)."""
+        return bool(registry.get("telegram_alerts"))
+
+    @property
+    def telegram_approvals(self) -> bool:
+        """Whether drafts can be approved with the bot's buttons (M45S5)."""
+        return bool(registry.get("telegram_approvals"))
+
+    @property
     def questions_enabled(self) -> bool:
         """Whether ownwire asks the operator a question a day (M41S2)."""
         return bool(registry.get("questions_enabled"))
