@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+## [0.67.1] - 2027-01-01
+
+### Fixed
+- `/review` in Telegram said nothing between 22 and 8 o'clock. Now it shows the next text at any hour, and goes on with the others for an
+  hour; *Later* ends that.
+
 ## [0.67.0] - 2027-01-01
 
 Telegram asks, tells and lets you decide (M45S4, M45S5). No schema change. Each part has its switch in *Settings*, under *Telegram*.

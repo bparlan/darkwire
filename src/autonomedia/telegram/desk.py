@@ -50,6 +50,8 @@ LOOK_SECONDS = 45.0
 ALERT_SECONDS = 300.0
 #: Texts to approve come in waking hours; questions have their own hour.
 DAY_FROM, DAY_TO = 8, 22
+#: After /review the texts come one after the other for this long, at any hour.
+ASKED_FOR = timedelta(hours=1)
 #: The longest text worth reading here; Telegram's own limit is 4,096.
 BODY_MAX = 3_500
 QUOTE_MAX = 300
@@ -208,6 +210,10 @@ def _card_of(ids: list[str]) -> Card | None:
 
 
 def _may_ask(state: dict[str, Any], now: datetime) -> bool:
+    """Whether a text may come now: by day, or because the operator asked for it."""
+    asked_until = parse_utc(state.get("asked_until"))
+    if asked_until is not None and now < asked_until:
+        return True
     until = parse_utc(state.get("pause_until"))
     hour = now.astimezone(local_zone()).hour
     return DAY_FROM <= hour < DAY_TO and (until is None or now >= until)
@@ -430,7 +436,9 @@ class Desk:
             return "Look at this one in ownwire, please.", "", []
         undo = [[_button("Undo", D_UNDO, key)]]
         if act == D_LATER:
-            _remember(pause_until=_tomorrow(datetime.now(UTC)), draft=None)
+            _remember(
+                pause_until=_tomorrow(datetime.now(UTC)), asked_until=None, draft=None
+            )
             word = "Later: I will ask again tomorrow. /review asks now."
             return "", card.shown(word), []
         if act == D_UNDO:
@@ -464,7 +472,8 @@ class Desk:
             return None
         if not settings.telegram_approvals:
             return "Turn on “Approve texts in Telegram” in ownwire, under Settings."
-        _remember(pause_until=None, draft=None)
+        until = (datetime.now(UTC) + ASKED_FOR).isoformat()
+        _remember(pause_until=None, asked_until=until, draft=None)
         self.again()
         return "" if waiting() else "Nothing waits that can be decided here."
 

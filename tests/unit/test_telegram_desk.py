@@ -293,6 +293,24 @@ def test_no_text_to_approve_comes_at_night(chat, monkeypatch):
     assert not desk._may_ask({}, day + timedelta(hours=22))
 
 
+def test_review_answers_at_night_too_and_goes_on(talk, chat, monkeypatch):
+    approving()
+    monkeypatch.setattr(desk, "DAY_TO", 0)  # no hour is waking time
+    one, two = draft("The first."), draft("The second.", "Other")
+    talk.turns(2)
+    assert chat.sent == []
+    command(chat, "/review")
+    talk.turns(2)
+    assert len(chat.sent) == 1
+    shown = one if "The first." in texts(chat)[0] else two
+    chat.press(f"d-yes:{shown}")
+    talk.turns(2)
+    assert len(chat.sent) == 2  # the next one, without asking again
+    chat.press(f"d-later:{two if shown == one else one}")
+    talk.turns(2)
+    assert len(chat.sent) == 2
+
+
 def test_a_stranger_presses_in_vain(talk, chat):
     approving()
     key = draft()
