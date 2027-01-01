@@ -1336,6 +1336,7 @@ class Settings
     def platform_url(self, platform: str) -> str
     def stored_credential(self, platform: str, key: str) -> str
     def profile_dir(self, platform: str) -> Path
+    def theme(self) -> str
     def timezone(self) -> str
     def posting_windows(self) -> str
     def sched_spread_minutes(self) -> float

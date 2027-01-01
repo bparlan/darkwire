@@ -97,7 +97,7 @@ function control(row) {
     case 'choice': {
         const select = el('select', { id, disabled: row.locked });
         for (const choice of row.choices) {
-            select.append(el('option', { value: choice, selected: choice === row.value, text: choice }));
+            select.append(el('option', { value: choice, selected: choice === row.value, text: row.option_labels[choice] || choice }));
         }
         return select;
     }
@@ -353,6 +353,7 @@ async function saveAll() {
         const { ok, status, data } = await send('PUT', '/api/settings', { values });
         if (ok) {
             render(data);
+            if (values.theme) window.ownwireTheme.set(values.theme);
             setStatus(`Saved: ${changed.map((row) => row.label).join(', ')}.`, 'ok');
         } else if (status === 422 && data?.detail?.errors) {
             setStatus('Nothing was saved: fix the marked settings.', 'error');

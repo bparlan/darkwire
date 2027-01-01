@@ -108,7 +108,7 @@ def test_every_setting_has_one_place_and_few_are_everyday(client):
     for row in rows:
         by_place.setdefault(row["place"], set()).add(row["key"])
     assert set(by_place) == {"everyday", "platforms", "advanced"}
-    assert len(by_place["everyday"]) <= 12
+    assert len(by_place["everyday"]) <= 13  # the theme was the 13th (M50S5)
     assert by_place["platforms"] == {
         "publishable_platforms",
         "api_platforms",

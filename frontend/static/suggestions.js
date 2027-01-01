@@ -257,6 +257,7 @@ export async function loadSuggestions(options = {}) {
             say(cards.length ? `${cards.length} open` : 'Nothing to suggest right now.', cards.length ? 'warn' : 'muted');
         }
         document.getElementById('suggestions-list').replaceChildren(...cards.map(cardItem));
+        document.getElementById('suggestions-card').hidden = !cards.length;
     } catch (err) {
         say(`Suggestions failed to load: ${err.message}`, 'error');
     }

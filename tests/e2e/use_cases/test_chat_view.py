@@ -17,7 +17,7 @@ def test_chat_is_hidden_while_ai_is_off(page: Page, dashboard_base_url: str) -> 
     page.goto(f"{dashboard_base_url}/")
     expect(tab(page, "Suggestions")).to_be_visible()
     expect(page.locator("#open-chat")).to_be_hidden()
-    page.keyboard.press("c")
+    page.keyboard.press("h")
     expect(page.locator("#chat-drawer")).to_be_hidden()
 
     page.goto(f"{dashboard_base_url}/#chat")
@@ -72,7 +72,7 @@ def test_chat_stays_beside_the_page_and_a_confirmation_shows_there(
     expect(row).to_be_visible()
 
     drawer = page.get_by_role("complementary", name="Chat")
-    page.get_by_role("button", name="Chat, key c").click()
+    page.get_by_role("button", name="Chat, key h").click()
     field = drawer.get_by_label("Your question")
     expect(field).to_be_focused()
     field.fill("What about it?")

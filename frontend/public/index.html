@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="color-scheme" content="dark">
+    <meta name="color-scheme" content="dark light">
+    <script src="/static/theme.js"></script>
     <title>ownwire</title>
     <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/static/icon-180.png">
@@ -33,13 +34,13 @@
         <aside id="sidebar" class="sidebar">
             <h1 class="rail-title" title="A quiet, local-first wire that surfaces what matters and keeps your channels alive on every platform.">
                 <span class="rail-subtitle">Stay on the wire, stay off the grind.</span>
-                <span class="rail-brand"><span class="brand-own">own</span><span class="brand-wire">wire</span></span>
+                <span class="rail-brand"><span class="brand-own"><span class="brand-o">o</span>wn</span><span class="brand-wire">wire</span></span>
             </h1>
 
             <div class="rail-new">
                 <button type="button" id="rail-new-idea" data-help="frame.new" aria-label="New idea, key n">+ New idea <kbd>n</kbd></button>
                 <button type="button" id="open-command" data-help="frame.find" aria-label="Find a page, campaign or command">Find <kbd id="open-command-key">⌘K</kbd></button>
-                <button type="button" id="open-chat" data-help="frame.chat" aria-label="Chat, key c" aria-expanded="false" aria-controls="chat-drawer" hidden>Chat <kbd>c</kbd></button>
+                <button type="button" id="open-chat" data-help="frame.chat" aria-label="Chat, key h" aria-expanded="false" aria-controls="chat-drawer" hidden>Chat <kbd>h</kbd></button>
             </div>
             <nav class="rail-nav" aria-label="Main navigation">
                 <button type="button" class="nav-item" data-open="today" data-help="menu.today" aria-current="page" aria-label="Today" aria-describedby="nav-today-status">
@@ -549,12 +550,12 @@
                 <div class="card">
                     <div class="view-head">
                         <h2 class="page-title">Review</h2>
+                        <p id="review-note" class="review-note" role="status" aria-live="polite"></p>
                         <button id="review-refresh-btn" data-help="review.refresh" type="button">Refresh</button>
                     </div>
                     <p id="review-summary" class="view-summary">Loading…</p>
                     <p id="review-off" class="muted" hidden></p>
                     <p id="review-keys" class="muted keys-hint" data-about><kbd>Enter</kbd> take the step and go on · <kbd>1</kbd>–<kbd>9</kbd> drop or keep · <kbd>k</kbd> keep the old text · <kbd>j</kbd> next text · <kbd>e</kbd> edit · <kbd>r</kbd> new version · <kbd>←</kbd>/<kbd>→</kbd> other idea · <kbd>z</kbd> undo</p>
-                    <p id="review-note" class="review-note" role="status" aria-live="polite"></p>
                 </div>
                 <div id="review-list" class="review-list"></div>
                 <div id="review-trust" class="card" hidden>
@@ -749,33 +750,35 @@
                     <p class="muted" data-about>ownwire reads your own posts of the last 90 days through each platform's official API, once a week, and proposes changes that fit how you already post. Accept runs exactly the change shown; Dismiss hides a card until its data changes. Nothing is posted or approved from here.</p>
                     <ul id="suggestions-sources" class="engagement-sources"></ul>
                 </div>
-                <div class="card">
+                <div class="card" id="suggestions-card" hidden>
                     <ol id="suggestions-list" class="inbox-list" aria-label="Suggestion cards"></ol>
                 </div>
-                <div class="card" id="progress-week-card">
+                <div class="card card--half" id="progress-week-card">
                     <h3>This week</h3>
                     <p id="progress-streak" class="view-summary">—</p>
                     <ol id="progress-weeks" class="progress-steps" aria-label="Recent weeks"></ol>
                     <p id="progress-recap-head" class="muted"></p>
                     <ul id="progress-recap" class="engagement-sources" aria-label="Last week against your 90-day average"></ul>
                 </div>
+                <div class="card card--half" id="progress-quests-card">
+                    <h3>Quests</h3>
+                    <p class="muted" data-about>Gaps you or an agent can pick up. Agents read the same list (<code>quests.list</code>) and work missing drafts with <code>drafts.generate</code>.</p>
+                    <ol id="progress-quests" class="inbox-list" aria-label="Quests"></ol>
+                </div>
                 <div class="card" id="progress-setup-card">
                     <h3>Setup</h3>
                     <p class="muted" data-about>The platforms you turned on, each with its steps from connected to two weeks of runway. Every step says what it unlocks. Hide this and the quests under Settings → Advanced.</p>
                     <ol id="progress-ladder" class="progress-ladder" aria-label="Setup progress per platform"></ol>
                 </div>
-                <div class="card" id="progress-quests-card">
-                    <h3>Quests</h3>
-                    <p class="muted" data-about>Gaps you or an agent can pick up. Agents read the same list (<code>quests.list</code>) and work missing drafts with <code>drafts.generate</code>.</p>
-                    <ol id="progress-quests" class="inbox-list" aria-label="Quests"></ol>
-                </div>
                 <div class="card" id="progress-scorecard-card">
                     <h3>Scorecard</h3>
                     <p class="muted" data-about>How review treated the drafts each origin asked for, per platform and idea kind. Bands are reported only; nothing unlocks yet.</p>
+                    <div class="table-wrap">
                     <table class="stats-table" aria-label="Scorecard">
                         <thead><tr><th scope="col">Origin</th><th scope="col">Platform</th><th scope="col">Kind</th><th scope="col">Reviewed</th><th scope="col">Unchanged</th><th scope="col">Edited</th><th scope="col">Rejected</th><th scope="col">Band</th><th scope="col">Next</th></tr></thead>
                         <tbody id="progress-scorecard"></tbody>
                     </table>
+                    </div>
                 </div>
             </section>
 
@@ -932,12 +935,14 @@
                     <h2 class="page-title">Categories</h2>
                     <p class="muted" data-about>How often ideas of one kind post. An idea follows its category unless you give it its own frequency in New idea or Edit idea.</p>
                     <p id="categories-status" class="view-summary" role="status" aria-live="polite"></p>
+                    <div class="categories-wide"><div>
                     <div id="categories-list"></div>
                     <form id="category-add-form" class="category-add" novalidate>
                         <label for="category-add">New category</label>
                         <input type="text" id="category-add" data-help="category.new" maxlength="40" placeholder="e.g. Events">
                         <button type="submit" data-help="category.add">Add</button>
                     </form>
+                    </div><div>
                     <h3>Regular posts a week</h3>
                     <div class="table-wrap">
                         <table class="fit-table">
@@ -946,6 +951,7 @@
                         </table>
                     </div>
                     <div id="categories-proposal"></div>
+                    </div></div>
                 </div>
             </section>
 
@@ -980,7 +986,7 @@
                         <h2 class="page-title">Scheduler</h2>
                         <button id="sched-refresh-btn" data-help="sched.refresh" type="button" aria-label="Refresh scheduler">Refresh</button>
                     </div>
-                    <dl class="facts">
+                    <dl class="facts facts--wide">
                         <dt>Mode</dt>
                         <dd><span id="sched-mode">-</span> <button type="button" class="link-button" data-help="settings.mode" data-go="today">Change on Today</button></dd>
                         <dt>Publishing</dt>

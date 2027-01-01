@@ -5,6 +5,7 @@ import { installActivityTracking } from './activity.js';
 import { installHelp } from './help.js';
 import { bindPageHelp } from './page_help.js';
 import { bindAddText } from './add_text.js';
+import { bindKeys, navigationKey } from './keys.js';
 import { bindCategories } from './categories.js';
 import { bindBrandInserter, bindIdeaEditor } from './idea_edit.js';
 import { fitWordmark, startRail } from './rail.js';
@@ -45,6 +46,7 @@ buildPlatformPicker('share-platforms');
 bindPageHelp();
 bindAddText();
 bindCategories();
+bindKeys();
 renderIdeasLegend();
 bindIdeas();
 for (const button of document.querySelectorAll('[data-picker-target]')) {
@@ -233,7 +235,7 @@ document.addEventListener('keydown', (event) => {
     } else if (event.key === 'n') {
         event.preventDefault();
         openIdeaDialog();
-    } else if (event.key === 'c') {
+    } else if (event.key === 'h') {
         if (document.getElementById('open-chat').hidden) return;
         event.preventDefault();
         openChat();
@@ -255,6 +257,8 @@ document.addEventListener('keydown', (event) => {
             : Math.max(current - 1, 0);
         rows[next].focus();
         rows[next].scrollIntoView({ block: 'nearest' });
+    } else if (navigationKey(event)) {
+        event.preventDefault();
     }
 });
 

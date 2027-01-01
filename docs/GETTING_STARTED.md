@@ -233,7 +233,7 @@ ownwire never retries an unclear result on its own.
 
 ## Optional extras
 
-- **Chat:** with a language model configured, **Chat** (key `c`) opens
+- **Chat:** with a language model configured, **Chat** (key `h`) opens
   beside any page, answers from your data and proposes changes you confirm.
 - **Find:** `Cmd K` or `Ctrl K` jumps to any page, idea, setting or command.
 - **Agents:** an agent (Claude Code or another MCP client) can work through

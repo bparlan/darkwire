@@ -128,6 +128,12 @@ just install-agent   # optional: start at login
 | **Inbox** | |
 | **Setup** | Platforms · Audiences · Categories · Settings |
 
+**Keys:** the letter on a menu button opens that page (**t** Today, **l** Library, **c** Calendar, **i** Inbox, **s** Setup). Shift and the letter on a
+tab opens that tab of the page you are on. **n** is a new idea, **h** the chat, **z** takes the last step back. In Review its own keys come first.
+No key works while you type.
+
+**Colours:** *Setup → Settings → Theme*.
+
 Where this guide names a page, for example *All drafts* or *Platforms*, it is one
 of these tabs. Every tab has an address (`http://127.0.0.1:8000/#review`), so
 bookmarks, a reload and the browser's Back button work. `n` or **New idea** in
@@ -173,7 +179,7 @@ Approving is not in the box: it opens Review, where you see the text.
 
 ## Chat (when AI is on)
 
-**Chat** in the left panel, or `c`, opens a drawer beside the page you are on; it
+**Chat** in the left panel, or `h`, opens a drawer beside the page you are on; it
 stays while you change pages. *Enter* sends. An answer can take a minute;
 after 90 seconds Chat gives up and you ask again. What
 it proposes waits in the drawer until you press *Confirm*. *Esc* closes it.

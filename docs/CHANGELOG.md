@@ -1,5 +1,27 @@
 ## [Unreleased]
 
+## [0.68.0] - 2027-01-01
+
+Pages use the width of the window (M50S4). No schema change.
+
+### Changed
+- **Settings:** the advanced settings stand in columns, like the others.
+- **Side by side** where there is room: the texts in Review, notes, audiences, the setup steps, *This week* and *Quests*, categories and their
+  table, the scheduler's facts. Comparing an old text with a new one, and editing, still take the whole width.
+- The logo in the left panel is in small letters. The message screen under it is larger, and so is its text.
+- Results show platforms by name and no ids.
+- **Left panel:** the buttons have one height, *Needs you* and *Next* too. The logo stands closer to the line above it, and its o and w closer together.
+- Chat opens with **h**; **c** now opens the Calendar.
+
+### Added
+- **Themes**, in *Settings*: ownwire black (as before), Monokai Pro Light and Dracula. The choice is saved with ownwire, so every device shows it.
+- **Shortcut letters,** written on the buttons. Menu: **t** Today, **l** Library, **c** Calendar, **i** Inbox, **s** Setup. Tabs of the open page: Shift and
+  the letter on the tab.
+
+### Fixed
+- An empty box on *Suggestions* when there is nothing to suggest.
+- Hard-to-read purple text on *Suggestions*; a cut-off column in *Results*; a cut-off sentence on an empty *Brand Ledger*.
+
 ## [0.67.1] - 2027-01-01
 
 ### Fixed

@@ -219,6 +219,11 @@ class Settings:
 
     # --- Operator settings: resolved by the registry (saved > env > default) ---
     @property
+    def theme(self) -> str:
+        """The dashboard's colours; registry ``theme`` (M50S5)."""
+        return str(registry.get("theme"))
+
+    @property
     def timezone(self) -> str:
         """IANA timezone name; registry ``timezone`` (no env var); default ``UTC``."""
         return str(registry.get("timezone"))

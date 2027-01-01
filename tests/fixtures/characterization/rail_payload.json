@@ -248,8 +248,9 @@
     "state": "never",
     "tick_seconds": 60.0
   },
+  "theme": "ownwire-black",
   "timezone": "UTC",
-  "version": "0.67.1",
+  "version": "0.68.0",
   "window": {
     "always": true,
     "closes_at": null,

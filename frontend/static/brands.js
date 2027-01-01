@@ -279,7 +279,7 @@ export async function loadBrands() {
             title.textContent = 'No brands yet.';
             const copy = document.createElement('p');
             copy.className = 'muted';
-            copy.textContent = 'Add a key, display name and optional baseline hashtag above, then set each platform handle. Drafts reference the brand with {{brand:key}}; unresolved tokens block publishing.';
+            copy.textContent = 'Add a name, then its account on each platform.';
             const action = helped(document.createElement('button'), 'brands.add');
             action.type = 'button';
             action.textContent = 'Add the first brand';

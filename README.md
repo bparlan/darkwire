@@ -201,7 +201,7 @@ Publishing needs *Publishing enabled* (`PUBLISH_ENABLED`) and the platform in
 | Suggestions | setup checklist, quests, scorecard, weekly recap, suggestion cards |
 | Settings | everyday settings, the rest under Advanced, a search, one Save bar |
 
-`Cmd K` or `Ctrl K` finds any page, campaign, setting or command. Chat (`c`, when a
+`Cmd K` or `Ctrl K` finds any page, campaign, setting or command. Chat (`h`, when a
 model is configured) opens beside any page; its changes wait for your confirmation.
 
 The same actions are available from the command line

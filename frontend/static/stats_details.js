@@ -94,9 +94,9 @@ function renderOverdue(data) {
     body.replaceChildren(
         ...overdue.map((item) =>
             row([
-                header(`${item.topic} (${item.idea_id})`),
+                header(item.topic),
                 item.type,
-                item.platform,
+                PLATFORM_LABELS[item.platform] || item.platform,
                 item.days_since === null ? 'never' : `${item.days_since} days ago`,
             ]),
         ),

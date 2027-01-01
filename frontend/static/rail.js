@@ -263,7 +263,9 @@ export async function refreshRail() {
     }
     inFlight = (async () => {
         try {
-            render(await getJSON('/api/rail'));
+            const data = await getJSON('/api/rail');
+            window.ownwireTheme.set(data.theme);
+            render(data);
         } catch (err) {
             const updated = byId('live-updated');
             updated.textContent = `Update failed: ${err.message}`;

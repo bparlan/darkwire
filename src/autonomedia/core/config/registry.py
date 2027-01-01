@@ -101,6 +101,12 @@ API_PLATFORMS = {
     "threads": "Threads",
     "facebook_pages": "Facebook Page via Buffer",
 }
+#: The dashboard's colour themes (``frontend/static/app.css``), the first by default.
+THEMES = {
+    "ownwire-black": "ownwire black",
+    "monokai-pro-light": "Monokai Pro Light",
+    "dracula": "Dracula",
+}
 #: ``PUBLISH_PLATFORMS=none``: an empty value would mean the default.
 NO_PLATFORM = "none"
 LIST_MAX_ITEMS = 30
@@ -152,6 +158,17 @@ class SettingSpec:
 
 
 REGISTRY: tuple[SettingSpec, ...] = (
+    SettingSpec(
+        "theme",
+        "General",
+        "Theme",
+        "The colours of ownwire, on every device you open it on.",
+        "choice",
+        next(iter(THEMES)),
+        choices=tuple(THEMES),
+        choice_labels=tuple(THEMES.items()),
+        place="everyday",
+    ),
     SettingSpec(
         "timezone",
         "General",
@@ -1378,6 +1395,8 @@ def describe() -> dict[str, Any]:
         if spec.kind in ("platforms", "platform_ints", "platform_texts"):
             options = list(PLATFORMS)
             labels = {name: PLATFORM_META[name].label for name in options}
+        elif spec.kind == "choice":
+            options, labels = [], dict(spec.choice_labels)
         elif spec.kind == "options":
             options = list(spec.choices)
             labels = dict(spec.choice_labels)
