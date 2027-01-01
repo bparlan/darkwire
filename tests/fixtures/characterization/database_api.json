@@ -228,6 +228,7 @@
   "save_content",
   "save_observed_posts",
   "saved_audiences",
+  "schedule_fingerprint",
   "schedule_snapshot",
   "set_brand_handle",
   "set_idea_kind",

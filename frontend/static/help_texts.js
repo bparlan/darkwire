@@ -138,6 +138,8 @@ export const HELP = {
     'idea.tab-schedule': 'When it posts in the next 7 days, and what holds the rest back.',
     'idea.tab-results': 'Every attempt to post it, with links to the posts.',
     'idea.edit': 'Opens the idea to change its text, frequency or platforms. Texts already written stay as they are.',
+    'idea.add-text': 'Adds another text on this topic: other words, or another language. The texts take turns.',
+    'idea.text': 'Write it as you want it. ownwire shapes it for each platform, in the language you write in.',
     'idea.leave': 'Takes this text out of the campaign; it then posts on its own rhythm. You can undo it.',
     'idea.text': 'Write or paste your text. Links, #tags and known brands are found for you.',
     'idea.base': 'Your own text, from which the platform texts are made. Texts already written stay until you ask for new ones.',

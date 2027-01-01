@@ -1,5 +1,6 @@
 """The one read the scheduler's view is built from."""
 
+import hashlib
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -11,6 +12,35 @@ from autonomedia.core.status import (
 
 #: Recent publishes: the link window, the gaps, and the last week's share (M47).
 RECENT_HOURS = 9 * 24.0
+
+
+#: What the scheduler decides by. Times of checks and counters are left out:
+#: they change every minute and move no post.
+_DECIDES = (
+    "SELECT id, idea_id, approved_at, paused_at, rejected_at, pinned_at, veto_until, "
+    "media_id, media_alt, replaces FROM contents "
+    "WHERE approved_at IS NOT NULL OR replaces IS NOT NULL ORDER BY id",
+    "SELECT id, kind, type, platforms, link_url, cooldown_hours, lifetime_days, "
+    "max_gap_days, campaign_id, right_away, paused_at, archived_at "
+    "FROM ideas ORDER BY id",
+    "SELECT COUNT(*), MAX(id), SUM(status = 'published') FROM post_history",
+    "SELECT platform, status, paused_at FROM connections ORDER BY platform",
+    "SELECT key, value FROM settings ORDER BY key",
+    "SELECT name, value FROM runtime_flags "
+    "WHERE name = 'halt' OR name LIKE 'halt:%' OR name LIKE 'first_post:%' "
+    "ORDER BY name",
+)
+
+
+def schedule_fingerprint() -> str:
+    """Equal as long as nothing changed that could move a planned post."""
+    digest = hashlib.sha256()
+    with _db_lock:
+        conn = get_pool()
+        for query in _DECIDES:
+            for row in conn.execute(query):
+                digest.update(repr(tuple(row)).encode())
+    return digest.hexdigest()
 
 
 def schedule_snapshot(now: datetime | None = None) -> dict[str, Any]:

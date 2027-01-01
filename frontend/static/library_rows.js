@@ -19,7 +19,7 @@ export function groupIdeas(ideas, campaigns) {
     for (const idea of ideas) {
         const key = idea.campaign_id || idea.id;
         if (!groups.has(key)) groups.set(key, { key, ideas: [] });
-        groups.get(key).ideas.push(idea);
+        groups.get(key).ideas.unshift(idea); // the list is newest first; Text 1 is the oldest
     }
     return [...groups.values()].map((group) => {
         const [first] = group.ideas;

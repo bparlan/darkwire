@@ -97,8 +97,9 @@ def test_contents_section_lists_append_only_drafts(
     expect(_view(page, "Ideas view")).to_be_hidden()
     expect(tab(page, "All drafts")).to_have_attribute("aria-current", "page")
 
-    expect(contents_view).to_contain_text("Latest draft per idea and platform")
-    expect(contents_view).to_contain_text("Spec")
+    contents_view.get_by_role("button", name="About All drafts").click()
+    expect(contents_view.get_by_text("The newest text per idea")).to_be_visible()
+    expect(contents_view).to_contain_text("Version")
     expect(
         contents_view.get_by_role("button", name="Apply filters", exact=True)
     ).to_be_visible()

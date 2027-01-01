@@ -10,6 +10,8 @@ is written, and the copy is deleted afterwards.
 
 Assumptions, stated in the result: the app runs the whole time (no sleep),
 sessions stay as they are now, and no new variant is approved meanwhile.
+After the operator moved a post (``hold``), the others keep the day and window
+they had: :func:`settle` gives those that would shift without need their old time.
 The scheduler mode and the publishing switch are reported, not applied: the
 forecast shows what *would* go out once the scheduler is live.
 """
@@ -23,7 +25,7 @@ import os
 import sqlite3
 import sys
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -89,6 +91,147 @@ def _record(conn: sqlite3.Connection, row: dict[str, Any], at: datetime) -> None
     conn.commit()
 
 
+def _leave_out_idle_platforms() -> None:
+    """Take texts for platforms that are off out of the copy: they never post.
+
+    They ask for no room and hold nobody back, so the picks stay the same; a
+    text less is judged at every step. The idea that posted first stays: when
+    the rhythm has settled is counted from it.
+    """
+    from autonomedia.core.config import settings
+    from autonomedia.core.database import get_pool
+
+    on = sorted(settings.publishable_platforms)
+    marks = ", ".join("?" for _ in on)
+    conn = get_pool()
+    conn.execute(
+        f"UPDATE contents SET approved_at = NULL WHERE platform NOT IN ({marks}) "
+        "AND idea_id IS NOT (SELECT p.idea_id FROM post_history p "
+        "JOIN contents c ON c.idea_id = p.idea_id AND c.approved_at IS NOT NULL "
+        "WHERE p.status = 'published' ORDER BY p.last_posted_at LIMIT 1)",
+        on,
+    )
+    conn.commit()
+
+
+def slot(at: str) -> tuple[str, str]:
+    """The day and posting window of a time: what a post keeps when others move."""
+    from autonomedia.core import windows
+    from autonomedia.core.config import settings
+    from autonomedia.core.timeutil import local_zone
+
+    when = datetime.fromisoformat(at)
+    window = windows.state(when, settings.posting_windows, settings.timezone)
+    closes = window["closes_at"] if window["open"] else None
+    day = when.astimezone(local_zone()).date().isoformat()
+    return day, closes.isoformat() if closes else ""
+
+
+#: Rounds of giving posts their old time back before the plan is taken as it is.
+SETTLE_ROUNDS = 3
+
+
+def settle(start: datetime, days: int, hold: dict[str, Any]) -> dict[str, Any]:
+    """The days after a move, with every other post where it was if it can be.
+
+    ``hold`` has the ``moved`` post's id and ``shown``: the time each planned post
+    had before; ``soft`` are posts an earlier move kept in place, which are free
+    again. A post that would change its day or window gets its old time as a set
+    one (``kept``); one that cannot go out there is left to the scheduler.
+    """
+    from autonomedia.core.config import settings
+    from autonomedia.core.database import get_pool
+
+    conn = get_pool()
+
+    def run() -> tuple[list[dict[str, Any]], dict[str, str]]:
+        conn.execute("DELETE FROM post_history WHERE published_url = 'forecast'")
+        conn.commit()
+        found = simulate(start, days)
+        return found, {pick["content_id"]: pick["at"] for pick in found}
+
+    def pin(ids: Iterable[str], at: bool) -> None:
+        conn.executemany(
+            "UPDATE contents SET pinned_at = ? WHERE id = ? AND approved_at NOT NULL",
+            [(shown[key] if at else None, key) for key in ids],
+        )
+        conn.commit()
+
+    moved = hold["moved"]
+    conn.executemany(
+        "UPDATE contents SET pinned_at = NULL WHERE id = ?",
+        [(key,) for key in hold.get("soft", ())],
+    )
+    #: The times the operator set: they come before any post that only stays.
+    chosen = {
+        row["id"]: str(row["pinned_at"])
+        for row in conn.execute(
+            "SELECT id, pinned_at FROM contents WHERE pinned_at NOT NULL"
+        )
+    }
+    platform_of = {
+        found["id"]: found["platform"]
+        for found in conn.execute("SELECT id, platform FROM contents")
+    }
+    gap = timedelta(minutes=settings.sched_min_gap_minutes)
+
+    def has_to_go(key: str) -> bool:
+        """A chosen post takes this one's place: its platform's only one, or gap."""
+        platform = platform_of[key]
+        one_a_day = settings.sched_platform_caps.get(platform) == 1
+        when = datetime.fromisoformat(shown[key])
+        return any(
+            abs(when - datetime.fromisoformat(at)) < gap
+            or (one_a_day and slot(shown[key])[0] == slot(at)[0])
+            for other, at in chosen.items()
+            if platform_of[other] == platform
+        )
+
+    shown = {
+        key: at
+        for key, at in hold["shown"].items()
+        if key != moved
+        and key in platform_of
+        and key not in chosen
+        and datetime.fromisoformat(at) > start
+        and datetime.fromisoformat(at) < start + timedelta(days=days)
+    }
+    picks, where = run()
+    on_time = {
+        k for k, at in chosen.items() if k in where and slot(where[k]) == slot(at)
+    }
+    free = {key for key in shown if has_to_go(key)}
+    kept: set[str] = set()
+
+    def shifted(keys: Iterable[str]) -> set[str]:
+        return {
+            key
+            for key in keys
+            if key not in where or slot(where[key]) != slot(shown[key])
+        }
+
+    for _ in range(SETTLE_ROUNDS):
+        astray = shifted(shown.keys() - free - kept)
+        if not astray:
+            break
+        pin(astray, at=True)
+        kept |= astray
+        picks, where = run()
+        lost = shifted(kept)
+        pushed = {
+            platform_of[key]
+            for key in on_time
+            if key not in where or slot(where[key]) != slot(chosen[key])
+        }
+        lost |= {key for key in kept if platform_of[key] in pushed}
+        if lost:
+            pin(lost, at=False)
+            kept -= lost
+            free |= lost
+            picks, where = run()
+    return {"picks": picks, "kept": {key: shown[key] for key in sorted(kept)}}
+
+
 def simulate(start: datetime, days: int) -> list[dict[str, Any]]:
     """Step the real selector; run only against a copy (see ``main``)."""
     from autonomedia import scheduler
@@ -99,7 +242,7 @@ def simulate(start: datetime, days: int) -> list[dict[str, Any]]:
     now = start
     end = start + timedelta(days=days)
     while now < end:
-        view = scheduler.schedule_view(now, mode="dry")
+        view = scheduler.schedule_view(now, mode="dry", open_only=True)
         window = view["window"]
         # Set times (M40S1) count to the minute and in or out of a window.
         times = [
@@ -157,9 +300,16 @@ FORECAST_TIMEOUT_SECONDS = 120
 
 
 async def forecast(
-    days: int = DEFAULT_DAYS, start: datetime | None = None
+    days: int = DEFAULT_DAYS,
+    start: datetime | None = None,
+    *,
+    hold: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Copy the database, run the forecast in a child process, return its picks."""
+    """Copy the database, run the forecast in a child process, return its picks.
+
+    With ``hold`` (see :func:`settle`) ``kept`` names the posts that got their old
+    time as a set one; the caller saves those.
+    """
     days = max(1, min(int(days), MAX_DAYS))
     begin = (start or datetime.now(UTC)).replace(second=0, microsecond=0)
     with tempfile.TemporaryDirectory(prefix="autonomedia-forecast-") as folder:
@@ -167,6 +317,7 @@ async def forecast(
         await asyncio.to_thread(copy_database, copy)
         env = {**os.environ, "AUTONOMEDIA_DB_PATH": str(copy)}
         env.pop("AUTONOMEDIA_LOG_FILE", None)
+        given = json.dumps(hold).encode() if hold else None
         with _beside(Path(folder)):
             process = await asyncio.create_subprocess_exec(
                 sys.executable,
@@ -176,13 +327,15 @@ async def forecast(
                 begin.isoformat(),
                 "--days",
                 str(days),
+                *(["--hold"] if hold else []),
                 env=env,
+                stdin=asyncio.subprocess.PIPE if hold else asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )
             try:
                 out, err = await asyncio.wait_for(
-                    process.communicate(), timeout=FORECAST_TIMEOUT_SECONDS
+                    process.communicate(given), timeout=FORECAST_TIMEOUT_SECONDS
                 )
             finally:
                 # Cancelled or timed out: never leave the child running over a
@@ -192,7 +345,7 @@ async def forecast(
                     await process.wait()
     if process.returncode != 0:
         raise RuntimeError(f"forecast failed: {err.decode(errors='replace')[-500:]}")
-    picks = json.loads(out)
+    answer = json.loads(out)
     return {
         "start": begin.isoformat(),
         "days": days,
@@ -202,7 +355,8 @@ async def forecast(
             "and no new variant is approved"
         ),
         **_switches(),
-        "picks": picks,
+        "picks": answer["picks"],
+        "kept": answer["kept"],
     }
 
 
@@ -211,6 +365,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="autonomedia.forecast")
     parser.add_argument("--start", required=True)
     parser.add_argument("--days", type=int, default=DEFAULT_DAYS)
+    parser.add_argument("--hold", action="store_true", help="read it from stdin")
     args = parser.parse_args(argv)
     if "forecast" not in Path(os.environ.get("AUTONOMEDIA_DB_PATH", "")).name:
         sys.exit("refusing to forecast against anything but a forecast copy")
@@ -218,11 +373,23 @@ def main(argv: list[str] | None = None) -> None:
 
     init_db()
     start = datetime.fromisoformat(args.start)
-    json.dump(simulate(start, args.days), sys.stdout)
+    _leave_out_idle_platforms()
+    if args.hold:
+        answer = settle(start, args.days, json.load(sys.stdin))
+    else:
+        answer = {"picks": simulate(start, args.days), "kept": {}}
+    json.dump(answer, sys.stdout)
 
 
 if __name__ == "__main__":
     main()
 
 
-__all__ = ["DEFAULT_DAYS", "MAX_DAYS", "copy_database", "forecast", "simulate"]
+__all__ = [
+    "DEFAULT_DAYS",
+    "MAX_DAYS",
+    "copy_database",
+    "forecast",
+    "settle",
+    "simulate",
+]

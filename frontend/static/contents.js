@@ -572,22 +572,15 @@ export async function loadContents() {
             topicButton.setAttribute('aria-controls', `content-detail-${draft.id}`);
             topicButton.textContent = draft.idea_topic || draft.idea_id;
             topicButton.addEventListener('click', () => toggleContentDetail(draft, topicButton));
-            const ideaId = document.createElement('span');
-            ideaId.className = 'muted-id';
-            ideaId.textContent = draft.idea_id;
-            ideaId.title = draft.idea_id;
-            topicCell.append(topicButton, ideaId);
+            topicCell.append(topicButton);
 
             const platformCell = document.createElement('td');
             platformCell.textContent = PLATFORM_LABELS[draft.platform] || draft.platform;
             const specCell = document.createElement('td');
             const spec = document.createElement('div');
             spec.textContent = draft.spec_id;
-            const source = document.createElement('span');
-            source.className = 'muted-id';
-            source.textContent = `${draft.provider}/${draft.model}`;
-            source.title = source.textContent;
-            specCell.append(spec, source);
+            spec.title = `Written by ${draft.provider}/${draft.model}`;
+            specCell.append(spec);
             const statusCell = document.createElement('td');
             statusCell.appendChild(statusChip(draft.state));
             if (!draft.is_latest) {
@@ -615,8 +608,8 @@ export async function loadContents() {
                 warningsCell.title = warningText;
                 warningsCell.append(count, details);
             } else {
-                warningsCell.textContent = 'clean';
-                warningsCell.title = 'No unresolved brand tokens, not cut off';
+                warningsCell.textContent = '—';
+                warningsCell.title = 'No warning';
             }
             const updatedCell = document.createElement('td');
             updatedCell.className = 'updated-cell';

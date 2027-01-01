@@ -2,19 +2,26 @@
 
 An offer is made in code: ideas with the same topic that are not in one
 campaign. ownwire never joins by itself; the operator accepts, or says *not
-now* and the offer stays away.
+now* and the offer stays away. :func:`add_text` is the short way to a further
+text on a topic: a second idea like the first, joined to it.
 """
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from autonomedia.core.database import (
+    UnknownIdea,
     campaign_ideas,
+    get_idea,
+    join_campaign,
     leave_campaign,
     runtime_json,
+    store_idea,
     update_runtime_json,
 )
+from autonomedia.core.targets import idea_targets
 
 HIDDEN_FLAG = "campaign_offers_hidden"
 EXCERPT_CHARS = 90
@@ -77,6 +84,39 @@ def leave(idea_ids: list[str]) -> dict[str, Any]:
     return result
 
 
+def add_text(idea_id: str, content: str) -> str:
+    """Give an idea one more text, and return the new text's idea id.
+
+    It has the idea's topic, platforms, link, hashtags and rhythm; the texts take
+    turns from then on. Its posts are in the language it is written in.
+
+    Raises:
+        UnknownIdea: there is no such idea, or it is archived.
+        ValueError: the text is empty.
+    """
+    idea = get_idea(idea_id)
+    if idea is None or idea["archived_at"]:
+        raise UnknownIdea(f"unknown idea: {idea_id}")
+    if not content.strip():
+        raise ValueError("write a text first")
+    new = store_idea(
+        idea["topic"],
+        content.strip(),
+        idea_targets(idea["platforms"]),
+        idea["cooldown_hours"],
+        idea["lifetime_days"],
+        idea["kind"],
+        idea["max_gap_days"],
+        category=idea["type"],
+        follow=not idea["own_frequency"],
+        link_url=idea["link_url"],
+        hashtags=json.loads(idea["hashtags"] or "[]"),
+        right_away=bool(idea["right_away"]),
+    )
+    join_campaign([idea_id, new], idea["topic"])
+    return new
+
+
 def overview() -> dict[str, Any]:
     """Campaigns of two or more ideas with their members, and the open offers."""
     rows = campaign_ideas()
@@ -91,4 +131,4 @@ def overview() -> dict[str, Any]:
     return {"campaigns": list(found.values()), "offers": offers(rows)}
 
 
-__all__ = ["hide_offer", "leave", "offers", "overview"]
+__all__ = ["add_text", "hide_offer", "leave", "offers", "overview"]

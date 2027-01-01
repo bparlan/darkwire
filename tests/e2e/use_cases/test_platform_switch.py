@@ -44,6 +44,7 @@ def test_the_ideas_legend_shows_a_real_mark_per_state(
     page: Page, dashboard_base_url: str
 ) -> None:
     page.goto(f"{dashboard_base_url}/#ideas")
+    page.get_by_role("button", name="About Ideas").click()
     legend = page.get_by_role("list", name="What the platform marks mean")
     for text in (
         "approved draft",

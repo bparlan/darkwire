@@ -205,12 +205,27 @@ def schedule_view(
     health: dict[str, bool] | None = None,
     check_session: bool = True,
     mode: str | None = None,
+    open_only: bool = False,
 ) -> dict[str, Any]:
     """Compute the queue; see ``_schedule_view``. Settings are read once."""
     with registry.snapshot():
         return _schedule_view(
-            now, health=health, check_session=check_session, mode=mode
+            now,
+            health=health,
+            check_session=check_session,
+            mode=mode,
+            open_only=open_only,
         )
+
+
+def _still_open(content: dict[str, Any]) -> bool:
+    """Whether the draft could post at all: not posted, and nothing is paused."""
+    return not (
+        content["published_count"]
+        or content["paused_at"]
+        or content["idea_paused_at"]
+        or content["platform_paused_at"]
+    )
 
 
 @dataclass
@@ -829,6 +844,7 @@ def _schedule_view(
     health: dict[str, bool] | None = None,
     check_session: bool = True,
     mode: str | None = None,
+    open_only: bool = False,
 ) -> dict[str, Any]:
     """Compute the queue, next due instants and blocking reasons.
 
@@ -836,12 +852,18 @@ def _schedule_view(
     view can check the derived session status; ``check_session=False`` is for
     dry runs, which must work against an imported library with no profiles.
     ``mode`` overrides the persisted/env mode for a tick's own view.
+    ``open_only`` leaves out the rows of drafts that cannot post any more or are
+    paused (the forecast looks at no others); they still count in the facts.
     """
     current = now or datetime.now(UTC)
     facts = _gather_facts(
         current, health=health, check_session=check_session, mode=mode
     )
-    judged = [(content, _evaluate_row(facts, content)) for content in facts.contents]
+    judged = [
+        (content, _evaluate_row(facts, content))
+        for content in facts.contents
+        if not open_only or _still_open(content)
+    ]
     _yield_turns(judged, current)
     _keep_free(facts, judged)
     rows = [_present_row(facts, content, verdict) for content, verdict in judged]

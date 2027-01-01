@@ -48,7 +48,8 @@ def db(tmp_path, monkeypatch):
         write_session(settings.profile_dir(name), "@operator")
         set_runtime_flag(f"first_post:{name}", '{"url": "https://m/@o/0"}')
     monkeypatch.setenv("PUBLISH_PLATFORMS", "mastodon,bluesky")
-    timeline._cache.clear()
+    timeline.forget()
+    timeline._last.clear()
     try:
         yield
     finally:
@@ -322,6 +323,117 @@ async def test_what_does_not_fit_waits_and_what_is_stopped_says_why(db):
     after_midnight = datetime(2027, 1, 4, 22, 30, tzinfo=UTC)  # 00:30 on Tuesday
     night = await _calendar_at(after_midnight)
     assert night["days"][0] == "2027-01-04"  # Monday night's window is open
+
+
+def _shown(week: dict) -> dict[str, str]:
+    return {p["content_id"]: p["at"] for p in week["posts"] if not p["done"]}
+
+
+def _slots(shown: dict[str, str]) -> dict[str, tuple[str, str]]:
+    return {key: forecast_module.slot(at) for key, at in shown.items()}
+
+
+@pytest.fixture
+def soon(db, monkeypatch):
+    """The calendar works from the real clock: windows that are always ahead."""
+    settings_registry.save({"sched_platform_caps": {"mastodon": 1, "bluesky": 1}})
+    for n in range(5):
+        approved(f"Mast {n}")
+        approved(f"Sky {n}", "bluesky")
+
+
+async def test_moving_one_post_moves_no_other_without_need(soon):
+    before = _shown(await calendar.payload())
+    by_day = sorted(
+        (at, key)
+        for key, at in before.items()
+        if get_content(key)["platform"] == "mastodon"
+    )
+    moved, taken = by_day[3][1], by_day[1][1]
+    at = (datetime.fromisoformat(before[taken]) + timedelta(minutes=20)).isoformat()
+
+    answer = await calendar.move(moved, at, before)
+
+    after = _shown(answer)
+    assert _slots(after)[moved] == _slots(before)[taken]
+    # One post a day: the one that had the day has to go, and nobody else.
+    assert [row["content_id"] for row in answer["displaced"]] == [taken]
+    others = before.keys() - {moved, taken}
+    assert {k: _slots(after).get(k) for k in others} == {
+        k: _slots(before)[k] for k in others
+    }
+
+    # Only the moved post is fixed; the next move may still take any place.
+    fixed = [p["content_id"] for p in answer["posts"] if p["pinned_at"]]
+    assert fixed == [moved]
+    free = next(k for k in others if get_content(k)["platform"] == "mastodon")
+    second = await calendar.move(moved, after[free], after)
+    assert free in [row["content_id"] for row in second["displaced"]]
+    assert second["displaced"][0]["idea_topic"]
+    back = await calendar.undo_move(second["undo"])
+    assert _slots(_shown(back)) == _slots(after)
+
+    week = await calendar.undo_move(answer["undo"])
+    assert _slots(_shown(week)) == _slots(before)
+    pinned = "SELECT COUNT(*) FROM contents WHERE pinned_at IS NOT NULL"
+    assert get_pool().execute(pinned).fetchone()[0] == 0
+
+
+async def test_two_quick_moves_both_hold(soon):
+    """The second move is sent before the page knows what the first displaced."""
+    before = _shown(await calendar.payload())
+
+    def of(platform: str) -> list[str]:
+        mine = [k for k in before if get_content(k)["platform"] == platform]
+        return sorted(mine, key=before.__getitem__)
+
+    mast, sky = of("mastodon"), of("bluesky")
+    first_at, second_at = before[mast[1]], before[sky[1]]
+    await calendar.move(mast[3], first_at, before)
+    as_the_page_shows = {**before, mast[3]: first_at}
+    answer = await calendar.move(sky[3], second_at, as_the_page_shows)
+
+    after = _slots(_shown(answer))
+    assert after[mast[3]] == forecast_module.slot(first_at)
+    assert after[sky[3]] == forecast_module.slot(second_at)
+    assert answer["stuck"] == []
+    assert {p["content_id"] for p in answer["posts"] if p["pinned_at"]} == {
+        mast[3],
+        sky[3],
+    }
+
+
+def test_the_routes_move_and_undo(soon):
+    client = TestClient(app)
+    week = client.get("/api/calendar").json()
+    shown = _shown(week)
+    key = max(shown, key=shown.__getitem__)
+    at = (datetime.now(UTC) + timedelta(days=2)).isoformat()
+    body = {"content_id": key, "at": at, "shown": shown}
+    answer = client.post("/api/calendar/move", json=body).json()
+    assert answer["undo"][0] == {"content_id": key, "at": None, "kept": False}
+    undone = client.post("/api/calendar/undo", json={"times": answer["undo"]})
+    assert undone.status_code == 200 and get_content(key)["pinned_at"] is None
+
+    past = {**body, "at": "2020-01-01T10:00"}
+    assert client.post("/api/calendar/move", json=past).status_code == 422
+    unknown = {**body, "content_id": "nope"}
+    assert client.post("/api/calendar/move", json=unknown).status_code == 404
+    odd = {**body, "shown": {key: "soon"}}
+    assert client.post("/api/calendar/move", json=odd).status_code == 422
+
+
+async def test_the_page_opens_at_once_and_says_when_it_is_out_of_date(db):
+    first = approved("First")
+    await calendar.payload()
+    assert (await calendar.payload(quick=True))["stale"] is False
+    second = approved("Second")  # approved elsewhere: the plan is old
+    quick = await calendar.payload(quick=True)
+    assert quick["stale"] is True and second not in _shown(quick)
+    full = await calendar.payload()
+    assert full["stale"] is False and {first, second} <= _shown(full).keys()
+    pause_content(first)
+    assert first not in _shown(await calendar.payload(quick=True))
 
 
 async def test_a_change_during_a_forecast_is_not_hidden_by_it(db, monkeypatch):

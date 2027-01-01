@@ -1,9 +1,9 @@
 {
-  "active_milestone": "M49",
+  "active_milestone": "M50",
   "pipeline_stage": "Implementation",
   "status": "M48S1 and M48S2 (the screen in the left panel explains every control), M48S4 (fast writing), M45S2 (search and tags for notes) and irregular posting times implemented 2026-12-31 (v0.60.0 to v0.62.0)",
   "last_milestone": "M42",
   "closure_record": "docs/archive/M42-closure.md",
-  "maintenance_tip": "v0.65.1 is current; behaviour in docs/CHANGELOG.md [0.65.1]",
-  "next_action": "M49S1: the blind test on ten real ideas, with the operator, before M49S2. M48S3 (page texts behind a ?) waits for a yes. Open beside it: M43, whose first real article the operator watches"
+  "maintenance_tip": "v0.66.0 is current; behaviour in docs/CHANGELOG.md [0.66.0]",
+  "next_action": "M45S4, the daily question in Telegram, then M45S5, approving there. Open beside it: M43, whose first real article the operator watches"
 }

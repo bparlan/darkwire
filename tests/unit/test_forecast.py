@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from autonomedia import forecast as forecast_module
-from autonomedia import timeline
+from autonomedia import scheduler, timeline
 from autonomedia.browser.session import write_session
 from autonomedia.core import windows
 from autonomedia.core.config import registry, settings
@@ -53,7 +53,8 @@ def db(tmp_path, monkeypatch):
     # confirmed first post (the parent's test patches do not reach it).
     write_session(settings.profile_dir("mastodon"), "@operator")
     set_runtime_flag("first_post:mastodon", '{"url": "https://m/@o/0"}')
-    timeline._cache.clear()
+    timeline.forget()
+    timeline._last.clear()
     try:
         yield
     finally:
@@ -129,6 +130,33 @@ async def test_what_lies_beside_the_database_counts_too(db, monkeypatch):
     assert file.read_text() == '{"access_token": "t", "instance": "m.example"}'
     assert [path.name for path in tokens.iterdir()] == ["mastodon.json"]
     assert sorted(path.name for path in settings.media_dir.rglob("*")) == stored
+
+
+def test_leaving_out_what_cannot_post_changes_no_pick(db, tmp_path, monkeypatch):
+    """Platforms that are off and drafts that are done are skipped for speed."""
+    for n in range(4):
+        approved(n)
+        approved(n + 10, "lens")
+    paused = approved(20)
+    get_pool().execute("UPDATE contents SET paused_at = 'x' WHERE id = ?", (paused,))
+    get_pool().commit()
+
+    def picks() -> list[tuple[str, str]]:
+        found = [(p["content_id"], p["at"]) for p in forecast_module.simulate(START, 3)]
+        get_pool().execute("DELETE FROM post_history")
+        get_pool().commit()
+        return found
+
+    real = scheduler.schedule_view
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            scheduler,
+            "schedule_view",
+            lambda now, mode, open_only: real(now, mode=mode),
+        )
+        everything = picks()
+    forecast_module._leave_out_idle_platforms()
+    assert everything and picks() == everything
 
 
 async def test_the_forecast_days_are_clamped(db):

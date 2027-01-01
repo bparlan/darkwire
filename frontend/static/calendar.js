@@ -5,7 +5,7 @@
 // another window, or open it and write a time; it then goes out at that time,
 // before anything else. Only its time changes, never its text or approval.
 
-import { helped } from './help.js';
+import { helped, tell } from './help.js';
 import { getJSON, sendJSON } from './api.js';
 import { platformIcon } from './icons.js';
 import { refreshRail } from './rail.js';
@@ -23,6 +23,8 @@ let ticket = 0; // only the newest answer renders
 let week = 0;
 let dragged = null; // the post on its way to another window
 let open = null; // the post the time dialog is about
+let late = false; // an answer came while a post was being dragged
+const known = new Map(); // week → its last answer, shown at once when turning back
 
 function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -48,14 +50,23 @@ function fieldValue(iso) {
     return new Intl.DateTimeFormat('sv-SE', { ...parts, timeZone: data.timezone }).format(new Date(iso)).replace(' ', 'T');
 }
 
-// The first quarter of an hour in a window that leaves the gaps to posts whose
-// time is fixed; the others move out of the way by themselves.
-function freeTime(cell, post) {
-    const fixed = data.posts.filter((other) => (other.done || other.pinned_at) && other.content_id !== post.content_id);
+// The instant of a datetime-local value on the operator's clock.
+function instantOf(value) {
+    const asUtc = new Date(`${value}Z`).getTime();
+    let at = asUtc;
+    // Twice: the first guess may fall on the other side of a clock change.
+    for (let n = 0; n < 2; n += 1) at = asUtc - (new Date(`${fieldValue(new Date(at).toISOString())}Z`).getTime() - at);
+    return new Date(at).toISOString();
+}
+
+const isFixed = (post) => post.done || Boolean(post.pinned_at);
+
+// The first quarter of an hour in a window that keeps the pauses to `others`.
+function clearTime(cell, post, others) {
     const earliest = Math.max(new Date(cell.opens).getTime(), Date.now() + LEAD_MS);
     const closes = new Date(cell.closes).getTime();
     for (let at = Math.ceil(earliest / STEP_MS) * STEP_MS; at < closes; at += STEP_MS) {
-        const clear = fixed.every((other) => {
+        const clear = others.every((other) => {
             const same = other.platform === post.platform;
             const gap = Math.max(data.gaps.global_minutes, same ? data.gaps.platform_minutes : 0);
             return Math.abs(new Date(other.at).getTime() - at) >= gap * MINUTE_MS;
@@ -65,37 +76,123 @@ function freeTime(cell, post) {
     return null;
 }
 
+// Where nobody has to move, or else where only posts without a fixed time do.
+function freeTime(cell, post) {
+    const others = data.posts.filter((other) => other.content_id !== post.content_id);
+    return clearTime(cell, post, others) || clearTime(cell, post, others.filter(isFixed));
+}
+
 const isOver = (cell) => new Date(cell.closes).getTime() <= Date.now() + LEAD_MS;
 
-async function changed() {
-    await loadCalendar();
+// Why a day takes no further post of this platform, or null.
+function fullDay(day, post) {
+    const cap = data.caps[post.platform];
+    const fixed = data.posts.filter((other) => isFixed(other) && other.day === day
+        && other.platform === post.platform && other.content_id !== post.content_id);
+    if (cap === undefined || fixed.length < cap) return null;
+    return `${labelOf(post.platform)} takes ${cap} ${cap === 1 ? 'post' : 'posts'} a day, and that day has ${cap === 1 ? 'one with a fixed time' : 'them'} already.`;
+}
+
+// --- moving a post ------------------------------------------------------------
+// The page shows a move at once; the server saves it, works the days out again
+// and answers with what really happens. Answers that a newer move has overtaken
+// are not shown.
+let line = Promise.resolve(); // moves go to the server one after the other
+let underway = 0;
+
+function inLine(work) {
+    underway += 1;
+    const done = line.then(work);
+    line = done.catch(() => {}).finally(() => { underway -= 1; });
+    return done;
+}
+
+function placeOf(at) {
+    const when = new Date(at).getTime();
+    for (const [row, { cells }] of data.rows.entries()) {
+        const cell = cells.find(({ opens, closes }) => new Date(opens).getTime() <= when && when < new Date(closes).getTime());
+        if (cell) return { row, day: cell.day };
+    }
+    return { row: null, day: fieldValue(at).slice(0, 10) };
+}
+
+// The week as it looks with this post at its new time; the others stay.
+function withMove(post, at) {
+    const without = (list) => list.filter((entry) => entry.content_id !== post.content_id);
+    const posts = at
+        ? [...without(data.posts), { ...post, done: false, url: null, at, pinned_at: at, ...placeOf(at) }]
+        : data.posts.map((entry) => (entry.content_id === post.content_id ? { ...entry, pinned_at: null } : entry));
+    return {
+        ...data,
+        posts: posts.sort((a, b) => a.at.localeCompare(b.at)),
+        waiting: without(data.waiting),
+        stuck: without(data.stuck),
+    };
+}
+
+const shownTimes = () => Object.fromEntries(data.posts.filter((post) => !post.done).map((post) => [post.content_id, post.at]));
+
+function display(next) {
+    data = next;
+    if (dragged) late = true; // never rebuild under a post in the hand
+    else render();
+}
+
+function accept(answer) {
+    known.clear();
+    known.set(answer.week, answer);
+    if (underway <= 1 && answer.week === week) display(answer);
     refreshRail();
 }
 
+// Say which posts had to go elsewhere, and why.
+function tellDisplaced(displaced) {
+    if (!displaced.length) return;
+    const text = displaced.map((post) => `${post.idea_topic || 'A post'} ${post.at ? `goes to ${dayAndClock(post.at)}` : 'waits below'}`).join(', ');
+    const cap = data.caps[displaced[0].platform];
+    const why = cap === 1 ? `${labelOf(displaced[0].platform)} takes 1 post a day` : 'there was no room beside it';
+    tell(`${text}: ${why}.`);
+    for (const post of displaced) {
+        document.querySelector(`#calendar-grid [data-content-id="${CSS.escape(post.content_id)}"]`)?.classList.add('calendar-post--moved');
+    }
+}
+
 // Set, move or clear (`at` null) a post's time; it can be taken back.
-async function setTime(post, at) {
-    const path = `/api/contents/${encodeURIComponent(post.content_id)}/time`;
-    const result = await sendJSON('POST', path, { at });
+function setTime(post, at) {
+    const before = data;
+    const shown = shownTimes();
+    display(withMove(post, at));
+    const sent = inLine(async () => {
+        const answer = await sendJSON('POST', '/api/calendar/move', { content_id: post.content_id, at, shown, week: before.week });
+        accept(answer);
+        tellDisplaced(answer.displaced);
+        return answer;
+    });
+    sent.catch(async (err) => {
+        known.clear();
+        if (underway <= 1) display(before);
+        await noticeAction({ title: 'The time was not changed', message: err.message });
+        loadCalendar();
+    });
     showUndo(
-        at ? `${nameOf(post)}: ${dayAndClock(result.pinned_at)}` : `${nameOf(post)}: ownwire chooses the time`,
+        at ? `${nameOf(post)}: ${dayAndClock(at)}` : `${nameOf(post)}: ownwire chooses the time`,
         async () => {
-            await sendJSON('POST', path, { at: result.before, undo: true });
-            await changed();
+            if (before.week === week) display(before);
+            const { undo } = await sent;
+            accept(await inLine(() => sendJSON('POST', '/api/calendar/undo', { times: undo, week: before.week })));
         },
     );
-    await changed();
 }
 
 async function putInto(cell, post) {
-    const at = freeTime(cell, post);
-    if (!at) {
-        await noticeAction({ title: 'No room in that window', message: 'Other posts with a set time leave no gap there. Choose another window, or open the post and write a time.' });
-        return;
-    }
-    try {
-        await setTime(post, at);
-    } catch (err) {
-        await noticeAction({ title: 'The time was not changed', message: err.message });
+    const full = fullDay(cell.day, post);
+    const at = full ? null : freeTime(cell, post);
+    if (at) setTime(post, at);
+    else {
+        await noticeAction({
+            title: 'No room there',
+            message: full || 'Other posts with a fixed time leave no gap in that window. Choose another one, or open the post and write a time.',
+        });
     }
 }
 
@@ -111,6 +208,7 @@ function draggable(node, post) {
     node.addEventListener('dragend', () => {
         dragged = null;
         document.body.classList.remove('calendar-dragging');
+        if (late) render();
     });
 }
 
@@ -138,9 +236,11 @@ function postCard(post) {
     helped(card, 'week.post').dataset.contentId = post.content_id;
     if (post.pinned_at) {
         card.classList.add('calendar-post--set');
-        head.append(el('span', 'set', 'calendar-set'));
+        const set = el('span', 'fixed', 'calendar-set');
+        set.title = 'Keeps this time. Open the post to let ownwire choose again.';
+        head.append(set);
     }
-    card.setAttribute('aria-label', `${nameOf(post)}, ${dayAndClock(post.at)}${post.pinned_at ? ', time set by you' : ''}`);
+    card.setAttribute('aria-label', `${nameOf(post)}, ${dayAndClock(post.at)}${post.pinned_at ? ', fixed time' : ''}`);
     card.addEventListener('click', () => openTime(post, post.at));
     draggable(card, post);
     return card;
@@ -220,6 +320,7 @@ function waitingItem(entry) {
     const button = helped(el('button', null, 'calendar-post'), 'week.waiting');
     button.type = 'button';
     button.title = entry.body;
+    button.dataset.contentId = entry.content_id;
     const head = el('span', null, 'calendar-post-head');
     head.append(mark(entry.platform), el('span', entry.idea_topic));
     button.append(head, el('span', entry.body, 'calendar-post-text muted'));
@@ -245,9 +346,11 @@ function stuckItem(entry) {
 }
 
 function render() {
+    late = false;
+    const focused = document.activeElement?.closest?.('#view-week [data-content-id]')?.dataset.contentId;
     const live = data.mode === 'live' && data.publish_enabled;
     byId('calendar-summary').textContent = live
-        ? 'These go out by themselves. Drag a post to another time, or open it.'
+        ? 'Drag a post to another time, or open it.'
         : `The mode is ${modeWord(data.mode).toLowerCase()}: nothing is posted. Drag a post to another time, or open it.`;
     renderArrows();
     renderGrid();
@@ -255,18 +358,27 @@ function render() {
     byId('calendar-stuck-list').replaceChildren(...data.stuck.map(stuckItem));
     byId('calendar-waiting').hidden = !data.waiting.length;
     byId('calendar-waiting-list').replaceChildren(...data.waiting.map(waitingItem));
+    if (focused) document.querySelector(`#view-week [data-content-id="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 
+// What is known shows at once; the server's own answer follows when it changed.
 export async function loadCalendar(fresh = false) {
     const mine = ++ticket;
+    const asked = week;
     const summary = byId('calendar-summary');
-    summary.textContent = 'Working out the posts…';
+    const ask = (how) => getJSON(`/api/calendar?week=${asked}${how}`);
+    const current = () => mine === ticket && !underway;
+    const show = (answer) => {
+        known.set(asked, answer);
+        if (current()) display(answer);
+    };
+    if (known.has(asked)) display(known.get(asked));
+    else if (!data) summary.textContent = 'Working out the posts…';
     byId('calendar-grid').setAttribute('aria-busy', 'true');
     try {
-        const answer = await getJSON(`/api/calendar?week=${week}${fresh ? '&fresh=true' : ''}`);
-        if (mine !== ticket) return;
-        data = answer;
-        render();
+        const answer = await ask(fresh ? '&fresh=true' : '&quick=true');
+        show(answer);
+        if (answer.stale && mine === ticket) show(await ask(''));
     } catch (err) {
         if (mine === ticket) summary.textContent = `Could not load the calendar: ${err.message}`;
     } finally {
@@ -290,21 +402,9 @@ function openTime(post, at) {
     field.focus();
 }
 
-async function saveTime(at, button) {
-    button.disabled = true;
-    try {
-        const post = open;
-        const work = setTime(post, at);
-        // The change itself is quick; the new forecast may take its time.
-        await Promise.race([work, new Promise((resolve) => { setTimeout(resolve, 700); })]);
-        byId('post-time-dialog').close();
-        await work;
-    } catch (err) {
-        byId('post-time-status').textContent = err.message;
-        if (!byId('post-time-dialog').open) await noticeAction({ title: 'The time was not changed', message: err.message });
-    } finally {
-        button.disabled = false;
-    }
+function saveTime(at) {
+    byId('post-time-dialog').close();
+    setTime(open, at);
 }
 
 function openPicker(cell, when) {
@@ -350,11 +450,15 @@ export function bindCalendar() {
         byId('post-time-dialog').close();
         openView('ideas', { item: open.idea_id });
     });
-    byId('post-time-clear').addEventListener('click', (event) => saveTime(null, event.currentTarget));
+    byId('post-time-clear').addEventListener('click', () => saveTime(null));
     byId('post-time-form').addEventListener('submit', (event) => {
         event.preventDefault();
         const value = byId('post-time-at').value;
-        if (value) saveTime(value, byId('post-time-save'));
-        else byId('post-time-status').textContent = 'Choose a day and a time.';
+        const at = value && instantOf(value);
+        const problem = !at ? 'Choose a day and a time.'
+            : new Date(at) <= new Date() ? 'That time has passed.'
+                : fullDay(placeOf(at).day, open);
+        if (problem) byId('post-time-status').textContent = problem;
+        else saveTime(at);
     });
 }

@@ -235,16 +235,13 @@ export function ideaTextPanel(idea) {
 
     const left = document.createElement('div');
     const bodyTitle = document.createElement('h4');
-    bodyTitle.textContent = 'Base content';
+    bodyTitle.textContent = 'Your text';
     const body = document.createElement('div');
     body.className = 'draft-body';
     body.textContent = idea.base_content || '(no base content)';
     const meta = document.createElement('dl');
     meta.className = 'meta-list';
-    metaEntry(meta, 'ID', idea.id);
     metaEntry(meta, 'Category', idea.category_label || idea.type || 'idea');
-    metaEntry(meta, 'Topic', idea.topic || '(untitled)');
-    if (idea.batch_id) metaEntry(meta, 'Batch', idea.batch_id);
     const own = idea.follows_category ? 'from its category' : 'its own';
     metaEntry(meta, 'Repeats', `${rhythmText(idea)} (${own})`);
     if (idea.link_url) {
@@ -306,13 +303,10 @@ export function ideaTextPanel(idea) {
     left.append(imageSection(idea, refreshIdeaSurface));
 
     const right = document.createElement('div');
-    const controlsTitle = document.createElement('h4');
-    controlsTitle.textContent = 'Idea controls';
     const controlsNote = document.createElement('p');
     controlsNote.className = 'muted';
-    controlsNote.textContent = idea.paused_at
-        ? 'This idea is paused. Every approved draft stays approved but cannot post.'
-        : 'Pausing stops every approved draft on this idea at once.';
+    controlsNote.textContent = idea.paused_at ? 'Paused: nothing of it posts.' : '';
+    controlsNote.hidden = !idea.paused_at;
     const pauseButton = helped(document.createElement('button'), idea.paused_at ? 'ideas.resume' : 'ideas.pause');
     pauseButton.type = 'button';
     pauseButton.textContent = idea.paused_at ? 'Resume idea' : 'Pause idea';
@@ -356,7 +350,7 @@ export function ideaTextPanel(idea) {
         leave.addEventListener('click', () => leaveCampaign(idea, leave));
         detailActions.append(leave);
     }
-    right.append(controlsTitle, controlsNote, detailActions);
+    right.append(controlsNote, detailActions);
 
     grid.append(left, right);
     return grid;

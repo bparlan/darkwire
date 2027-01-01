@@ -328,7 +328,7 @@ def get_ideas_by_status(
         FROM ideas i
         {where}
         -- Creation order: a row never moves because a draft was written.
-        ORDER BY i.created_at DESC, i.id DESC
+        ORDER BY i.created_at DESC, i.rowid DESC
         {limit_sql}
     """
     with _db_lock:

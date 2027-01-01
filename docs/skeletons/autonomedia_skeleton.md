@@ -752,11 +752,16 @@ class BadTime(ValueError)
 def parse_local(text: str, now: datetime) -> datetime
 def set_time(content_id: str, at: str | None, now: datetime | None=None) -> dict[str, Any] | None
 def restore_time(content_id: str, before: str | None) -> dict[str, Any] | None
+def kept_in_place() -> dict[str, str]
+def _before(result: dict[str, Any], soft: dict[str, str]) -> dict[str, Any]
+async def move(content_id: str, at: str | None, shown: dict[str, str], week: int=0) -> dict[str, Any] | None
+def _displaced(shown: dict[str, str], ahead: dict[str, Any]) -> list[dict[str, Any]]
+async def undo_move(times: list[dict[str, Any]], week: int=0) -> dict[str, Any]
 class Cell
 def _grid(now: datetime, week: int) -> tuple[list[date], list[str], list[list[Cell]]]
 def _place(at: datetime, rows: list[list[Cell]]) -> dict[str, Any]
 def _queue_entry(row: dict[str, Any]) -> dict[str, Any]
-async def payload(week: int=0, now: datetime | None=None, *, fresh: bool=False) -> dict[str, Any]
+async def payload(week: int=0, now: datetime | None=None, *, fresh: bool=False, quick: bool=False) -> dict[str, Any]
 ```
 
 ### src/autonomedia/campaigns.py
@@ -767,6 +772,7 @@ def _idea(row: dict[str, Any]) -> dict[str, Any]
 def offers(rows: list[dict[str, Any]] | None=None) -> list[dict[str, Any]]
 def hide_offer(topic: str, hidden: bool=True) -> None
 def leave(idea_ids: list[str]) -> dict[str, Any]
+def add_text(idea_id: str, content: str) -> str
 def overview() -> dict[str, Any]
 ```
 
@@ -1789,6 +1795,7 @@ def _set_runtime_flag(conn: sqlite3.Connection, name: str, value: str) -> None
 ### src/autonomedia/core/database/scheduling.py
 _The one read the scheduler's view is built from._
 ```python
+def schedule_fingerprint() -> str
 def schedule_snapshot(now: datetime | None=None) -> dict[str, Any]
 ```
 
@@ -2154,9 +2161,12 @@ _The 7-day forecast (plan P5.4): the real selector on a simulated clock._
 def copy_database(target: Path) -> None
 def _beside(folder: Path) -> Iterator[None]
 def _record(conn: sqlite3.Connection, row: dict[str, Any], at: datetime) -> None
+def _leave_out_idle_platforms() -> None
+def slot(at: str) -> tuple[str, str]
+def settle(start: datetime, days: int, hold: dict[str, Any]) -> dict[str, Any]
 def simulate(start: datetime, days: int) -> list[dict[str, Any]]
 def _switches() -> dict[str, Any]
-async def forecast(days: int=DEFAULT_DAYS, start: datetime | None=None) -> dict[str, Any]
+async def forecast(days: int=DEFAULT_DAYS, start: datetime | None=None, *, hold: dict[str, Any] | None=None) -> dict[str, Any]
 def main(argv: list[str] | None=None) -> None
 ```
 
@@ -2996,7 +3006,8 @@ _The schedule view: every approved draft with its gates, state and rank._
 def _next_action(reasons: list[str]) -> str | None
 def _only_time(reasons: list[str]) -> bool
 def _gate_state(reasons: list[str], *, paused: bool, mode: str, publish_enabled: bool) -> tuple[str, str | None]
-def schedule_view(now: datetime | None=None, *, health: dict[str, bool] | None=None, check_session: bool=True, mode: str | None=None) -> dict[str, Any]
+def schedule_view(now: datetime | None=None, *, health: dict[str, bool] | None=None, check_session: bool=True, mode: str | None=None, open_only: bool=False) -> dict[str, Any]
+def _still_open(content: dict[str, Any]) -> bool
 class ViewFacts
 class RowVerdict
 def _gather_facts(current: datetime, *, health: dict[str, bool] | None, check_session: bool, mode: str | None) -> ViewFacts
@@ -3012,7 +3023,7 @@ def _yield_turns(judged: list[tuple[dict[str, Any], RowVerdict]], now: datetime)
 def _keep_free(facts: ViewFacts, judged: list[tuple[dict[str, Any], RowVerdict]]) -> None
 def _present_row(facts: ViewFacts, content: dict[str, Any], verdict: RowVerdict) -> dict[str, Any]
 def _summarize(facts: ViewFacts, rows: list[dict[str, Any]]) -> dict[str, Any]
-def _schedule_view(now: datetime | None=None, *, health: dict[str, bool] | None=None, check_session: bool=True, mode: str | None=None) -> dict[str, Any]
+def _schedule_view(now: datetime | None=None, *, health: dict[str, bool] | None=None, check_session: bool=True, mode: str | None=None, open_only: bool=False) -> dict[str, Any]
 def _window_view(window: dict[str, Any]) -> dict[str, Any]
 ```
 
@@ -3195,6 +3206,10 @@ def only_a_link(text: str) -> bool
 _The forecast, kept briefly: what the scheduler would post next (plan P5.4)._
 ```python
 async def future(days: int=DEFAULT_DAYS, *, fresh: bool=False) -> dict[str, Any]
+def _known(days: int, state: str) -> dict[str, Any] | None
+def _store(days: int, state: str, result: dict[str, Any]) -> None
+async def latest(days: int=DEFAULT_DAYS) -> tuple[dict[str, Any] | None, bool]
+async def settle(days: int, hold: dict[str, Any], save: Callable[[dict[str, str]], None]) -> dict[str, Any]
 def forget() -> None
 def recent_picks(max_age_seconds: float, now: datetime) -> list[dict[str, Any]] | None
 def _fill_lock() -> asyncio.Lock
@@ -3493,6 +3508,8 @@ async def list_ideas(status: str | None=None, q: str | None=None, platform: str 
 async def summary() -> dict[str, int]
 def read_text(payload: QuickText) -> dict[str, Any]
 async def write_drafts(idea_id: str, tasks: BackgroundTasks) -> dict[str, bool]
+class FurtherText(BaseModel)
+async def add_idea_text(idea_id: str, payload: FurtherText, tasks: BackgroundTasks) -> dict[str, Any]
 def change_several(payload: IdeasChange) -> dict[str, Any]
 def undo_several(payload: ChangeUndo) -> dict[str, Any]
 async def list_post_history(idea_id: str) -> dict[str, Any]
@@ -3703,7 +3720,14 @@ _The Calendar (M40S1), its forecast (P5.4) and its history (M40S2)._
 ```python
 async def _forecast(days: int, *, fresh: bool) -> dict[str, Any]
 async def get_forecast(days: int=Query(DEFAULT_DAYS, ge=1, le=MAX_DAYS), fresh: bool=False) -> dict[str, Any]
-async def get_calendar(week: int=Query(0, ge=0, lt=calendar.WEEKS), fresh: bool=False) -> dict[str, Any]
+async def get_calendar(week: int=Query(0, ge=0, lt=calendar.WEEKS), fresh: bool=False, quick: bool=False) -> dict[str, Any]
+class Move(BaseModel)
+    def _times(cls, value: dict[str, str]) -> dict[str, str]
+class TimeBefore(BaseModel)
+class UndoMove(BaseModel)
+def _forecast_errors() -> Iterator[None]
+async def move_post(payload: Move) -> dict[str, Any]
+async def undo_move(payload: UndoMove) -> dict[str, Any]
 def get_history(days: int=Query(DEFAULT_DAYS, ge=1, le=history.MAX_DAYS), technical: bool=False) -> dict[str, Any]
 ```
 

@@ -253,8 +253,8 @@
                             </select>
                         </div>
                     </div>
-                    <ul class="ideas-legend" id="ideas-legend" aria-label="What the platform marks mean"></ul>
-                    <p class="muted keys-hint">Keys: <kbd>n</kbd> new idea · <kbd>/</kbd> search · <kbd>j</kbd>/<kbd>k</kbd> next and previous · <kbd>Enter</kbd> open · <kbd>Esc</kbd> back to the list</p>
+                    <ul class="ideas-legend" data-about id="ideas-legend" aria-label="What the platform marks mean"></ul>
+                    <p class="muted keys-hint" data-about>Keys: <kbd>n</kbd> new idea · <kbd>/</kbd> search · <kbd>j</kbd>/<kbd>k</kbd> next and previous · <kbd>Enter</kbd> open · <kbd>Esc</kbd> back to the list</p>
                     <div id="ideas-bulk" class="bulk-bar" role="region" aria-label="Selected ideas" hidden>
                         <span id="ideas-bulk-count" role="status" aria-live="polite"></span>
                         <button type="button" id="ideas-bulk-change" data-help="ideas.change">Change…</button>
@@ -475,7 +475,7 @@
                 <div class="card">
                     <h2 class="page-title">All drafts</h2>
                     <p id="contents-summary" class="view-summary" role="status" aria-live="polite">Loading counts…</p>
-                    <p class="muted">Latest draft per idea and platform. An edit appends a new spec id; earlier drafts are never overwritten.</p>
+                    <p class="muted" data-about>The newest text per idea and platform. An edit makes a new version; earlier ones are kept.</p>
                     <div class="filters" role="search" aria-label="Filter drafts">
                         <div class="filter-group checkbox">
                             <input type="checkbox" id="contents-latest-only" data-help="drafts.latest" checked>
@@ -515,7 +515,7 @@
                                 <tr>
                                     <th scope="col">Idea</th>
                                     <th scope="col">Platform</th>
-                                    <th scope="col">Spec</th>
+                                    <th scope="col">Version</th>
                                     <th scope="col">Status</th>
                                     <th scope="col">Chars</th>
                                     <th scope="col">Warnings</th>
@@ -553,7 +553,7 @@
                     </div>
                     <p id="review-summary" class="view-summary">Loading…</p>
                     <p id="review-off" class="muted" hidden></p>
-                    <p id="review-keys" class="muted keys-hint"><kbd>Enter</kbd> take the step and go on · <kbd>1</kbd>–<kbd>9</kbd> drop or keep · <kbd>k</kbd> keep the old text · <kbd>j</kbd> next text · <kbd>e</kbd> edit · <kbd>r</kbd> new version · <kbd>←</kbd>/<kbd>→</kbd> other idea · <kbd>z</kbd> undo</p>
+                    <p id="review-keys" class="muted keys-hint" data-about><kbd>Enter</kbd> take the step and go on · <kbd>1</kbd>–<kbd>9</kbd> drop or keep · <kbd>k</kbd> keep the old text · <kbd>j</kbd> next text · <kbd>e</kbd> edit · <kbd>r</kbd> new version · <kbd>←</kbd>/<kbd>→</kbd> other idea · <kbd>z</kbd> undo</p>
                     <p id="review-note" class="review-note" role="status" aria-live="polite"></p>
                 </div>
                 <div id="review-list" class="review-list"></div>
@@ -561,7 +561,7 @@
                     <ul id="review-scopes" data-help="review.scope" class="engagement-sources" aria-label="Trusted scopes"></ul>
                     <section id="review-confidence" class="review-confidence" aria-label="Auto-approve" hidden>
                         <h3>Auto-approve</h3>
-                        <p class="muted">Offered per scope after a clean record at Trusted; you turn it on. Each auto-approved draft waits out a veto window before it can post; reject it there to veto. Any rejection, edit, needs-review, halt or drop in engagement turns it off again.</p>
+                        <p class="muted" data-about>Offered per scope after a clean record at Trusted; you turn it on. Each auto-approved draft waits out a veto window before it can post; reject it there to veto. Any rejection, edit, needs-review, halt or drop in engagement turns it off again.</p>
                         <ul id="confidence-scopes" data-help="review.auto" class="inbox-list" aria-label="Scopes and their auto-approve offer"></ul>
                         <h4>Waiting out the veto window</h4>
                         <ul id="confidence-waiting" class="inbox-list" aria-label="Auto-approved drafts in their veto window"></ul>
@@ -614,7 +614,7 @@
                 </div>
                 <section id="calendar-waiting" class="card" aria-label="Approved, not in these days" hidden>
                     <h3>Approved, not in these days</h3>
-                    <p class="muted">They wait for their rhythm. Drag one into a window to post it sooner.</p>
+                    <p class="muted" data-about>They wait for their rhythm. Drag one into a window to post it sooner.</p>
                     <ul id="calendar-waiting-list" class="calendar-waiting-list"></ul>
                 </section>
             </section>
@@ -642,7 +642,7 @@
                 <div class="card">
                     <h2 class="page-title">Brand Ledger</h2>
                     <p id="brand-summary" class="view-summary" role="status" aria-live="polite">Loading counts…</p>
-                    <p class="muted">Write <code>{{brand:key}}</code> in an idea body; the draft resolves it to the platform's ledger handle, or to the brand hashtag when that platform has no handle. Drafts never carry the token to a post box — an unknown brand blocks publishing.</p>
+                    <p class="muted" data-about>Write <code>{{brand:key}}</code> in an idea body; the draft resolves it to the platform's ledger handle, or to the brand hashtag when that platform has no handle. Drafts never carry the token to a post box — an unknown brand blocks publishing.</p>
                     <div class="brand-add" role="group" aria-label="Add brand">
                         <div class="filter-group checkbox">
                             <input type="checkbox" id="brand-include-archived" data-help="brands.archived">
@@ -698,8 +698,8 @@
             <section id="view-platforms" class="view" role="region" aria-label="Platforms view" hidden>
                 <div class="card">
                     <h2 class="page-title">Platforms</h2>
-                    <p class="muted">Everything about a platform is on its card; a change is saved at once. The switch turns it on or off. Off: ownwire never posts there and raises no alerts for it; the sign-in and drafts stay. Card border: <span class="legend-key legend-key--ok">green</span> connected, <span class="legend-key legend-key--warn">yellow</span> needs a check, <span class="legend-key legend-key--bad">red</span> not connected or refused, <span class="legend-key">grey</span> off.</p>
-                    <p class="automation-caution" role="note"><strong>⚠️ Use with caution.</strong> Posting through the browser may break a platform's terms; platforms can restrict or suspend accounts, and you are responsible for yours. Prefer the official API or Buffer where a card offers it. X bans scripting its website: post to X through Buffer, or let ownwire type the draft and press Post yourself. See README, “Use With Caution”.</p>
+                    <p class="muted" data-about>Everything about a platform is on its card; a change is saved at once. The switch turns it on or off. Off: ownwire never posts there and raises no alerts for it; the sign-in and drafts stay. Card border: <span class="legend-key legend-key--ok">green</span> connected, <span class="legend-key legend-key--warn">yellow</span> needs a check, <span class="legend-key legend-key--bad">red</span> not connected or refused, <span class="legend-key">grey</span> off.</p>
+                    <p class="automation-caution" id="browser-caution" role="note" hidden><strong>⚠️ Use with caution.</strong> Posting through the browser may break a platform's terms; platforms can restrict or suspend accounts, and you are responsible for yours. Prefer the official API or Buffer where a card offers it. X bans scripting its website: post to X through Buffer, or let ownwire type the draft and press Post yourself. See README, “Use With Caution”.</p>
                     <div class="grid" id="platform-grid" aria-live="polite">
                         <p class="muted">Loading platforms…</p>
                     </div>
@@ -731,7 +731,7 @@
                     </details>
                     <details class="inbox-fold">
                         <summary id="inbox-sources-title" data-help="inbox.sources">Last read</summary>
-                        <p class="muted">Read through each connected platform's official API. ownwire never replies for you.</p>
+                        <p class="muted" data-about>Read through each connected platform's official API. ownwire never replies for you.</p>
                         <ul id="inbox-sources" class="engagement-sources"></ul>
                     </details>
                 </div>
@@ -746,7 +746,7 @@
                         </div>
                     </div>
                     <p id="suggestions-summary" class="view-summary" role="status" aria-live="polite">Loading…</p>
-                    <p class="muted">ownwire reads your own posts of the last 90 days through each platform's official API, once a week, and proposes changes that fit how you already post. Accept runs exactly the change shown; Dismiss hides a card until its data changes. Nothing is posted or approved from here.</p>
+                    <p class="muted" data-about>ownwire reads your own posts of the last 90 days through each platform's official API, once a week, and proposes changes that fit how you already post. Accept runs exactly the change shown; Dismiss hides a card until its data changes. Nothing is posted or approved from here.</p>
                     <ul id="suggestions-sources" class="engagement-sources"></ul>
                 </div>
                 <div class="card">
@@ -761,17 +761,17 @@
                 </div>
                 <div class="card" id="progress-setup-card">
                     <h3>Setup</h3>
-                    <p class="muted">The platforms you turned on, each with its steps from connected to two weeks of runway. Every step says what it unlocks. Hide this and the quests under Settings → Advanced.</p>
+                    <p class="muted" data-about>The platforms you turned on, each with its steps from connected to two weeks of runway. Every step says what it unlocks. Hide this and the quests under Settings → Advanced.</p>
                     <ol id="progress-ladder" class="progress-ladder" aria-label="Setup progress per platform"></ol>
                 </div>
                 <div class="card" id="progress-quests-card">
                     <h3>Quests</h3>
-                    <p class="muted">Gaps you or an agent can pick up. Agents read the same list (<code>quests.list</code>) and work missing drafts with <code>drafts.generate</code>.</p>
+                    <p class="muted" data-about>Gaps you or an agent can pick up. Agents read the same list (<code>quests.list</code>) and work missing drafts with <code>drafts.generate</code>.</p>
                     <ol id="progress-quests" class="inbox-list" aria-label="Quests"></ol>
                 </div>
                 <div class="card" id="progress-scorecard-card">
                     <h3>Scorecard</h3>
-                    <p class="muted">How review treated the drafts each origin asked for, per platform and idea kind. Bands are reported only; nothing unlocks yet.</p>
+                    <p class="muted" data-about>How review treated the drafts each origin asked for, per platform and idea kind. Bands are reported only; nothing unlocks yet.</p>
                     <table class="stats-table" aria-label="Scorecard">
                         <thead><tr><th scope="col">Origin</th><th scope="col">Platform</th><th scope="col">Kind</th><th scope="col">Reviewed</th><th scope="col">Unchanged</th><th scope="col">Edited</th><th scope="col">Rejected</th><th scope="col">Band</th><th scope="col">Next</th></tr></thead>
                         <tbody id="progress-scorecard"></tbody>
@@ -817,14 +817,14 @@
                             </div>
                         </section>
                     </div>
-                    <p class="muted">Reactions are likes, reposts, replies and quotes together. <em>Per post</em> counts only posts whose numbers could be read.</p>
+                    <p class="muted" data-about>Reactions are likes, reposts, replies and quotes together. <em>Per post</em> counts only posts whose numbers could be read.</p>
                 </div>
                 <details id="results-details" class="card">
                     <summary data-help="results.details">Details: publishing, runway, numbers per post, overdue ideas, posts per day</summary>
                     <p id="stats-summary" class="view-summary">Loading…</p>
                     <div>
                         <h3>Platforms</h3>
-                        <p class="muted">Outcomes and click-to-proof time come from the event log, so they start at the events upgrade; posts come from the full post history. Fresh = approved and never published; runway = fresh ÷ daily cap.</p>
+                        <p class="muted" data-about>Outcomes and click-to-proof time come from the event log, so they start at the events upgrade; posts come from the full post history. Fresh = approved and never published; runway = fresh ÷ daily cap.</p>
                         <div class="table-wrap">
                             <table class="stats-table" aria-label="Platform statistics">
                                 <thead>
@@ -916,7 +916,7 @@
             <section id="view-audiences" class="view" role="region" aria-label="Audiences view" hidden>
                 <div class="card">
                     <h2 class="page-title">Audiences</h2>
-                    <p class="muted">Each platform has its own readers. With an audience, a platform gets its own text, written for them; without one, it shares a text with the others. Your claims and your voice stay the same.</p>
+                    <p class="muted" data-about>Each platform has its own readers. With an audience, a platform gets its own text, written for them; without one, it shares a text with the others. Your claims and your voice stay the same.</p>
                     <p id="audiences-model" class="muted" hidden><strong>The AI is off</strong>, so audiences are not used yet. You can save them already.</p>
                     <p id="audiences-status" class="view-summary" role="status" aria-live="polite"></p>
                     <div id="audiences-list"></div>
@@ -930,7 +930,7 @@
             <section id="view-categories" class="view" role="region" aria-label="Categories view" hidden>
                 <div class="card">
                     <h2 class="page-title">Categories</h2>
-                    <p class="muted">How often ideas of one kind post. An idea follows its category unless you give it its own frequency in New idea or Edit idea.</p>
+                    <p class="muted" data-about>How often ideas of one kind post. An idea follows its category unless you give it its own frequency in New idea or Edit idea.</p>
                     <p id="categories-status" class="view-summary" role="status" aria-live="polite"></p>
                     <div id="categories-list"></div>
                     <form id="category-add-form" class="category-add" novalidate>
@@ -1003,13 +1003,13 @@
                         <button id="sched-clear-halt-btn" data-help="frame.clear-halt" type="button" aria-label="Clear scheduler halt">Clear halt</button>
                     </div>
                     <p class="muted"><label><input type="checkbox" id="sched-show-paused" data-help="sched.paused"> Show paused rows</label></p>
-                    <p class="muted" id="sched-control-note">Mode changes apply to a running scheduler loop on its next tick.</p>
+                    <p class="muted" id="sched-control-note" data-about>Mode changes apply to a running scheduler loop on its next tick.</p>
                     <p class="muted" id="sched-mode-note"></p>
                     <p class="muted" id="sched-scope-note" role="status" hidden></p>
                 </div>
                 <div class="card">
                     <h2>Schedule</h2>
-                    <p class="muted">The exact approved body that would post, why it will not post now, and when it becomes eligible.</p>
+                    <p class="muted" data-about>The exact approved body that would post, why it will not post now, and when it becomes eligible.</p>
                     <div class="table-wrap">
                         <table class="scheduler-table">
                             <thead>
@@ -1201,6 +1201,22 @@
             <p id="share-status" class="muted" role="status" aria-live="polite"></p>
             <button id="share-go" data-help="share.go" class="primary" type="button" disabled>Make the idea</button>
         </div>
+    </dialog>
+
+    <dialog id="add-text-dialog" class="app-dialog wide" aria-labelledby="add-text-title">
+        <form method="dialog" class="dialog-form" id="add-text-form" novalidate>
+            <h2 id="add-text-title">Another text</h2>
+            <p class="muted">Same platforms, link and rhythm. The texts take turns.</p>
+            <div class="form-group">
+                <label for="add-text-content" class="sr-only">Text</label>
+                <textarea id="add-text-content" data-help="idea.text" rows="8" placeholder="Other words, another angle, or another language"></textarea>
+            </div>
+            <p id="add-text-status" class="muted" role="status"></p>
+            <div class="dialog-actions">
+                <button type="button" id="add-text-cancel" data-help="any.cancel">Cancel</button>
+                <button type="submit" id="add-text-save" class="primary" data-help="idea.add-text">Add text</button>
+            </div>
+        </form>
     </dialog>
 
     <dialog id="idea-edit-dialog" class="app-dialog wide" aria-labelledby="idea-edit-title">

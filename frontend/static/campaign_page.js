@@ -3,6 +3,7 @@
 // One campaign as a page of the Library (M38S2): its texts, their drafts, when
 // they post and what came of it. An idea on its own is a campaign of one.
 
+import { openAddText } from './add_text.js';
 import { helped } from './help.js';
 import { getJSON } from './api.js';
 import { changeFrom, openBulkDialog } from './bulk.js';
@@ -180,6 +181,11 @@ export function renderCampaignPage(box, group, redraw) {
     const head = el('div', null, 'view-head');
     const title = el('h2', group.name, 'page-title');
     head.append(title);
+    if (!group.ideas[0].archived_at) {
+        const add = helped(button('+ Add a text', `Add a text to ${group.name}`, () => openAddText(group.ideas[0], group.ideas.length)), 'idea.add-text');
+        add.className = 'add-text';
+        head.append(add);
+    }
     if (group.ideas.length > 1) head.append(campaignActions(group));
     const back = button('← All ideas', 'Back to all ideas', () => openView('ideas'));
     helped(back, 'ideas.back').className = 'link-button';

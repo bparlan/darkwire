@@ -15,7 +15,15 @@ from pydantic import (
     model_validator,
 )
 
-from autonomedia import frequency, library, quick, review_steps, worker, writing
+from autonomedia import (
+    campaigns,
+    frequency,
+    library,
+    quick,
+    review_steps,
+    worker,
+    writing,
+)
 from autonomedia.content import brand_usage
 from autonomedia.content.brands import unknown_brand_keys
 from autonomedia.content.drafts import ensure_draft
@@ -539,6 +547,26 @@ async def write_drafts(idea_id: str, tasks: BackgroundTasks) -> dict[str, bool]:
     else:
         tasks.add_task(worker.run_one, writing.JOB_KIND)
     return {"queued": queued}
+
+
+class FurtherText(BaseModel):
+    """One more text for an idea."""
+
+    content: str = Field(min_length=1, max_length=IDEA_CONTENT_MAX_CHARS)
+
+
+@router.post("/{idea_id}/texts", status_code=201)
+async def add_idea_text(
+    idea_id: str, payload: FurtherText, tasks: BackgroundTasks
+) -> dict[str, Any]:
+    """Give the idea one more text; the texts take turns. Its drafts are queued."""
+    try:
+        new = await asyncio.to_thread(campaigns.add_text, idea_id, payload.content)
+    except UnknownIdea as exc:
+        raise HTTPException(status_code=404, detail="Idea not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"idea_id": new, **await write_drafts(new, tasks)}
 
 
 @router.post("/bulk")

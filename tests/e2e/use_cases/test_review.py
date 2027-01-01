@@ -308,7 +308,6 @@ def test_both_rows_stay_and_a_platform_can_be_added(
     short = view.get_by_role("region", name="Short form")
     long = view.get_by_role("region", name="Long form")
     expect(short).to_contain_text("To review here:Mastodon")
-    expect(short).to_contain_text("nothing to compare")
     expect(short).to_contain_text("Not used by this idea:Bluesky")
     expect(long).to_contain_text("No long text to review.")
 

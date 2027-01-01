@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import datetime, timedelta
+from functools import lru_cache
 
 #: A late start leaves at least this part of the window for posting.
 WINDOW_PART = 0.5
@@ -42,6 +43,7 @@ def _whole_seconds(span: timedelta) -> timedelta:
     return timedelta(seconds=int(span.total_seconds()))
 
 
+@lru_cache(maxsize=1024)
 def starts_at(
     platform: str, opens: datetime, closes: datetime, spread: timedelta
 ) -> datetime:
@@ -53,6 +55,7 @@ def starts_at(
     return opens + FIRST_MINUTE + _whole_seconds(late)
 
 
+@lru_cache(maxsize=1024)
 def pause_after(last_post: datetime, gap: timedelta, spread: timedelta) -> timedelta:
     """The pause after ``last_post``: ``gap``, and up to as much again."""
     extra = min(spread, gap) * _part(f"pause|{last_post.isoformat()}")

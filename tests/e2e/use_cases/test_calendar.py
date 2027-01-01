@@ -33,18 +33,33 @@ class Server:
         self.sent: list[dict[str, Any]] = []
         self.pinned: dict[str, str | None] = {"a": None, "b": None}
         self.stuck = False
+        self.refuse = False
+        self.slow = 0
+        self.displaced: list[dict[str, Any]] = []
         page.route("**/api/calendar?*", lambda r: r.fulfill(json=self.week()))
-        page.route("**/api/contents/*/time", self.time)
+        page.route("**/api/calendar/move", self.move)
+        page.route("**/api/calendar/undo", self.undo)
 
-    def time(self, route: Route) -> None:
+    def move(self, route: Route) -> None:
         body = json.loads(route.request.post_data or "{}")
-        content_id = route.request.url.split("/")[-2]
-        self.sent.append({"id": content_id, **body})
-        at, before = body["at"], self.pinned[content_id]
-        if at and datetime.fromisoformat(at).tzinfo is None:
-            at += ":00+00:00"
-        self.pinned[content_id] = at
-        route.fulfill(json=dict(content_id=content_id, pinned_at=at, before=before))
+        content_id = body["content_id"]
+        self.sent.append(body)
+        before, self.pinned[content_id] = self.pinned[content_id], body["at"]
+        if self.refuse:
+            self.pinned[content_id] = before
+            route.fulfill(status=409, json={"detail": "already posted"})
+            return
+        if self.slow:
+            route.request.frame.page.wait_for_timeout(self.slow)
+        undo = [{"content_id": content_id, "at": before}]
+        route.fulfill(json={**self.week(), "undo": undo, "displaced": self.displaced})
+
+    def undo(self, route: Route) -> None:
+        body = json.loads(route.request.post_data or "{}")
+        self.sent.append(body)
+        for entry in body["times"]:
+            self.pinned[entry["content_id"]] = entry["at"]
+        route.fulfill(json=self.week())
 
     def entry(self, content_id: str, topic: str, platform: str) -> dict[str, Any]:
         return {
@@ -101,6 +116,8 @@ class Server:
             "posts": posts,
             "waiting": waiting,
             "stuck": stuck,
+            "stale": False,
+            "caps": {"x": 1, "mastodon": 4},
             "gaps": {"platform_minutes": 90, "global_minutes": 15},
             "last_day": _iso(14, 0),
         }
@@ -129,7 +146,7 @@ def test_calendar_opens_on_the_week_and_a_post_is_dragged(
 
     card.drag_to(_cell(page, 1, 3))
     moved = _cell(page, 1, 3).get_by_role("button", name="Quokka on Mastodon")
-    expect(moved).to_contain_text("set")
+    expect(moved).to_contain_text("fixed")
     assert datetime.fromisoformat(server.sent[0]["at"]) == _at(3, 18)
 
     # Two posts with a set time keep the gap: the second one goes after it.
@@ -146,7 +163,50 @@ def test_calendar_opens_on_the_week_and_a_post_is_dragged(
 
     page.keyboard.press("z")
     expect(waiting).to_be_visible()
-    assert server.sent[2] == {"id": "b", "at": None, "undo": True}
+    assert server.sent[2]["times"] == [{"content_id": "b", "at": None}]
+
+
+def test_a_move_shows_at_once_and_a_refused_one_goes_back(
+    page: Page, dashboard_base_url: str
+) -> None:
+    server = Server(page)
+    page.goto(f"{dashboard_base_url}/#week")
+    view = page.get_by_role("region", name="Week view")
+    expect(_cell(page, 0, 1).get_by_role("button", name="Quokka")).to_be_visible()
+    held: list[Route] = []
+    page.route(
+        "**/api/calendar/move", lambda route: held.append(route)
+    )  # the server takes its time
+    view.get_by_role("button", name="Quokka on Mastodon").drag_to(_cell(page, 1, 3))
+    expect(_cell(page, 1, 3).get_by_role("button", name="Quokka")).to_be_visible()
+    assert len(held) == 1
+
+    server.refuse = True
+    server.move(held[0])
+    notice = page.get_by_role("dialog", name="The time was not changed")
+    expect(notice).to_contain_text("already posted")
+    expect(_cell(page, 0, 1).get_by_role("button", name="Quokka")).to_be_visible()
+
+
+def test_a_day_with_no_room_says_so_and_a_displaced_post_is_named(
+    page: Page, dashboard_base_url: str
+) -> None:
+    server = Server(page)
+    server.pinned["b"] = _iso(3, 9)
+    page.goto(f"{dashboard_base_url}/#week")
+    view = page.get_by_role("region", name="Week view")
+    wombat = view.get_by_role("button", name="Wombat on X")
+    expect(wombat).to_be_visible()
+    server.displaced = [
+        {
+            "content_id": "a",
+            "idea_topic": "Quokka",
+            "platform": "x",
+            "at": _iso(5, 9),
+        }
+    ]
+    wombat.drag_to(_cell(page, 1, 4))
+    expect(page.locator("#help-line")).to_contain_text("takes 1 post a day")
 
 
 def test_a_time_is_written_or_given_back_without_a_mouse(
@@ -163,14 +223,14 @@ def test_a_time_is_written_or_given_back_without_a_mouse(
     dialog.get_by_label("Goes out").fill(wanted)
     dialog.get_by_role("button", name="Set time").click()
     expect(dialog).to_be_hidden()
-    assert server.sent == [{"id": "a", "at": wanted}]
+    assert datetime.fromisoformat(server.sent[0]["at"]) == _at(2, 12)
 
     # Noon is in no posting window: it has a row of its own.
     expect(page.get_by_role("row", name="Other times")).to_contain_text("Quokka")
     page.get_by_role("button", name="Quokka on Mastodon").click()
     dialog.get_by_role("button", name="Let ownwire choose").click()
     expect(page.get_by_role("row", name="Other times")).to_have_count(0)
-    assert server.sent[1] == {"id": "a", "at": None}
+    assert server.sent[1]["content_id"] == "a" and server.sent[1]["at"] is None
 
 
 def test_an_empty_window_offers_what_waits_and_a_stopped_post_says_why(

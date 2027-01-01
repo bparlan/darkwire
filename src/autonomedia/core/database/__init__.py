@@ -343,6 +343,7 @@ from autonomedia.core.database.runtime_flags import (
     update_runtime_json,
 )
 from autonomedia.core.database.scheduling import (
+    schedule_fingerprint,
     schedule_snapshot,
 )
 from autonomedia.core.database.schema import (
@@ -682,6 +683,7 @@ __all__ = [
     "resume_platform",
     "runtime_flag",
     "save_content",
+    "schedule_fingerprint",
     "schedule_snapshot",
     "set_brand_handle",
     "set_idea_kind",

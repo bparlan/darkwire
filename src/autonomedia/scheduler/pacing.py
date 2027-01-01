@@ -3,6 +3,7 @@
 import hashlib
 import math
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from typing import Any
 
 from autonomedia.core.config import settings
@@ -19,6 +20,11 @@ JITTER_MAX_SECONDS = 900
 DEFAULT_COOLDOWN_HOURS = 168.0
 
 
+#: Times and drafts are asked about again at every step of a forecast.
+_REMEMBERED = 8192
+
+
+@lru_cache(maxsize=_REMEMBERED)
 def _parse_timestamp(value: str | None) -> datetime | None:
     """Parse the two timestamp shapes SQLite writes, as aware UTC."""
     if not value:
@@ -31,6 +37,7 @@ def _parse_timestamp(value: str | None) -> datetime | None:
     return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed
 
 
+@lru_cache(maxsize=_REMEMBERED)
 def _jitter_seconds(content_id: str) -> int:
     digest = hashlib.sha256(content_id.encode("utf-8")).digest()
     return int.from_bytes(digest[:2], "big") % (2 * JITTER_MAX_SECONDS + 1) - (

@@ -1,5 +1,6 @@
 @layer app {
         :root {
+            --nav-height: 2.5rem;
             /* ownwire: white on near-black, red for action; green, yellow and
                red stay for state (ok, check, blocked). */
             --bg: #0a0a0a;
@@ -148,7 +149,7 @@
         .rail-nav {
             display: grid;
             grid-template-columns: repeat(6, minmax(0, 1fr));
-            gap: 0.15rem;
+            gap: 0.35rem;
         }
         /* Five entries: three on the first row, two wider ones on the second. */
         .rail-nav .nav-item { grid-column: span 2; }
@@ -159,11 +160,42 @@
         .rail-new button[hidden] { display: none; }
         .rail-new kbd { margin-left: 0.4rem; border: 1px solid currentColor; padding: 0 0.3rem; font-size: 0.72rem; }
         /* The tabs of the open page. */
-        .page-tabs { display: flex; flex-wrap: wrap; gap: 0.15rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); }
+        .page-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 1rem; }
         .page-tabs[hidden], .page-tabs .nav-item[hidden] { display: none; }
-        .page-tabs .nav-item { width: auto; margin: 0 0 -1px; padding: 0.4rem 0.8rem; border: 0; border-bottom: 2px solid transparent; }
-        .page-tabs .nav-item[aria-current="page"] { border-bottom-color: var(--accent); }
-        .rail-nav .nav-item { padding: 0.3rem 0.45rem; margin-bottom: 0; font-size: 0.8rem; }
+        .page-tabs .nav-item { width: auto; padding-inline: 1rem; }
+        /* Menu and tabs are buttons: a frame, a surface and room to hit them. */
+        .rail-nav .nav-item, .page-tabs .nav-item {
+            align-items: center;
+            min-height: var(--nav-height);
+            margin: 0;
+            padding-block: 0;
+            background-color: var(--surface-2);
+            border: 1px solid var(--border);
+        }
+        .rail-nav .nav-item { padding-inline: 0.6rem; font-size: 0.82rem; }
+        .rail-nav .nav-item:hover, .page-tabs .nav-item:hover { border-color: var(--muted); }
+        .rail-nav .nav-item[aria-current="page"], .page-tabs .nav-item[aria-current="page"] {
+            color: var(--fg);
+            background-color: var(--bg);
+            border-color: var(--accent);
+            box-shadow: inset 0 -3px 0 var(--accent);
+        }
+        /* The "?" beside a title: what the page is about (page_help.js). */
+        .about {
+            flex: none;
+            width: 1.5rem;
+            height: 1.5rem;
+            min-height: 0;
+            margin-inline: 0.5rem auto;
+            padding: 0;
+            border-radius: 50%;
+            color: var(--muted);
+            font-size: 0.8rem;
+            vertical-align: middle;
+        }
+        .about:hover, .about[aria-expanded="true"] { color: var(--fg); border-color: var(--fg); }
+        h2:has(+ .about), h3:has(+ .about) { display: inline-block; }
+        .view-head .about { margin-inline-start: 0; }
         .nav-metric {
             display: inline-flex;
             align-items: baseline;
@@ -258,7 +290,7 @@
             .live-box { padding: 0.2rem 0.5rem; }
             .live-platform { padding: 0.25rem 0 0.15rem; }
             .rail-title { margin-bottom: 0.3rem; }
-            .rail-nav .nav-item { padding: 0.22rem 0.45rem; }
+            :root { --nav-height: 2.05rem; }
         }
         .live-key {
             color: var(--faint);
@@ -1643,7 +1675,6 @@
         @media (max-width: 900px) { .chat-drawer { padding-top: 3.2rem; } }
         /* The Calendar's week (M40S1). */
         .calendar-grid { width: 100%; min-width: 58rem; table-layout: fixed; border-collapse: collapse; }
-        .calendar-grid[aria-busy="true"] { opacity: 0.55; }
         .calendar-grid th { padding: 0.35rem; font-size: 0.78rem; text-align: left; font-weight: 600; }
         .calendar-grid thead th:first-child { width: 5.2rem; }
         .calendar-grid th[aria-current="date"] { box-shadow: inset 0 -2px 0 var(--accent); }
@@ -1655,6 +1686,9 @@
         .calendar-post { display: grid; justify-items: start; justify-content: stretch; gap: 0.15rem; width: 100%; height: auto; margin: 0 0 0.25rem; padding: 0.3rem 0.4rem; text-align: left; white-space: normal; font-size: 0.78rem; font-weight: 400; background-color: var(--surface-2); border: 1px solid var(--border); border-left: 2px dashed var(--faint); overflow-wrap: anywhere; }
         button.calendar-post { cursor: grab; }
         .calendar-post--set { border-left: 3px solid var(--accent); }
+        .calendar-post--moved { animation: calendar-moved 4s ease-out; }
+        @keyframes calendar-moved { from { background-color: var(--accent); } }
+        @media (prefers-reduced-motion: reduce) { .calendar-post--moved { animation: none; outline: 1px solid var(--accent); } }
         .calendar-post--done { opacity: 0.75; border-left-style: solid; }
         .calendar-post-head { display: flex; align-items: center; gap: 0.35rem; width: 100%; font-weight: 600; }
         .calendar-platform { display: inline-flex; flex: none; }

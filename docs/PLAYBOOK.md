@@ -469,6 +469,12 @@ idea's repeat interval could outrun its 30-day promise; both are fixed (the
 pool counts ideas, and a recurring cadence is capped three days inside its
 gap).
 
+## Several texts under one idea
+
+Open the idea and press **+ Add a text**. Write other words, another angle or another language; ownwire writes its posts for the same
+platforms, with the same link and rhythm, and they wait in Review. The texts then take turns: each time the idea is due, the one that has
+waited longest goes out. *Leave campaign* makes a text an idea of its own again.
+
 ## The Calendar (M40)
 
 **Calendar → Week** shows what posts in the next seven days, by posting window;
@@ -477,6 +483,7 @@ the arrow turns to the seven after.
 - **Move a post:** drag it into another window, or click it and write a day and
   time. It goes out then, before anything else, even outside the windows or
   before its rhythm. `z` undoes the change.
+- **The others stay** in their day and window. One that has to give way is named, with its new time.
 - **What still counts:** daily limits, gaps between posts, pauses, halts and
   sign-in. If one of them stops a post, *Cannot go out at the set time* says so.
 - **Bring something forward:** the approved texts that wait are below the week.

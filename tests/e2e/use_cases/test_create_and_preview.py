@@ -34,7 +34,7 @@ def test_create_idea_then_preview_rewrites(page: Page, dashboard_base_url: str) 
     idea_id = created["idea_id"]
 
     expect(create_region).to_be_hidden()
-    expect(page.get_by_role("heading", name="Base content")).to_be_visible()
+    expect(page.get_by_role("heading", name="Your text")).to_be_visible()
     expect(page.get_by_text("E2E Launch Topic", exact=True).first).to_be_visible()
 
     detail = page.locator(f"#idea-detail-{idea_id}")

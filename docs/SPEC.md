@@ -346,6 +346,10 @@ These are requirements, not descriptions; each has a test in
   row of a platform counts, an empty one means none. `content/audiences.active()` is empty while no model writes. A platform in it leaves
   the shared text (`texts.peers`, `texts._groups`), and its refresh is written alone and never stored as a shared text. The prompt says
   that an audience is no source of facts. Agents may read audiences, not change them (`tests/unit/test_audiences.py`).
+- **INV-68 — A move moves one post (M50).** After `POST /api/calendar/move` every post the page showed keeps its day and posting window,
+  unless the moved one takes its place; those are named in `displaced`. `forecast.settle` keeps them by set times, and `undo` holds every time
+  to put back. Leaving platforms that are off out of the forecast, and rows that cannot post, changes no pick
+  (`tests/unit/test_calendar.py`, `tests/unit/test_forecast.py`).
 - **INV-30 — Posting windows, no catch-up (P5.1, D5).** `core/windows.py` reads the
   `posting_windows` setting (default `09:00-11:00, 13:00-14:00, 18:00-20:00, 23:00-01:00`, local
   wall-clock times in `timezone`; a window may cross midnight; `any` means always open; daylight

@@ -691,15 +691,14 @@ function single(draft) {
     const box = el('div', null, 'review-compare');
     const text = el('section', null, 'review-new');
     text.setAttribute('aria-label', 'New text');
-    text.append(el('h5', 'New text'), draftText(draft));
     const noteId = current().source_note_id;
+    if (noteId) text.append(el('h5', 'New text'));
+    text.append(draftText(draft));
     if (noteId) {
         box.append(text, ownWords(noteId));
         return box;
     }
-    const side = el('section', null, 'review-side');
-    side.append(el('p', `Not posted on ${platformName(draft.platform)} before, so there is nothing to compare.`, 'muted'));
-    box.append(text, side);
+    box.append(text);
     return box;
 }
 
@@ -925,7 +924,6 @@ function render() {
     const list = byId('review-list');
     const summary = byId('review-summary');
     const idea = current();
-    byId('review-keys').hidden = !ideas.length;
     if (!ideas.length) {
         summary.textContent = 'Nothing to review.';
         list.replaceChildren(...(history.length ? [finished()] : []));

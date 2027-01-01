@@ -143,7 +143,11 @@ function platformCard(row, typedHandles, firstPost, way, kept) {
         path.textContent = row.profile_path;
         path.title = row.profile_path;
     }
-    status.append(account, verified, path);
+    // All is well: one line says so, and the rest is on it.
+    if (row.status === 'green') {
+        account.title = `${verified.textContent}; ${path.textContent}`;
+        status.append(account);
+    } else status.append(account, verified, path);
     card.appendChild(status);
     // The rest is the same however it posts.
     const finish = () => {
@@ -250,6 +254,8 @@ export async function loadConnections() {
             loadConnectMethods(),
         ]);
         updateSessionStatus(rows);
+        // The warning is about posting through the browser; official ways need none.
+        document.getElementById('browser-caution').hidden = !rows.some((row) => row.on && row.transport !== 'api');
         renderPlatformCards(rows, firstPosts, methods);
         renderPlatformOptions(rows);
     } catch (err) {

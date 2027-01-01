@@ -366,11 +366,7 @@ export async function loadScheduler() {
             topic.setAttribute('aria-label', `Show blockers and full draft for ${entry.idea_topic || entry.idea_id} on ${entry.platform}`);
             topic.textContent = entry.idea_topic || entry.idea_id;
             topic.addEventListener('click', () => toggleSchedulerDetail(index, topic));
-            const ideaId = document.createElement('span');
-            ideaId.className = 'muted-id';
-            ideaId.textContent = entry.idea_id;
-            ideaId.title = entry.idea_id;
-            topicCell.append(topic, ideaId);
+            topicCell.append(topic);
             const platformCell = document.createElement('td');
             const platformWrap = document.createElement('span');
             platformWrap.className = 'platform-inline';

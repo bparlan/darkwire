@@ -3,6 +3,8 @@
 
 import { installActivityTracking } from './activity.js';
 import { installHelp } from './help.js';
+import { bindPageHelp } from './page_help.js';
+import { bindAddText } from './add_text.js';
 import { bindCategories } from './categories.js';
 import { bindBrandInserter, bindIdeaEditor } from './idea_edit.js';
 import { fitWordmark, startRail } from './rail.js';
@@ -40,6 +42,8 @@ import { addBrand, loadBrands, openBrandDialog } from './brands.js';
 buildPlatformPicker('create-platforms');
 buildPlatformPicker('idea-edit-platforms');
 buildPlatformPicker('share-platforms');
+bindPageHelp();
+bindAddText();
 bindCategories();
 renderIdeasLegend();
 bindIdeas();

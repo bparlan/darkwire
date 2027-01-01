@@ -1,6 +1,23 @@
 ## [Unreleased]
 
+## [0.66.0] - 2027-01-01
+
+Fast, calm, predictable (M50). No schema change.
+
+### Added
+- **+ Add a text** on an idea's page: another text on the same topic, in other words or another language. It takes the idea's platforms, link
+  and rhythm, and the texts take turns.
+- A small **?** beside a page's title. Point at it and the screen on the left explains the page; press it to keep the text open.
+
 ### Changed
+- **Calendar:** a post you move is in its new place at once; the page no longer waits for the server. The other posts keep their day and
+  window. If one has to give way, for example because LinkedIn takes one post a day, ownwire says which one and where it goes. One undo
+  takes all of it back.
+- A move looks for a time that disturbs nobody. On a day that is full it says so instead of trying.
+- The Calendar and *Next posts* open at once, and are worked out again only when something changed. Working them out takes less time.
+- The menu and the tabs look like buttons and are easier to hit.
+- Less on every page: explanations are behind the **?**, tables show no internal ids, and the warning about posting through the browser
+  appears only when a platform does.
 - The suggested audiences for LinkedIn and Mastodon ask only for what your text says. The first ones led the AI to invent a problem
   or a lesson. An audience you saved stays as it is.
 - The one for Mastodon adds no thought of its own, asks a question only where your text does, and keeps hashtags as you wrote them.
